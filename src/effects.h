@@ -1,6 +1,7 @@
 #pragma once
 // Local presentation only. Never consume the simulation's random stream.
 #include "score.h"
+#include "drill.h"
 static SDL_AudioDeviceID audio;
 static int submerged;
 static int breeze, patter, habitat, natureGain;
@@ -16,13 +17,16 @@ static int landscape(Player *p) {
 }
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
-  int world = page == PLAY;
+  int playingWorld = page == PLAY;
   bool atCamp = page == PAUSED || page == BAG || page == BOOK ||
                 page == VAULT || page == MAP || (page == OPTIONS && returnto == PAUSED);
-  int level = world ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
+  int level = playingWorld ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
+  Player *p=self();
+  int motor=playingWorld && !s.loss && p->mine && p->inv[PICK] && (unsigned)p->aim<SZ ? sound : 0;
+  int load=motor && cost(p,world[p->aim])>=7;
   int wind=0, drops=0, place=ISLES, track=ISLES, volume=0;
-  if (world) {
+  if (playingWorld) {
     V pos=self()->pos;
     bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
     place=landscape(self());
@@ -32,11 +36,13 @@ static void soundtrack(void) {
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
   }
-  bool dive=world && get(eyes(self()))==SEA;
+  bool dive=playingWorld && get(eyes(self()))==SEA;
   if (dive) { volume=0; wind=0; drops=0; }
-  if (!audio || (dive==submerged && place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == world))
+  if (!audio || (motor==motorLevel && load==motorLoad && dive==submerged && place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == playingWorld))
     return;
   SDL_LockAudioDevice(audio);
+  motorLevel=motor;
+  motorLoad=load;
   submerged=dive;
   habitat=place;
   natureGain=volume;
@@ -45,7 +51,7 @@ static void soundtrack(void) {
   patter = drops;
   scoreLevel = last = level;
   afterDark = night = dark;
-  inWorld = playing = world;
+  inWorld = playing = playingWorld;
   SDL_UnlockAudioDevice(audio);
 }
 #ifdef LW_PAD_TEST
@@ -141,7 +147,7 @@ static void mix_audio(void *user, Uint8 *stream, int bytes) {
   (void)user;
   int16_t *out = (int16_t *)stream;
   for (int i = 0; i < bytes / 2; i++) {
-    int sum = foley_sample();
+    int sum = foley_sample()+drill_sample();
     int score = music_sample();
     if (inWorld) {
       scorePeak = max(scorePeak,abs(score));
@@ -283,5 +289,27 @@ static void seal_chord(int count,bool dawn) {
     float key=.72f+.14f*count;
     cue(FXSetGlass,.6f,key,0);
     cue(FXChink,.65f,key*1.5f,155);
+  }
+}
+
+static void animate_crew(void) {
+  for (int i=0;i<N;i++) {
+    Player *p=&s.p[i];
+    Motion *m=&motion[i];
+    int events=observe(m,p);
+    if (!events || !liveEffects || s.loss) continue;
+    float volume=i==me ? 1.f : .6f*limit(1-dist(p->pos,self()->pos)/10,0,1);
+    if (volume<.04f) continue;
+    int floor=get(add(p->pos,v(0,-.1f,0)));
+    if (events&LAND_SOUND) {
+      surface(floor,WALK_ON,volume*(.33f+.32f*m->landing));
+      cue(FXThud,.29f*volume*m->landing,.85f,24);
+    } else if (events&SPLASH_SOUND) cue(FXWater,.68f*volume,.95f,0);
+    else if ((events&STEP_SOUND) && get(eyes(p))!=SEA)
+      surface(m->wet ? SEA : floor,WALK_ON,volume*(.25f+.14f*m->speed));
+    if (events&SAIL_SOUND) {
+      cue(FXRustle,.58f*volume,.72f,0);
+      cue(FXCreak,.32f*volume,1.36f,65);
+    }
   }
 }

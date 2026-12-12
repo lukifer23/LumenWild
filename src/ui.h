@@ -110,6 +110,10 @@ static int entries(void) {
 }
 static void warn(const char *w) { snprintf(notice, sizeof notice, "%s", w); }
 static void front(void) {
+  memset(motion,0,sizeof motion);
+  swing=windup=followThrough=equipDip=offering=0;
+  struck=placed=0;
+  mining=false;
   netreset();
   closeworld();
   generate(1701, 0);
@@ -836,7 +840,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.5");
+         notice[0] ? notice : "A SELECT     B BACK     1.6");
     return;
   }
   dim(152);

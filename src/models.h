@@ -3,7 +3,8 @@
 typedef struct { V eye, right, up, forward; } Lens;
 typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
-static float gait, walking, swing, lift, windup, equipDip;
+#include "motion.h"
+static float swing, windup, equipDip;
 static D struck, placed;
 static float followThrough, strokeSide=1, offering;
 static bool mining;
@@ -70,6 +71,27 @@ static void cube(Lens l, Joint j, float x,float y,float z,
     facet(corner[q[0]],corner[q[2]],corner[q[3]],col);
   }
 }
+// Rotate a joint in the local right/up plane about its existing pivot.
+static Joint bank(Joint j,float a) {
+  V right=j.right;
+  j.right=add(mul(right,cosf(a)),mul(j.up,sinf(a)));
+  j.up=add(mul(j.up,cosf(a)),mul(right,-sinf(a)));
+  return j;
+}
+static void sky_sail(Lens l, Joint root,float spread,D cloth) {
+  // Two folding spars with tapered fabric panels and gold tips.
+  for(int side=-1;side<=1;side+=2) {
+    float angle=(1-spread)*1.42f+spread*(.15f+.055f*sinf(s.tick*.15f));
+    Joint spar=bank(pivot(root,side*.15f,1.15f,-.31f,.12f),side*angle);
+    cube(l,spar,side*.53f,0,0,1.11f,.055f,.06f,0x673843);
+    for(int i=0;i<4;i++) {
+      float width=.65f-i*.125f;
+      cube(l,spar,side*(.16f+.245f*i),-.03f,-width*.5f,.25f,.045f,width,i==1 ? WHITE : cloth);
+      cube(l,spar,side*(.16f+.245f*i),-.03f,-width,.25f,.052f,.04f,GOLD);
+    }
+    cube(l,spar,side*1.08f,0,0,.09f,.09f,.09f,TEAL);
+  }
+}
 static void explorer(Player *cam,Player *p,int id) {
   Lens l = lens(cam);
   V offset = add(p->pos,mul(l.eye,-1));
@@ -77,16 +99,23 @@ static void explorer(Player *cam,Player *p,int id) {
   if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > z+1)
     return;
   bool mine = p==self();
-  float stride = mine ? walking*sinf(gait) : sinf((p->pos.x+p->pos.z)*2.2f)*.55f;
-  float action = mine ? swing : p->mine ? .65f+.35f*sinf(s.tick*.85f) : 0;
+  Motion m=motion[id];
+  float stride=sinf(m.phase)*m.forward;
+  float action=mine ? swing : m.arm;
   bool wet=get(p->pos)==SEA;
   bool diving=wet && get(eyes(p))==SEA;
   float stroke=s.tick*.21f;
   float kick=wet ? sinf(stroke) : 0;
-  float crouch=mine ? lift : 0;
-  float bob = fabsf(stride)*.055f - action*.06f - (mine ? lift*.075f : 0);
+  float crouch=m.landing;
+  float bob=.009f*sinf(s.tick*.075f+id)+.045f*m.speed*cosf(m.phase*2)
+           - action*.045f-crouch*.08f;
   D coat = (D[]){0x29b8a8,0x57a7ff,0xef736e,0xb093ef}[id];
   Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw);
+  if (m.wing>0 && !wet) {
+    root=pivot(root,0,.87f,0,-m.wing*(p->fly ? .28f : .71f));
+    root.pos=local_point(root,0,-.87f,0);
+    sky_sail(l,root,m.wing,coat);
+  }
   if (diving) {
     // Rotate about the waist so the shoulders and kicking legs stay connected.
     root=pivot(root,0,.78f,0,-.93f+.08f*kick);
@@ -94,9 +123,13 @@ static void explorer(Player *cam,Player *p,int id) {
   }
   for (int side=-1;side<=1;side+=2) {
     float phase = stride * side;
-    float bend=wet ? .38f+.23f*side*cosf(stroke) : p->ground ? .12f+.48f*fmaxf(0,phase)+.6f*crouch : .7f;
-    float thigh=wet ? .28f+side*.45f*kick : p->ground ? phase*.58f : side*.43f;
+    float raise=fmaxf(0,side*cosf(m.phase))*m.speed;
+    float bend=wet ? .38f+.23f*side*cosf(stroke) : p->ground ? .12f+.71f*raise+.7f*crouch :
+               m.wing>.1f ? .38f : .62f+side*.22f;
+    float thigh=wet ? .28f+side*.45f*kick : p->ground ? phase*.66f :
+                m.wing>.1f ? -.24f+.10f*side*sinf(s.tick*.17f) : side*.43f;
     Joint leg=pivot(root,side*.132f,.64f,0,thigh+bend*.5f);
+    if (!wet) leg=bank(leg,side*(.06f+m.wing*.13f+sinf(m.phase)*m.side*.45f));
     Joint shin=pivot(leg,0,-.26f,0,-bend);
     cube(l,leg,0,-.13f,0,.217f,.29f,.24f,0x454466);
     cube(l,shin,0,-.115f,0,.21f,.25f,.225f,0x353453);
@@ -119,6 +152,8 @@ static void explorer(Player *cam,Player *p,int id) {
       elbow+=offering*.21f*(1-action);
     }
     Joint upper=pivot(root,side*.37f,1.18f,0,reach-phase*.57f);
+    if (!wet) upper=bank(upper,side*(.065f+.38f*crouch+.78f*m.wing*(1-action))
+                        -side*sinf(m.phase)*m.side*.21f);
     Joint arm=pivot(upper,0,-.265f,0,elbow);
     arm.pos=local_point(arm,0,.265f,0);
     cube(l,upper,0,-.133f,0,.19f,.29f,.24f,coat);

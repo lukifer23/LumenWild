@@ -53,6 +53,7 @@ static void rain(Player *cam) {
   }
 }
 static void paint(void) {
+  if (page==PLAY) animate_crew();
   // These panels cover the whole screen. No terrain work while browsing.
   if (inventory_page()) { inventory_panel(); return; }
   if (page == TITLE || page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
@@ -487,7 +488,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.5 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.6 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -521,11 +522,9 @@ static int game(int argc, char **argv) {
     return rc;
   }
   liveEffects = true;
-  float stride = 0;
-  int grounded = 0, lastAir=0;
+  int lastAir=0;
   D lastStrike = 0;
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
-  V lastPos = self()->pos;
   int lastPage = TITLE, priorTrust[2]={-1,-1};
   int priorFern=-1;
   int priorSeals=-1, priorWon=-1;
@@ -599,7 +598,6 @@ static int game(int argc, char **argv) {
         navy = (axis(1) > .6f) - (axis(1) < -.6f);
     int move = (navx + navy * 3);
     D now = millis();
-    soundtrack();
     if (page != PLAY && !freeze && move &&
         (move != prior || now - repeat > 190)) {
       menu(navy, navy ? 0 : navx, 0, 0, 0);
@@ -661,11 +659,11 @@ static int game(int argc, char **argv) {
       if (hit && (!digging || now-lastStrike >= 210)) {
         Hit target = aim(p);
         strokeSide=-strokeSide;
-        if (target.k >= 0 && victim(p,fminf(4,target.t))<0) {
+        if (target.k >= 0 && victim(p,fminf(4,target.t))<0 && !dig_limit(p,target.k)) {
           int a = world[target.k];
           if (audio && sound) strikesPlayed++;
           chips(p,target);
-          surface(a,STRIKE,.62f);
+          surface(a,STRIKE,p->inv[PICK] ? .38f : .62f);
         }
         struck = lastStrike = now;
       }
@@ -680,20 +678,7 @@ static int game(int argc, char **argv) {
           cue(FXTurn,.5f,1,0);
       }
       if (page == PLAY && lastPage == PLAY) {
-        V delta = add(p->pos, mul(lastPos, -1));
-        float moved = hypotf(delta.x,delta.z);
-        if (moved > .6f) moved = 0;
-        walking += .36f*(limit(moved*8,0,1)-walking);
-        gait = fmodf(gait + moved * (PI/1.45f),2*PI);
-        bool wet = get(p->pos) == SEA;
-        if (!grounded && p->ground && !wet) {
-          surface(get(add(p->pos,v(0,-.1f,0))),WALK_ON,.65f);
-          cue(FXThud,.3f,.85f,24);
-          lift = 1;
-        }
-        grounded = p->ground;
-        if (wet != (get(lastPos) == SEA))
-          cue(FXWater,.68f,.95f,0);
+        bool wet=get(p->pos)==SEA;
         int air=s.anglers[me].airUsed;
         if (air>=270 && lastAir<270) {
           cue(FXChink,.57f,.83f,0);
@@ -704,17 +689,7 @@ static int game(int argc, char **argv) {
           cue(FXWater,.36f,.70f,0);
           cue(FXWater,.20f,1.34f,95);
         }
-        if (p->ground || wet) {
-          stride += moved;
-          if (stride > 1.45f) {
-            stride -= 1.45f;
-            int floor = get(add(p->pos, v(0, -.1f, 0)));
-            if (!wet || get(eyes(p))!=SEA)
-              surface(wet ? SEA : floor,WALK_ON,.32f+.12f*walking);
-          }
-        }
       }
-      lastPos = p->pos;
       lastPage = page;
 
       if ((c.bits & JUMP) && p->ground)
@@ -738,6 +713,7 @@ static int game(int argc, char **argv) {
         broadcast();
       }
     }
+    soundtrack();
     if (page==PLAY && priorSeals>=0 && (s.seals>priorSeals || s.won>priorWon))
       seal_chord(s.seals,s.won>priorWon);
     priorSeals=page==PLAY ? s.seals : -1;
@@ -843,7 +819,10 @@ static int game(int argc, char **argv) {
         float contact = mining ? .29f : .38f;
         float t = phase < contact ? phase/contact : (1-phase)/(1-contact);
         swing = t*t*(3-2*t);
-        lift *= expf(-13.f*elapsed);
+        if (mining && self()->inv[PICK] && self()->mine) {
+          windup=followThrough=0;
+          swing=.76f+.04f*sinf(now*.079f);
+        }
       }
       paint();
 #ifdef LW_PAD_TEST

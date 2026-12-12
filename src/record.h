@@ -2,6 +2,7 @@
 // Test executable only. Sample the rendered framebuffer against the audio
 // cursor without writing to storage on either the render or mixer thread.
 static SDL_atomic_t progress;
+static bool drill_run;
 static U *movie;
 static int frame_count;
 enum { RATE = 15, DURATION = 11, FRAME_BYTES = SW*SH*2 };
@@ -42,6 +43,13 @@ static void check_edit(void) {
   int stage = SDL_AtomicGet(&progress);
   if (page != PLAY || !nc || stage >= 3)
     return;
+  if (drill_run) {
+    int x=(int[]){78,79,77}[stage];
+    printf("LIVE drill tick %u copper %d expected x %d\n",s.tick,self()->inv[COPPER],x);
+    assert(nc==1 && !at(x,7,46) && self()->inv[COPPER]==stage+1);
+    SDL_AtomicSet(&progress,stage+1);
+    return;
+  }
   int expected[] = {10,11,10};
   int cell = idx(64,18,69);
   assert(nc == (stage == 0 ? 6 : 1));

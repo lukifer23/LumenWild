@@ -9,7 +9,7 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
-## Hearthlight · 1.5
+## Sky Sail · 1.6
 
 Choose **Games → Lumenwild → Local World** on Tekko One. Press **R1**
 at slot 1 to reach slot 10. Pick an empty slot for the latest terrain.
@@ -17,6 +17,22 @@ Choose **Expedition** for the full story, **Haven** for peaceful gathering,
 **Creative** for unlimited building or **Dusk Rush** for the timed challenge.
 Select **Play / Resume**. In the world, press **Select → Left → X** to
 track the beacon quest. The walkthrough below covers the whole route.
+
+- Hold **R2** on a block to mine. Watch the cracks spread across the face.
+  A drill engages automatically when crafted. Listen for its lower pitch
+  in rock and ore. A protected block gives a message without a strike.
+- Press **Start → X** for the shoulder camera. Walk sideways, reverse,
+  jump and land. The camera returns to eye level if a wall blocks its view.
+  Nearby crewmates have their own strides and footfalls.
+- After three journal deeds, hold **A** while falling to open the sail.
+  Complete six to toggle flight with **D-pad Up**. Creative starts in flight.
+
+[Watch the desktop drill, recall and shoulder camera run with sound](measurements/motion-1.6.mp4)
+or [review the test coverage](VALIDATION.md#sky-sail-16).
+
+![Flight over the village with the sail open](measurements/flight-1.6.png)
+
+## Hearthlight · 1.5
 
 ![Night shelter, countdown, loss, retry and the host's view of the guest wall before and after reopening](measurements/return-1.5.png)
 
@@ -134,7 +150,7 @@ of world time for regrowth. The fourth Field Guide page covers the route.
 The grove and Fern appear on new islands. Existing 1.2 islands can build
 arbors and retain their original terrain and grazers. Back up saves
 before upgrading. Worlds containing grove or arbor blocks require 1.3 or later.
-Use 1.5 on all co-op peers and hosts.
+Use 1.6 on all co-op peers and hosts.
 
 ### Play the demo
 

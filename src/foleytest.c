@@ -68,6 +68,26 @@ int main(int argc,char **argv) {
   assert(voiceIndex==before);
   tune();
   D state=s.rng;
+  int cycles[2]={0};
+  for (int load=0;load<2;load++) {
+    motorLevel=8;
+    motorLoad=load;
+    // Measure the strongest fundamental by correlating successive periods.
+    for (int i=0;i<4400;i++) drill_sample();
+    int samples[22050];
+    for (int i=0;i<22050;i++) samples[i]=drill_sample();
+    double best=0;
+    for (int period=160;period<240;period++) {
+      double corr=0;
+      for (int i=240;i<22050;i++) corr+=(double)samples[i]*samples[i-period];
+      if (corr>best) { best=corr; cycles[load]=period; }
+    }
+    motorLevel=0;
+    for (int i=0;i<6500;i++) drill_sample();
+    assert(!drill_sample() && state==s.rng);
+  }
+  assert(cycles[0]>165 && cycles[0]<185 && cycles[1]>210 && cycles[1]<230);
+  printf("PASS drill periods %d and %d samples, silent release\n",cycles[0],cycles[1]);
   for (int scene=0;scene<4;scene++) {
     habitat=scene==1 ? COAST : scene==3 ? CAVERN : ISLES;
     afterDark=scene==2;

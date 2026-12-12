@@ -16,9 +16,11 @@ static void preview_edge(Corner a, Corner b, D color) {
       pixels[y][x] = mix(pixels[y][x],color,196);
   }
 }
+#include "fracture.h"
 static void preview(Player *cam) {
   Player *p = self();
   Angler ang=s.anglers[me];
+  if (p->mine && !s.loss) { fractures(cam,p,aim(p)); return; }
   if (ang.timer) {
     Lens l=lens(cam);
     V start=add(eyes(p),add(mul(dir(p),.55f),v(.19f*cosf(p->yaw),-.19f,.19f*sinf(p->yaw))));

@@ -40,9 +40,12 @@ static bool shoulder_view(Player *camera, const Player *player) {
 // Camera-local geometry for the sleeve, cuff, glove and selected material.
 static void draw_hand(Player *p) {
   Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1)};
+  Motion m=motion[me];
+  float walking=m.speed,gait=m.phase,lift=m.landing;
   float breath = .0035f*sinf(s.tick*.082f);
   float bob = .012f*walking*cosf(gait*2) + breath;
   float recoil=mining && p->inv[PICK] ? .009f*swing*cosf(s.tick*2.45f) : 0;
+  bob-=m.wing*.041f;
   float push=swing*(mining ? .105f : .072f)-.03f*windup;
   // Alternate the striking arc. Let the wrist drop and roll back after contact.
   float arc=mining ? strokeSide : .55f;

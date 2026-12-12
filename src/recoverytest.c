@@ -66,10 +66,40 @@ static void night_watch(void) {
   assert(self()->hp<10 && self()->food && self()->hurt);
   puts("PASS hearth shelter at night and hostile contact beyond the lit camp");
 }
+static void crew_motion(void) {
+  generate(1701,1);
+  await_ground();
+  Player *guest=s.p+1;
+  *guest=*self();
+  Motion track={0};
+  assert(!observe(&track,guest));
+  int contacts=0;
+  for (int i=0;i<24;i++) {
+    in[1]=(Cmd){.slot=-1,.dz=-1};
+    act_tick((Cmd){.slot=-1});
+    contacts+=!!(observe(&track,guest)&STEP_SOUND);
+    Motion before=track;
+    assert(!observe(&track,guest) && !memcmp(&before,&track,sizeof track));
+  }
+  assert(contacts>=2 && track.forward<-.8f);
+  for (int i=0;i<20;i++) {
+    in[1]=(Cmd){.slot=-1};
+    act_tick((Cmd){.slot=-1});
+    assert(!observe(&track,guest));
+  }
+  assert(!track.forward && !track.speed);
+  in[1]=(Cmd){.slot=-1,.op=RECALL};
+  act_tick((Cmd){.slot=-1});
+  assert(!observe(&track,guest) && !track.speed);
+  guest->active=0;
+  assert(!observe(&track,guest) && !track.valid);
+  puts("PASS guest reverse stride, contacts, paused frame, idle, recall and departure");
+}
 int main(int argc,char **argv) {
   assert(argc==2 && !mkdir(argv[1],0700));
   for(int i=0;i<N;i++) peers[i].fd=-1;
   interrupted(argv[1]);
   failed_write(argv[1]);
   night_watch();
+  crew_motion();
 }

@@ -1045,3 +1045,81 @@ construction, the journal, leaving and host reload.
   music box, six wall blocks and separate plank. All peers saw `778cd98b`
   and kept their distinct inventories after server restart. Two physical
   handhelds and macOS were outside this one-Tekko run.
+
+## Sky Sail 1.6
+
+Installed the game and test executable on one Tekko One. All seven package
+entries verified on the device. The installed game SHA-256 is
+`22a37e4e2aa981b3f34f41a66fd24e2c47faa1f4977bf8a1e1d4883ce996cb86`.
+The previous binaries and manifest remain in `pre-1.6`. The launcher,
+USB helper and save format are unchanged.
+
+### Movement, mining and playback
+
+- The live SDL test starts from an Expedition save prepared by walking
+  into the cave, mining three copper and crafting the drill. On the Tekko,
+  controller and mouse events mined three more blocks at ticks 1681, 1712
+  and 1749. The run recalled to camp, switched views, walked, jumped and
+  saved. Reload found the drill, three copper and player X of 61.74.
+  The mixer ran for 11,264 powered samples with three hit and three break
+  cues. On desktop, the motor periods measured 174 samples under light load
+  and 219 under heavy load at 22,050 Hz. The motor returned to silence.
+- The [desktop recording](measurements/motion-1.6.mp4) uses the actual
+  framebuffer and mixer. The shoulder camera retracts near obstructions.
+  The separate guest test checked backward movement, foot contacts,
+  repeated frames, stopping, recall and departure.
+- The Tekko built a six-block wall, mined the center and replaced it.
+  The recorded plank counts were 10, 11 and 10. The camera, vault, pack,
+  recipes, damaged-save warning and copy tests passed. The 10 Expedition,
+  14 lifecycle and 21 renderer BMPs matched desktop by SHA-256.
+- The one Tekko joined a desktop host through the USB menu. The guest
+  spent six planks and the host reopened world `d25ca412` with the guest's
+  ten planks intact. In a second run with two desktop guests and the Tekko,
+  all three kept their inventory digests and world `778cd98b` after restart.
+
+### Long runs and recovery
+
+The desktop soak filled all 18 slots with different seeds, including 0 and
+999999. Four timed runs reached loss and fourteen ran for 108,000 ticks
+each. Combined, 1,637,200 ticks represent 15 hours and 9 minutes of
+accelerated simulation. All 456 checkpoint reloads matched the full state
+and terrain digest. This measures simulation and persistence, not battery
+life or uninterrupted real-time play. AddressSanitizer and
+UndefinedBehaviorSanitizer passed the desktop lifecycle, Expedition,
+interrupted-save and simulation routes.
+
+### Reopening saves through normal play
+
+Run `sh src/test.sh` on Linux. To repeat the last stage with a desktop build
+and two fresh directories, use these commands from the repository root.
+
+```sh
+./src/build/lumenwild --lifecycle src/build/mode-source
+sh src/replay.sh build/mode-source build/mode-replay
+```
+
+The first command creates five saves using simulation commands and menu
+handlers. The second copies the saves, starts the regular game with
+`--play`, sends SDL button events through a process-local test library,
+waits for exit, then independently decodes the saves. The event driver
+has no access to the game's state through its API. The ARM repeat used
+the installed game binary with the event library supplied only to that
+run. Neither test library ships in the launcher.
+
+| Tekko slot | Result after menu replay | Tick |
+| --- | --- | ---: |
+| 1 | Expedition resumed, plank still placed | 2305 |
+| 2 | Haven resumed, plank still placed | 2562 |
+| 3 | Creative resumed, 99 planks retained | 2531 |
+| 4 | Original Dusk Rush loss retained | 32400 |
+| 5 | Day four, three seals, victory retained | 32485 |
+| 6 | New Dusk Rush retry from slot 4, seed 1701 | 1186 |
+
+The installed game reported 293,077 gameplay score samples and 48,769
+effects samples. The device detected its GA36-MB pad. Another game held
+the screen and speakers, so the 1.6 SDL runs used a temporary library
+with offscreen video and dummy audio. The temporary files were removed,
+the original save manifest passed, and the other game remained running.
+The most recent native launcher, display and ALSA check is for 1.5.
+A fresh native launch, hands-on control assessment, listening on the
+speaker and extended real-time gameplay remain open for 1.6.

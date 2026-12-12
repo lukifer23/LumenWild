@@ -380,6 +380,22 @@ static int victim(Player *p, float limitD) {
   }
   return best;
 }
+// The strike effect and the authoritative mining rules agree about
+// protected foundations, occupied stands and tool requirements.
+static const char *dig_limit(Player *p,int k) {
+  int a=world[k];
+  if (a==ROOT) return "BEDROCK";
+  if (a==HEART || a==BEAM || a==RELIC) return "USE THE SHRINE";
+  if (a==STAR && !p->inv[PICK]) return "MAKE A DRILL FOR SUNSTONE";
+  if (oven(a) && a!=OVEN) return "COLLECT THE PIES FIRST";
+  for (int i=0;i<M;i++) {
+    Mob *m=s.crit+i;
+    if ((fern(i) || (m->kind>=TRADER && m->kind!=MOTH)) &&
+        idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==k)
+      return fern(i) ? "FERN IS STANDING HERE" : "TRADER STAND";
+  }
+  return NULL;
+}
 static void mine(Player *p, Hit h) {
   int j = victim(p, fminf(4, h.t));
   if (fern(j)) { p->mine=0; msg(p,fern_prompt()); return; }
@@ -389,6 +405,7 @@ static void mine(Player *p, Hit h) {
     return;
   }
   if (j >= 0) {
+    p->mine=0;
     if (!p->cool) {
       Mob *m = &s.crit[j];
       p->cool = 10;
@@ -410,20 +427,10 @@ static void mine(Player *p, Hit h) {
     return;
   }
   int a = world[h.k];
-  for (int i=0;i<M;i++) {
-    Mob *m=&s.crit[i];
-    if ((fern(i) || (m->kind>=TRADER && m->kind!=MOTH)) && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
-      msg(p,fern(i) ? "FERN IS STANDING HERE" : "TRADER STAND");
-      return;
-    }
-  }
-  if (a == HEART || a == BEAM || a == RELIC || a == ROOT) {
-    if (a != ROOT)
-      msg(p, "USE THE SHRINE");
-    return;
-  }
-  if (a == STAR && !p->inv[PICK]) {
-    msg(p, "SUNSTONE REQUIRES A DRILL");
+  const char *reason=dig_limit(p,h.k);
+  if (reason) {
+    p->mine=0;
+    msg(p,reason);
     return;
   }
   if (h.k != p->aim) {
@@ -444,7 +451,6 @@ static void mine(Player *p, Hit h) {
     p->score++;
     return;
   }
-  if (oven(a) && a!=OVEN) { msg(p,"COLLECT THE PIES FIRST"); return; }
   if (nc==LEN(changes)) return;
   int drop = bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;

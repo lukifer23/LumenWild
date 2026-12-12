@@ -22,6 +22,8 @@ sh build.sh desktop
 SDL_AUDIODRIVER=dummy ./build/foleytest
 root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) soak.c $(pkg-config --libs sdl2) -lm -o build/soak
+./build/soak "$root/soak"
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) recoverytest.c $(pkg-config --libs sdl2) -lm -o build/recoverytest
 ./build/recoverytest "$root/recovery"
 python3 check.py
@@ -34,6 +36,7 @@ python3 check.py
 ./build/lumenwild --fair "$root/fair"
 ./build/lumenwild --expedition "$root/campaign"
 ./build/lumenwild --lifecycle "$root/lifecycle"
+if [ "$(uname -s)" = Linux ]; then sh replay.sh "$root/lifecycle" "$root/resume"; fi
 ./build/lumenwild --grove "$root/grove"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"
@@ -48,6 +51,7 @@ wait "$host_pid" || { cat "$root/host.log"; exit 1; }
 trap - EXIT
 cat "$root/host.log"
 ./build/playtest "$root/session"
+./build/playtest "$root/motion" --motion
 ./build/lumenwild --verify "$root/dual"
 LW_SINGLE=1 ./build/lumenwild --verify "$root/single"
 set -- "$root/dual/"*.bmp
