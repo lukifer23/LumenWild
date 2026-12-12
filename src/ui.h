@@ -143,7 +143,7 @@ static void launch(void) {
   }
   msg(self(), badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
-                      : "SELECT FOR MAP - START FOR GUIDE");
+                      : "SELECT THEN LEFT FOR BEACON GUIDE");
   openpage(PLAY);
   freeze = 1;
 }
@@ -213,12 +213,16 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     }
     return;
   }
+  if (page==MAP && cur==3 && tab && !s.won) {
+    tracking=tracking==3 ? 0 : 3;
+    return;
+  }
   if (page == MAP && cur==2 && tab && s.crit[6].kind==FARMER) {
-    tracking=(tracking+1)%3;
+    tracking=tracking==3 ? 1 : (tracking+1)%3;
     return;
   }
   if (page == HELP || page == MAP) {
-    int pages=page==HELP ? 4 : 3;
+    int pages=4;
     if (dx || dy || tab)
       cur = (cur + (dx<0 || dy<0 ? pages-1 : 1)) % pages;
     if (ok || back)
@@ -282,7 +286,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       return;
     }
     if (dx) {
-      destination = (destination - 1 + dx + 9) % 9 + 1;
+      destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
       const char *error = copy_slot(basepath, slot, destination, occupied, preview_sum);
@@ -299,8 +303,8 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
-      for (int i = 1; i < 9; i++) {
-        destination = (slot - 1 + i) % 9 + 1;
+      for (int i = 1; i < SLOTS; i++) {
+        destination = (slot - 1 + i) % SLOTS + 1;
         if (empty_slot(basepath, destination)) {
           openpage(COPY_SLOT);
           return;
@@ -316,7 +320,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     if (dx || ok) {
       int a = dx ? dx : 1;
       if (cur == 0) {
-        slot = (slot - 1 + a + 9) % 9 + 1;
+        slot = (slot - 1 + a + SLOTS) % SLOTS + 1;
         slotinfo();
         notice[0] = 0;
       }
@@ -484,7 +488,15 @@ static void plans_panel(void) {
     text(146,178,DIM,1,"LEFT RIGHT SKIP 4");
   }
 }
+#include "beacon.h"
 static void trail(Player *p) {
+  if (tracking==3) {
+    if (!s.won && !s.loss) {
+      box(43,50,234,14,INK);
+      beacon_course(p);
+    }
+    return;
+  }
   if (!tracking || s.crit[6].kind!=FARMER) return;
   int town=tracking-1,stage=s.trust[town];
   const Project *job=stage<LEN(projects) ? projects+stage : NULL;
@@ -529,7 +541,7 @@ static void hud(void) {
   panel(204, 5, 110, 24);
   text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
        showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
-  text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : "SEALS %d/3", s.seals);
+  text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : s.seals==4 ? "ALL 4 SEALS" : "SEALS %d/3", s.seals);
   if (showfps)
     text(101, 9, GOLD, 1, "%d FPS", fps);
   if (client || listenfd >= 0) {
@@ -573,6 +585,10 @@ static void hud(void) {
       label=open_door(world[h.k]) ? "L2 CLOSE DOOR" : "L2 OPEN DOOR";
     if (target<0 && h.k>=0) {
       int a=world[h.k];
+      if (a==RELIC) label="L2 TAKE SKY SEAL";
+      if (a==HEART) label=s.seals<3 ? "FIND 3 SEALS - SELECT THEN LEFT" :
+        p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
+      if (a==BEAM) label="DAWN RESTORED";
       if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
       if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
       if (a==OVEN) label=s.anglers[me].fish && p->belt[p->slot]==BEAN ?
@@ -606,7 +622,7 @@ static void hud(void) {
     panel(36, 65, 248, 63);
     text(-1, 75, GOLD, 2, "DAWN RESTORED");
     text(-1, 98, TEAL, 1, "DAY %d   SCORE %d", s.days + 1, p->score);
-    text(-1, 112, WHITE, 1, "THE ISLES ARE SAFE - KEEP BUILDING");
+    text(-1, 112, WHITE, 1, "SELECT THEN LEFT FOR YOUR RECORD");
   }
   if (s.loss) {
     panel(36, 78, 248, 65);
@@ -646,6 +662,7 @@ static void guide(void) {
     text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
 }
 static void atlas(void) {
+  if (cur==3) { beacon_journal(); return; }
   if (cur==2) {
     text(-1,44,GOLD,1,"VILLAGE REQUESTS");
     if (s.crit[6].kind!=FARMER) {
@@ -705,10 +722,7 @@ static void atlas(void) {
     }
   for (int i = 0; i < 4; i++) {
     int x = px[i], z = pz[i];
-    bool live = false;
-    for (int y = 1; y < H; y++)
-      if (at(x, y, z) == RELIC)
-        live = true;
+    bool live=sealed(i);
     box(53 + x, 42 + z, 5, 5, live ? GOLD : INK);
   }
   if (s.crit[6].kind==FARMER) {
@@ -743,7 +757,7 @@ static void atlas(void) {
     box(52 + s.pinX, 41 + s.pinZ, 7, 7, 0xff5af3);
     text(190, 180, 0xff5af3, 1, "PING %d %d", s.pinX, s.pinZ);
   }
-  text(-1, 188, GOLD, 1, "RIGHT   CREW JOURNAL");
+  text(-1, 188, GOLD, 1, "LEFT BEACON    RIGHT JOURNAL");
   text(190, 49, WHITE, 1, "YOU %d %d", (int)p->pos.x, (int)p->pos.z);
   text(190, 63, TEAL, 1, "HEIGHT %d", (int)p->pos.y);
   text(190, 79, GOLD, 1, "GOLD SEALS");
@@ -794,7 +808,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.3");
+         notice[0] ? notice : "A SELECT     B BACK     1.4");
     return;
   }
   dim(152);
@@ -817,7 +831,7 @@ static void menuart(void) {
   }
   if (page == CREATE) {
     snprintf(a, sizeof a, "< %02d >", slot);
-    row(0, 54, "SAVE SLOT", a);
+    row(0, 54, "SLOT  L1 R1 +9", a);
     row(1, 77, "MODE", modes[occupied > 0 ? info.mode : mode]);
     snprintf(a, sizeof a, "%06u", occupied > 0 ? info.seed : seed);
     row(2, 100, occupied ? "SEED" : "SEED / A REROLL", a);

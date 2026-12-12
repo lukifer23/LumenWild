@@ -716,3 +716,18 @@ static void grove_route(const char *base) {
   assert(savegame() && openworld(base,7,1,0)==1 && p->inv[BUSH]==5 && world[bed]!=RIPE);
   puts("PASS Fern, mid-trail reload, copper dig, forage, mine, craft, arbor, regrowth and harvest");
 }
+
+static void visit_shrine(int i) {
+  int x=px[i], z=pz[i], side=x<64 ? -1 : 1, dir=z<64 ? -1 : 1;
+  walk_to(64.5f+side,66.5f);
+  walk_to(64.5f+side,64.5f);
+  for(int u=64+side*10;abs(u-64)<abs(x-64);u+=side*10) walk_to(u+.5f,64.5f);
+  walk_to(x+.5f,64.5f);
+  for(int w=64+dir*10;abs(w-64)<abs(z-64)-2;w+=dir*10) walk_to(x+.5f,w+.5f);
+  walk_to(x+.5f,z+.5f-2*dir);
+  await_ground();
+  Hit h=look_at(v(x+.5f,self()->pos.y+.5f,z+.5f));
+  assert(h.k>=0 && world[h.k]==RELIC);
+  use_shape(SINGLE,1);
+  assert(world[h.k]==LAMP);
+}

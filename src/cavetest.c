@@ -28,6 +28,11 @@ static void shared_feeding(void) {
 
 int main(void) {
   for (int seed=1;seed<=40;seed++) {
+    for(int i=0;i<4;i++) {
+      generate(seed,0);
+      visit_shrine(i);
+      assert(s.seals==1 && !self()->deaths);
+    }
     generate(seed,0);
     Player *p=self();
     approach_cave();
@@ -43,7 +48,7 @@ int main(void) {
     walk_to(68.5f,61.5f);
     assert(fl(p->pos.y)==18);
   }
-  puts("PASS 40 cave routes, both roosts and return to camp");
+  puts("PASS 160 shrine walks, 40 cave routes, both roosts and return to camp");
   shared_feeding();
   return 0;
 }

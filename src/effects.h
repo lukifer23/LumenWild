@@ -250,3 +250,38 @@ static void draw_motes(Player *p) {
           pixels[j][u] = mix(m.color, pixels[j][u], age * 16);
   }
 }
+
+// Rise from the actual altar in camera space. Depth testing keeps the light
+// behind buildings and lets the player circle it in flight.
+static void beacon_light(Player *cam) {
+  if (!s.won || at(64,18,64)!=BEAM) return;
+  Lens l=lens(cam);
+  for(int i=0;i<180;i++) {
+    float t=fmodf(s.tick*.025f+i*.087f,15.f);
+    float angle=t*1.85f+s.tick*.04f+(i%2)*PI;
+    float spread=.25f+.035f*t;
+    V point=v(64.5f+spread*cosf(angle),19+t,64.5f+spread*sinf(angle));
+    V d=add(point,mul(l.eye,-1));
+    float z=dot(l.forward,d);
+    if (z<.4f || z>farclip) continue;
+    int x=160+195*dot(l.right,d)/z,y=120-195*dot(l.up,d)/z;
+    int radius=min(10,1+12/z);
+    for(int b=-radius;b<=radius;b++) for(int a=-radius;a<=radius;a++) {
+      int u=x+a,w=y+b,dist=abs(a)+abs(b);
+      if ((unsigned)u>=SW || (unsigned)w>=SH || depth[w][u]<=z || dist>radius) continue;
+      int alpha=(int)((1-t/16.f)*(dist ? 140.f*(radius-dist)/radius : 245.f));
+      pixels[w][u]=mix(pixels[w][u],i%2 ? GOLD : TEAL,alpha);
+    }
+  }
+}
+static void seal_chord(int count,bool dawn) {
+  if (dawn) {
+    const float melody[]={.75f,1.f,1.25f,1.5f,1.875f,1.5f,2.f};
+    for(int i=0;i<LEN(melody);i++)
+      cue(i%2 ? FXSetGlass : FXChink,.55f,melody[i],i*145);
+  } else {
+    float key=.72f+.14f*count;
+    cue(FXSetGlass,.6f,key,0);
+    cue(FXChink,.65f,key*1.5f,155);
+  }
+}

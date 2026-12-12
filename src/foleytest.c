@@ -48,6 +48,11 @@ int main(int argc,char **argv) {
     }
     render(file,360);
   }
+  unsigned cues=voiceIndex, samples=audibleSamples;
+  for(int i=1;i<=3;i++) {seal_chord(i,false); render(NULL,640);}
+  seal_chord(3,true); render(NULL,1000); render(NULL,600);
+  assert(voiceIndex==cues+13 && audibleSamples>samples+10000);
+  puts("PASS three seal chords and seven-note dawn fanfare");
   assert(audioPeak>8000 && audioPeak<32767);
   // Compare the settled dive filter with dry playback at the same input.
   submerged=1;

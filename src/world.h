@@ -284,6 +284,7 @@ static void first(Player *p) {
 #include "glowdeep.h"
 #include "lagoon.h"
 #include "grove.h"
+#include "trails.h"
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
@@ -366,6 +367,7 @@ static void generate(D seed, int mode) {
   villages();
   lagoon();
   grove();
+  seal_roads();
   carve_roosts();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);

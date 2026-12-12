@@ -40,35 +40,11 @@ static int tests(const char *base) {
     step();
   in[0].bits = 0;
   assert(p->inv[BOARD] == count);
-  give(p, COPPER, 6);
-  command(p, CRAFT, 4);
-  assert(p->inv[PICK]);
-  give(p, STAR, 3);
-  command(p, CRAFT, 15);
-  assert(p->inv[CORE]);
-  for (int i = 0; i < 3; i++) {
-    int k = idx(px[i], ground[px[i] + pz[i] * W], pz[i]);
-    use(p, (Hit){.k = k});
-  }
-  use(p, (Hit){.k = idx(64, 18, 64)});
-  assert(s.won && s.seals == 3);
-  assert(badges() == 3);
   in[0].bits = PING;
   step();
   assert(s.pinTime == 900);
   step();
   assert(s.pinTime == 899);
-  for (int i = 0; i < 12; i++)
-    deed(0);
-  for (int i = 0; i < 3; i++)
-    deed(1);
-  deed(4);
-  assert(badges() == 6);
-  in[0].bits = FLY;
-  step();
-  assert(p->fly);
-  step();
-  assert(p->fly);
   assert(savegame());
   D checksum = digest(world, SZ);
   step();
@@ -77,7 +53,7 @@ static int tests(const char *base) {
   assert(f);
   fputs("torn", f);
   fclose(f);
-  assert(openworld(base, 1, 0, 1) == 1 && s.won &&
+  assert(openworld(base, 1, 0, 1) == 1 && !s.won &&
          checksum == digest(world, SZ) && badmain);
   for (int i = 0; i < 4; i++) {
     generate(239 + i, i);
@@ -141,8 +117,8 @@ static int tests(const char *base) {
   step();
   assert(s.loss && !s.pinTime);
   puts("PASS creature validation, glass sight and targeting, full harvest, dusk cutoff");
-  printf("PASS seeded worlds, walking, placement and dig, recipes, three "
-         "seals, win, corrupt-save fallback, 4 x 3 days. state=%zu cmd=%zu\n",
+  printf("PASS seeded worlds, walking, placement and dig, ping, "
+         "corrupt-save fallback, 4 x 3 days. state=%zu cmd=%zu\n",
          sizeof s, sizeof(Cmd));
   return 0;
 }
@@ -186,7 +162,8 @@ static int serve(const char *base, int slot, int mode, D seed, const char *ip,
         broadcast();
       }
     }
-    if (dirty && millis() - saved > 30000) {
+    if (dirty && (milestone || millis() - saved > 30000)) {
+      milestone=false;
       if (!savegame())
         perror("save");
       saved = millis();
@@ -288,6 +265,9 @@ static void cabin_view(const char *base,const char *name) {
   grab(base,name);
 }
 #endif
+#ifndef HEADLESS
+#include "expedition.h"
+#endif
 int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
   signal(SIGTERM, stop);
@@ -295,6 +275,11 @@ int main(int argc, char **argv) {
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
 #ifndef HEADLESS
+  if (argc==3 && !strcmp(argv[1],"--expedition")) {
+    if (mkdir(argv[2],0700)) return 2;
+    expedition(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1], "--panels")) {
     if (mkdir(argv[2],0700)) return 2;
     panel_test(argv[2]);

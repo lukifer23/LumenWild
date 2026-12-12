@@ -9,6 +9,65 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## The Beacon Trail · 1.4
+
+On Tekko One, choose **Games → Lumenwild → Local World**. At slot 1,
+tap **R1** for **slot 10**, leave Expedition selected, then choose
+**Play / Resume**. On desktop, use the right bracket key for R1.
+There are 18 slots. Left and Right move one slot. Either shoulder button
+switches between the corresponding slots in the two groups of nine.
+Check for **New World** before starting. The new shrine roads and cave
+deposits appear on fresh islands. Loading an older island keeps its terrain.
+
+![The Beacon guide, mine entrance, fork deposits, village vault, first seal and flight over camp](measurements/beacon-1.4.png)
+
+### From the camp to restored dawn
+
+1. Open **Select → Left** for the Beacon guide. Press **X** to show a
+   bearing and distance in play. The guide follows your current pack and
+   shared seal discoveries. It points straight at the goal, so take the
+   road around obstacles. Repeat to hide it. **Select → Right** still
+   opens the crew journal. **Right twice** opens village requests.
+2. Walk to the arch at **X 68, Z 58**. Descend to the fork at **Y 7,
+   Z 43**. Go west to **X 58** or east to **X 78**. Mine three copper
+   in the south wall with **R2**. Press **Down** for the workbench.
+   Spend three copper and four starter planks on the drill. It works
+   automatically when you mine.
+3. In both chambers, mine the sunstone just below the north lantern.
+   Gather the other three copper from the second south wall. Mine the
+   third sunstone in the north wall of the fork at **X 68, Z 41**.
+   Craft the **Star Core** with three copper and three sunstone.
+   Keep the core in your pack.
+4. Follow the village road at **Z 64**. At the west end, turn north at
+   X 22 or south at X 26. In the east, turn north at X 101 or south at
+   X 97. Follow the lamps. Aim at the central gold block and press
+   **L2** at any three shrines. **Start → Recall to Camp** returns you
+   to camp, resets your bed spawn and costs up to two food. **Y** eats a snack.
+5. At **X 64, Z 64**, face the camp altar and press **L2**. The core
+   powers the beacon, the crew earns its final story deed and night
+   wisps retreat. The host saves after each seal and victory. Watch for
+   a save warning if storage is full. **Select → Left** now shows the
+   island record. Play continues through day and night.
+
+For **free flight**, finish all six journal deeds. The extra copper
+beside the fork sunstone and six planks make a vault. In the east village,
+harvest three ripe sunfruit with L2 and replant the plots. A six-plank
+wall, two lanterns, a vault and the three seedlings count as twelve
+placements. Press **Up** to toggle flight once all six deeds are complete.
+
+### Replay and inspect the finished island
+
+Use a new directory for this automated run. It leaves a playable postgame
+save in slot 10, a copy in slot 11 and ten screenshots. The test uses
+the game menus and simulation commands. It runs faster than real time.
+
+```sh
+./src/build/lumenwild --expedition "$PWD/beacon-run"
+./src/build/lumenwild --play "$PWD/beacon-run"
+```
+
+[See the campaign, USB co-op and save checks](VALIDATION.md#the-beacon-trail-14-on-tekko-one).
+
 ## Copperleaf Grove · 1.3
 
 [Watch Fern lead the way to copper](measurements/grove-1.3.mp4) ·
@@ -41,8 +100,8 @@ of world time for regrowth. The fourth Field Guide page covers the route.
 
 The grove and Fern appear on new islands. Existing 1.2 islands can build
 arbors and retain their original terrain and grazers. Back up saves
-before upgrading. Worlds containing grove or arbor blocks require 1.3.
-Run 1.3 on all co-op peers and hosts.
+before upgrading. Worlds containing grove or arbor blocks require 1.3 or later.
+Use 1.4 on all co-op peers and hosts.
 
 ### Play the demo
 
@@ -67,7 +126,7 @@ or [read the Tekko results](VALIDATION.md#night-market-12-on-tekko-one).
 
 ![Night market lanterns, Sol's offer, the fourth request and the mosaic recipe](measurements/fair-1.2.png)
 
-1. Open **Select → Left** for Village Requests. Press **X** to track
+1. Open **Select → Right → Right** for Village Requests. Press **X** to track
    the west or east village. Finish its first three requests to earn
    friendship, the lodge plan and a new oven recipe.
 2. Stand near an idle oven. Open the pack with **X**, tap **Right**
@@ -257,7 +316,7 @@ yourself.
 [Watch the 11-second Tekko replay with sound](measurements/tekko-homestead.mp4)
 · [Handheld test results](VALIDATION.md#homestead-on-tekko-one)
 
-**Find a resident.** Press Select then left to open Village Requests.
+**Find a resident.** Press Select then Right twice to open Village Requests.
 Tap X to cycle west, east and off. Return to play for the resident's
 direction, distance and your progress toward the requested quantity.
 It follows the resident as they move, changes target after deliveries
@@ -296,8 +355,8 @@ To generate both playable examples from scratch, choose a new directory.
 
 On the development Tekko, open Local World and select **slot 6**. Press
 X to copy it to an empty slot if you want to keep the original. Use
-Play / Resume. Open the atlas with Select and press left once for
-**Village Requests**. On desktop use M and the left arrow.
+Play / Resume. Open the atlas with Select and press Right twice for
+**Village Requests**. On desktop use M and the right arrow twice.
 
 Each village keeps its own trust score for the whole crew. Look for
 Moss in the green hat and Sol at the bakery. They meet on their lanes
@@ -476,7 +535,7 @@ the wall test. See [audio credits and reproduction](src/AUDIO.md).
 
 ### Earlier workshop
 
-Choose LumenWild on the third row of Games. In Local World, press left
+Choose LumenWild on the third row of Games. In Local World, press R1 then Left
 from slot 1 to select **slot 9**. Choose Play / Resume to enter the Haven
 workshop. The two lanterns flank a shared vault. Other slots are independent.
 
@@ -568,7 +627,7 @@ sh launch.sh verify
 Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 21 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
 
 4. At idle home, run `sh launch.sh play` from the same directory. Choose Local World → slot 1 → Expedition → Play. Toggle Show FPS under Settings. Start at low detail with a 36-block view. Try 24 if slow. Select Save and Leave, then Exit at the title. Relaunch and verify changes.
-5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of nine slots uses isleN.lw with a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
+5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of 18 slots uses isleN.lw with a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
 
 ## Field guide
 

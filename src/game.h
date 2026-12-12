@@ -76,6 +76,7 @@ static void paint(void) {
       explorer(&cam,self(),me);
     if (page == PLAY) {
       rain(&cam);
+      beacon_light(&cam);
       draw_motes(&cam);
       preview(&cam);
       if (!external)
@@ -245,6 +246,11 @@ static void escapePlay(void) {
     openpage(PAUSED);
 }
 static void button(int b) {
+  if (page==CREATE && (b==9 || b==10)) {
+    slot=(slot-1+SLOTS/2)%SLOTS+1;
+    openpage(CREATE);
+    return;
+  }
   if (page != PLAY) {
     if (inventory_page() && b==4) {
       filtered=!filtered;
@@ -468,7 +474,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.3 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.4 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -509,6 +515,7 @@ static int game(int argc, char **argv) {
   V lastPos = self()->pos;
   int lastPage = TITLE, priorTrust[2]={-1,-1};
   int priorFern=-1;
+  int priorSeals=-1, priorWon=-1;
   int priorGlow=-1, priorLine=-1, priorFish=-1;
   unsigned phase = 0;
   D last = millis(), counter = last, shown = 0, autosave = last, repeat = 0;
@@ -718,6 +725,10 @@ static int game(int argc, char **argv) {
         broadcast();
       }
     }
+    if (page==PLAY && priorSeals>=0 && (s.seals>priorSeals || s.won>priorWon))
+      seal_chord(s.seals,s.won>priorWon);
+    priorSeals=page==PLAY ? s.seals : -1;
+    priorWon=s.won;
     Angler ang=s.anglers[me];
     if (page==PLAY && priorLine>=0) {
       if (!priorLine && ang.timer) cue(FXWater,.65f,.92f,0);
@@ -776,7 +787,8 @@ static int game(int argc, char **argv) {
       }
       priorTrust[town]=page==PLAY ? rank : -1;
     }
-    if (savefile[0] && !client && dirty && now - autosave >= 35000) {
+    if (savefile[0] && !client && dirty && (milestone || now - autosave >= 35000)) {
+      milestone=false;
       if (!savegame())
         msg(self(), "SAVE FAILED - CHECK FREE SPACE");
       autosave = now;

@@ -37,8 +37,9 @@ typedef struct {
 } Cmd;
 static Cmd in[N];
 static bool dirty;
+static bool milestone;
 static const int goals[] = {12, 3, 1, 3, 1, 1};
-static const char *quests[] = {"PLACE 12 BLOCKS", "GROW 3 SUNFRUIT CROPS",
+static const char *quests[] = {"PLACE 12 BLOCKS", "HARVEST 3 SUNFRUIT CROPS",
                                "MAKE A DRILL",    "FIND 3 SKY SEALS",
                                "PLACE A VAULT",   "RESTORE THE BEACON"};
 static int badges(void) {
@@ -295,6 +296,7 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     if (s.mode != 2)
       p->inv[CORE]--;
     s.won = 1;
+    milestone=true;
     s.victoryTicks = 120;
     change(k, BEAM);
     p->score += 500;
@@ -304,6 +306,7 @@ static void use_pattern(Player *p, Hit h, int pattern) {
   }
   if (m == RELIC) {
     s.seals++;
+    milestone=true;
     p->score += 100;
     change(k, LAMP);
     allmsg("SKY SEAL RECOVERED");

@@ -30,6 +30,7 @@ python3 check.py
 ./build/lumenwild --panels "$root/panels"
 ./build/lumenwild --courtyard "$root/courtyard"
 ./build/lumenwild --fair "$root/fair"
+./build/lumenwild --expedition "$root/campaign"
 ./build/lumenwild --grove "$root/grove"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"

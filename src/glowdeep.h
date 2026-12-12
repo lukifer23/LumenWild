@@ -64,5 +64,9 @@ static void carve_roosts(void) {
     put(cx,FLOOR_Y,FORK_Z-3,STAR);
     put(cx,FLOOR_Y+1,FORK_Z-3,LAMP);
   }
+  // Enough guaranteed ore for the drill, core and a shared vault.
+  put(MOUTH,FLOOR_Y,FORK_Z-2,STAR);
+  put(MOUTH-1,FLOOR_Y,FORK_Z-2,COPPER);
+  put(MOUTH-1,FLOOR_Y+1,FORK_Z-2,AIR);
   refresh_sky();
 }

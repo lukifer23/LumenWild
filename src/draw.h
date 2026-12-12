@@ -93,6 +93,12 @@ static void textures(void) {
           case LAMP:
           case BEAM:
           case RELIC:
+            if (i==RELIC) {
+              int edge=min(min(x,7-x),min(y,7-y));
+              col=edge==0 ? GOLD : edge==1 ? 0x68364d : edge==2 ? 0xee8b29 : WHITE;
+              if (edge<3 && (x+y==7 || x==y)) col=GOLD;
+              break;
+            }
             if (!x || !y || x == 7 || y == 7)
               col = 0x793d35;
             else if ((abs(x - 4) + abs(y - 4)) < 3)

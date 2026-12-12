@@ -880,3 +880,79 @@ All nine original slots and companion files matched the backup checksums.
 The development Tekko launched with the separate `demos/copperleaf-1.3`
 profile and an active ALSA stream. The normal game launcher still uses
 the original profile.
+
+## The Beacon Trail 1.4 on Tekko One
+
+Tested on one Tekko One and an x86-64 Linux desktop. The ARM game SHA-256
+was `47c52fe8ab75016824b4c09d32177128d4b717a6516fba7146b93767d553d951`.
+The three-game launcher passed its seven screen checks. Only Lumenwild,
+its playtest executable and its manifest changed on the handheld. All
+seven installed manifest entries passed. The rollback copy in
+`pre-1.4` includes all nine existing saves, their backups and locks.
+
+### A complete Expedition
+
+Run `sh src/test.sh` for the suite. For the campaign alone, build the
+desktop target and run `./src/build/lumenwild --expedition "$PWD/beacon-run"`
+with a directory that does not exist. On both architectures the run used
+the actual game executable and a disposable profile. It called the menu
+button handler and sent movement, look, mining and use commands to the
+simulation. It ran offscreen without waiting for wall-clock time. No player
+teleports beyond the menu's Recall command, remote shrine hits, injected
+resources, manual deed awards or world edits were used in this run.
+
+- Created Expedition seed 1701 from the title in slot 10. Descended to
+  the two roosts, mined seven copper and three sunstone, made a drill,
+  a core and a vault. Saved and left from the cave, then resumed.
+- Picked and replanted three sunfruit, built a six-block wall, placed two
+  lamps and a vault, stored nine fruit, left, resumed and withdrew them.
+- Walked to the northwest, northeast and southeast shrines and activated
+  each at arm's reach. Recalled to camp, spent the core and lit the altar.
+  Checked the won state, terrain digest, score, six deeds and beacon block
+  across Save and Leave. Waited for the victory banner to clear, flew and
+  switched cameras. Copied the resulting world to slot 11.
+- Both machines reached tick 4273 with score 827 and zero deaths. All ten
+  BMPs matched by SHA-256. The [six-frame contact sheet](measurements/beacon-1.4.png)
+  comes from that route. The separate renderer fixture named `won` only
+  tests layout. The campaign establishes progression.
+- Desktop tested all four roads on 40 additional seeds and both cave
+  branches on each seed. AddressSanitizer and UndefinedBehaviorSanitizer
+  passed the campaign and the simulation suite. The desktop SDL test
+  built, mined and rebuilt, counted 117 particles, tested both cameras,
+  checked slot copying and exercised corrupt-save recovery. The mixer
+  test checked three seal chords and the seven-note victory sequence.
+  All 21 desktop render captures matched in both thread configurations.
+
+### One physical USB guest
+
+A Linux server hosted a new Expedition. Guest 2 ran the installed ARM
+binary through the Tekko USB serial tunnel. Guests 1 and 3 ran on Linux
+over direct TCP and a pseudo-terminal respectively. The three probes
+placed a music box, a wall and a plank. Each saw three guests, world
+`1307645a` changing to `dfc1c851`, and the same final checksum after host
+restart. Inventory hashes in guest order were `89d8dba8`, `cfdc63fc`
+and `e818110a` before and after restart. Both tunnels closed normally.
+The console loopback interface returned to its original down state.
+
+### Handheld input and existing saves
+
+The stock SDL build lacks the dummy video driver. To leave the active
+game on screen, the ARM input and renderer checks used a temporary
+SDL 2.32.10 library loaded only for the two test processes. Both used
+offscreen video and a dummy audio sink. The campaign and USB probe used
+the installed binary with the system libraries. No system library changed.
+
+The SDL event sequence built the wall at tick 1154, mined the middle
+block at 1205 and replaced it at 1236. Plank counts went from 16 to 10,
+11 and 10. The mixer produced 157,927 music samples and 49,402 effects
+samples, with 238,691 nonzero output samples. The camera, inventory,
+fallback and save-copy assertions passed. All 21 renderer captures
+matched desktop by SHA-256. These checks measure generated samples and
+scripted input. They do not establish speaker quality or manual play feel.
+
+The original profile still matched its pre-install checksums after testing.
+A second, private archive was transferred off-device and checked against
+the same manifest. In a disposable extraction, 1.4 opened, saved and
+reopened all nine primary worlds with identical terrain hashes. No fallback
+was needed. Test profiles and the temporary SDL library were removed from
+the Tekko.

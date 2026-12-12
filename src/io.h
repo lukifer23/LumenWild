@@ -147,6 +147,7 @@ static void closeworld(void) {
   lockfd = -1;
   savefile[0] = 0;
   dirty = false;
+  milestone=false;
 }
 static int openworld(const char *base, int slot, int mode, D seed) {
   closeworld();
@@ -215,6 +216,7 @@ static int savegame(void) {
   if (ok) {
     badmain = 0;
     dirty = 0;
+    milestone=false;
   }
   return ok;
 }

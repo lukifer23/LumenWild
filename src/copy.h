@@ -1,4 +1,5 @@
 #pragma once
+enum { SLOTS=18 };
 // The existing slot lock covers checking both paths and publishing a copy.
 // Never open the world for play here. That can spawn players or generate terrain.
 static int empty_slot(const char *base, int id) {
@@ -23,7 +24,7 @@ static int copy_lock(const char *base, int id) {
   return fd;
 }
 static const char *copy_slot(const char *base, int from, int to, int version, D sum) {
-  if (from == to || from < 1 || from > 9 || to < 1 || to > 9 ||
+  if (from == to || from < 1 || from > SLOTS || to < 1 || to > SLOTS ||
       (version != 1 && version != 2) || !*base || strlen(base) > 590)
     return "INVALID SAVE SLOT";
   int src = copy_lock(base, from);
