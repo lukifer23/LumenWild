@@ -92,3 +92,13 @@ The audio callback varies pitch, spacing and phrase length independently
 of world generation. Rain suppresses new outdoor calls. The surface layer
 fades away indoors and underwater. The desktop foley test checks each
 scene for output, level, fade to silence and unchanged simulation RNG.
+
+## Night market in 1.2
+
+The [desktop trade replay](../measurements/fair-1.2.mp4) includes the
+eighth arrangement. A bell answers a lower reed melody over a syncopated
+drum pattern. Music changes on a bar boundary when a completed village
+opens its fair at night. A nearby active music box takes precedence.
+The score test renders 64 beats of each arrangement and compares their
+audio checksums. The final hand-in adds two delayed glass and chime
+accents to the village completion sound.

@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
   }
   D tracks[REGIONS]={0};
   for (region=0;region<REGIONS;region++) {
-    afterDark=0;
+    afterDark=region==FESTIVAL;
     for (int beat=0;beat<64;beat++) {
       mix_audio(NULL,(Uint8 *)samples,sizeof samples);
       int peak=0;
@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
     for (int j=0;j<region;j++) assert(tracks[j]!=tracks[region]);
   }
   region=ISLES;
-  puts("PASS seven score arrangements, 64 beats each");
+  puts("PASS eight score arrangements, 64 beats each");
   scoreLevel = 0;
   for (int i=0;i<3;i++)
     mix_audio(NULL,(Uint8 *)samples,sizeof samples);

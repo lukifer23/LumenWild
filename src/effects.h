@@ -27,6 +27,7 @@ static void soundtrack(void) {
     bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
     place=landscape(self());
     track=nearby(self(),MUSIC_ON) ? CARILLON : place;
+    if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
     volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);

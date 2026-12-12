@@ -3,7 +3,7 @@
 typedef struct {
   int out, num, a, na, b, nb;
 } Recipe;
-enum { KILN_GLASS=16, KILN_BRICK };
+enum { KILN_GLASS=16, KILN_BRICK, KILN_MOSAIC };
 static const Recipe recipes[] = {
     {BOARD, 5, LOG, 1, 0, 0},        {BLOCK, 4, ROCK, 3, 0, 0},
     {STEPS, 6, BOARD, 2, 0, 0},      {LAMP, 5, COPPER, 1, LOG, 1},
@@ -14,7 +14,12 @@ static const Recipe recipes[] = {
     {BEAN, 4, BUSH, 1, 0, 0},        {FOOD, 3, FRUIT, 2, BUSH, 1},
     {JADE, 6, STAR, 1, BLOCK, 1},    {CORE, 1, STAR, 3, COPPER, 3},
     [KILN_GLASS]={GLASS, 9, SAND, 3, BOARD, 1},
-    [KILN_BRICK]={BRICK, 8, DIRT, 4, BOARD, 1}};
+    [KILN_BRICK]={BRICK, 8, DIRT, 4, BOARD, 1},
+    [KILN_MOSAIC]={TILES, 10, BLOCK, 4, GLASS, 2}};
+enum { FRIENDS=3 };
+static bool recipe_known(int id) {
+  return id!=KILN_MOSAIC || s.mode==2 || max(s.trust[0],s.trust[1])>=FRIENDS;
+}
 enum {
   JUMP = 1,
   DIG = 2,
@@ -97,7 +102,7 @@ static bool can_pin(int a) {
   return placeable(a) || a==BEAN || a==FOOD || a==FRUIT;
 }
 static int craft_batches(Player *p,int i,bool kiln) {
-  if (i>=KILN_GLASS && !kiln) return 0;
+  if (!recipe_known(i) || (i>=KILN_GLASS && !kiln)) return 0;
   Recipe r=recipes[i];
   int n=min(5,(999-p->inv[r.out])/r.num);
   if (s.mode!=2) {
@@ -119,6 +124,10 @@ static void command(Player *p, int op, int a) {
     return;
   }
   if ((op == CRAFT || op == CRAFT_FIVE) && (unsigned)a < LEN(recipes)) {
+    if (!recipe_known(a)) {
+      msg(p,"REACH TRUST 3 IN EITHER VILLAGE");
+      return;
+    }
     if (a>=KILN_GLASS && s.mode!=2 && !nearby(p,OVEN)) {
       msg(p,"NEED AN IDLE OVEN NEARBY");
       return;

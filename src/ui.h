@@ -486,18 +486,20 @@ static void plans_panel(void) {
 static void trail(Player *p) {
   if (!tracking || s.crit[6].kind!=FARMER) return;
   int town=tracking-1,stage=s.trust[town];
-  if (stage>=LEN(projects)) {
-    text(-1,54,GOLD,1,"%s FRIENDS",town ? "EAST":"WEST");
-    return;
-  }
-  const Project *job=projects+stage;
-  Mob *m=&s.crit[6+town*2+(job->role==BAKER)];
-  float dx=m->pos.x-p->pos.x,dz=m->pos.z-p->pos.z;
+  const Project *job=stage<LEN(projects) ? projects+stage : NULL;
+  int id=6+town*2;
+  V goal=job ? s.crit[id+(job->role==BAKER)].pos : v(village_x(id)+.5f,18,64.5f);
+  float dx=goal.x-p->pos.x,dz=goal.z-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
   int distance=(int)hypotf(dx,dz);
   const char *turn=distance<2 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
-  Trade t=job->deal;
   box(43,50,234,14,INK);
+  if (!job) {
+    text(-1,53,GOLD,1,"%s FAIR %s %d   %s",town ? "EAST":"WEST",turn,distance,
+         night_market(town) ? "OPEN" : "AFTER DARK");
+    return;
+  }
+  Trade t=job->deal;
   text(-1,53,p->inv[t.pay]>=t.cost ? TEAL : GOLD,1,"%s %s %d   %s %d/%d",
        job->role==FARMER ? "MOSS" : "SOL",turn,distance,names[t.pay],p->inv[t.pay],t.cost);
 }
@@ -647,11 +649,21 @@ static void atlas(void) {
         text(52,y+13,WHITE,1,"%s",job->name);
         text(52,y+26,GOLD,1,"%s",job->deal.label);
       } else {
-        text(52,y+13,WHITE,1,"FRIENDS   BETTER SEED AND PIE DEALS");
-        text(52,y+26,GOLD,1,"9 SEEDS PER BERRY   3 COPPER PER SALE");
+        text(52,y+13,WHITE,1,"NIGHT MARKET  %s",night_market(i) ? "OPEN" : "AFTER DARK");
+        text(52,y+26,GOLD,1,"MOSS 2 MOSAIC   SOL 1 GLASS");
       }
     }
     text(-1,165,GOLD,1,"X TRACK %s   EQUIP GOODS AND USE L2",tracking==1 ? "WEST" : tracking==2 ? "EAST" : "OFF");
+    if (night_market(0) || night_market(1)) {
+      text(-1,181,WHITE,1,"MOSS GIVES 2 FLEECE");
+      text(-1,194,TEAL,1,"SOL GIVES 2 LANTERNS");
+      return;
+    }
+    if (s.trust[0]==FRIENDS || s.trust[1]==FRIENDS) {
+      text(-1,181,WHITE,1,"NEW OVEN RECIPE   10 MOSAIC");
+      text(-1,194,TEAL,1,"4 CUT STONE AND 2 GLASS");
+      return;
+    }
     text(-1,181,WHITE,1,"%s",market_hours() ? "MOSS 3 CEDAR / SOL 4 BRICKS" :
         showers() || sun()<.36f ? "SHELTERING AT THE COTTAGES" : "WORKING IN THE FIELDS");
     text(-1,194,TEAL,1,"%s",market_hours() ? "GET 2 FLEECE / 2 COPPER" :
@@ -764,7 +776,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.1");
+         notice[0] ? notice : "A SELECT     B BACK     1.2");
     return;
   }
   dim(152);

@@ -282,6 +282,20 @@ static inline bool above_horizon(V d) {
   float slope=slopes[(d.x<0)+2*(d.z<0)+4*(z>x)];
   return slope<1e6f && d.y>slope*(x>z ? x : z);
 }
+// Festival decorations live above the market road. Their phase is shared
+// by everyone and they never edit the terrain or consume simulation RNG.
+static V fair_light(int town,int i) {
+  float t=s.tick*.023f+i*2.4f;
+  return v(village_x(6+2*town)+.5f+(i-4)*1.35f,
+           21.85f+.32f*sinf(t)+.09f*abs(i-4),64.5f+.25f*cosf(t*.7f));
+}
+static bool clear_light(V q) {
+  for (int y=fl(q.y-.65f);y<=fl(q.y+.45f);y++)
+    for (int z=fl(q.z-.3f);z<=fl(q.z+.3f);z++)
+      for (int x=fl(q.x-.3f);x<=fl(q.x+.3f);x++)
+        if (at(x,y,z)!=AIR) return false;
+  return true;
+}
 static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
@@ -318,6 +332,13 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
         if ((m == LAMP || m == BEAM || m==BAKING || m==BROWNING) && count < 16)
           lights[count++] = v(x + .5f, y + .5f, z + .5f);
       }
+  for (int town=0;town<2;town++) {
+    if (abs(oz-64)>7 || abs(ox-village_x(6+2*town))>12 || !night_market(town)) continue;
+    for (int i=0;i<9 && count<LEN(lights);i+=2) {
+      V q=fair_light(town,i);
+      if (clear_light(q)) lights[count++]=q;
+    }
+  }
   for (;;) {
     int start=SDL_AtomicAdd(&nextRow, 6);
     if (start>=SH) break;
@@ -456,6 +477,7 @@ static void view(Player *p) {
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
   waterside(p);
+  fair_lanterns(p);
   int day = 256 * sun();
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];
@@ -469,7 +491,7 @@ static void view(Player *p) {
       continue;
     }
     if (m.kind>=TRADER) {
-      if (z>.35f && z<farclip) trader(p,m);
+      if (z>.35f && z<farclip) trader(p,m,i);
       continue;
     }
     if (m.kind == 1 && z > .45f && z < min(15,farclip) &&

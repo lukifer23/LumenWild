@@ -257,6 +257,11 @@ static void project_tests(const char *base) {
   for(int j=6;j<10;j++) assert(fabsf(s.crit[j].pos.z-64.5f)<.1f);
   Player *p=self();
   p->inv[BLOCK]=4;
+  p->inv[GLASS]=2;
+  assert(!craft_batches(p,KILN_MOSAIC,true));
+  command(p,CRAFT,KILN_MOSAIC);
+  assert(!p->inv[TILES] && p->inv[GLASS]==2 && p->inv[BLOCK]==4);
+  p->inv[GLASS]=0;
   p->inv[FRUIT]=995;
   exchange(p,&s.crit[6],BLOCK);
   assert(!s.trust[0] && p->inv[BLOCK]==4);
@@ -299,6 +304,40 @@ static void project_tests(const char *base) {
   exchange(p,s.crit+7,BRICK);
   assert(!p->inv[COPPER] && p->inv[BRICK]==12);
   assert(savegame() && openworld(base,6,0,1)==1 && self()->inv[BOOTS]==1);
+  // Rank three worlds keep their existing friendship trades. A shared
+  // fourth commission must be paid exactly once even on the same tick.
+  p->inv[BLOCK]=8;
+  p->inv[GLASS]=4;
+  p->inv[TILES]=990;
+  command(p,CRAFT_FIVE,KILN_MOSAIC);
+  assert(p->inv[TILES]==990 && p->inv[BLOCK]==8 && p->inv[GLASS]==4);
+  p->inv[TILES]=0;
+  assert(craft_batches(p,KILN_MOSAIC,true)==2);
+  command(p,CRAFT_FIVE,KILN_MOSAIC);
+  assert(p->inv[TILES]==20 && !p->inv[BLOCK] && !p->inv[GLASS]);
+  p->inv[COPPER]=996;
+  exchange(p,s.crit+7,TILES);
+  assert(s.trust[0]==3 && p->inv[TILES]==20);
+  p->inv[COPPER]=0;
+  s.p[1].inv[TILES]=8;
+  exchange(p,s.crit+7,TILES);
+  exchange(s.p+1,s.crit+7,TILES);
+  assert(s.trust[0]==4 && p->inv[TILES]==12 && p->inv[COPPER]==4);
+  assert(s.p[1].inv[TILES]==8 && !s.p[1].inv[COPPER]);
+  assert(offer(s.crit+6,BUSH).count==9 && offer(s.crit+7,FOOD).count==3);
+  assert(!night_market(0) && offer(s.crit+6,TILES).pay!=TILES);
+  s.tick=7200;
+  assert(night_market(0) && !night_market(1));
+  assert(offer(s.crit+6,TILES).pay==TILES && offer(s.crit+8,TILES).pay!=TILES);
+  assert(offer(s.crit+7,GLASS).pay==GLASS && offer(s.crit+9,GLASS).pay!=GLASS);
+  assert(offer(s.crit+7,ROCK).pay==ROCK && offer(s.crit+7,FOOD).count==3);
+  s.tick=DAY+100;
+  assert(!night_market(0) && offer(s.crit+7,GLASS).pay!=GLASS);
+  s.trust[0]=5;
+  assert(!valid(&s));
+  s.trust[0]=4;
+  assert(valid(&s));
+  puts("PASS kiln unlock, batch limits, simultaneous delivery, night offers and dawn closing");
   puts("PASS idle oven recipes, batch quantities, road market to boots, closing time and reload");
   puts("PASS market, shared requests, capacity, duplicate delivery, local friendship rewards and reload");
 }

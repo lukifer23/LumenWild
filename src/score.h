@@ -4,7 +4,7 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
-enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, REGIONS };
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, REGIONS };
 static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
@@ -58,13 +58,13 @@ static void play_beat(int step) {
   static const int progress[REGIONS][8]={
     {0}, {3,0,5,7,3,2,7,0}, {0,1,2,3,5,6,7,0},
     {2,5,2,1,3,5,1,2}, {0,3,0,7,2,3,7,0},
-    {5,3,2,0,5,1,7,2}, {0,2,3,7,5,3,7,0}
+    {5,3,2,0,5,1,7,2}, {0,2,3,7,5,3,7,0}, {3,4,2,7,3,5,7,0}
   };
   // Scale degrees index the chord. Negative entries leave space.
   static const int phrase[REGIONS][8]={
     {0}, {1,2,3,-1,2,-1,1,2}, {3,-1,2,1,-1,2,3,-1},
     {1,-1,-1,-1,-1,2,-1,-1}, {2,-1,1,3,-1,-1,2,-1},
-    {3,-1,-1,1,-1,3,-1,2}, {1,3,2,3,1,2,3,2}
+    {3,-1,-1,1,-1,3,-1,2}, {1,3,2,3,1,2,3,2}, {3,1,-1,2,3,-1,1,2}
   };
   static const int bridge[16]={9,8,5,7,4,6,1,0,12,13,10,11,8,5,14,15};
   const int *c = chords[second ? bridge[bar] : scene ? progress[scene][bar%8] : bar];
@@ -85,6 +85,15 @@ static void play_beat(int step) {
     if (reprise && degree>0 && (bar&1)) degree=4-degree;
     key=degree<0 ? 0 : c[degree]+(scene==CAVERN ? 0 : 12);
     if (scene==CARILLON && beat%3==1) key+=12;
+  }
+  // A high bell answers the low night melody on the offbeats.
+  if (scene==FESTIVAL) {
+    if (beat==1 || beat==3 || beat==6)
+      note(8+beat%3,c[1+(bar+beat)%3]+12,3*EIGHTH,85,3700,5);
+    if (beat==0 || beat==3 || beat==4 || beat==7)
+      note(11,beat%4 ? 65 : 48,beat%4 ? 1200 : 3000,45,2100,4);
+    if (key) note(4+step%4,key-12,4*EIGHTH,230,5600,6);
+    return;
   }
   if (key)
     note(4 + step%4,key - (afterDark ? 12 : 0),4*EIGHTH,scene==RIDGE ? 1700 : 185,scene==CARILLON ? 4200 : 5400,scene==CARILLON ? 5 : second ? 6 : 2);

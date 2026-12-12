@@ -27,6 +27,7 @@ python3 check.py
 ./build/lumenwild --crossing "$root/crossing"
 ./build/lumenwild --panels "$root/panels"
 ./build/lumenwild --courtyard "$root/courtyard"
+./build/lumenwild --fair "$root/fair"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"
 ./build/lumenwild --homestead "$root/homestead"

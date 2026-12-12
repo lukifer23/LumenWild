@@ -28,7 +28,8 @@ typedef struct {
 static const Project projects[] = {
   {FARMER,"REPAIR THE CANAL",{BLOCK,4,FRUIT,6,"MOSS  4 CUT STONE FOR 6 SUNFRUIT"}},
   {BAKER,"GLAZE THE BAKERY",{GLASS,3,WOOL,2,"SOL  3 GLASS FOR 2 FLEECE"}},
-  {FARMER,"FEED THE HARVEST CREW",{FOOD,2,LAMP,5,"MOSS  2 PIES FOR 5 LANTERNS"}}
+  {FARMER,"FEED THE HARVEST CREW",{FOOD,2,LAMP,5,"MOSS  2 PIES FOR 5 LANTERNS"}},
+  {BAKER,"LIGHT THE NIGHT MARKET",{TILES,8,COPPER,4,"SOL  8 MOSAIC FOR 4 COPPER"}}
 };
 static int town_id(const Mob *m) { return m-s.crit>=8; }
 static const Project *request(const Mob *m) {
@@ -37,9 +38,18 @@ static const Project *request(const Mob *m) {
   return stage<LEN(projects) && projects[stage].role==m->kind ? &projects[stage] : NULL;
 }
 static bool market_hours(void);
+static bool night_market(int town) {
+  return s.trust[town]==LEN(projects) && sun()<.36f && !showers();
+}
 static Trade offer(const Mob *m,int item) {
   const Project *job=request(m);
   if (job && item==job->deal.pay) return job->deal;
+  if (m->kind>TRADER && night_market(town_id(m))) {
+    if (m->kind==FARMER && item!=BUSH && item!=FRUIT)
+      return (Trade){TILES,2,WOOL,2,"MOSS  2 MOSAIC FOR 2 FLEECE"};
+    if (m->kind==BAKER && item!=ROCK && item!=FOOD)
+      return (Trade){GLASS,1,LAMP,2,"SOL  1 GLASS FOR 2 LANTERNS"};
+  }
   if (market_hours()) {
     if (m->kind==FARMER && item==LOG)
       return (Trade){LOG,3,WOOL,2,"MOSS  3 CEDAR FOR 2 FLEECE"};
@@ -47,7 +57,7 @@ static Trade offer(const Mob *m,int item) {
       return (Trade){BRICK,4,COPPER,2,"SOL  4 BRICKS FOR 2 COPPER"};
   }
   Trade t=quote(m->kind,item);
-  if (m->kind>TRADER && s.trust[town_id(m)]==LEN(projects)) {
+  if (m->kind>TRADER && s.trust[town_id(m)]>=FRIENDS) {
     if (t.pay==BUSH) return (Trade){BUSH,1,BEAN,9,"FRIEND  1 BERRY FOR 9 SEEDS"};
     if (t.pay==FOOD) return (Trade){FOOD,3,COPPER,3,"FRIEND  3 PIES FOR 3 COPPER"};
   }
@@ -71,10 +81,12 @@ static void exchange(Player *p,Mob *m,int item) {
       int rank=++s.trust[town];
       char news[44];
       snprintf(news,sizeof news,"%s  %s  %d/%d",town ? "EAST" : "WEST",
-               rank==LEN(projects) ? "FRIENDS" : job->name,rank,LEN(projects));
+               rank==FRIENDS ? "FRIENDS" : job->name,rank,LEN(projects));
       allmsg(news);
       msg(p,rank==1 ? "GARDEN PLAN - PAUSE THEN L1" :
-            rank==2 ? "BAKEHOUSE PLAN - PAUSE THEN L1" : "FRIENDS - LODGE PLAN UNLOCKED");
+            rank==2 ? "BAKEHOUSE PLAN - PAUSE THEN L1" :
+            rank==FRIENDS ? "FRIENDS - LODGE AND OVEN MOSAIC" :
+            "NIGHT MARKET - RETURN AFTER DARK");
       return;
     }
     char note[44];
@@ -167,9 +179,10 @@ static void walk_lane(Mob *m,int lane,int dest) {
 static void workday(Mob *m,int id,Player *p,float distance) {
   int lane=lane_x(id);
   bool farmer=m->kind==FARMER;
-  bool home=showers() || sun()<.36f;
+  bool fair=night_market(id>=8);
+  bool home=!fair && (showers() || sun()<.36f);
   int bed=65+(s.tick/180)%6;
-  bool market=market_hours();
+  bool market=market_hours() || fair;
   float dest=home ? 62.5f : market ? 64.5f : farmer ? bed+.5f : 66.5f;
   float dz=dest-m->pos.z;
   if (distance<2.6f || m->wait>0) {

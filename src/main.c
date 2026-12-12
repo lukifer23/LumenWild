@@ -250,6 +250,19 @@ static int probe(const char *ip, int port, int id, bool inspect) {
 #ifndef HEADLESS
 #include "game.h"
 #include "paneltest.h"
+static void fair_panels(const char *base) {
+  openpage(BOOK);
+  button(11);
+  assert(cur==KILN_MOSAIC);
+  paint(); grab(base,"mosaic");
+  button(4);
+  assert(filtered && cur==KILN_MOSAIC);
+  button(0);
+  openpage(MAP);
+  cur=2;
+  paint(); grab(base,"commission");
+  openpage(PLAY);
+}
 static void cabin_view(const char *base,const char *name) {
   textures();
   hd=1;
@@ -271,6 +284,11 @@ int main(int argc, char **argv) {
     return 0;
   }
 #endif
+  if (argc==3 && !strcmp(argv[1], "--fair")) {
+    if (mkdir(argv[2],0700)) return 2;
+    fair_route(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1], "--courtyard")) {
     if (mkdir(argv[2],0700)) return 2;
     courtyard(argv[2]);

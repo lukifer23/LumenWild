@@ -9,6 +9,44 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Night Market · 1.2
+
+[Watch Moss trade at the night market with the new score](measurements/fair-1.2.mp4)
+or [read the Tekko results](VALIDATION.md#night-market-12-on-tekko-one).
+
+![Night market lanterns, Sol's offer, the fourth request and the mosaic recipe](measurements/fair-1.2.png)
+
+1. Open **Select → Left** for Village Requests. Press **X** to track
+   the west or east village. Finish its first three requests to earn
+   friendship, the lodge plan and a new oven recipe.
+2. Stand near an idle oven. Open the pack with **X**, tap **Right**
+   for the workbench, then **Up** from the first row. The oven recipe
+   turns **4 cut stone and 2 glass into 10 mosaic**. The original
+   workbench recipe remains available without an oven.
+3. Equip mosaic and press **L2** facing Sol in that village. Sol takes
+   eight tiles and gives four copper. The whole crew unlocks the fair
+   in that village. Each village has its own fourth request.
+4. Come back after dark. Follow the floating lanterns to the road at
+   Z 64. Moss trades the two remaining tiles for two fleece. Sol trades
+   one glass for two lanterns. Four copper and two fleece are enough
+   for boots with two copper left over.
+
+The fair runs on dry nights. The lanterns leave the terrain untouched.
+Friendship prices continue after the fourth delivery. The atlas tracks
+the market square once the village has completed all four requests.
+
+**Use 1.2 on every co-op peer and host.** This version loads 1.1
+worlds. Once a village reaches trust 4, older versions reject that save
+and may load an earlier backup. Make a copy before upgrading.
+
+To replay the entire route on desktop, build as above and use a new
+directory. Slot 5 opens near Sol after both night trades.
+
+```sh
+./src/build/lumenwild --fair "$PWD/night-market"
+./src/build/lumenwild --play "$PWD/night-market"
+```
+
 ## Courtyards · 1.1
 
 Open **Pause → L1 Build Plans**. Press Up twice from Single for the
@@ -30,7 +68,7 @@ even if another player is holding berries.
 
 [Listen to the new outdoor sounds and cave drops](measurements/wildlife-1.1.mp3)
 or see the [audio notes](src/AUDIO.md#island-sounds-in-11).
-Existing 0.9 and 1.0 worlds use the same save format. Use **1.1 on
+Existing 0.9 and 1.0 worlds use the same save format. Use **the same version on
 all peers** for the expanded plan list. [Validation results](VALIDATION.md#courtyards-11-on-tekko-one).
 
 To reproduce the build on desktop, run the following after compiling.

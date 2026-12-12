@@ -105,7 +105,8 @@ static void inventory_panel(void) {
         text(181,86+i*12,s.mode==2 || p->inv[mat]>=need ? TEAL : PINK,1,
              "%-9s %3d / %d",names[mat],p->inv[mat],need);
       }
-      if (cur>=KILN_GLASS && !kiln) text(181,119,PINK,1,"NEED IDLE OVEN");
+      if (!recipe_known(cur)) text(181,119,PINK,1,"NEED VILLAGE TRUST 3");
+      else if (cur>=KILN_GLASS && !kiln) text(181,119,PINK,1,"NEED IDLE OVEN");
       else if (!batches) text(181,119,PINK,1,"%s",p->inv[t]+r.num>999 ? "STACK FULL" : "NEED MATERIALS");
       else text(181,119,TEAL,1,"A +%d    Y +%d",r.num,batches*r.num);
     } else if (page==VAULT) {

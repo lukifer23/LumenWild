@@ -572,3 +572,58 @@ static void courtyard(const char *base) {
   assert(world[crop]==FRUIT && at(69,20,69)==LAMP);
   puts("PASS greenhouse irrigation and fruit, pavilion lights, porch detour and mid-walk reload");
 }
+
+#ifndef HEADLESS
+static void fair_panels(const char *base);
+#endif
+// Continue the three-request Haven route with its earned inventory.
+static void fair_route(const char *base) {
+  homestead(base);
+  Player *p=self();
+  walk_to(65.5f,65.5f);
+  walk_to(65.5f,64.5f);
+  walk_to(78.5f,64.5f);
+  walk_to(85.5f,64.5f);
+  for (int z=65;z<=67;z++) {
+    walk_to(85.5f,z+.5f);
+    harvest(86,17,z,.5f);
+    harvest(86,16,z,.5f);
+  }
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=1});
+  assert(p->inv[BLOCK]==4 && p->inv[GLASS]==3);
+  walk_to(85.5f,64.5f);
+  walk_to(87.5f,64.5f);
+  assert(nearby(p,OVEN));
+#ifndef HEADLESS
+  fair_panels(base);
+#else
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=KILN_MOSAIC});
+#endif
+  assert(p->inv[TILES]==10 && !p->inv[BLOCK] && p->inv[GLASS]==1);
+  deliver(9,TILES);
+  assert(p->inv[TILES]==2 && p->inv[COPPER]==4 && s.trust[1]==4);
+  walk_to(85.5f,64.5f);
+  walk_to(85.5f,71.5f);
+  act_tick((Cmd){.slot=5});
+  look_at(v(85.5f,20.6f,64.5f));
+  while (s.tick<6400) act_tick((Cmd){.slot=-1});
+  assert(night_market(1) && !night_market(0));
+  assert(s.crit[8].pos.z==64.5f && s.crit[9].pos.z==64.5f);
+  cabin_view(base,"fair");
+  assert(savegame() && openworld(base,5,1,0)==1 && night_market(1));
+  walk_to(85.5f,64.5f);
+  walk_to(83.5f,64.5f);
+  deliver(8,TILES);
+  assert(!p->inv[TILES] && p->inv[WOOL]==4);
+  walk_to(87.5f,64.5f);
+  deliver(9,GLASS);
+  assert(!p->inv[GLASS] && p->inv[LAMP]==10);
+  walk_to(87.5f,66.5f);
+  look_at(add(s.crit[9].pos,v(0,1.4f,0)));
+  for(int j=0;j<65;j++) act_tick((Cmd){.slot=4});
+  cabin_view(base,"sol");
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=10});
+  assert(savegame() && openworld(base,5,1,0)==1 && p->inv[BOOTS]==1);
+  assert(p->inv[COPPER]==2 && p->inv[WOOL]==2 && p->inv[LAMP]==10);
+  puts("PASS fourth request, kiln mosaic, night market, two fair trades, boots and reload");
+}

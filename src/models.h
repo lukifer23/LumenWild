@@ -147,10 +147,37 @@ static void explorer(Player *cam,Player *p,int id) {
   cube(l,head,0,.104f,.06f,.67f,.06f,.65f,GOLD);
   cube(l,head,0,.265f,0,.43f,.055f,.42f,0x219388);
 }
-static void trader(Player *cam,Mob m) {
+static void fair_lanterns(Player *cam) {
+  Lens l=lens(cam);
+  for (int town=0;town<2;town++) {
+    if (!night_market(town)) continue;
+    for (int i=0;i<9;i++) {
+      V q=fair_light(town,i);
+      V d=add(q,mul(l.eye,-1));
+      float z=dot(l.forward,d);
+      if (z<.9f || z>farclip || fabsf(dot(l.right,d))>z+1 || !clear_light(q)) continue;
+      float phase=s.tick*.045f+i;
+      Joint lamp=upright(q,.45f*sinf(phase));
+      D paper=(D[]){0xff644a,0x47dbce,0xffb937,0xef6ea1}[(i+town)%4];
+      cube(l,lamp,0,0,0,.40f,.52f,.40f,paper);
+      cube(l,lamp,0,0,0,.42f,.24f,.42f,0xffeea3);
+      for (int j=-1;j<=1;j+=2)
+        cube(l,lamp,0,.29f*j,0,.46f,.075f,.46f,0x772f45);
+      Joint tail=pivot(lamp,0,-.32f,0,.32f*sinf(phase*1.4f));
+      cube(l,tail,0,-.12f,0,.065f,.25f,.065f,GOLD);
+      cube(l,tail,0,-.26f,0,.12f,.09f,.12f,paper);
+    }
+  }
+}
+static void trader(Player *cam,Mob m,int id) {
   Lens l=lens(cam);
   Joint root=upright(m.pos,m.a);
   bool farmer=m.kind==FARMER, baker=m.kind==BAKER;
+  bool fair=(farmer || baker) && night_market(id>=8);
+  bool dancing=fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f;
+  float sway=dancing ? sinf(s.tick*.17453f+id*PI) : 0;
+  root.pos=add(root.pos,mul(root.right,.079f*sway));
+  root.pos.y+=.06f*sway*sway;
   float breath=.018f*sinf(s.tick*.11f+m.pos.x);
   root.pos.y+=breath;
   // A footfall per tile, including side trips around player construction.
@@ -170,15 +197,16 @@ static void trader(Player *cam,Mob m) {
     Joint leg=pivot(root,i*.16f,.49f,0,step*i);
     cube(l,leg,0,-.21f,0,.24f,.46f,.30f,0x483347);
     float wave=m.wait && i==1 ? 1.7f+.4f*sinf(s.tick*.36f) : .43f;
-    bool selling=!m.wait && i==1 && (farmer || baker) && market_hours() &&
+    bool selling=!m.wait && i==1 && (farmer || baker) && (market_hours() || fair) &&
                  fabsf(m.pos.z-64.5f)<.1f;
     if (onDuty && (baker || i==1)) wave+=reach*(farmer ? .91f : .72f);
+    if (dancing && i==-1) wave=1.4f+.7f*sway;
     if (selling) wave=1.24f+.13f*sinf(s.tick*.12f+m.pos.x);
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,0xe58040);
     cube(l,arm,0,-.44f,0,.17f,.16f,.18f,0xb86b43);
     if (selling) {
-      cube(l,arm,0,-.55f,.12f,.27f,.24f,.24f,tint[farmer ? WOOL : COPPER]);
+      cube(l,arm,0,-.55f,.12f,.27f,.24f,.24f,tint[farmer ? WOOL : fair ? LAMP : COPPER]);
       cube(l,arm,0,-.55f,.12f,.055f,.25f,.25f,farmer ? TEAL : GOLD);
     }
   }

@@ -466,7 +466,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.1 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.2 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -752,7 +752,11 @@ static int game(int argc, char **argv) {
         V pos=s.crit[6+2*town+(job->role==BAKER)].pos;
         cue(FXForge,.32f,.8f,0);
         cue(FXChink,.5f,1.f,90);
-        if (rank==LEN(projects)) cue(FXChink,.56f,1.44f,230);
+        if (rank>=FRIENDS) cue(FXChink,.56f,1.44f,230);
+        if (rank==LEN(projects)) {
+          cue(FXSetGlass,.49f,1.62f,350);
+          cue(FXChink,.44f,1.92f,530);
+        }
         for (int i=0;i<24;i++) {
           float a=i*2.4f;
           V velocity=v(.063f*cosf(a),.08f+.009f*(i%9),.063f*sinf(a));

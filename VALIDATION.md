@@ -788,3 +788,43 @@ sky rays showed no consistent benefit and was dropped.
 Before relaunch, all nine original save slots and companion files matched
 their pre-install checksums. The launched game owned the active ALSA
 playback stream.
+
+### Night Market 1.2 on Tekko One
+
+One Tekko One ran ARM game SHA-256
+`e9512be8a5b1a2080f2d5f8d05659a8d50c687bee3f8032092cc4bc0623df4bf`.
+The co-op revision is 20. The state layout is unchanged. Trust 4 is a
+new value that older releases will reject.
+
+- The `--fair` Haven route began with a fresh island. It earned three
+  requests, built the garden, mined more stone and used the filtered
+  workbench at an oven. The fourth delivery left two mosaic and four
+  copper. The route saved before the two trades, reloaded, traded with
+  Moss and Sol, made boots, then saved and reloaded again. Five frames
+  and the pre-trade save matched desktop byte for byte.
+- The simulation suite covered a locked recipe, stack and reward limits,
+  duplicate delivery, village independence, friendship prices, dawn
+  closing and invalid trust. AddressSanitizer and UndefinedBehaviorSanitizer
+  passed that suite and the fair route. Desktop networking tested three
+  guests, two serial PTYs and inventories across a server restart.
+- The Tekko SDL replay built, mined and replaced a plank. It passed camera,
+  inventory, backup and recovery checks. The game emitted 117 particles,
+  50 sounds and music and effects peaks of 14878 and 18167. The
+  [trade clip](measurements/fair-1.2.mp4) uses the live desktop SDL
+  game with scripted inputs and the game mixer. Speaker balance and
+  physical controls still need hands-on evaluation.
+
+All 21 standard Tekko screenshots matched desktop. The standard camera
+rotation uses 180 frames per setting and includes presentation. It does
+not measure the night market specifically. [Scene timings](measurements/tekko-1.2.csv)
+cover ten additional scene and range combinations.
+
+| Detail | Median (ms) | p95 (ms) | Peak (ms) |
+| --- | ---: | ---: | ---: |
+| Low | 18 | 19 | 36 |
+| High | 35 | 41 | 50 |
+
+The original nine slots and companion files matched their pre-install
+checksums. The demo profile in `demos/night-market-1.2` under the game
+directory contains the pre-trade world in slot 1. It is separate from
+the normal launcher profile. The game launched with ALSA running.
