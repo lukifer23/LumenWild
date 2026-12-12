@@ -26,5 +26,20 @@ int main(int argc,char **argv) {
     }
     closeworld();
   }
+  if(getenv("LW_OUTCOMES")) {
+    assert(openworld(argv[1],7,0,0)==1 && !badmain);
+    assert(s.mode==3 && s.seed==seed && s.loss && !s.won && s.tick==3*DAY);
+    closeworld();
+    assert(openworld(argv[1],8,0,0)==1 && !badmain);
+    State won;
+    assert(read_slot(prev,&won)==PRIMARY && won.won && !won.p[0].fly);
+    assert(s.mode==3 && s.seed==seed && !s.loss && s.won && s.seals==3);
+    assert(!s.p[0].inv[CORE] && at(64,18,64)==BEAM && s.p[0].fly && s.tick>won.tick+20);
+    closeworld();
+    assert(openworld(argv[1],9,0,0)==1 && !badmain);
+    assert(s.mode==3 && s.seed==seed && !s.loss && !s.won && !s.days && s.tick>1120);
+    closeworld();
+    puts("PASS live deadline, separate retry, final core, victory reload and flight");
+  }
   puts("PASS four modes, retained loss, same-seed retry and continued victory");
 }

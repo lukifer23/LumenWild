@@ -36,7 +36,15 @@ python3 check.py
 ./build/lumenwild --fair "$root/fair"
 ./build/lumenwild --expedition "$root/campaign"
 ./build/lumenwild --lifecycle "$root/lifecycle"
-if [ "$(uname -s)" = Linux ]; then sh replay.sh "$root/lifecycle" "$root/resume"; fi
+if [ "$(uname -s)" = Linux ]; then
+  "${CC:-cc}" -O2 -std=c11 -Wall -Wextra -DLW_HANDOFF $(pkg-config --cflags sdl2) \
+    main.c $(pkg-config --libs sdl2) -lm -o build/handoff
+  ./build/handoff --lifecycle "$root/handoff"
+  sh replay.sh "$root/handoff" "$root/resume"
+  "${CC:-cc}" -std=c11 -O2 -DHEADLESS savesummary.c -lm -o build/savesummary
+  ./build/savesummary "$root/resume/"*.lw
+  if ./build/savesummary "$root/resume/missing.lw" /dev/null; then exit 1; fi
+fi
 ./build/lumenwild --grove "$root/grove"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"

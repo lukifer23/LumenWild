@@ -1117,9 +1117,110 @@ run. Neither test library ships in the launcher.
 
 The installed game reported 293,077 gameplay score samples and 48,769
 effects samples. The device detected its GA36-MB pad. Another game held
-the screen and speakers, so the 1.6 SDL runs used a temporary library
+the screen and speakers, so the initial 1.6 SDL runs used a temporary library
 with offscreen video and dummy audio. The temporary files were removed,
 the original save manifest passed, and the other game remained running.
-The most recent native launcher, display and ALSA check is for 1.5.
-A fresh native launch, hands-on control assessment, listening on the
-speaker and extended real-time gameplay remain open for 1.6.
+A second pass on the same handheld used its stock drivers, as detailed below.
+
+### Native 1.6 launch and outcomes
+
+The standard three-game launcher started the installed 1.6 game with
+`--play /home/player/.local/lumenwild`. These sessions used Linux virtual
+keyboard events, KMSDRM, OpenGL ES 2 and ALSA. No input library was loaded
+into the game. The original save files passed their checksum check.
+The first session reported 1,212,963 gameplay music samples, 34,796
+effects samples and 2,497,632 nonzero output samples. ALSA reported
+active playback under the game PID at 22,050 Hz, mono, signed 16-bit.
+
+In a new Dusk Rush world, slot 18, moving right, looking down and using
+a plank changed the map. Mining restored its starting terrain. After
+leaving and reloading, switching camera and replacing the plank restored
+the first build. The table shows terrain digests from independent save
+reads. The game also opened the pack, workbench and map.
+
+| Tick | Action | Planks | Terrain |
+| --- | --- | ---: | --- |
+| 1686 | Before building | 16 | 1307645a |
+| 2424 | Place | 15 | e0472f8e |
+| 2703 | Mine | 16 | 1307645a |
+| 2792 | Reopen and replace | 15 | e0472f8e |
+
+A second launcher run used two snapshots earned by the desktop lifecycle
+route. The test build exported them before the final action or deadline.
+No inventory, clock or world edits were made to the snapshots.
+
+- Slot 16 started at tick 32,370. The live game lost at tick 32,400.
+  The retry action opened seed 1701 in empty slot 10. Saving the retry at
+  tick 1354 retained the original loss.
+- Slot 17 started at tick 4116 with the three seals and core. Using the
+  hearth in the running game changed the terrain from `2ca91d8d` to
+  `caa558a7` and saved victory at tick 4152. After a menu reload, toggling
+  flight, ascending and moving north changed the saved position from
+  (64.50, 18.00, 66.50) to (64.50, 24.24, 53.27) at tick 4660.
+- The separate native SDL drill run recorded 12,800 powered samples,
+  three strikes and three breaks. The native renderer matched all 21
+  desktop BMPs. For 180 frames each, default detail measured 18 ms
+  median and 19 ms p95. High detail measured 35 ms median and 41 ms p95.
+  See [the native route](measurements/tekko-1.6.csv).
+
+### Continued play, controller paths and co-op
+
+After the win, 12 circuits of held movement, turning and rally inputs
+ran over four minutes. [The 12 observations](measurements/tour-1.6.csv)
+start at the end of the first circuit. Each reads the last durable save,
+so adjacent observations can show the same tick. Resident memory ranged
+from 19,884 to 19,952 KiB. All 12 reported five threads and running ALSA
+output under the game PID. On day two, food ran out and HP dropped to
+six. The next distinct save showed one death, a full health and food
+meter, the drill, three seals and the win. Saving, leaving and reopening
+preserved these at tick 12,579. This was a short endurance check.
+It does not establish battery life or stability over hours of real play.
+
+The physical GA36-MB mapped all 14 game buttons and six axes. Its four
+stick axes were within 0.059 of center and the two triggers at zero. A
+separate run selected a Linux virtual controller in the supervisor's
+normal `--play` process, using a fresh profile. Both sticks changed the
+saved position and aim. The left trigger placed a plank, the right
+trigger mined it after reload, and the left trigger replaced it after
+another reload. The saved plank counts were 16, 15, 16, 15 at ticks
+1100, 1200, 1259, 1410. The shoulder camera preference was also saved.
+The virtual controller used SDL's own mapping for that device.
+
+The handheld then ran `--check-usb` with the stock display and audio
+drivers. Both the handheld and the Linux desktop host agreed on world
+`d25ca412` with ten guest planks after building. The host reopened that
+world with the same digest and guest count of ten planks.
+
+All temporary test profiles and tools were removed from the Tekko.
+The complete pre-run and post-run Lumenwild save manifests matched.
+The launcher returned to the previous game and its new checkpoint file
+was read on load. The original checkpoint's hash stayed unchanged.
+
+Physical button feel, printed-label correspondence and speaker quality
+require hands-on assessment. The measured audio and SDL mappings cannot
+establish those qualities.
+
+### Repeating the checks
+
+Run `sh src/test.sh` on Linux for both the normal lifecycle tests and a
+second build with `LW_HANDOFF`. That build exports the two earned
+snapshots to a fresh test directory. The ordinary desktop binary then
+plays through the last second, retry, beacon activation, reload and
+flight via SDL events. The optional snapshot export is excluded from
+the packaged game. The shorter two-directory example above still works
+without the extra snapshots.
+
+To inspect saves without opening them for play, compile the read-only
+tool and pass it specific files. It reports each file separately,
+including invalid or missing files. It never promotes a backup. The
+controller checker prints SDL bindings and axis positions, and returns
+a nonzero status for an unavailable controller or missing controls.
+
+```sh
+cd src
+mkdir -p build
+cc -std=c11 -O2 -DHEADLESS savesummary.c -lm -o build/savesummary
+./build/savesummary ../saves/isle1.lw
+cc -std=c11 -O2 $(pkg-config --cflags sdl2) padcheck.c $(pkg-config --libs sdl2) -o build/padcheck
+./build/padcheck
+```

@@ -60,6 +60,9 @@ static void lifecycle(const char *base) {
   assert(!s.loss && s.tick==3*DAY-30);
   checkpoint();
   cabin_view(base,"deadline");
+#ifdef LW_HANDOFF
+  handoff(base,"deadline");
+#endif
   for(int j=0;j<30;j++) act_tick((Cmd){.slot=-1});
   assert(s.loss && !s.won && milestone);
   cabin_view(base,"result");

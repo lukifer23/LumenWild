@@ -1,4 +1,16 @@
 #pragma once
+#ifdef LW_HANDOFF
+// Export the same snapshot used by savegame, without rotating the slot.
+// Only the test build writes these extra files in a fresh lifecycle run.
+static void handoff(const char *base,const char *name) {
+  char path[672];
+  snprintf(path,sizeof path,"%s/before-%s.lw",base,name);
+  int bytes=snapshot(0);
+  FILE *f=fopen(path,"wbx");
+  assert(f && bytes>0 && fwrite(packet,1,bytes,f)==(size_t)bytes);
+  assert(!fclose(f));
+}
+#endif
 // Use the same menu events, simulation commands, collisions and raycasts as play.
 static void choose_row(int row) {
   for(int i=0;i<entries() && cur!=row;i++) button(12);
@@ -118,6 +130,9 @@ static void complete_island(const char *base) {
   }
   assert(!p->deaths && !s.won && badges()==5);
   look_at(v(64.5f,18.5f,64.5f));
+#ifdef LW_HANDOFF
+  handoff(base,"beacon");
+#endif
   use_shape(SINGLE,1);
   assert(s.won && badges()==6 && !p->inv[CORE] && at(64,18,64)==BEAM);
   int score=p->score;

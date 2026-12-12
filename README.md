@@ -29,6 +29,9 @@ track the beacon quest. The walkthrough below covers the whole route.
 
 [Watch the desktop drill, recall and shoulder camera run with sound](measurements/motion-1.6.mp4)
 or [review the test coverage](VALIDATION.md#sky-sail-16).
+The [native Tekko results](VALIDATION.md#native-16-launch-and-outcomes)
+include launcher play, save checks and both Dusk Rush outcomes.
+[Frame timings](measurements/tekko-1.6.csv) cover five scenes at two distances.
 
 ![Flight over the village with the sail open](measurements/flight-1.6.png)
 

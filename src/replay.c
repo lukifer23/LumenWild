@@ -38,6 +38,25 @@ static void *replay(void *arg) {
     tap(6); tap(11); tap(0); // Save and leave
     SDL_Delay(480);
   }
+  if(getenv("LW_OUTCOMES")) {
+    // Slot 7 starts one second before expiry. Slot 8 has earned the core
+    // and three seals but still needs a use action at the beacon.
+    tap(0); tap(14); tap(14); tap(11); tap(0);
+    SDL_Delay(2300);
+    tap(2); tap(0); // Retry picks slot 9
+    SDL_Delay(900);
+    tap(6); tap(11); tap(0);
+    tap(0); tap(13); tap(11); tap(0);
+    SDL_Delay(900);
+    tap(13); // Activate beacon
+    SDL_Delay(1000);
+    tap(6); tap(11); tap(0);
+    tap(0); tap(11); tap(0); // Resume the win
+    SDL_Delay(900);
+    tap(11); // Unlocked flight
+    SDL_Delay(1200);
+    tap(6); tap(11); tap(0);
+  }
   tap(11); // Exit from title, with no events after shutdown begins
   SDL_Event exit_event={.type=SDL_CONTROLLERBUTTONDOWN};
   exit_event.cbutton.button=0;
