@@ -19,6 +19,9 @@ yourself.
 
 ![Build plans, request tracking, garden and bakehouse](measurements/homestead.png)
 
+[Watch the 11-second Tekko replay with sound](measurements/tekko-homestead.mp4)
+· [Handheld test results](VALIDATION.md#homestead-on-tekko-one)
+
 **Find a resident.** Press Select then left to open Village Requests.
 Tap X to cycle west, east and off. Return to play for the resident's
 direction, distance and your progress toward the requested quantity.

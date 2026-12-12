@@ -537,6 +537,35 @@ village and elevated cameras matched 0.5 pixel and depth hashes.
 The final ARM game SHA-256 is
 `f38723f00db8b12d1bed60982fcf6fe136bcb093f5bdc1fb5061e9f9d0112cba`.
 All seven manifest entries verified. Both new gameplay routes passed
-again with the final executable. The running slot 3 session retained
-the earlier 0.6 binary. A clean handheld frame benchmark and supervised
-controller replay of the final build remain outstanding.
+again with the final executable.
+
+### Homestead on Tekko One
+
+Two runs of `sh launch.sh verify` on one handheld used KMSDRM, OpenGL ES 2
+and two terrain threads. USB file transfers waited until rendering finished.
+Each row covers 180 frames. Lower times are better.
+
+| Run | Detail | Total (ms) | Median (ms) | p95 (ms) | Peak (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Low | 3264 | 18 | 19 | 19 |
+| 2 | Low | 3265 | 18 | 19 | 19 |
+| 1 | High | 6146 | 33 | 41 | 51 |
+| 2 | High | 6075 | 33 | 40 | 43 |
+
+The separate [route measurements](measurements/tekko-homestead.csv)
+cover five scenes at two draw distances, 60 frames per scene and distance.
+All 21 reference images matched byte for byte across the two handheld runs
+and the desktop dual-thread run.
+
+The [11-second replay](measurements/tekko-homestead.mp4) shows a wall going
+up, the planner, a center plank being mined and replaced, and the shoulder
+camera. The plank count went from 16 to 10, back to 11 on mining and
+down to 10 after repair. The full test also passed crafting, vault storage,
+save and reload, world copying, backup preview and corruption warnings
+in an isolated directory. Existing saves retained their post-exit checksums.
+
+The playtest injected SDL button events on the handheld. Physical button
+feel and speaker quality still need human evaluation. The capture uses
+the game mixer at 22,050 Hz mono and 15 frames per second. Both music
+and effects produced nonzero samples, including two placement cues,
+one mining hit and one break cue. ALSA opened successfully.
