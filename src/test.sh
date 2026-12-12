@@ -22,6 +22,8 @@ sh build.sh desktop
 SDL_AUDIODRIVER=dummy ./build/foleytest
 root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) recoverytest.c $(pkg-config --libs sdl2) -lm -o build/recoverytest
+./build/recoverytest "$root/recovery"
 python3 check.py
 ./build/lumenwild --cabin "$root/cabin"
 ./build/lumenwild --lodge "$root/lodge"
@@ -31,11 +33,20 @@ python3 check.py
 ./build/lumenwild --courtyard "$root/courtyard"
 ./build/lumenwild --fair "$root/fair"
 ./build/lumenwild --expedition "$root/campaign"
+./build/lumenwild --lifecycle "$root/lifecycle"
 ./build/lumenwild --grove "$root/grove"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"
 ./build/lumenwild --homestead "$root/homestead"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+./build/lumenwild --check-host "$root/host" >"$root/host.log" 2>&1 &
+host_pid=$!
+trap 'kill "$host_pid" 2>/dev/null || true' EXIT
+sleep 1
+./build/lumenwild --check-guest "$root/guest"
+wait "$host_pid" || { cat "$root/host.log"; exit 1; }
+trap - EXIT
+cat "$root/host.log"
 ./build/playtest "$root/session"
 ./build/lumenwild --verify "$root/dual"
 LW_SINGLE=1 ./build/lumenwild --verify "$root/single"

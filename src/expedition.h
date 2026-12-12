@@ -13,7 +13,7 @@ static void make_recipe(int id) {
 }
 static void resume_island(void) {
   button(0);
-  assert(page==CREATE && slot==10 && occupied==1);
+  assert(page==CREATE && occupied==1);
   choose_row(3);
   assert(page==PLAY && !badmain);
 }
@@ -34,18 +34,7 @@ static void recall_camp(void) {
   await_ground();
   assert(fl(self()->pos.x)==64 && fl(self()->pos.z)==66);
 }
-static void expedition(const char *base) {
-  assert(strlen(base)<sizeof basepath);
-  strcpy(basepath,base);
-  textures();
-  hd=1;
-  front();
-  button(0);
-  button(10);
-  assert(page==CREATE && slot==10 && !occupied);
-  paint(); grab(base,"new-world");
-  choose_row(3);
-  assert(page==PLAY && !s.mode && s.seed==1701 && !s.seals && !badges());
+static void complete_island(const char *base) {
   Player *p=self();
   button(4); button(13); button(2);
   assert(page==MAP && cur==3 && tracking==3);
@@ -77,7 +66,7 @@ static void expedition(const char *base) {
   assert(p->inv[CORE] && p->inv[CHEST] && !p->inv[COPPER]);
   checkpoint();
   assert(p->inv[CORE] && p->inv[CHEST] && p->inv[PICK]);
-  puts("PASS fresh Expedition, both mines, drill, core, vault and cave save");
+  puts("PASS fresh survival island, both mines, drill, core, vault and cave save");
   walk_to(68.5f,53.5f);
   walk_to(68.5f,64.5f);
   walk_to(81.5f,64.5f);
@@ -153,6 +142,20 @@ static void expedition(const char *base) {
   printf("PASS 3 seals, dawn, 6 deeds, reload and flight at tick %u, score %d, deaths %d\n",s.tick,score,p->deaths);
   button(6); choose_row(6);
   assert(page==TITLE);
+}
+static void expedition(const char *base) {
+  assert(strlen(base)<sizeof basepath);
+  strcpy(basepath,base);
+  textures();
+  hd=1;
+  front();
+  button(0);
+  button(10);
+  assert(page==CREATE && slot==10 && !occupied);
+  paint(); grab(base,"new-world");
+  choose_row(3);
+  assert(page==PLAY && !s.mode && s.seed==1701 && !s.seals && !badges());
+  complete_island(base);
   button(0); button(2);
   assert(page==COPY_SLOT && destination==11);
   button(0);

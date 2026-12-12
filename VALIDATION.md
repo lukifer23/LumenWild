@@ -956,3 +956,92 @@ the same manifest. In a disposable extraction, 1.4 opened, saved and
 reopened all nine primary worlds with identical terrain hashes. No fallback
 was needed. Test profiles and the temporary SDL library were removed from
 the Tekko.
+
+## Hearthlight 1.5 on Tekko One
+
+The tested ARM executable has SHA-256
+`20a03b96d72b16946a91c6ba85b0ee27d7d449be2b82f23cb8d6581c240fa2cb`.
+All seven package checksums passed after installation. The launcher on
+the device matched the packaged script. The original nine primary saves,
+backups and locks matched their pre-test hashes. On Linux, disposable
+copies of all nine worlds loaded, saved and reloaded with unchanged terrain.
+
+### Live launcher and normal play
+
+On one Tekko One, Linux virtual keyboard events navigated the actual
+three-game home menu to the third row. The supervisor launched the installed
+game with its usual `--play /home/player/.local/lumenwild` arguments. The
+game opened KMSDRM, OpenGL ES 2 and ALSA and detected the GA36-MB pad.
+ALSA reported playback running under the game PID.
+
+In a previously empty slot 18, the run moved, aimed, placed a plank,
+opened the atlas, saved and left. It reopened the same world, mined that
+block, saved and left, then resumed again, switched to third person,
+replaced the plank, opened the inventory and workbench and saved.
+The checks below come from decoding each saved world independently.
+
+| Save tick | Block at 65,18,64 | Planks | Terrain SHA-256 prefix |
+| --- | --- | ---: | --- |
+| 1500 | Plank | 15 | 026fbbe8fa70 |
+| 1528 | Air | 16 | 872393f20a9b |
+| 1583 | Plank | 15 | 026fbbe8fa70 |
+
+Both complete plank terrain hashes matched. Exiting via the title returned
+to the device launcher. The run reported 343,907 gameplay music samples,
+31,900 effects samples and 2,526,470 nonzero output samples. These numbers
+establish signal generation and playback activity. Speaker fidelity and
+the feel of the physical controls still need human assessment.
+
+### Failure, recovery and all four modes
+
+Run `sh src/test.sh` from the repository root. It creates isolated profiles.
+After a desktop build, `./src/build/lumenwild --lifecycle "$PWD/mode-run"`
+replays the mode transitions in a new directory. The campaign and lifecycle
+runs use simulation commands and menu handlers at accelerated speed.
+
+- Expedition, Haven and Creative each placed a block, resumed from disk,
+  went underwater and reloaded again. The test checks inventory charges,
+  drowning, respawn, retained stock and the peaceful modes' unlimited air.
+- The pre-fix idle Dusk Rush run recorded 64 deaths at the camp spawn.
+  The new hearth keeps wisps out. A separate night walk checked that
+  hostile contact still caused damage outside the protected area.
+- Dusk Rush ran to one second remaining, saved and resumed, lost at the
+  deadline, reopened the result and retried the seed in another slot.
+  The retry completed all six deeds and reached day four with victory
+  intact. The previous loss remained readable. The separate Expedition
+  also completed all six deeds. Both reached flight at tick 4273 with
+  score 827 and zero deaths. All 14 lifecycle and 10 Expedition BMPs
+  matched between the installed ARM game and desktop.
+- Desktop tests simulated interruption between save renames, truncated
+  the pending file, verified recovery order and copying, and obstructed
+  the write path. A failed save kept the game open. Retrying succeeded.
+  AddressSanitizer and UndefinedBehaviorSanitizer passed the lifecycle,
+  Expedition, interruption and simulation tests.
+
+### Native rendering and multiplayer
+
+The native SDL input test built a wall at tick 1157, mined its center at
+1207 and rebuilt it at 1239. It recorded 117 particles and 52 sound events,
+then passed camera, inventory, backup and copy checks. Native verification
+matched the 21 desktop renderer captures. Default detail took 18 ms median
+and 19 ms p95 across 180 frames. High detail took 35 ms median and 41 ms
+p95. [The ten scene measurements](measurements/tekko-1.5.csv) include the
+render distance, paint time and peak memory. Earlier offscreen runs used
+a temporary SDL library. The native repeats used the stock drivers.
+
+The graphical co-op test runs the game in two processes. Use fresh
+directories with `--check-host` followed by `--check-guest` on loopback,
+or `--check-usb` on a Tekko with the serial bridge connected. These
+diagnostic switches send scripted SDL events and restrict the host to
+loopback. They exercise menu selection, live movement of the camera,
+construction, the journal, leaving and host reload.
+
+- The physical Tekko used the USB join row and its native display and audio
+  drivers. The guest built a six-block wall. Its pack went from 16 planks
+  to 10. The desktop host retained 16. Both saw world `d25ca412`, which
+  the host saved and reopened with the guest's inventory intact.
+- A separate headless run used one Tekko over USB and two desktop guests.
+  The probes aimed from their actual arrival positions and checked the
+  music box, six wall blocks and separate plank. All peers saw `778cd98b`
+  and kept their distinct inventories after server restart. Two physical
+  handhelds and macOS were outside this one-Tekko run.

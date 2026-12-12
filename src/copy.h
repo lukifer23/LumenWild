@@ -25,7 +25,7 @@ static int copy_lock(const char *base, int id) {
 }
 static const char *copy_slot(const char *base, int from, int to, int version, D sum) {
   if (from == to || from < 1 || from > SLOTS || to < 1 || to > SLOTS ||
-      (version != 1 && version != 2) || !*base || strlen(base) > 590)
+      (version < PRIMARY || version > PENDING) || !*base || strlen(base) > 590)
     return "INVALID SAVE SLOT";
   int src = copy_lock(base, from);
   if (src < 0)
@@ -39,7 +39,7 @@ static const char *copy_slot(const char *base, int from, int to, int version, D 
     goto end;
   char path[680], tmp[680];
   State preview;
-  snprintf(path, sizeof path, "%s/isle%d.lw%s", base, from, version == 2 ? ".bak" : "");
+  snprintf(path, sizeof path, "%s/isle%d.lw%s", base, from, save_suffix(version));
   error = "SOURCE CHANGED - SELECT AGAIN";
   if (loadfile(path, &preview) != 1)
     goto end;

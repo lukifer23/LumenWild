@@ -200,24 +200,26 @@ static int probe(const char *ip, int port, int id, bool inspect) {
       }
       // Distinct snack counts reveal guest inventories swapped on restart.
       bool snack = frames >= 20 && frames < 20 + id * 6 && (frames - 20) % 6 == 0;
+      // Aim at distinct floor tiles from the actual arrival positions.
+      // The host may move a late joiner sideways to clear another player.
+      Player *p=self();
+      V d=add(v(60.5f+2*id,17.99f,70.5f),mul(eyes(p),-1));
+      float turn=remainderf(atan2f(d.x,-d.z)-p->yaw,2*PI);
+      float tilt=atan2f(d.y,hypotf(d.x,d.z))-p->pitch;
       transmit((Cmd){
           .slot = 0,
-          .dx = id == 1   ? -.6f
-                : id == 3 ? .6f
-                          : 0,
-          .yaw = frames == 0
-                     ? (id == 1   ? -.98f
-                        : id == 2 ? 1.f
-                                  : .98f)
-                     : (id == 2 && (frames == 4 || frames == 8) ? 1.f : 0),
-          .pit = frames == 0 ? (id == 2 ? -.31f : -.65f) : 0,
-          .bits = frames == 12 ? USE | ((id == 2 ? WALL : id == 1 ? CHIMES : SINGLE) << SHAPE_SHIFT) : snack ? ACT : 0});
+          .yaw=frames<=12 && frames%3==0 ? limit(turn,-1,1) : 0,
+          .pit=frames<=12 && frames%3==0 ? limit(tilt,-1,1) : 0,
+          .dx=frames>24 ? (id-2)*.6f : 0,
+          .bits = frames == 18 ? USE | ((id == 2 ? WALL : id == 1 ? CHIMES : SINGLE) << SHAPE_SHIFT) : snack ? ACT : 0});
       if (++frames == 90) {
         printf(
             "peer %d saw %d guests, world %08x -> %08x, boards %d, initial boards %d, tick %u inventory %08x\n",
             me, seen, init, digest(world, SZ), self()->inv[BOARD], boards, s.tick,
             digest((U *)self()->inv, sizeof self()->inv));
-        if (!memchr(world,MUSIC_BOX,SZ)) return 5;
+        if (at(62,18,70)!=MUSIC_BOX || at(66,18,70)!=BOARD) return 5;
+        for(int x=63;x<=65;x++) for(int y=18;y<=19;y++)
+          if(at(x,y,70)!=BOARD) return 5;
         return s.tick > firsttick + 30 && digest(world, SZ) != init ? 0 : 4;
       }
     }
@@ -267,6 +269,7 @@ static void cabin_view(const char *base,const char *name) {
 #endif
 #ifndef HEADLESS
 #include "expedition.h"
+#include "lifecycle.h"
 #endif
 int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
@@ -275,6 +278,11 @@ int main(int argc, char **argv) {
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
 #ifndef HEADLESS
+  if (argc==3 && !strcmp(argv[1],"--lifecycle")) {
+    if (mkdir(argv[2],0700)) return 2;
+    lifecycle(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1],"--expedition")) {
     if (mkdir(argv[2],0700)) return 2;
     expedition(argv[2]);

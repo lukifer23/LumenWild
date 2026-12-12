@@ -9,6 +9,39 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Hearthlight · 1.5
+
+Choose **Games → Lumenwild → Local World** on Tekko One. Press **R1**
+at slot 1 to reach slot 10. Pick an empty slot for the latest terrain.
+Choose **Expedition** for the full story, **Haven** for peaceful gathering,
+**Creative** for unlimited building or **Dusk Rush** for the timed challenge.
+Select **Play / Resume**. In the world, press **Select → Left → X** to
+track the beacon quest. The walkthrough below covers the whole route.
+
+![Night shelter, countdown, loss, retry and the host's view of the guest wall before and after reopening](measurements/return-1.5.png)
+
+### Staying alive and trying again
+
+- At night, stand on the camp platform near the hearth. **Hearth wards
+  wisps** means you are inside its protection. You still need to eat.
+  Carry lanterns outside camp. If you run out of air on a dive, surface
+  to recover. A full food meter cannot heal you while you are drowning.
+- In **Dusk Rush**, the countdown turns red for the last minute. Restore
+  the beacon before zero to keep playing beyond day three. If time runs
+  out, **Start** saves the result and leaves. **X** on the host or in solo
+  play keeps the result and selects an empty slot with the same seed.
+  Confirm with **A**, or back out with **B**. Desktop uses Escape, E and
+  Enter. If all slots are full, the result stays intact.
+- If a save fails, go back to the pause menu and retry after freeing
+  space. **Pending** in World Select means the primary save was missing
+  or invalid and a complete interrupted write passed validation. Opening
+  it promotes that file. **Backup** means only the previous snapshot was
+  usable. Use **X** in World Select to copy a recoverable snapshot before
+  opening it. Unreadable slots stay protected.
+
+[Read the 1.5 test record](VALIDATION.md#hearthlight-15-on-tekko-one)
+or [inspect native frame timings](measurements/tekko-1.5.csv).
+
 ## The Beacon Trail · 1.4
 
 On Tekko One, choose **Games → Lumenwild → Local World**. At slot 1,
@@ -101,7 +134,7 @@ of world time for regrowth. The fourth Field Guide page covers the route.
 The grove and Fern appear on new islands. Existing 1.2 islands can build
 arbors and retain their original terrain and grazers. Back up saves
 before upgrading. Worlds containing grove or arbor blocks require 1.3 or later.
-Use 1.4 on all co-op peers and hosts.
+Use 1.5 on all co-op peers and hosts.
 
 ### Play the demo
 
@@ -627,7 +660,7 @@ sh launch.sh verify
 Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 21 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
 
 4. At idle home, run `sh launch.sh play` from the same directory. Choose Local World → slot 1 → Expedition → Play. Toggle Show FPS under Settings. Start at low detail with a 36-block view. Try 24 if slow. Select Save and Leave, then Exit at the title. Relaunch and verify changes.
-5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of 18 slots uses isleN.lw with a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
+5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of 18 slots uses isleN.lw, a .new file during writes and a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
 
 ## Field guide
 
@@ -654,7 +687,7 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 SDL button names may differ from printed labels. Avoid Start and Select together due to system shortcuts. Walking automatically steps up one block. Recall in the pause menu resets spawn to camp and costs food.
 
 * **Expedition** has hunger, falls, drowning, night wisps and an open-ended beacon quest. A death keeps the pack and costs score. Lanterns deter attacks nearby. Keep berries for snacks or craft seeds from them. Hold dig on roaming wool creatures for fleece.
-* **Haven** keeps gathering and crafting while disabling danger and hunger. **Creative** starts in flight with unlimited stock. **Dusk Rush** ends at the third day rollover if the beacon is still dark. A lost slot remains as a result. Choose another slot for a fresh attempt.
+* **Haven** keeps gathering and crafting while disabling danger and hunger. **Creative** starts in flight with unlimited stock. **Dusk Rush** ends at the third day rollover if the beacon is still dark. A lost slot remains as a result. Press X on the result screen to prepare a same-seed attempt in an empty slot.
 * Use the gold cube at any three of the four gold map markers. Gather cedar for planks. Three copper and four planks make a drill. Mine three cyan sunstones below height 13 and save three more copper to make a star core. The player with the core uses the purple hearth at the center of camp, X64 Z64. Restoring dawn ends hostile encounters and keeps the world playable.
 * Pin items from the pack to the active slot. Gear works automatically. Plant seeds on top of earth or meadow. Use ripe crops to harvest three fruit and recover one seed. A full stack leaves the crop unpicked. Craft glass for windows that let you see out while keeping a solid wall. Use a cot to set a respawn point. Stand within a few blocks of a vault and open the third inventory tab to store a stack or withdraw one if your stack is empty. Vault contents are shared across all vaults. Creative skips storage.
 * The journal tracks six crew goals. Three unlock gliding by holding jump while falling. Six unlock flight for everyone. Rally markers last 30 seconds. Teal map dots show teammates. A pink square marks camp. The magenta marker is the last rally call.

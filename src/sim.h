@@ -119,6 +119,8 @@ static void command(Player *p, int op, int a) {
     p->homeZ = 66;
     int f = p->food, h = p->hp;
     spawn(p);
+    s.anglers[p-s.p].airUsed=0;
+    s.anglers[p-s.p].timer=0;
     p->hp = h;
     p->food = max(1, f - 2);
     msg(p, "RETURNED TO CAMP");
@@ -467,7 +469,10 @@ static void damage(Player *p, int n) {
     p->deaths++;
     p->score = max(0, p->score - 30);
     spawn(p);
-    msg(p, "BACK AT CAMP - PACK KEPT");
+    s.anglers[p-s.p].airUsed=0;
+    s.anglers[p-s.p].timer=0;
+    msg(p, p->homeY==18 && p->homeX==64 && p->homeZ==66 ?
+          "BACK AT CAMP - PACK KEPT" : "BACK AT COT - PACK KEPT");
   }
 }
 static void player(Player *p, Cmd c) {
@@ -579,13 +584,17 @@ static void player(Player *p, Cmd c) {
     if (s.tick % (p->pos.y<13 && glow_rank()==2 ? 2100 : 1050) == 0)
       p->food = max(0, p->food - 1);
     if (s.tick % 135 == 0) {
-      if (p->food >= 7)
+      if (p->food >= 7 && angler->airUsed<AIR_TICKS)
         p->hp = min(10, p->hp + 1);
       if (!p->food)
         damage(p, 1);
     }
 
   }
+}
+static bool hearth_shelter(V pos) {
+  return fabsf(pos.x-64.5f)<3.5f && fabsf(pos.z-64.5f)<3.5f &&
+         fabsf(pos.y-18)<3 && at(64,18,64)==HEART;
 }
 static void mobs(void) {
   bool night = sun() < .36f;
@@ -622,6 +631,9 @@ static void mobs(void) {
     float d = 1000;
     for (int j = 0; j < N; j++)
       if (s.p[j].active) {
+        // Protected players cannot lure wisps onto the camp spawn or
+        // divert them from an exposed teammate.
+        if (bad && hearth_shelter(s.p[j].pos)) continue;
         float l = dist(s.p[j].pos, m->pos);
         bool bait = !fern(i) && m->kind==1 && !m->wait && l < 8 &&
                     s.p[j].belt[s.p[j].slot] == BUSH && s.p[j].inv[BUSH];
@@ -632,6 +644,11 @@ static void mobs(void) {
           p = s.p + j;
         }
       }
+    if (bad && hearth_shelter(m->pos)) {
+      // Drift back out, including wisps already inside a legacy save.
+      m->pos.x+=m->pos.x<64.5f ? -.08f : .08f;
+      continue;
+    }
     if (!p)
       continue;
     if (fern(i)) { guide_step(m,p,d); continue; }
@@ -664,6 +681,7 @@ static void mobs(void) {
     }
     float sp = bad ? .064f : .023f;
     V q = add(m->pos, v(sinf(m->a) * sp, 0, -cosf(m->a) * sp));
+    if (bad && hearth_shelter(q)) continue;
     if (q.x < 1 || q.z < 1 || q.x >= 127 || q.z >= 127) {
       m->a += PI;
       continue;
@@ -700,6 +718,7 @@ static void step(void) {
     s.days++;
     if (s.mode == 3 && !s.won && s.days >= 3) {
       s.loss = 1;
+      milestone=true;
       dirty = true;
       return;
     }

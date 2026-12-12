@@ -246,6 +246,10 @@ static void escapePlay(void) {
     openpage(PAUSED);
 }
 static void button(int b) {
+  if (page==PLAY && s.loss) {
+    if (b==6 || (b==2 && !client)) finish_rush(b==2);
+    return;
+  }
   if (page==CREATE && (b==9 || b==10)) {
     slot=(slot-1+SLOTS/2)%SLOTS+1;
     openpage(CREATE);
@@ -411,7 +415,7 @@ static void key(SDL_Scancode k) {
       next.bits |= USE;
     break;
   case SDL_SCANCODE_C:
-    if (page == PLAY)
+    if (page == PLAY && !s.loss)
       openpage(BOOK);
     break;
   default:
@@ -427,9 +431,18 @@ static void attemptExit(void) {
   }
   done = 1;
 }
+#include "crewcheck.h"
 static int game(int argc, char **argv) {
+  if (argc==3) {
+    crewCheck=!strcmp(argv[1],"--check-host") ? 1 : !strcmp(argv[1],"--check-guest") ? 2 :
+              !strcmp(argv[1],"--check-usb") ? 3 : 0;
+    if (crewCheck) {
+      if (strlen(argv[2])>565 || mkdir(argv[2],0700)) return 2;
+      memcpy(addr,(int[]){127,0,0,1},sizeof addr);
+    }
+  }
   bool test = argc == 3 && !strcmp(argv[1], "--verify");
-  if (argc > 1 && !test && strcmp(argv[1], "--play")) {
+  if (argc > 1 && !test && !crewCheck && strcmp(argv[1], "--play")) {
     fprintf(stderr, "--play [save-dir] or --verify NEW_DIR\n");
     return 2;
   }
@@ -474,7 +487,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.4 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.5 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -837,11 +850,12 @@ static int game(int argc, char **argv) {
       capture_view();
 #endif
       display(r, tex0);
+      if (crewCheck) crew_check_frame();
       frames++;
     } else
       SDL_Delay(1);
   }
-  int rc = 0;
+  int rc = crewCheck && !crew_pass ? 3 : 0;
   if (!client && savefile[0] && dirty && !savegame()) {
     fprintf(stderr, "Save failed\n");
     rc = 2;

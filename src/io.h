@@ -139,6 +139,23 @@ static int loadfile(const char *name, State *preview) {
   fclose(f);
   return ok ? 1 : -1;
 }
+// A crash can leave a fully flushed .new between the two save renames.
+// Prefer the committed primary. Never generate over a lone damaged save.
+enum { PRIMARY=1, BACKUP, PENDING };
+static const char *save_suffix(int version) {
+  return version==PENDING ? ".new" : version==BACKUP ? ".bak" : "";
+}
+static int read_slot(const char *path,State *preview) {
+  int order[]={PRIMARY,PENDING,BACKUP},status=0;
+  for(int i=0;i<LEN(order);i++) {
+    char file[680];
+    snprintf(file,sizeof file,"%s%s",path,save_suffix(order[i]));
+    int r=loadfile(file,preview);
+    if (r==1) return order[i];
+    if (r<0) status=-1;
+  }
+  return status;
+}
 // Keep the lock on a stable inode across primary/backup renames.
 static int lockfd = -1;
 static void closeworld(void) {
@@ -165,20 +182,20 @@ static int openworld(const char *base, int slot, int mode, D seed) {
     return busy ? -2 : -1;
   }
   snprintf(prev, sizeof prev, "%s.bak", savefile);
-  int r = loadfile(savefile, NULL);
-  badmain = r < 0;
-  if (r != 1) {
-    int b = loadfile(prev, NULL);
-    if (b < 1 && (r < 0 || b < 0)) {
-      closeworld();
-      return -1;
-    }
-    if (b == 1) {
-      r = 1;
-      badmain = 1;
-    } else
-      generate(seed, mode);
+  int version=read_slot(savefile,NULL);
+  if (version==PENDING) {
+    // Promote before savegame can open this sole good copy for writing.
+    char pending[652];
+    snprintf(pending,sizeof pending,"%s.new",savefile);
+    if (rename(pending,savefile)) version=-1;
   }
+  if (version<0) {
+    closeworld();
+    return -1;
+  }
+  badmain=version==BACKUP;
+  int r=version!=0;
+  if (!r) generate(seed,mode);
   for (int j = 0; j < N; j++) {
     s.p[j].active = !j;
     in[j] = (Cmd){.slot = -1};
@@ -339,6 +356,28 @@ static void merge(Cmd *d, Cmd c) {
   c.bits |= edges;
   *d = c;
 }
+// A joining player can share the saved spawn with the host. Keep the
+// original position unless another explorer actually occupies it.
+static bool shared_space(int id,V q) {
+  for(int j=0;j<N;j++) if (j!=id && s.p[j].active) {
+    V d=add(q,mul(s.p[j].pos,-1));
+    if (fabsf(d.x)<.56f && fabsf(d.z)<.56f && fabsf(d.y)<1.74f) return true;
+  }
+  return false;
+}
+static void space_arrival(int id) {
+  Player *p=s.p+id;
+  if (!shared_space(id,p->pos)) return;
+  const int steps[][2]={{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}};
+  for(int i=0;i<LEN(steps);i++) {
+    V q=add(p->pos,v(steps[i][0],0,steps[i][1]));
+    if (!blocked(q) && !shared_space(id,q) && solid(get(add(q,v(0,-.1f,0)))) &&
+        get(q)!=SEA && !occupied_by(fl(q.x),fl(q.y),fl(q.z))) {
+      p->pos=q;
+      return;
+    }
+  }
+}
 static bool handle(Peer *p, int kind, U *a, int n) {
   if (!client) {
     if (!p->id) {
@@ -348,6 +387,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       s.p[p->id].active = 1;
       if (blocked(s.p[p->id].pos))
         spawn(s.p + p->id);
+      space_arrival(p->id);
       enqueue(p, snapshot(p->id));
       return true;
     }

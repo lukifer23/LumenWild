@@ -20,7 +20,7 @@ enum {
   PLANS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR"};
-static int pattern, tracking;
+static int pattern, tracking, crewCheck;
 static bool filtered;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
@@ -34,21 +34,17 @@ static void slotinfo(void) {
   occupied = 0;
   if (!basepath[0])
     return;
-  for (int i = 0; i < 2; i++) {
-    char path[680];
-    snprintf(path, sizeof path, "%s/isle%d.lw%s", basepath, slot,
-             i ? ".bak" : "");
-    int result = loadfile(path, &info);
-    if (result == 1) {
-      Head header;
-      memcpy(&header, packet, sizeof header);
-      preview_sum = header.sum;
-      occupied = i + 1;
-      return;
-    }
-    if (result < 0)
-      occupied = -1;
+  char path[640];
+  snprintf(path,sizeof path,"%s/isle%d.lw",basepath,slot);
+  occupied=read_slot(path,&info);
+  if (occupied>0) {
+    Head header;
+    memcpy(&header,packet,sizeof header);
+    preview_sum=header.sum;
   }
+}
+static const char *slot_state(void) {
+  return occupied==PENDING ? "PENDING" : occupied==BACKUP ? "BACKUP" : "SAVED";
 }
 static void openpage(int i) {
   if (i == TITLE)
@@ -120,9 +116,30 @@ static void front(void) {
   openpage(TITLE);
   freeze = 0;
 }
+// A retry preserves the result and opens a new slot for the same seed.
+// Hosting is restarted only after the player confirms in world select.
+static void finish_rush(bool retry) {
+  if (!client && dirty && !savegame()) { openpage(FAILSAVE); return; }
+  D original=s.seed;
+  bool local=!client;
+  front();
+  if (!retry || !local) return;
+  for(int i=1;i<SLOTS;i++) {
+    int id=(slot-1+i)%SLOTS+1;
+    if (!empty_slot(basepath,id)) continue;
+    slot=id;
+    mode=3;
+    seed=original;
+    openpage(CREATE);
+    cur=3;
+    warn("RETRY SAME SEED - RESULT KEPT");
+    return;
+  }
+  warn("RESULT KEPT - NO EMPTY SLOTS");
+}
 static void launch(void) {
   if (hosting) {
-    listenfd = listener(PORT, "0.0.0.0");
+    listenfd = listener(PORT, crewCheck ? "127.0.0.1" : "0.0.0.0");
     if (listenfd < 0) {
       warn("PORT BUSY");
       return;
@@ -141,7 +158,7 @@ static void launch(void) {
     warn("CANNOT SAVE - CHECK SPACE");
     return;
   }
-  msg(self(), badmain ? "RECOVERED BACKUP"
+  msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
                       : "SELECT THEN LEFT FOR BEACON GUIDE");
   openpage(PLAY);
@@ -542,7 +559,12 @@ static void hud(void) {
   text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
        showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
   text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : s.seals==4 ? "ALL 4 SEALS" : "SEALS %d/3", s.seals);
-  if (showfps)
+  if (s.mode==3 && !s.won && !s.loss) {
+    int seconds=(3*DAY-s.tick+29)/30;
+    box(96,5,104,13,INK);
+    text(118,8,seconds<=60 ? PINK : GOLD,1,"DUSK %02d:%02d",seconds/60,seconds%60);
+  }
+  if (showfps && !(s.mode==3 && !s.won && !s.loss))
     text(101, 9, GOLD, 1, "%d FPS", fps);
   if (client || listenfd >= 0) {
     int n = 0;
@@ -614,6 +636,10 @@ static void hud(void) {
   int nw = strlen(note) * 6 + 10;
   box(160 - nw / 2, 188, nw, 13, INK);
   text(-1, 191, p->ttl ? TEAL : WHITE, 1, "%s", note);
+  if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
+    box(94,168,132,13,INK);
+    text(-1,171,TEAL,1,"HEARTH WARDS WISPS");
+  }
   if (p->hurt > 28) {
     box(0, 0, 320, 2, PINK);
     box(0, 238, 320, 2, PINK);
@@ -625,10 +651,12 @@ static void hud(void) {
     text(-1, 112, WHITE, 1, "SELECT THEN LEFT FOR YOUR RECORD");
   }
   if (s.loss) {
-    panel(36, 78, 248, 65);
+    panel(36, 72, 248, 97);
     text(-1, 89, PINK, 2, "DUSK FELL");
     text(-1, 111, WHITE, 1, "SCORE %d - SEALS %d", p->score, s.seals);
-    text(-1, 124, GOLD, 1, "START TO LEAVE - TRY A NEW SLOT");
+    text(-1, 124, TEAL, 1, "SEED %06u   DEATHS %d",s.seed,p->deaths);
+    if (!client) text(-1, 140, GOLD, 1, "X RETRY IN A NEW SLOT");
+    text(-1, 153, WHITE, 1, "%s",client ? "START LEAVE WORLD" : "START SAVE RESULT AND LEAVE");
   }
 }
 static void guide(void) {
@@ -808,7 +836,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.4");
+         notice[0] ? notice : "A SELECT     B BACK     1.5");
     return;
   }
   dim(152);
@@ -820,7 +848,7 @@ static void menuart(void) {
   if (page == MAP)
     atlas();
   if (page == COPY_SLOT) {
-    text(-1, 56, GOLD, 1, "FROM SLOT %02d   %s", slot, occupied == 2 ? "BACKUP" : "SAVED");
+    text(-1, 56, GOLD, 1, "FROM SLOT %02d   %s", slot, slot_state());
     text(-1, 75, WHITE, 1, "%s   DAY %d", modes[info.mode], info.days + 1);
     snprintf(a, sizeof a, "< %02d >", destination);
     row(0, 104, "COPY TO SLOT", a);
@@ -851,8 +879,8 @@ static void menuart(void) {
                              "ENDLESS MATERIALS / FLIGHT",
                              "RESTORE DAWN IN THREE DAYS"})[mode]);
     if (occupied > 0)
-      text(-1, 166, occupied == 2 ? PINK : DIM, 1, "%s  HP %d  PLANKS %d",
-           occupied == 2 ? "BACKUP" : "SAVED", info.p[0].hp, info.p[0].inv[BOARD]);
+      text(-1, 166, occupied > PRIMARY ? PINK : DIM, 1, "%s  HP %d  PLANKS %d",
+           slot_state(), info.p[0].hp, info.p[0].inv[BOARD]);
     else if (!occupied)
       text(-1, 166, DIM, 1, "NEW WORLD - EMPTY SLOT");
     if (occupied>0) {
