@@ -49,6 +49,14 @@ int main(int argc,char **argv) {
     render(file,360);
   }
   assert(audioPeak>8000 && audioPeak<32767);
+  // Compare the settled dive filter with dry playback at the same input.
+  submerged=1;
+  for (int i=0;i<8000;i++) underwater_mix(i&1 ? 12000 : -12000);
+  assert(abs(underwater_mix(-12000))<1500);
+  submerged=0;
+  for (int i=0;i<8000;i++) underwater_mix(0);
+  assert(underwater_mix(12000)==12000);
+  puts("PASS underwater high-frequency attenuation and dry recovery");
   sound=0;
   unsigned before=voiceIndex;
   surface(BOARD,PUT_DOWN,1);

@@ -9,6 +9,36 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Lumenwild 1.0
+
+[Watch the desktop dive and inventory replay with game audio](measurements/reef-1.0.mp4)
+
+**Press X to open the pack, then Select to show stocked items.**
+The gold frame marks the active belt slot. Switch tabs with left and
+right. Each tab opens with its full list. Press Select again to clear
+a filter, including when the list is empty.
+
+![Pack, crafting quantities, vault transfers and a saved world preview](measurements/inventory-1.0.png)
+
+| Tab | Select filter | Controls |
+| --- | --- | --- |
+| Pack | Items on hand, including Seeds when carrying fish | L1 / R1 choose a belt slot. A pins. Y jumps to the next stocked row. |
+| Workbench | Recipes you can make here | A makes one batch. Y makes up to five. The detail panel shows output quantities for both. |
+| Shared vault | Items in either inventory | L1 stores one. R1 takes one. A stores a stack or withdraws if the pack stack is empty. Y always withdraws. |
+
+The workbench checks ingredients, stack space and whether kiln recipes
+have an idle oven nearby. The vault requires a nearby chest and is
+unavailable in Creative. On desktop use **M** for the filter, **[** and
+**]** for shoulders, **Enter** for A, **Q** for Y and **Esc** to close.
+
+World Select shows the saved area, coordinates, fish, moth bonds and
+score. All nine existing slots on the development Tekko were preserved.
+Try the swimming strokes and [underwater sound](src/AUDIO.md) at the
+pier in slot 1. The air warning sounds with three seconds left.
+
+1.0 uses the 0.9 save format. Run 1.0 on every co-op peer and server
+for single-item vault transfers. [See the test results](VALIDATION.md#lumenwild-10-on-tekko-one).
+
 ## Sunfin Lagoon · 0.9
 
 On the development Tekko, choose **Local World → Slot 1 → Play / Resume**.
@@ -29,8 +59,8 @@ camp on new islands, with mangroves to the west and a coral reef to the east.
    Haven and Creative allow unlimited dives.
 
 Fishing works in older worlds on exposed water at least two blocks deep.
-The lagoon itself requires a new island. **Saves written by 0.9 require
-0.9**. Back up older worlds before upgrading. Use the same version on
+The lagoon itself requires a new island. **Saves written by 0.9 or 1.0 require
+0.9 or later**. Back up older worlds before upgrading. Use the same version on
 the host and every guest.
 
 For a desktop demo, use a fresh directory. Slot 1 starts at the pier.
@@ -431,6 +461,8 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Belt | L1 and R1 | Wheel or 1–8 |
 | Pack, workbench | X, D-pad down | E, C |
 | Change tabs | Left or right in pack | Left or right |
+| Filter current inventory tab | Select | M |
+| Belt slot in pack, store / take one in vault | L1 / R1 | [ / ] |
 | Quick snack | Y | Q |
 | Atlas and journal | Select then right | M then right |
 | Rally marker | Right stick click | P |

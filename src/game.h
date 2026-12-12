@@ -53,6 +53,8 @@ static void rain(Player *cam) {
   }
 }
 static void paint(void) {
+  // These panels cover the whole screen. No terrain work while browsing.
+  if (inventory_page()) { inventory_panel(); return; }
   if (page == TITLE || page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
@@ -234,6 +236,19 @@ static void escapePlay(void) {
 }
 static void button(int b) {
   if (page != PLAY) {
+    if (inventory_page() && b==4) {
+      filtered=!filtered;
+      inventory_move(0);
+      cue(FXTurn,.42f,filtered ? 1.22f : .9f,0);
+      return;
+    }
+    if (page==VAULT && (b==9 || b==10)) {
+      if (inventory_move(0)) {
+        sendop(b==9 ? STORE_ONE : TAKE_ONE,cur+1);
+        cue(FXLatch,.42f,b==9 ? .82f : 1.21f,0);
+      }
+      return;
+    }
     if (page==PAUSED && (b==9 || b==10)) {
       openpage(PLANS);
       cur=pattern;
@@ -258,10 +273,11 @@ static void button(int b) {
       return;
     }
     if (b == 3 && (page == BAG || page == VAULT || page == BOOK)) {
+      if (!inventory_move(0)) return;
       if (page == BAG) {
         for (int i = 0; i < entries(); i++) {
           cur = nav(1);
-          if (self()->inv[cur + 1])
+          if (stocked(cur+1))
             break;
         }
       } else if (page == VAULT)
@@ -442,7 +458,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.9 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.0 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -477,7 +493,7 @@ static int game(int argc, char **argv) {
   }
   liveEffects = true;
   float stride = 0;
-  int grounded = 0;
+  int grounded = 0, lastAir=0;
   D lastStrike = 0;
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
   V lastPos = self()->pos;
@@ -647,12 +663,23 @@ static int game(int argc, char **argv) {
         grounded = p->ground;
         if (wet != (get(lastPos) == SEA))
           cue(FXWater,.68f,.95f,0);
+        int air=s.anglers[me].airUsed;
+        if (air>=270 && lastAir<270) {
+          cue(FXChink,.57f,.83f,0);
+          cue(FXChink,.62f,1.23f,195);
+        }
+        lastAir=air;
+        if (wet && get(eyes(p))==SEA && s.tick%51==0) {
+          cue(FXWater,.36f,.70f,0);
+          cue(FXWater,.20f,1.34f,95);
+        }
         if (p->ground || wet) {
           stride += moved;
           if (stride > 1.45f) {
-            stride = 0;
+            stride -= 1.45f;
             int floor = get(add(p->pos, v(0, -.1f, 0)));
-            surface(wet ? SEA : floor,WALK_ON,.32f+.12f*walking);
+            if (!wet || get(eyes(p))!=SEA)
+              surface(wet ? SEA : floor,WALK_ON,.32f+.12f*walking);
           }
         }
       }

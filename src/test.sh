@@ -25,6 +25,7 @@ python3 check.py
 ./build/lumenwild --lodge "$root/lodge"
 ./build/lumenwild --village "$root/village"
 ./build/lumenwild --crossing "$root/crossing"
+./build/lumenwild --panels "$root/panels"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"
 ./build/lumenwild --homestead "$root/homestead"

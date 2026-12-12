@@ -80,14 +80,21 @@ static void explorer(Player *cam,Player *p,int id) {
   float stride = mine ? walking*sinf(gait) : sinf((p->pos.x+p->pos.z)*2.2f)*.55f;
   float action = mine ? swing : p->mine ? .65f+.35f*sinf(s.tick*.85f) : 0;
   bool wet=get(p->pos)==SEA;
-  float kick=wet ? sinf(s.tick*.32f) : 0;
+  bool diving=wet && get(eyes(p))==SEA;
+  float stroke=s.tick*.21f;
+  float kick=wet ? sinf(stroke) : 0;
   float crouch=mine ? lift : 0;
   float bob = fabsf(stride)*.055f - action*.06f - (mine ? lift*.075f : 0);
   D coat = (D[]){0x29b8a8,0x57a7ff,0xef736e,0xb093ef}[id];
   Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw);
+  if (diving) {
+    // Rotate about the waist so the shoulders and kicking legs stay connected.
+    root=pivot(root,0,.78f,0,-.93f+.08f*kick);
+    root.pos=local_point(root,0,-.78f,0);
+  }
   for (int side=-1;side<=1;side+=2) {
     float phase = stride * side;
-    float bend=wet ? .5f : p->ground ? .12f+.48f*fmaxf(0,phase)+.6f*crouch : .7f;
+    float bend=wet ? .38f+.23f*side*cosf(stroke) : p->ground ? .12f+.48f*fmaxf(0,phase)+.6f*crouch : .7f;
     float thigh=wet ? .28f+side*.45f*kick : p->ground ? phase*.58f : side*.43f;
     Joint leg=pivot(root,side*.132f,.64f,0,thigh+bend*.5f);
     Joint shin=pivot(leg,0,-.26f,0,-bend);
@@ -102,7 +109,11 @@ static void explorer(Player *cam,Player *p,int id) {
       if (mining) reach+=side*strokeSide*.16f*action;
     }
     float elbow=.22f+(side>0 ? .38f*(1-action) : .05f);
-    if (wet && !action) reach=.85f-side*.85f*kick;
+    if (wet && !action) {
+      reach=diving ? 1.73f+side*1.19f*kick : .85f-side*.85f*kick;
+      elbow=.43f+.32f*side*cosf(stroke);
+      phase=0;
+    }
     Joint upper=pivot(root,side*.37f,1.18f,0,reach-phase*.57f);
     Joint arm=pivot(upper,0,-.265f,0,elbow);
     arm.pos=local_point(arm,0,.265f,0);
@@ -127,7 +138,7 @@ static void explorer(Player *cam,Player *p,int id) {
   cube(l,root,0,1.13f,-.26f,.46f,.17f,.18f,0xd08143);
   cube(l,root,0,1.05f,-.36f,.095f,.12f,.025f,GOLD);
   cube(l,root,0,1.27f,0,.63f,.135f,.49f,0xef603c);
-  Joint head = pivot(root,0,1.52f,0,p->pitch*.55f);
+  Joint head = pivot(root,0,1.52f,0,p->pitch*.55f+(diving ? .86f : 0));
   cube(l,head,0,0,0,.55f,.46f,.5f,0x292941);
   cube(l,head,0,-.025f,.205f,.46f,.31f,.12f,0xf1b577);
   for (int i=-1;i<=1;i+=2)

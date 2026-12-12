@@ -698,3 +698,56 @@ Low detail remains the recommended handheld setting.
 The pier demo was copied into empty slot 1. Slots 2–9 and the existing
 backup retained their checksums. The prior build and a verified copy of
 the saves remain under pre-lagoon on the development handheld.
+
+### Lumenwild 1.0 on Tekko One
+
+The installed game SHA-256 is
+`70dd7bb401f1b9162243822c6c4ee481ae39738db215acf473902ddf0f14bdec`.
+The timing runs used the earlier 1.0 build before the HUD adjustment,
+`76221b479d784bbbb98b65b4cda88c053eb5c8681db25df755a6b218c82afb81`.
+The handheld verified all seven manifest entries. Co-op revision 18
+adds single-item vault operations. The world format is unchanged from 0.9.
+
+Run `./src/build/lumenwild --panels NEW_DIRECTORY` with an unused path
+to build a disposable camp, craft and place a vault, then test the
+inventory controls. The route pins a plank, stores and withdraws one
+item at a time, transfers stacks, saves, reopens and checks the belt.
+It tests recipe depletion, an empty filter, full stacks and out-of-range
+storage. The route also reloads a dive with seeds selected and checks
+that the planting hint leaves the air meter visible. All five panel
+images matched desktop byte for byte, including the
+[four inventory and world screens](measurements/inventory-1.0.png).
+The [desktop replay](measurements/reef-1.0.mp4) captures the dive,
+both camera views and menu input with the game audio mix.
+The earlier handheld build also matched the lagoon swim image.
+The desktop panel, lagoon and simulation tests also passed with
+AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The final handheld SDL replay placed, mined and replaced a plank.
+The pack count went from 10 to 11 and back to 10. It checked camera
+collision, inventory navigation, save recovery and reload in a disposable
+world. All nine original slots and their associated files matched their
+backup checksums before relaunch. ALSA opened and both music and effects
+produced samples. The replay injects SDL input. Physical button feel and
+speaker balance still need a hands-on check.
+
+Inventory pages cover the screen and now skip terrain rendering.
+A desktop single-thread comparison of 180 high-detail paints per
+page measured 2.85–3.02 ms in 0.9 and 0.023–0.024 ms in 1.0 for the
+pack, workbench and vault. This measures CPU paint time only. Gameplay
+in the same comparison measured 2.94 and 2.98 ms respectively.
+
+Two handheld runs used two terrain threads. All 21 reference frames
+matched desktop and each other. [Scene data](measurements/tekko-1.0.csv)
+includes generation times of 44.0 and 48.3 ms. Each row below covers
+180 frames including presentation.
+
+| Run | Detail | Total (ms) | Median (ms) | p95 (ms) | Peak (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Low | 3265 | 18 | 19 | 21 |
+| 2 | Low | 3265 | 18 | 19 | 21 |
+| 1 | High | 6402 | 35 | 41 | 50 |
+| 2 | High | 6408 | 35 | 41 | 69 |
+
+Median and p95 gameplay times matched 0.9. The second high-detail run
+had one 69 ms peak. Low detail remains the smoother setting.

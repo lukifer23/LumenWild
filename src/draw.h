@@ -282,12 +282,11 @@ static inline bool above_horizon(V d) {
   float slope=slopes[(d.x<0)+2*(d.z<0)+4*(z>x)];
   return slope<1e6f && d.y>slope*(x>z ? x : z);
 }
-static void terrain(Player *p) {
+static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
   int day = 256 * sun(), step = hd ? 1 : 2;
-  bool wet = get(o) == SEA;
   int far = wet ? 10 : farclip;
   bool haze=mist();
   bool gale=storm();
@@ -402,6 +401,11 @@ static void terrain(Player *p) {
     }
     }
   }
+}
+// Pick the underwater shader once per pass, outside the ray loop.
+static void terrain(Player *p) {
+  if (get(eyes(p))==SEA) terrain_pass(p,true);
+  else terrain_pass(p,false);
 }
 static SDL_sem *begin_rows, *rows_done;
 static Player *camera;

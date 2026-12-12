@@ -21,6 +21,7 @@ enum {
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE"};
 static int pattern, tracking;
+static bool filtered;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
 static char basepath[600], notice[44];
@@ -54,8 +55,14 @@ static void openpage(int i) {
     pattern = tracking = 0;
   if (i == CREATE)
     slotinfo();
+  filtered=false;
+  // A quick tab change or return to play must not discard a queued co-op action.
+  bool preserve=(client || listenfd>=0) && page>=BAG && page<=VAULT &&
+                (i==PLAY || (i>=BAG && i<=VAULT));
   page = i;
-  cur = 0;
+  cur = i==BAG ? max(0,self()->belt[self()->slot]-1) : 0;
+  if (i>=BAG && i<=VAULT) self()->ttl=0;
+  if (preserve) { notice[0]=0; return; }
   memset(&next, 0, sizeof next);
   next.slot = -1;
   notice[0] = 0;
@@ -141,6 +148,7 @@ static void launch(void) {
   freeze = 1;
 }
 static int nav(int delta) { return (cur + delta + entries()) % entries(); }
+#include "inventory.h"
 static void sendop(int op, int item) {
   if (!client && listenfd < 0 && op != RECALL) {
     if (!s.loss) {
@@ -226,8 +234,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       openpage(BAG + (page - BAG + (dx < 0 ? 2 : 1)) % 3);
       return;
     }
-    if (dy)
-      cur = nav(dy);
+    if (!inventory_move(dy)) return;
     if (ok) {
       sendop(page == BAG            ? EQUIP
              : page == BOOK         ? CRAFT
@@ -718,9 +725,20 @@ static void atlas(void) {
   text(190, 145, TEAL, 1, "SEED");
   text(190, 157, WHITE, 1, "%u", s.seed);
 }
+static const char *saved_area(const State *state) {
+  V q=state->p[0].pos;
+  if (state->lagoon && q.z>=73 && q.z<104 && fabsf(q.x-64)<20) return "LAGOON";
+  if (q.y<13) return "CAVES";
+  if (q.y>=24) return "RIDGE";
+  if (state->crit[6].kind==FARMER && fabsf(q.z-64)<10) {
+    if (fabsf(q.x-43)<10) return "WEST TOWN";
+    if (fabsf(q.x-85)<10) return "EAST TOWN";
+  }
+  if (fabsf(q.x-64)<9 && fabsf(q.z-64)<9) return "CAMP";
+  return "WILDS";
+}
 static void menuart(void) {
   char a[90];
-  Player *p = self();
   if (page == TITLE) {
     dim(56);
     box(31, 18, 258, 44, INK);
@@ -746,7 +764,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     0.9");
+         notice[0] ? notice : "A SELECT     B BACK     1.0");
     return;
   }
   dim(152);
@@ -793,9 +811,13 @@ static void menuart(void) {
            occupied == 2 ? "BACKUP" : "SAVED", info.p[0].hp, info.p[0].inv[BOARD]);
     else if (!occupied)
       text(-1, 166, DIM, 1, "NEW WORLD - EMPTY SLOT");
-    text(-1, 181, hosting ? PINK : WHITE, 1, "%s",
-         hosting ? "HOST ON A TRUSTED LINK ONLY"
-                 : "NO AUTOMATIC WORLD REPLACEMENT");
+    if (occupied>0) {
+      V q=info.p[0].pos;
+      text(-1,181,TEAL,1,"%s    X%d Y%d Z%d",saved_area(&info),fl(q.x),fl(q.y),fl(q.z));
+      text(-1,194,DIM,1,"FISH %d    MOTHS %d/2    SCORE %d",info.anglers[0].fish,
+           bonded(&info.crit[WEST_MOTH])+bonded(&info.crit[EAST_MOTH]),info.p[0].score);
+    }
+    if (hosting) text(-1,39,PINK,1,"HOST ON A TRUSTED LINK ONLY");
   }
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
@@ -813,49 +835,6 @@ static void menuart(void) {
          pattern==GABLE ? "5X5 ROOF   25 BLOCKS" :
          pattern==STAIRS ? "3 STEPS   6 BLOCKS" :
          client || listenfd >= 0 ? "ONLINE - TIME CONTINUES" : modes[s.mode]);
-  }
-  if (page == BAG || page == BOOK || page == VAULT) {
-    bool kilnReady=page==BOOK && (s.mode==2 || nearby(p,OVEN));
-    int start = max(0, min(entries() - 9, cur - 4));
-    for (int i = start; i < min(start + 9, entries()); i++) {
-      int y = 47 + 14 * (i - start), t = i + 1;
-      if (i == cur)
-        box(46, y - 3, 228, 13, 0x27485e);
-      if (page == BOOK) {
-        Recipe r = recipes[i];
-        t = r.out;
-        snprintf(a, sizeof a, "%d %s%s", r.na, names[r.a], r.nb ? " +" : "");
-        if (r.nb)
-          snprintf(a + strlen(a), sizeof a - strlen(a), " %d %s", r.nb,
-                   names[r.b]);
-        if (i>=KILN_GLASS) text(113,y,kilnReady ? GOLD : DIM,1,"OVEN");
-        text(148, y, s.mode == 2 || ((i<KILN_GLASS || kilnReady) &&
-             p->inv[r.a] >= r.na && p->inv[r.b] >= r.nb) ? TEAL : PINK,
-             1, "%s", a);
-      } else {
-        text(166, y, DIM, 1, "X%d", p->inv[t]);
-        if (page==BAG && t==BEAN) text(207,y,TEAL,1,"FISH %d",s.anglers[me].fish);
-        if (page == VAULT)
-          text(207, y, TEAL, 1, "V %d", s.vault[t]);
-      }
-      icon(51, y, t, 1);
-      text(65, y, i == cur ? GOLD : WHITE, 1, "%s", names[t]);
-    }
-    if (page == BOOK) {
-      Recipe r = recipes[cur];
-      if (cur>=KILN_GLASS && !kilnReady)
-        text(-1,180,PINK,1,"STAND NEAR AN IDLE OVEN");
-      else text(-1, 180, TEAL, 1, "A +%d  OWN %d   MISSING %d / %d", r.num,
-           p->inv[r.out], s.mode == 2 ? 0 : max(0, r.na - p->inv[r.a]),
-           s.mode == 2 ? 0 : max(0, r.nb - p->inv[r.b]));
-    } else
-      text(-1, 180, TEAL, 1, "%s",
-         page == BAG ? "A PIN TO BELT / GEAR AUTO"
-                     : "A STORE OR TAKE     Y TAKE");
-    if (page == BAG && !p->ttl)
-      text(-1, 195, GOLD, 1, "BELT %d   %s",p->slot+1,names[p->belt[p->slot]]);
-    else if (p->ttl)
-      text(-1, 195, GOLD, 1, "%s", p->note);
   }
   if (page == CONNECT) {
     for (int i = 0; i < 5; i++) {
@@ -890,9 +869,6 @@ static void menuart(void) {
        : page == PLANS ? "A SELECT    ARROWS MOVE    B BACK"
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
        : page == CREATE && occupied > 0 ? "X COPY WORLD    A SELECT    B BACK"
-       : page == BOOK ? "Y MAKE UP TO 5 BATCHES   B BACK"
-       : page == BAG ? "L1 R1 BELT   Y NEXT STOCKED ITEM"
-       : page == VAULT ? "PACK / VAULT    LEFT RIGHT TABS"
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST"
        : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"

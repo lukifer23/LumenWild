@@ -73,7 +73,10 @@ static void preview(Player *cam) {
     else
       snprintf(label,sizeof label,"%s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
     int w = 10 + 6 * strlen(label);
-    box(160-w/2,34,w,13,INK);
-    text(-1,37,color,1,"%s",label);
+    // The air and bait indicators use the top row. Leave room for a
+    // tracked village request below them when it is active.
+    int y=(ang.airUsed || p->belt[p->slot]==BEAN) ? (tracking ? 67 : 50) : 34;
+    box(160-w/2,y,w,13,INK);
+    text(-1,y+3,color,1,"%s",label);
   }
 }

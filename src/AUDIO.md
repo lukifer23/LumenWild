@@ -62,3 +62,15 @@ build/scoretest build/regions.raw
 ffmpeg -f s16le -ar 22050 -ac 1 -i build/regions.raw -ss 76.8 -t 38.4 -af 'afade=t=out:st=37:d=1.4' -b:a 96k ../measurements/forge-music.mp3
 ffmpeg -f s16le -ar 22050 -ac 1 -i build/regions.raw -ss 307.2 -b:a 96k ../measurements/regions.mp3
 ```
+
+## Diving in 1.0
+
+The listener follows the player's eyes in both camera modes. Diving
+fades out surface wind, rain and wildlife. The mixer softens high
+frequencies across music and effects, then restores the dry mix on
+surfacing. Paired bubble sounds replace surface footsteps underwater.
+In Expedition and Dusk Rush a rising two-note warning plays when the
+air meter reaches its final three seconds. These cues use the SFX level.
+
+The desktop foley test checks attenuation after the filter settles and
+verifies that the dry path recovers the original sample level.

@@ -2,6 +2,7 @@
 // Local presentation only. Never consume the simulation's random stream.
 #include "score.h"
 static SDL_AudioDeviceID audio;
+static int submerged;
 static int breeze, patter, habitat, natureGain;
 static int landscape(Player *p) {
   V q=p->pos;
@@ -30,9 +31,12 @@ static void soundtrack(void) {
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
   }
-  if (!audio || (place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == world))
+  bool dive=world && get(eyes(self()))==SEA;
+  if (dive) { volume=0; wind=0; drops=0; }
+  if (!audio || (dive==submerged && place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == world))
     return;
   SDL_LockAudioDevice(audio);
+  submerged=dive;
   habitat=place;
   natureGain=volume;
   region=track;
@@ -99,6 +103,15 @@ static int nature_sample(void) {
   }
   return (int)(ambient*gain);
 }
+// Crossfade into a one-pole low pass over the first fraction of a dive.
+// Only the callback owns the history, including during menu transitions.
+static int underwater_mix(int sample) {
+  static float amount, low;
+  if (!submerged && amount<.0001f) { low=sample; return sample; }
+  amount+=((float)submerged-amount)*.0015f;
+  low+=((float)sample-low)*.145f;
+  return (int)(sample+amount*(low*.88f-sample));
+}
 static void mix_audio(void *user, Uint8 *stream, int bytes) {
   (void)user;
   int16_t *out = (int16_t *)stream;
@@ -111,7 +124,7 @@ static void mix_audio(void *user, Uint8 *stream, int bytes) {
       scored += abs(score)>100;
       sounded += abs(sum)>100;
     }
-    int mixed = score + sum + wind_sample() + nature_sample();
+    int mixed = underwater_mix(score + sum + wind_sample() + nature_sample());
     int magnitude = abs(mixed);
     if (magnitude > 24000)
       mixed = (mixed < 0 ? -1 : 1) * (24000 + (magnitude-24000)*8192/(magnitude-24000+8192));

@@ -6,7 +6,7 @@
 #define GLOW_MAGIC 0x354e574cU
 #define MAGIC 0x364e574cU
 #define PORT 36470
-#define WIRE_REV 17
+#define WIRE_REV 18
 #define CAP (SZ * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
@@ -410,7 +410,7 @@ static void pump(void) {
       if (poll(&f, 1, 0) < 1)
         continue;
       packet[16] = p->waiting;
-      packet[17]=WIRE_REV; // Includes fishing and breath state.
+      packet[17]=WIRE_REV; // Single-item vault transfers.
       enqueue(p, wrap(1, 2));
       p->waiting = 0;
     }

@@ -48,12 +48,19 @@ static void draw_hand(Player *p) {
   float arc=mining ? strokeSide : .55f;
   push+=arc*(.026f*followThrough-.018f*windup);
   bob+=.032f*windup-.027f*followThrough-.17f*equipDip;
-  if (get(p->pos)==SEA) bob+=.032f*sinf(s.tick*.32f);
+  bool dive=get(eyes(p))==SEA;
+  float stroke=s.tick*.21f;
+  if (dive && !mining) {
+    bob+=.038f*cosf(stroke);
+    push+=.042f*sinf(stroke);
+    recoil+=.052f*sinf(stroke+.6f);
+  } else if (get(p->pos)==SEA) bob+=.022f*sinf(stroke);
   Joint arm = {v(.235f + .015f*walking*sinf(gait) - push,
                  -.221f+bob+.073f*swing-.04f*lift,.275f+.068f*swing-.052f*windup+recoil),
                v(.936f,0,.352f),v(0,1,0),v(-.352f,0,.936f)};
   arm = pivot(arm,0,0,0,.23f+(mining ? .06f : .28f)*swing+.22f*windup);
   float roll=arc*(.31f*windup-.28f*swing-.39f*followThrough);
+  if (dive && !mining) roll+=.40f*cosf(stroke);
   V right=arm.right;
   arm.right=add(mul(right,cosf(roll)),mul(arm.up,sinf(roll)));
   arm.up=add(mul(arm.up,cosf(roll)),mul(right,-sinf(roll)));
@@ -62,6 +69,16 @@ static void draw_hand(Player *p) {
   cube(l,arm,0,0,.113f,.144f,.15f,.018f,GOLD);
   cube(l,arm,0,0,.17f,.118f,.116f,.11f,0x985132);
   cube(l,arm,-.055f,.04f,.175f,.043f,.068f,.065f,0xe39850);
+  if (dive && !mining) {
+    float sweep=sinf(stroke);
+    Joint left={v(-.198f-.046f*sweep,-.18f-.035f*cosf(stroke),.36f-.09f*sweep),
+                v(.96f,0,-.28f),v(0,1,0),v(.28f,0,.96f)};
+    left=pivot(left,0,0,0,.18f-.15f*cosf(stroke));
+    cube(l,left,0,0,-.075f,.12f,.12f,.24f,0x26b4ad);
+    cube(l,left,0,0,.054f,.126f,.125f,.028f,GOLD);
+    cube(l,left,0,0,.125f,.119f,.082f,.124f,0x985132);
+    cube(l,left,.059f,.015f,.125f,.034f,.046f,.068f,0xe39850);
+  }
   int item = p->belt[p->slot];
   if (mining && p->inv[PICK]) {
     cube(l,arm,0,.04f,.25f,.105f,.107f,.22f,0x39445c);
@@ -70,7 +87,7 @@ static void draw_hand(Player *p) {
     float turn = s.tick*1.1f;
     for (int i=-1;i<=1;i+=2)
       cube(l,arm,i*.021f*cosf(turn),.04f+i*.021f*sinf(turn),.45f,.027f,.027f,.065f,WHITE);
-  } else if (!mining && p->inv[item]) {
+  } else if (!mining && (!dive || swing>.01f) && p->inv[item]) {
     Joint prop = pivot(arm,0,.064f,.235f,-.32f);
     prop.up=mul(prop.up,.76f);
     prop.right=mul(prop.right,.76f);

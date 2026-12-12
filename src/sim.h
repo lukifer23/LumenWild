@@ -25,7 +25,7 @@ enum {
   SPRINT = 64,
   PING = 128
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -93,6 +93,19 @@ static int nearby(Player *p, int a) {
           return 1;
   return 0;
 }
+static bool can_pin(int a) {
+  return placeable(a) || a==BEAN || a==FOOD || a==FRUIT;
+}
+static int craft_batches(Player *p,int i,bool kiln) {
+  if (i>=KILN_GLASS && !kiln) return 0;
+  Recipe r=recipes[i];
+  int n=min(5,(999-p->inv[r.out])/r.num);
+  if (s.mode!=2) {
+    n=min(n,p->inv[r.a]/r.na);
+    if (r.nb) n=min(n,p->inv[r.b]/r.nb);
+  }
+  return n;
+}
 static void command(Player *p, int op, int a) {
   if (op == RECALL) {
     p->homeX = 64;
@@ -112,12 +125,7 @@ static void command(Player *p, int op, int a) {
     }
     Recipe r = recipes[a];
     if (op == CRAFT_FIVE) {
-      int batches = min(5, (999 - p->inv[r.out]) / r.num);
-      if (s.mode != 2) {
-        batches = min(batches, p->inv[r.a] / r.na);
-        if (r.nb)
-          batches = min(batches, p->inv[r.b] / r.nb);
-      }
+      int batches = craft_batches(p,a,true);
       if (batches) {
         r.na *= batches;
         r.nb *= batches;
@@ -148,11 +156,12 @@ static void command(Player *p, int op, int a) {
   if (a <= 0 || a >= ITEMS)
     return;
   if (op == EQUIP && (p->inv[a] || (a==BEAN && s.anglers[p-s.p].fish)) &&
-      (placeable(a) || a == BEAN || a == FOOD || a == FRUIT)) {
+      can_pin(a)) {
     p->belt[p->slot] = a;
     msg(p, names[a]);
   }
-  if (op == STORE || op == TAKE) {
+  if (op == STORE || op == TAKE || op==STORE_ONE || op==TAKE_ONE) {
+    bool store=op==STORE || op==STORE_ONE;
     if (s.mode == 2) {
       msg(p, "CREATIVE - UNLIMITED STOCK");
       return;
@@ -161,12 +170,18 @@ static void command(Player *p, int op, int a) {
       msg(p, "STAND BESIDE A VAULT");
       return;
     }
-    int *from = op == STORE ? p->inv : s.vault,
-        *to = op == STORE ? s.vault : p->inv;
+    int *from = store ? p->inv : s.vault,
+        *to = store ? s.vault : p->inv;
     int amount = min(999 - to[a], from[a]);
+    if (op==STORE_ONE || op==TAKE_ONE) amount=min(1,amount);
     from[a] -= amount;
     to[a] += amount;
-    msg(p, amount ? "SHARED VAULT UPDATED" : "NO ROOM OR EMPTY");
+    if (!amount) msg(p,from[a] ? "DESTINATION FULL" : "NOTHING TO MOVE");
+    else {
+      char note[44];
+      snprintf(note,sizeof note,"%s %d %s",store ? "STORED" : "TOOK",amount,names[a]);
+      msg(p,note);
+    }
   }
 }
 #include "placement.h"

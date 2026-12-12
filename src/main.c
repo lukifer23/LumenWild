@@ -249,6 +249,7 @@ static int probe(const char *ip, int port, int id, bool inspect) {
 }
 #ifndef HEADLESS
 #include "game.h"
+#include "paneltest.h"
 static void cabin_view(const char *base,const char *name) {
   textures();
   hd=1;
@@ -263,6 +264,13 @@ int main(int argc, char **argv) {
   signal(SIGINT, stop);
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
+#ifndef HEADLESS
+  if (argc==3 && !strcmp(argv[1], "--panels")) {
+    if (mkdir(argv[2],0700)) return 2;
+    panel_test(argv[2]);
+    return 0;
+  }
+#endif
   if (argc==3 && !strcmp(argv[1], "--lagoon")) {
     if (mkdir(argv[2],0700)) return 2;
     lagoon_route(argv[2]);
