@@ -3,9 +3,10 @@
 #include <sys/file.h>
 #include <stddef.h>
 #define PREVIOUS_MAGIC 0x344e574cU
-#define MAGIC 0x354e574cU
+#define GLOW_MAGIC 0x354e574cU
+#define MAGIC 0x364e574cU
 #define PORT 36470
-#define WIRE_REV 16
+#define WIRE_REV 17
 #define CAP (SZ * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
@@ -55,6 +56,12 @@ static bool finiteV(V p) {
   return p.x >= 0 && p.x < W && p.z >= 0 && p.z < W && p.y >= 0 && p.y < H;
 }
 static bool valid(State *t) {
+  if ((unsigned)t->lagoon>1) return false;
+  for (int i=0;i<N;i++) {
+    Angler a=t->anglers[i];
+    if ((unsigned)a.cell>=SZ || (unsigned)a.timer>REEL_TICKS+120 ||
+        (unsigned)a.fish>99 || (unsigned)a.airUsed>AIR_TICKS) return false;
+  }
   for (int i=0;i<2;i++)
     if ((unsigned)t->trust[i]>LEN(projects)) return false;
   if ((unsigned)t->pinX >= W || (unsigned)t->pinZ >= W ||
@@ -91,7 +98,8 @@ static bool valid(State *t) {
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
-  int bytes=magic==PREVIOUS_MAGIC ? offsetof(State,trust) : sizeof t;
+  int bytes=magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
+            magic==GLOW_MAGIC ? offsetof(State,anglers) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -116,7 +124,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -402,7 +410,7 @@ static void pump(void) {
       if (poll(&f, 1, 0) < 1)
         continue;
       packet[16] = p->waiting;
-      packet[17]=WIRE_REV; // Includes glowmoth state.
+      packet[17]=WIRE_REV; // Includes fishing and breath state.
       enqueue(p, wrap(1, 2));
       p->waiting = 0;
     }

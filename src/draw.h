@@ -299,6 +299,15 @@ static void terrain(Player *p) {
     horizon=mix(horizon,haze ? 0xf2ceb9 : 0x8797ac,185);
     high=mix(high,haze ? 0xdbaab4 : 0x495f7c,162);
   }
+  // Warm twilight near the horizon, with a blue-green falloff underwater.
+  if (wet) {
+    high=mix(0x0a4963,0x70e0ce,day);
+    horizon=mix(0x06263d,0x13718a,day);
+  } else if (!haze && !showers()) {
+    int dusk=max(0,164-abs(day-112)*2);
+    horizon=mix(horizon,0xff9269,dusk);
+    high=mix(high,0x664a9b,dusk/2);
+  }
   V lights[16];
   int count = 0;
   if (p->pos.y<13 && glow_rank()) lights[count++]=o;
@@ -358,6 +367,17 @@ static void terrain(Player *p) {
             V q = add(pt, mul(lights[l], -1));
             light = max(light, 290 - (int)(dot(q, q) * 9));
           }
+        if (wet) {
+          // Moving bands cross the reef in world coordinates.
+          int x=(int)(pt.x*12),z=(int)(pt.z*12),t=s.tick/2;
+          int beam=(x+z+t+((x-z-t)&15)/3)&31;
+          int ripple=(z*2-x-t+((x+t)&15)/2)&31;
+          if (a.side==1 && d.y<0 && (beam<3 || ripple<3)) light+=day/3;
+          col=mix(col,0x24bcbe,40);
+        } else if (m==SEA && a.side==1) {
+          int glint=(tx+ty*3+(int)(s.tick/6)+a.k)&31;
+          if (glint<2) col=mix(col,horizon,116);
+        }
         col = lit(col, light);
         if (a.k == p->aim && p->mine > 0) {
           // Branching fracture spreads outwards as the block weakens.
@@ -431,6 +451,7 @@ static void view(Player *p) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
+  waterside(p);
   int day = 256 * sun();
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];

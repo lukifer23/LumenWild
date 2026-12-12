@@ -147,7 +147,7 @@ static void command(Player *p, int op, int a) {
   }
   if (a <= 0 || a >= ITEMS)
     return;
-  if (op == EQUIP && p->inv[a] &&
+  if (op == EQUIP && (p->inv[a] || (a==BEAN && s.anglers[p-s.p].fish)) &&
       (placeable(a) || a == BEAN || a == FOOD || a == FRUIT)) {
     p->belt[p->slot] = a;
     msg(p, names[a]);
@@ -172,9 +172,11 @@ static void command(Player *p, int op, int a) {
 #include "placement.h"
 static int victim(Player *p, float limitD);
 #include "harvest.h"
+#include "fishing.h"
 static void use_pattern(Player *p, Hit h, int pattern) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=victim(p,fminf(4,h.t));
+  if ((target<0 || s.anglers[p-s.p].timer) && fish_action(p,h)) return;
   if (target>=0 && s.crit[target].kind==MOTH) {
     Mob *m=s.crit+target;
     if (bonded(m)) msg(p,glow_rank()==2 ? "BOTH LIT - PIP WANTS SUNSTONE" : "FIND THE OTHER ROOST");
@@ -467,7 +469,7 @@ static void player(Player *p, Cmd c) {
     if (stair && c.dz > .25f)
       p->vy = .14f;
   } else if (water)
-    p->vy = c.bits & JUMP ? .16f : -.024f;
+    p->vy = c.bits & JUMP ? .16f : c.bits & DOWN ? -.14f : -.024f;
   else {
     if (p->ground && (c.bits & JUMP))
       p->vy = p->inv[BOOTS] ? .318f : .265f;
@@ -512,6 +514,7 @@ static void player(Player *p, Cmd c) {
     }
     p->vy = 0;
   }
+  line_tick(p);
   Hit h = aim(p);
   if (c.bits & DIG)
     mine(p, h);
@@ -530,6 +533,12 @@ static void player(Player *p, Cmd c) {
     } else
       msg(p, "GATHER BERRY BUSHES");
   }
+  Angler *angler=s.anglers+(p-s.p);
+  if (get(eyes(p))!=SEA) angler->airUsed=0;
+  else if (s.mode==0 || s.mode==3) {
+    if (angler->airUsed<AIR_TICKS) angler->airUsed++;
+    else if (s.tick%60==0) damage(p,1);
+  }
   if (s.mode == 0 || s.mode == 3) {
     if (storm() && s.tick%300==0 && !p->inv[COAT] &&
         outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
@@ -544,8 +553,7 @@ static void player(Player *p, Cmd c) {
       if (!p->food)
         damage(p, 1);
     }
-    if (get(eyes(p)) == SEA && s.tick % 120 == 0)
-      damage(p, 1);
+
   }
 }
 static void mobs(void) {

@@ -497,6 +497,18 @@ static void trail(Player *p) {
 static void hud(void) {
   Player *p = self();
   trail(p);
+  Angler a=s.anglers[me];
+  if (a.airUsed) {
+    box(110,33,100,13,INK);
+    text(114,36,WHITE,1,"AIR");
+    box(136,36,70,6,PURPLE);
+    box(136,36,(AIR_TICKS-a.airUsed)*70/AIR_TICKS,6,a.airUsed>270 ? PINK : TEAL);
+  } else if (a.timer || p->belt[p->slot]==BEAN) {
+    box(78,33,164,13,INK);
+    if (a.timer) text(-1,36,a.timer<=REEL_TICKS ? GOLD : TEAL,1,"%s",
+         a.timer<=REEL_TICKS ? "BITE - L2 REEL NOW" : "WAIT FOR THE BITE");
+    else text(-1,36,TEAL,1,"SUNFIN %d   SEEDS FOR BAIT",a.fish);
+  }
   panel(5, 5, 87, 24);
   text(10, 10, PINK, 1, "HP");
   text(10, 19, GOLD, 1, "FD");
@@ -536,7 +548,11 @@ static void hud(void) {
     box(144, 130, min(32, p->mine * 32 / cost(p, world[h.k])), 2, GOLD);
   }
   int target = victim(p, fminf(4, h.t));
-  if (target >= 0 || h.k >= 0) {
+  bool cast=target<0 && cast_cell(p,h)>=0;
+  if (!a.timer && cast) {
+    box(96,139,128,12,INK);
+    text(-1,141,TEAL,1,"%s",s.mode==2 ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST - 1 SEED" : "OUT OF BAIT");
+  } else if (!a.timer && (target >= 0 || h.k >= 0)) {
     const char *label = target < 0 ? names[world[h.k]]
         : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
         : s.crit[target].kind >= TRADER ? offer(&s.crit[target],p->belt[p->slot]).label
@@ -549,7 +565,8 @@ static void hud(void) {
       int a=world[h.k];
       if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
       if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
-      if (a==OVEN) label="L2 BAKE  1 FRUIT + 1 PLANK";
+      if (a==OVEN) label=s.anglers[me].fish && p->belt[p->slot]==BEAN ?
+          "L2 COOK  1 SUNFIN + 1 PLANK" : "L2 BAKE  1 FRUIT + 1 PLANK";
       if (a==READY) label="L2 TAKE TWO PIES";
       if (a==SPROUT || a==BLOOM)
         label=watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
@@ -563,7 +580,7 @@ static void hud(void) {
     box(160 - w / 2, 139, w, 12, INK);
     text(-1, 141, DIM, 1, "%s", label);
   }
-  const char *note = p->ttl ? p->note : names[p->belt[p->slot]];
+  const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
   int nw = strlen(note) * 6 + 10;
   box(160 - nw / 2, 188, nw, 13, INK);
   text(-1, 191, p->ttl ? TEAL : WHITE, 1, "%s", note);
@@ -675,6 +692,10 @@ static void atlas(void) {
     text(-1,199,WHITE,1,"%s",glow_rank()==2 ? "LIGHT + HALF HUNGER / PIP BUYS ORE" :
       "CAVE 68 58 - FEED BOTH MOTHS BERRIES");
   }
+  if (s.lagoon) {
+    box(53+64,42+82,5,5,0x58bfff);
+    text(190,37,0x58bfff,1,"PIER 64 82");
+  }
   box(117, 106, 5, 5, PINK);
   for (int j = 0; j < N; j++)
     if (s.p[j].active) {
@@ -725,7 +746,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     0.8");
+         notice[0] ? notice : "A SELECT     B BACK     0.9");
     return;
   }
   dim(152);
@@ -813,6 +834,7 @@ static void menuart(void) {
              1, "%s", a);
       } else {
         text(166, y, DIM, 1, "X%d", p->inv[t]);
+        if (page==BAG && t==BEAN) text(207,y,TEAL,1,"FISH %d",s.anglers[me].fish);
         if (page == VAULT)
           text(207, y, TEAL, 1, "V %d", s.vault[t]);
       }

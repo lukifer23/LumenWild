@@ -472,3 +472,53 @@ static void glow_route(const char *base) {
   assert(savegame() && openworld(base,1,0,0)==1 && glow_rank()==2 && p->inv[FOOD]==4);
   puts("PASS camp descent, two glowmoth bonds, repeat feeding, reload, ore, ascent and Pip barter");
 }
+
+static void pier_walk(void) {
+  walk_to(64.5f,73.5f);
+  walk_to(64.5f,83.3f);
+  act_tick((Cmd){.slot=6});
+  look_at(v(64.5f,18,86.5f));
+}
+static void lagoon_route(const char *base) {
+  assert(openworld(base,1,0,1701)==0);
+  pier_walk();
+  assert(cast_cell(self(),aim(self()))>=0 && savegame());
+  assert(openworld(base,1,0,0)==1);
+  cabin_view(base,"pier");
+  assert(openworld(base,2,0,1701)==0);
+  pier_walk();
+  Player *p=self();
+  Angler *a=s.anglers;
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(a->timer>REEL_TICKS && p->inv[BEAN]==1);
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(!a->timer && !a->fish);
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(a->timer>REEL_TICKS && !p->inv[BEAN]);
+  assert(savegame() && openworld(base,2,0,1)==1);
+  while (a->timer>REEL_TICKS) act_tick((Cmd){.slot=-1});
+  assert(a->timer==REEL_TICKS);
+  cabin_view(base,"bite");
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(a->fish==1 && !a->timer);
+  assert(savegame() && openworld(base,2,0,1)==1 && a->fish==1);
+  walk_to(64.5f,80.5f);
+  look_at(v(63.5f,18.5f,79.5f));
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(!a->fish && p->inv[FOOD]==2 && p->inv[BOARD]==15);
+  walk_to(64.5f,88.5f);
+  for (int i=0;i<45;i++) act_tick((Cmd){.slot=-1,.bits=DOWN});
+  assert(get(eyes(p))==SEA && a->airUsed>0);
+  look_at(v(64.5f,14,92));
+  cabin_view(base,"reef");
+  walk_to(64.5f,92.5f);
+  harvest(64,13,94,.5f);
+  assert(p->inv[JADE]==1);
+  walk_to(64.5f,87.5f);
+  for (int i=0;i<45;i++) act_tick((Cmd){.slot=-1,.bits=JUMP});
+  assert(!a->airUsed && p->hp==10);
+  for (int i=0;i<40 && p->pos.z>83.5f;i++) act_tick((Cmd){.slot=-1,.bits=JUMP,.dz=-1});
+  assert(p->pos.z<84 && p->pos.y>=17.99f);
+  assert(savegame() && openworld(base,2,0,1)==1 && p->inv[JADE]==1 && p->inv[FOOD]==2);
+  puts("PASS pier walk, early reel, saved line, catch, oven, dive, arch, jadite and surface");
+}

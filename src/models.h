@@ -218,3 +218,49 @@ static void glowmoth(Player *cam,Mob m,int id) {
     cube(l,wing,.47f*side,0,.09f,.085f,.087f,.085f,WHITE);
   }
 }
+
+static void sunfin(Lens l,V pos,float yaw,int id) {
+  Joint fish=upright(pos,yaw);
+  D scales=id%2 ? 0xff8e48 : 0xffcf55;
+  cube(l,fish,0,0,0,.21f,.30f,.52f,scales);
+  cube(l,fish,0,.16f,-.04f,.045f,.115f,.22f,0xee553e);
+  cube(l,fish,0,-.105f,.02f,.22f,.07f,.39f,0xffedc6);
+  for (int side=-1;side<=1;side+=2) {
+    cube(l,fish,.108f*side,.04f,.17f,.02f,.061f,.055f,INK);
+    cube(l,fish,.11f*side,.035f,-.1f,.022f,.22f,.06f,WHITE);
+  }
+  Joint tail=upright(local_point(fish,0,0,-.25f),yaw+.6f*sinf(s.tick*.39f+id));
+  cube(l,tail,0,0,-.08f,.06f,.19f,.18f,scales);
+  cube(l,tail,0,0,-.19f,.045f,.31f,.10f,0xee553e);
+}
+static void waterside(Player *cam) {
+  Lens l=lens(cam);
+  bool wet=get(l.eye)==SEA;
+  for (int i=0;i<N;i++) {
+    Angler a=s.anglers[i];
+    if (!s.p[i].active || !a.timer) continue;
+    V q=float_pos(a.cell);
+    bool bite=a.timer<=REEL_TICKS;
+    q.y+=.042f*sinf(s.tick*(bite ? .86f : .14f));
+    Joint cork=upright(q,0);
+    cube(l,cork,0,.05f,0,.19f,.14f,.19f,WHITE);
+    cube(l,cork,0,.18f,0,.16f,.13f,.16f,bite ? GOLD : PINK);
+    for (int j=0;j<12;j++) {
+      float angle=j*PI/6, r=.22f+(s.tick%(bite ? 12 : 32))*(bite ? .042f : .013f);
+      cube(l,cork,r*cosf(angle),0,r*sinf(angle),.07f,.03f,.07f,bite ? GOLD : WHITE);
+    }
+    if (bite && !wet) {
+      q.y+=.52f+.19f*sinf(s.tick*.28f);
+      q.x+=.48f*cosf(s.tick*.2f);
+      sunfin(l,q,s.tick*.2f,i);
+    }
+  }
+  if (!s.lagoon || !wet || fabsf(l.eye.x-64)>22 || fabsf(l.eye.z-89)>15) return;
+  for (int j=0;j<16;j++) {
+    float angle=s.tick*.021f+j*.52f;
+    V q=v(64.5f+4.3f*cosf(angle),14.6f+.86f*sinf(angle*2+j),
+          89.5f+2.4f*sinf(angle)+.4f*(j%3));
+    if (get(q)==SEA && dist(l.eye,q)<9)
+      sunfin(l,q,atan2f(-4.3f*sinf(angle),-2.4f*cosf(angle)),j);
+  }
+}

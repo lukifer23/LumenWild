@@ -442,7 +442,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.8 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.9 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -482,7 +482,7 @@ static int game(int argc, char **argv) {
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
   V lastPos = self()->pos;
   int lastPage = TITLE, priorTrust[2]={-1,-1};
-  int priorGlow=-1;
+  int priorGlow=-1, priorLine=-1, priorFish=-1;
   unsigned phase = 0;
   D last = millis(), counter = last, shown = 0, autosave = last, repeat = 0;
   int frames = 0, prior = 0, trigger = 0, pausedctl = 0, rel = 0;
@@ -680,6 +680,20 @@ static int game(int argc, char **argv) {
         broadcast();
       }
     }
+    Angler ang=s.anglers[me];
+    if (page==PLAY && priorLine>=0) {
+      if (!priorLine && ang.timer) cue(FXWater,.65f,.92f,0);
+      if (priorLine>REEL_TICKS && ang.timer && ang.timer<=REEL_TICKS) {
+        cue(FXWater,.8f,1.38f,0);
+        cue(FXChink,.65f,1.4f,60);
+      }
+      if (ang.fish>priorFish) {
+        cue(FXWater,.8f,.83f,0);
+        cue(FXPack,.65f,1.2f,120);
+      }
+    }
+    priorLine=page==PLAY ? ang.timer : -1;
+    priorFish=ang.fish;
     int glow=bonded(s.crit+WEST_MOTH) | (bonded(s.crit+EAST_MOTH)<<1);
     if (page==PLAY && priorGlow>=0 && (glow & ~priorGlow)) {
       cue(FXChink,.46f,1.17f,0);

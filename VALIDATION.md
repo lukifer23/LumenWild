@@ -638,3 +638,63 @@ The 180-frame low-detail sweep measured 18/19/36 ms and high detail
 33/39/48 ms (median/p95/peak). World generation measured 129 ms in this
 run, up from 38–39 ms in the two 0.7 runs. More runs are needed to
 establish whether this startup difference persists.
+
+### Sunfin Lagoon on Tekko One
+
+The 0.9 save format appends a per-player line, fish count and air usage,
+plus a flag for the new lagoon. The reader still accepts both earlier
+format signatures. The desktop migration check opened copies of 0.7 and
+0.8 islands, verified east village trust and both moth bonds respectively,
+saved a catch, reopened the worlds, checked unchanged terrain hashes and
+read the old backups. Older executables cannot read a newly written
+0.9 save. Multiplayer uses revision 17.
+
+The [lagoon route](measurements/lagoon.png) starts with a fresh
+Expedition player and uses ordinary simulation commands. It walks from
+camp to the pier, reels too early, casts again, saves and reloads the
+line, catches a sunfin, reloads the catch, cooks two pies, dives through
+the arch, mines jadite, surfaces, climbs back onto the pier and reloads.
+The desktop tests also cover 40 island approaches, missed bites,
+cancellation, a full basket, a full food stack, two independent players,
+snapshot restore, air depletion and recovery.
+
+The first ARM build measured 124.751 and 124.806 ms for world generation
+in [two verification runs](measurements/tekko-lagoon-before.csv).
+A separate headless benchmark on the same handheld timed the skyline
+rebuild across five seeds. Column scans took 12.5–13.4 ms and layer
+scans took 3.5–3.7 ms. The layer scan follows the world's contiguous
+memory layout. The desktop suite compares all heights against column
+scans on 40 seeds. Individual block edits still refresh one column.
+
+The installed ARM game SHA-256 is
+`48246a9dfcb94172e806ff0efc6d04cf54a8a926751852cf0ef8f729ff0b7c5c`.
+Both ARM builds passed the automated lagoon route. All three scene
+captures and the pier save matched desktop byte for byte. Each
+build also passed a separate SDL hardware replay for building, mining,
+repair, switching cameras, inventory and saving. This replay uses
+injected input. The lagoon route tests simulation commands and captures
+frames directly, so it cannot assess controller feel or speaker quality.
+
+Desktop checks passed on the final build, including the three-peer
+restart suite and all 21 single-thread versus dual-thread images.
+Headless AddressSanitizer and UndefinedBehaviorSanitizer runs covered
+the lagoon route, tide tests and simulation tests.
+
+The [final route data](measurements/tekko-lagoon.csv) recorded generation
+at 46.035 and 46.244 ms. These numbers cover generating the island only.
+All 21 reference images agreed between Tekko runs and with desktop.
+Each sweep below used two terrain threads and 180 frames.
+
+| Run | Detail | Total (ms) | Median (ms) | p95 (ms) | Peak (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Low | 3265 | 18 | 19 | 20 |
+| 2 | Low | 3265 | 18 | 19 | 19 |
+| 1 | High | 6385 | 35 | 41 | 52 |
+| 2 | High | 6332 | 35 | 41 | 53 |
+
+The high-detail median was 2 ms above the single 0.8 measurement.
+Low detail remains the recommended handheld setting.
+
+The pier demo was copied into empty slot 1. Slots 2–9 and the existing
+backup retained their checksums. The prior build and a verified copy of
+the saves remain under pre-lagoon on the development handheld.

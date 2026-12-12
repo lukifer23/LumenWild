@@ -18,10 +18,30 @@ static void preview_edge(Corner a, Corner b, D color) {
 }
 static void preview(Player *cam) {
   Player *p = self();
+  Angler ang=s.anglers[me];
+  if (ang.timer) {
+    Lens l=lens(cam);
+    V start=add(eyes(p),add(mul(dir(p),.55f),v(.19f*cosf(p->yaw),-.19f,.19f*sinf(p->yaw))));
+    V end=add(float_pos(ang.cell),v(0,.17f,0));
+    Corner prev={0};
+    for (int j=0;j<=12;j++) {
+      float t=j/12.f;
+      V q=add(mul(start,1-t),mul(end,t));
+      q.y-=t*(1-t)*(ang.timer<=REEL_TICKS ? .1f : .73f);
+      V d=add(q,mul(l.eye,-1));
+      float z=dot(d,l.forward);
+      Corner c=z<.25f ? (Corner){0} :
+        (Corner){160+195*dot(l.right,d)/z,120-195*dot(l.up,d)/z,z};
+      preview_edge(prev,c,WHITE);
+      prev=c;
+    }
+    return;
+  }
   if (s.mode!=2 && !p->inv[p->belt[p->slot]] && pattern==SINGLE) return;
   if (p->mine || s.loss)
     return;
   Hit h = aim(p);
+  if (cast_cell(p,h)>=0) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = plan_build(p,h,pattern);
   if (!plan.n && !plan.error)

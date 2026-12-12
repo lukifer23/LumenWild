@@ -9,6 +9,38 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Sunfin Lagoon · 0.9
+
+On the development Tekko, choose **Local World → Slot 1 → Play / Resume**.
+You start at the pier with two seeds equipped. The lagoon lies south of
+camp on new islands, with mangroves to the west and a coral reef to the east.
+
+![Casting from the pier, a sunfin bite, and the submerged arch](measurements/lagoon.png)
+
+1. Aim at deep water until the cast prompt appears. Tap **L2** to spend
+   one seed. Wait for the splash and **BITE**, then tap **L2** within
+   1.5 seconds. Reeling early or changing items loses the bait.
+2. Walk back to the oven on the pier. Keep seeds selected, even if you
+   used the last one. Press **L2** to turn one sunfin and one plank
+   into two trail pies. Open the pack and find Seeds to see your catch.
+3. Swim south from the pier. Hold **B** to dive, follow the lamps through
+   the arch and mine the jadite beyond it. Hold **A** to surface.
+   Expedition and Dusk Rush give you 12 seconds of air before damage.
+   Haven and Creative allow unlimited dives.
+
+Fishing works in older worlds on exposed water at least two blocks deep.
+The lagoon itself requires a new island. **Saves written by 0.9 require
+0.9**. Back up older worlds before upgrading. Use the same version on
+the host and every guest.
+
+For a desktop demo, use a fresh directory. Slot 1 starts at the pier.
+Slot 2 contains the catch after cooking and the recovered jadite.
+
+```sh
+./src/build/lumenwild --lagoon "$PWD/lagoon-demo"
+./src/build/lumenwild --play "$PWD/lagoon-demo"
+```
+
 ## Glowdeep · 0.8
 
 On the development Tekko, choose **Local World → Slot 2 → Play / Resume**.
@@ -28,7 +60,7 @@ branches at the fork.
   equip sunstone and press L2 near Pip at camp for four trail pies per stone.
 
 New islands have the gate at **X68 Z58**. Older saves keep their terrain
-and grazers. Use 0.8 for every co-op participant and the host.
+and grazers. Use matching versions for every co-op participant and the host.
 To create a desktop demo with the entrance in slot 2 and the completed
 trip in slot 1, use a fresh directory.
 
@@ -392,7 +424,7 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | --- | --- | --- |
 | Walk, look | Left and right sticks | WASD, mouse or arrows |
 | Jump, swim up, glide | A | Space |
-| Fly or climb down | B | Left Ctrl |
+| Dive, fly or climb down | B | Left Ctrl |
 | Sprint | Hold left stick click | Left Shift |
 | Dig or repel | Hold right trigger or D-pad right | Hold left mouse or T |
 | Place or use | Left trigger or D-pad left | Right mouse or R |

@@ -125,7 +125,13 @@ static void refresh_column(int k) {
   skyline[c]=h;
 }
 static void refresh_sky(void) {
-  for (int i=0;i<W*W;i++) refresh_column(i);
+  // Walk contiguous layers for bulk rebuilds. A per-column scan strides
+  // 16 KiB on every read, thrashing the handheld's cache.
+  memset(skyline,0,sizeof skyline);
+  for (int y=0;y<H;y++)
+    for (int c=0;c<W*W;c++)
+      if (world[y*W*W+c]) skyline[c]=y+1;
+  skyRevision++;
 }
 static int at(int x, int y, int z) {
   return inside(x, y, z) ? world[idx(x, y, z)] : y >= H ? AIR : ROOT;
@@ -180,6 +186,10 @@ typedef struct {
   float a;
   int kind, hp, wait;
 } Mob;
+enum { AIR_TICKS=360, REEL_TICKS=45 };
+typedef struct {
+  int cell, timer, fish, airUsed;
+} Angler;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -188,6 +198,8 @@ typedef struct {
   Player p[N];
   Mob crit[M];
   int trust[2]; // Shared village projects completed, west then east.
+  Angler anglers[N];
+  int lagoon;
 } State;
 static State s;
 enum { TRADER=3, FARMER, BAKER, MOTH };
@@ -270,6 +282,7 @@ static void first(Player *p) {
 }
 #include "villages.h"
 #include "glowdeep.h"
+#include "lagoon.h"
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
@@ -350,6 +363,7 @@ static void generate(D seed, int mode) {
   }
   settle(64, 64, HEART);
   villages();
+  lagoon();
   carve_roosts();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);

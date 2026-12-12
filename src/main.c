@@ -263,6 +263,11 @@ int main(int argc, char **argv) {
   signal(SIGINT, stop);
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
+  if (argc==3 && !strcmp(argv[1], "--lagoon")) {
+    if (mkdir(argv[2],0700)) return 2;
+    lagoon_route(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1], "--glowdeep")) {
     if (mkdir(argv[2],0700)) return 2;
     glow_route(argv[2]);

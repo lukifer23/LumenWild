@@ -6,6 +6,8 @@ unset OUT LW_SINGLE
 sh build.sh desktop
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS cavetest.c -lm -o build/cavetest
 ./build/cavetest
+"${CC:-cc}" -O2 -std=c11 -DHEADLESS tidetest.c -lm -o build/tidetest
+./build/tidetest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) skytest.c $(pkg-config --libs sdl2) -lm -o build/skytest
 ./build/skytest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) playtest.c \
@@ -23,6 +25,7 @@ python3 check.py
 ./build/lumenwild --lodge "$root/lodge"
 ./build/lumenwild --village "$root/village"
 ./build/lumenwild --crossing "$root/crossing"
+./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"
 ./build/lumenwild --homestead "$root/homestead"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
