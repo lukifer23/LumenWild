@@ -53,7 +53,7 @@ static void rain(Player *cam) {
   }
 }
 static void paint(void) {
-  if (page == TITLE || page == CREATE || page == CONNECT || page == WAITING ||
+  if (page == TITLE || page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
     // The title panorama is static until the view settings change.
@@ -420,7 +420,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.4 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.4.1 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);

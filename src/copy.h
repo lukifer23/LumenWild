@@ -1,0 +1,78 @@
+#pragma once
+// The existing slot lock covers checking both paths and publishing a copy.
+// Never open the world for play here. That can spawn players or generate terrain.
+static int empty_slot(const char *base, int id) {
+  char path[680];
+  struct stat st;
+  const char *suffix[] = {"", ".bak", ".new"};
+  for (int i = 0; i < LEN(suffix); i++) {
+    snprintf(path, sizeof path, "%s/isle%d.lw%s", base, id, suffix[i]);
+    if (!lstat(path, &st) || errno != ENOENT)
+      return 0;
+  }
+  return 1;
+}
+static int copy_lock(const char *base, int id) {
+  char path[680];
+  snprintf(path, sizeof path, "%s/isle%d.lw.lock", base, id);
+  int fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+  if (fd >= 0 && flock(fd, LOCK_EX | LOCK_NB)) {
+    close(fd);
+    return -1;
+  }
+  return fd;
+}
+static const char *copy_slot(const char *base, int from, int to, int version, D sum) {
+  if (from == to || from < 1 || from > 9 || to < 1 || to > 9 ||
+      (version != 1 && version != 2) || !*base || strlen(base) > 590)
+    return "INVALID SAVE SLOT";
+  int src = copy_lock(base, from);
+  if (src < 0)
+    return "CANNOT LOCK SOURCE";
+  int dst = copy_lock(base, to);
+  const char *error = "CANNOT LOCK DESTINATION";
+  if (dst < 0)
+    goto end;
+  error = "DESTINATION IN USE";
+  if (!empty_slot(base, to))
+    goto end;
+  char path[680], tmp[680];
+  State preview;
+  snprintf(path, sizeof path, "%s/isle%d.lw%s", base, from, version == 2 ? ".bak" : "");
+  error = "SOURCE CHANGED - SELECT AGAIN";
+  if (loadfile(path, &preview) != 1)
+    goto end;
+  Head h;
+  memcpy(&h, packet, sizeof h);
+  if (h.sum != sum)
+    goto end;
+  snprintf(tmp, sizeof tmp, "%s/isle%d.copy.XXXXXX", base, to);
+  error = "COPY FAILED - CHECK DISK";
+  int fd = mkstemp(tmp);
+  if (fd < 0)
+    goto end;
+  size_t size = sizeof h + h.len;
+  int ok = write(fd, packet, size) == (ssize_t)size && !fsync(fd);
+  if (close(fd) || !ok || loadfile(tmp, &preview) != 1 ||
+      digest(packet + sizeof h, h.len) != sum || !empty_slot(base, to)) {
+    unlink(tmp);
+    goto end;
+  }
+  snprintf(path, sizeof path, "%s/isle%d.lw", base, to);
+  if (rename(tmp, path)) {
+    unlink(tmp);
+    goto end;
+  }
+  fd = open(base, O_RDONLY);
+  error = "COPIED - CHECK DISK SYNC";
+  if (fd >= 0) {
+    if (!fsync(fd) || errno == EINVAL)
+      error = NULL;
+    close(fd);
+  }
+end:
+  if (dst >= 0)
+    close(dst);
+  close(src);
+  return error;
+}

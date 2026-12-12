@@ -392,3 +392,33 @@ same eight edits. After the server restarted, the world checksum was
 `fd568bab` for every guest. Individual inventory checksums survived
 reconnection. Both serial links closed cleanly and the handheld loopback
 configuration was restored. A second physical Tekko was unavailable.
+
+## 2026-12-11 · 0.4.1 World copies
+
+The development Tekko ran ARM build
+`3cbafa66f310d3ff1ae960796c5bba56feb89f9123b0030dba540ddec8f58ff7`.
+All seven installed manifest entries verified. The prior game, test executable
+and manifest are in pre-world-copy. Slots 6 through 9 matched their
+pre-installation SHA-256 checksums after testing and relaunch.
+
+The desktop suite and the supervised handheld playtest used disposable
+profiles. The controller path copied the fallback of a deliberately damaged
+primary to slot 3, then the new primary to slot 4. Changing slot 4's vault
+and saving left the original recovery snapshot intact. The handheld slot 4
+backup matched slot 3 byte for byte. The tests also covered cancellation,
+a stale preview checksum, a held destination lock and occupied slots.
+The copy screen BMP matched between desktop and Tekko.
+
+Desktop passed three-guest restart, cabin, lodge, village and 18 matching
+single and dual thread captures. Both platforms passed wall placement,
+mining and rebuilding, camera fallback, crafting, storage and reload.
+The device used KMSDRM, OpenGL ES 2 and ALSA. The playtest counted
+47 sounds and 117 particles. The test inputs were scripted.
+
+| Tekko test, 180 presents | Total | Median | p95 | Peak |
+| --- | ---: | ---: | ---: | ---: |
+| Low detail | 3265 ms | 18 ms | 19 ms | 22 ms |
+| High detail | 7223 ms | 39 ms | 50 ms | 80 ms |
+
+High detail still spikes. Its median matched the previous run, while
+p95 rose 2 ms and peak rose 6 ms. These are single runs.

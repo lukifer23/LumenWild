@@ -108,9 +108,12 @@ static int loadfile(const char *name, State *preview) {
     return errno == ENOENT ? 0 : -1;
   Head h;
   int ok = fread(&h, 1, 16, f) == 16 && h.magic == MAGIC && h.type == 10 &&
-           h.len <= CAP - 16 && fread(packet, 1, h.len, f) == h.len &&
-           fgetc(f) == EOF && !ferror(f) && digest(packet, h.len) == h.sum &&
-           decode(packet, h.len, preview);
+           h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
+           fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
+           decode(packet + sizeof h, h.len, preview);
+  // A successful read leaves a complete validated snapshot for slot copies.
+  if (ok)
+    memcpy(packet, &h, sizeof h);
   fclose(f);
   return ok ? 1 : -1;
 }

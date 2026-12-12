@@ -9,6 +9,23 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Copy a world · 0.4.1
+
+From Local World or Host Co-op, select a saved slot and press **X** on
+the controller or **E** on desktop. Left and right choose a destination.
+Press A or Enter to copy, or B or Escape to cancel. The first available
+empty slot is suggested. On success, Play / Resume selects the copy.
+
+![Copying a recovered world to an empty slot](measurements/copy-world.png)
+
+The copy includes terrain, buildings, village progress, crew inventories
+and the shared vault. If the preview says Backup, the copy uses that
+validated recovery snapshot. The source and its backup stay in place.
+The new slot starts with one snapshot and gets its own backup on the next
+save. Occupied slots, unreadable files and pending saves are protected.
+Close a world before copying it. If someone saves during selection,
+back out and select the source again.
+
 ## Village harvest · 0.4
 
 On the development Tekko, open **Games → LumenWild → Local World**.

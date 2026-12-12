@@ -1,5 +1,6 @@
 #pragma once
 #include "draw.h"
+#include "copy.h"
 enum {
   TITLE,
   CREATE,
@@ -14,7 +15,8 @@ enum {
   CONNECT,
   WAITING,
   CONFIRM,
-  FAILSAVE
+  FAILSAVE,
+  COPY_SLOT
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN"};
 static int pattern;
@@ -23,7 +25,8 @@ static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
 static char basepath[600], notice[44];
 static D seed = 1701;
 static Cmd next;
-static int occupied;
+static int occupied, destination;
+static D preview_sum;
 static State info;
 static void slotinfo(void) {
   occupied = 0;
@@ -35,6 +38,9 @@ static void slotinfo(void) {
              i ? ".bak" : "");
     int result = loadfile(path, &info);
     if (result == 1) {
+      Head header;
+      memcpy(&header, packet, sizeof header);
+      preview_sum = header.sum;
       occupied = i + 1;
       return;
     }
@@ -71,7 +77,8 @@ static const char *labels[] = {"",
                                "WIRED AND LAN",
                                "LINKING",
                                "LEAVE WITHOUT SAVING",
-                               "SAVE FAILED"};
+                               "SAVE FAILED",
+                               "COPY WORLD"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -237,7 +244,39 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     }
     return;
   }
+  if (page == COPY_SLOT) {
+    if (back) {
+      openpage(CREATE);
+      return;
+    }
+    if (dx) {
+      destination = (destination - 1 + dx + 9) % 9 + 1;
+      notice[0] = 0;
+    } else if (ok) {
+      const char *error = copy_slot(basepath, slot, destination, occupied, preview_sum);
+      if (error)
+        warn(error);
+      else {
+        slot = destination;
+        openpage(CREATE);
+        cur = 3;
+        warn("COPIED - ORIGINAL UNCHANGED");
+      }
+    }
+    return;
+  }
   if (page == CREATE) {
+    if (tab && occupied > 0 && !back) {
+      for (int i = 1; i < 9; i++) {
+        destination = (slot - 1 + i) % 9 + 1;
+        if (empty_slot(basepath, destination)) {
+          openpage(COPY_SLOT);
+          return;
+        }
+      }
+      warn("NO EMPTY SLOTS");
+      return;
+    }
     if (back) {
       openpage(TITLE);
       return;
@@ -247,6 +286,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       if (cur == 0) {
         slot = (slot - 1 + a + 9) % 9 + 1;
         slotinfo();
+        notice[0] = 0;
       }
       if (occupied && cur > 0 && cur < 3)
         return;
@@ -561,7 +601,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK       0.4");
+         notice[0] ? notice : "A SELECT     B BACK     0.4.1");
     return;
   }
   dim(152);
@@ -571,6 +611,16 @@ static void menuart(void) {
     guide();
   if (page == MAP)
     atlas();
+  if (page == COPY_SLOT) {
+    text(-1, 56, GOLD, 1, "FROM SLOT %02d   %s", slot, occupied == 2 ? "BACKUP" : "SAVED");
+    text(-1, 75, WHITE, 1, "%s   DAY %d", modes[info.mode], info.days + 1);
+    snprintf(a, sizeof a, "< %02d >", destination);
+    row(0, 104, "COPY TO SLOT", a);
+    int free_slot = empty_slot(basepath, destination);
+    text(-1, 137, free_slot ? TEAL : PINK, 1, "%s", free_slot ? "EMPTY SLOT" : "PROTECTED - CHOOSE AN EMPTY SLOT");
+    text(-1, 169, DIM, 1, "INCLUDES CREW PACKS AND VAULT");
+    text(-1, 183, DIM, 1, "ORIGINAL WILL STAY IN PLACE");
+  }
   if (page == CREATE) {
     snprintf(a, sizeof a, "< %02d >", slot);
     row(0, 54, "SAVE SLOT", a);
@@ -680,6 +730,8 @@ static void menuart(void) {
   }
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
+       : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
+       : page == CREATE && occupied > 0 ? "X COPY WORLD    A SELECT    B BACK"
        : page == BOOK ? "Y MAKE UP TO 5 BATCHES   B BACK"
        : page == BAG ? "L1 R1 BELT   Y NEXT STOCKED ITEM"
        : page == VAULT ? "PACK / VAULT    LEFT RIGHT TABS"
