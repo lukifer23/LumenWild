@@ -39,6 +39,12 @@ int main(int argc,char **argv) {
     assert(openworld(argv[1],9,0,0)==1 && !badmain);
     assert(s.mode==3 && s.seed==seed && !s.loss && !s.won && !s.days && s.tick>1120);
     closeworld();
+    assert(openworld(argv[1],19,0,0)==1 && !badmain);
+    State haven;
+    assert(read_slot(prev,&haven)==PRIMARY && haven.tick>1120);
+    assert(s.mode==1 && s.seed==seed && s.tick>haven.tick+20);
+    printf("PASS Islands found slot 10, created Haven in 19 and resumed from %u to %u\n",haven.tick,s.tick);
+    closeworld();
     puts("PASS live deadline, separate retry, final core, victory reload and flight");
   }
   puts("PASS four modes, retained loss, same-seed retry and continued victory");

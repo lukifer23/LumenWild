@@ -1,5 +1,10 @@
 #pragma once
-enum { SLOTS=18 };
+enum { ISLAND_ROWS=9, SLOT_GROUP=2*ISLAND_ROWS, SLOTS=5*SLOT_GROUP };
+// Preserve left/right wrap and the +9 shortcut within each 18-slot group.
+static int adjacent_slot(int id,int delta) {
+  int start=(id-1)/SLOT_GROUP*SLOT_GROUP;
+  return start+1+(id-1-start+delta+SLOT_GROUP)%SLOT_GROUP;
+}
 // The existing slot lock covers checking both paths and publishing a copy.
 // Never open the world for play here. That can spawn players or generate terrain.
 static int empty_slot(const char *base, int id) {

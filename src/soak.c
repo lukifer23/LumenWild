@@ -42,6 +42,6 @@ int main(int argc,char **argv) {
   int total=0;
   for(int i=0;i<SLOTS;i++) total+=run_slot(argv[1],i+1,i%4,i==0 ? 0 : i==1 ? 999999 : hash(i)%1000000);
   for(int i=1;i<=SLOTS;i++) assert(!empty_slot(argv[1],i));
-  assert(total==456);
+  assert(total==2238);
   printf("PASS %d occupied slots and %d durable checkpoints\n",SLOTS,total);
 }

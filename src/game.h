@@ -53,6 +53,7 @@ static void rain(Player *cam) {
   }
 }
 static void paint(void) {
+  if (page==ISLANDS) { island_library(); return; }
   if (page==PLAY) animate_crew();
   // These panels cover the whole screen. No terrain work while browsing.
   if (inventory_page()) { inventory_panel(); return; }
@@ -251,8 +252,15 @@ static void button(int b) {
     if (b==6 || (b==2 && !client)) finish_rush(b==2);
     return;
   }
+  if (page==CREATE && b==3) { browse_islands(); return; }
+  if ((page==ISLANDS || page==COPY_SLOT) && (b==9 || b==10)) {
+    int delta=b==9 ? -ISLAND_ROWS : ISLAND_ROWS;
+    if (page==ISLANDS) library_move(delta);
+    else { destination=(destination-1+delta+SLOTS)%SLOTS+1; notice[0]=0; }
+    return;
+  }
   if (page==CREATE && (b==9 || b==10)) {
-    slot=(slot-1+SLOTS/2)%SLOTS+1;
+    slot=adjacent_slot(slot,ISLAND_ROWS);
     openpage(CREATE);
     return;
   }
@@ -488,7 +496,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.6.1 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.7 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);

@@ -167,7 +167,8 @@ static void closeworld(void) {
   dirty = false;
   milestone=false;
 }
-static int openworld(const char *base, int slot, int mode, D seed) {
+static int open_snapshot(const char *base, int slot, int mode, D seed,
+                         int expected, D checksum) {
   closeworld();
   if (!base[0] || strlen(base) > 590)
     return -1;
@@ -184,6 +185,15 @@ static int openworld(const char *base, int slot, int mode, D seed) {
   }
   snprintf(prev, sizeof prev, "%s.bak", savefile);
   int version=read_slot(savefile,NULL);
+  // Recheck the displayed generation under the slot lock before any write.
+  if (expected>=0 && version>=0) {
+    Head h={0};
+    if (version) memcpy(&h,packet,sizeof h);
+    if (version!=expected || (version && h.sum!=checksum)) {
+      closeworld();
+      return -3;
+    }
+  }
   if (version==PENDING) {
     // Promote before savegame can open this sole good copy for writing.
     char pending[652];
@@ -205,6 +215,9 @@ static int openworld(const char *base, int slot, int mode, D seed) {
   if (blocked(s.p[0].pos))
     spawn(s.p);
   return r;
+}
+static int openworld(const char *base, int slot, int mode, D seed) {
+  return open_snapshot(base,slot,mode,seed,-1,0);
 }
 static int savegame(void) {
   if (lockfd < 0 || !savefile[0])

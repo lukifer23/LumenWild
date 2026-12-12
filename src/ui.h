@@ -17,7 +17,8 @@ enum {
   CONFIRM,
   FAILSAVE,
   COPY_SLOT,
-  PLANS
+  PLANS,
+  ISLANDS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR"};
 static int pattern, tracking, crewCheck;
@@ -83,7 +84,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS"};
+                               "BUILD PLANS", "ISLANDS"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -120,6 +121,7 @@ static void front(void) {
   openpage(TITLE);
   freeze = 0;
 }
+#include "islands.h"
 // A retry preserves the result and opens a new slot for the same seed.
 // Hosting is restarted only after the player confirms in world select.
 static void finish_rush(bool retry) {
@@ -128,9 +130,8 @@ static void finish_rush(bool retry) {
   bool local=!client;
   front();
   if (!retry || !local) return;
-  for(int i=1;i<SLOTS;i++) {
-    int id=(slot-1+i)%SLOTS+1;
-    if (!empty_slot(basepath,id)) continue;
+  int id=next_empty(slot);
+  if (id) {
     slot=id;
     mode=3;
     seed=original;
@@ -142,6 +143,7 @@ static void finish_rush(bool retry) {
   warn("RESULT KEPT - NO EMPTY SLOTS");
 }
 static void launch(void) {
+  if (occupied<0) { warn("UNREADABLE SAVE - SLOT PROTECTED"); return; }
   if (hosting) {
     listenfd = listener(PORT, crewCheck ? "127.0.0.1" : "0.0.0.0");
     if (listenfd < 0) {
@@ -149,11 +151,14 @@ static void launch(void) {
       return;
     }
   }
-  int r = openworld(basepath, slot, mode, seed);
+  int r = open_snapshot(basepath,slot,mode,seed,occupied,preview_sum);
   if (r < 0) {
     closeworld();
     netreset();
-    warn(r == -2 ? "SAVE SLOT ALREADY OPEN" : "CANNOT OPEN - CHECK SAVES");
+    if (r==-3) {
+      openpage(CREATE);
+      warn("SLOT CHANGED - CHECK BEFORE PLAY");
+    } else warn(r == -2 ? "SAVE SLOT ALREADY OPEN" : "CANNOT OPEN - CHECK SAVES");
     return;
   }
   if (!r && !savegame()) {
@@ -211,6 +216,7 @@ static void prefs(bool save) {
 static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
     return;
+  if (page==ISLANDS) { choose_island(dy,dx,ok,back,tab); return; }
   if (page == WAITING) {
     if (back)
       front();
@@ -324,13 +330,8 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
-      for (int i = 1; i < SLOTS; i++) {
-        destination = (slot - 1 + i) % SLOTS + 1;
-        if (empty_slot(basepath, destination)) {
-          openpage(COPY_SLOT);
-          return;
-        }
-      }
+      destination=next_empty(slot);
+      if (destination) { openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -341,7 +342,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     if (dx || ok) {
       int a = dx ? dx : 1;
       if (cur == 0) {
-        slot = (slot - 1 + a + SLOTS) % SLOTS + 1;
+        slot = adjacent_slot(slot,a);
         slotinfo();
         notice[0] = 0;
       }
@@ -840,7 +841,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.6.1");
+         notice[0] ? notice : "A SELECT     B BACK     1.7");
     return;
   }
   dim(152);
@@ -944,7 +945,7 @@ static void menuart(void) {
        notice[0]      ? notice
        : page == PLANS ? "A SELECT    ARROWS MOVE    B BACK"
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
-       : page == CREATE && occupied > 0 ? "X COPY WORLD    A SELECT    B BACK"
+       : page == CREATE ? (occupied>0 ? "Y ISLANDS   X COPY   A SELECT   B BACK" : "Y ISLANDS   A SELECT   B BACK")
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST"
        : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"

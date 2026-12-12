@@ -24,6 +24,8 @@ root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS bursttest.c -lm -o build/bursttest
 ./build/bursttest "$root/burst"
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) librarytest.c $(pkg-config --libs sdl2) -lm -o build/librarytest
+./build/librarytest "$root/library"
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) soak.c $(pkg-config --libs sdl2) -lm -o build/soak
 ./build/soak "$root/soak"
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) recoverytest.c $(pkg-config --libs sdl2) -lm -o build/recoverytest

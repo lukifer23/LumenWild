@@ -9,6 +9,34 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Islands · 1.7
+
+Choose **Games → Lumenwild → Local World** or **Host Co-op**. At World
+Select press **Y** (**Q** on desktop) to browse all 90 slots. Each
+preview shows the saved terrain, a pink marker for the host, the seed,
+the day and the seals collected. Browsing leaves the saves untouched.
+
+![World library with a saved island and the first empty page after 18 worlds](measurements/islands-1.7.png)
+
+| In Islands | Tekko One | Desktop |
+| --- | --- | --- |
+| Move one row | Up or Down | Up or Down |
+| Turn a page | Left or Right, L1 or R1 | Left or Right, brackets |
+| Find an empty slot | X | E |
+| Select the island | A | Enter |
+| Cancel | B | Escape |
+
+Selecting an existing world highlights **Play / Resume**. An empty
+slot starts at **Mode**. A backup or pending save can still be copied
+from World Select with **X**. In the copy screen, use the shoulders to
+skip nine slots. A Dusk Rush retry checks all 90 slots for space. When
+they are all occupied, it preserves the result and returns to the title.
+
+The original filenames are unchanged. On the compact World Select
+screen the left and right arrows still wrap within the current group
+of 18, and the shoulder buttons swap its two pages of nine. Use Islands
+to move between groups. [Read the verification record](VALIDATION.md#islands-17).
+
 ## Sky Sail · 1.6.1
 
 Update the host and guests together. This patch fixes a co-op issue where
@@ -71,7 +99,7 @@ or [inspect native frame timings](measurements/tekko-1.5.csv).
 On Tekko One, choose **Games → Lumenwild → Local World**. At slot 1,
 tap **R1** for **slot 10**, leave Expedition selected, then choose
 **Play / Resume**. On desktop, use the right bracket key for R1.
-There are 18 slots. Left and Right move one slot. Either shoulder button
+In each group of 18 slots, Left and Right move one slot. Either shoulder button
 switches between the corresponding slots in the two groups of nine.
 Check for **New World** before starting. The new shrine roads and cave
 deposits appear on fresh islands. Loading an older island keeps its terrain.
@@ -158,7 +186,7 @@ of world time for regrowth. The fourth Field Guide page covers the route.
 The grove and Fern appear on new islands. Existing 1.2 islands can build
 arbors and retain their original terrain and grazers. Back up saves
 before upgrading. Worlds containing grove or arbor blocks require 1.3 or later.
-Use 1.6.1 on all co-op peers and hosts.
+Use 1.7 on all co-op peers and hosts.
 
 ### Play the demo
 
@@ -684,7 +712,7 @@ sh launch.sh verify
 Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 21 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
 
 4. At idle home, run `sh launch.sh play` from the same directory. Choose Local World → slot 1 → Expedition → Play. Toggle Show FPS under Settings. Start at low detail with a 36-block view. Try 24 if slow. Select Save and Leave, then Exit at the title. Relaunch and verify changes.
-5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of 18 slots uses isleN.lw, a .new file during writes and a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
+5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of 90 slots uses isleN.lw, a .new file during writes and a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
 
 ## Field guide
 

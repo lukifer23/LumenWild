@@ -1296,3 +1296,56 @@ input. They cannot rate speaker fidelity or how the physical controls
 feel. The four-minute movement run above used 1.6. The longer 1.6.1
 soak used accelerated simulation. The tested multiplayer hardware was one
 Tekko and a Linux desktop.
+
+## Islands 1.7
+
+Installed game SHA-256
+`15eb52b71151979d7d4ba73d0ef38a9a6140e6b42d5c620456c0a8649c7560fc`.
+The previous executable, playtest and manifest remain under `pre-1.7`.
+Islands uses the existing save format and extends the numbered files to
+slot 90. No migration is required.
+
+### Preview and persistence checks
+
+The [saved and empty pages](measurements/islands-1.7.png) came from the
+library regression. It generated 18 worlds, allowed a Dusk Rush loss,
+left a valid pending write in one slot and damaged the primary file of
+another slot with a valid backup. The browser identified both recovery
+states without promoting the pending file or replacing the active terrain.
+The two library captures matched by SHA-256 on Tekko and desktop.
+
+The same test retried in slot 19, copied across pages and filled all 90
+slots. It checked the no-space result, protected the loss, and verified
+that a save changed between selection and launch forces a refreshed
+preview. It passed on the Tekko and under desktop AddressSanitizer and
+UndefinedBehaviorSanitizer.
+
+The 90-slot desktop simulation checked 2,238 save and reload cycles,
+comparing complete state and a digest of the terrain each time. The
+68 untimed runs each reached 108,000 ticks and the 22 Dusk Rush runs
+reached the deadline. These are accelerated tests.
+
+### Tekko One
+
+The Games launcher started the installed binary with its usual profile.
+Linux keyboard events opened Islands, turned to page three and started
+an Expedition in slot 19. Building a plank at tick 1176 left 15 planks
+and terrain digest `e0472f8e`. After leaving, reopening through Islands
+and mining the plank, tick 1223 showed 16 planks and digest `1307645a`.
+The title exited to the launcher. The run used KMSDRM, OpenGL ES 2 and
+ALSA, and detected the GA36-MB pad.
+
+A separate `--play` run with the local SDL event driver on the stock
+display and audio drivers reopened all four modes. It verified loss,
+retry, final beacon use, victory, continued play and flight. From slot
+eight, Find Empty selected ten and the next page reached 19. The game
+created a Haven there, saved at tick 1135, reopened via Islands and
+saved again at tick 1172. All 24 lifecycle and Expedition captures
+matched desktop by SHA-256. A native USB guest built a wall, and the
+Linux host reopened world `d25ca412` with ten guest planks.
+
+After removing the temporary profiles, the complete original Lumenwild
+save directory matched its earlier checksums. All seven package files
+verified on the device. The previous game was relaunched and read the
+new checkpoint. These checks used automated inputs on one Tekko.
+They do not measure speaker fidelity or physical button feel.
