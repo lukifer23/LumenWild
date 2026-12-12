@@ -98,7 +98,7 @@ def test(root):
     server.terminate()
     assert server.wait(4) == 0
     drain(tunnels)
-    print("PASS 3 peers, two serial PTYs, eight block edits including a wall, matching worlds, duplicate rejection, all inventories after restart")
+    print("PASS 3 peers, two serial PTYs, eight block edits including a wall and music box, matching worlds, duplicate rejection, all inventories after restart")
 
 if __name__ == "__main__":
     try:

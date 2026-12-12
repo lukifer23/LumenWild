@@ -16,14 +16,54 @@ static Trade quote(int role,int item) {
   if (item==FRUIT) return (Trade){FRUIT,2,WOOL,1,"PIP  2 SUNFRUIT FOR 1 FLEECE"};
   return (Trade){0,0,0,0,"PIP - OFFER BERRIES STONE OR SUNFRUIT"};
 }
-static void exchange(Player *p,Mob *m,int item) {
+typedef struct {
+  int role;
+  const char *name;
+  Trade deal;
+} Project;
+static const Project projects[] = {
+  {FARMER,"REPAIR THE CANAL",{BLOCK,4,FRUIT,6,"MOSS  4 CUT STONE FOR 6 SUNFRUIT"}},
+  {BAKER,"GLAZE THE BAKERY",{GLASS,3,WOOL,2,"SOL  3 GLASS FOR 2 FLEECE"}},
+  {FARMER,"FEED THE HARVEST CREW",{FOOD,2,LAMP,5,"MOSS  2 PIES FOR 5 LANTERNS"}}
+};
+static int town_id(const Mob *m) { return m-s.crit>=8; }
+static const Project *request(const Mob *m) {
+  if (m->kind<=TRADER) return NULL;
+  int stage=s.trust[town_id(m)];
+  return stage<LEN(projects) && projects[stage].role==m->kind ? &projects[stage] : NULL;
+}
+static Trade offer(const Mob *m,int item) {
+  const Project *job=request(m);
+  if (job && item==job->deal.pay) return job->deal;
   Trade t=quote(m->kind,item);
+  if (m->kind>TRADER && s.trust[town_id(m)]==LEN(projects)) {
+    if (t.pay==BUSH) return (Trade){BUSH,1,BEAN,9,"FRIEND  1 BERRY FOR 9 SEEDS"};
+    if (t.pay==FOOD) return (Trade){FOOD,3,COPPER,3,"FRIEND  3 PIES FOR 3 COPPER"};
+  }
+  return t;
+}
+static bool market_hours(void) {
+  D time=s.tick%DAY;
+  return time>=2100 && time<2900 && !showers();
+}
+static void exchange(Player *p,Mob *m,int item) {
+  const Project *job=request(m);
+  Trade t=offer(m,item);
   if (!t.pay || item!=t.pay || p->inv[t.pay]<t.cost) msg(p,t.label);
   else if (p->inv[t.product]+t.count>999) msg(p,"PACK FULL");
   else {
     if (s.mode!=2) p->inv[t.pay]-=t.cost;
     give(p,t.product,t.count);
     m->wait=45;
+    if (job && item==job->deal.pay) {
+      int town=town_id(m);
+      int rank=++s.trust[town];
+      char news[44];
+      snprintf(news,sizeof news,"%s  %s  %d/%d",town ? "EAST" : "WEST",
+               rank==LEN(projects) ? "FRIENDS" : job->name,rank,LEN(projects));
+      allmsg(news);
+      return;
+    }
     char note[44];
     snprintf(note,sizeof note,"RECEIVED %d %s",t.count,names[t.product]);
     msg(p,note);
@@ -77,7 +117,8 @@ static void workday(Mob *m,int id,Player *p,float distance) {
   bool farmer=m->kind==FARMER;
   bool home=showers() || sun()<.36f;
   int bed=65+(s.tick/180)%6;
-  float dest=home ? 62.5f : farmer ? bed+.5f : 66.5f;
+  bool market=market_hours();
+  float dest=home ? 62.5f : market ? 64.5f : farmer ? bed+.5f : 66.5f;
   float dz=dest-m->pos.z;
   if (distance<2.6f || m->wait>0) {
     m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
@@ -90,6 +131,7 @@ static void workday(Mob *m,int id,Player *p,float distance) {
     if (solid(at(lane,17,z)) && !blocked(q) && at(lane,18,z)!=SEA)
       m->pos=q;
   } else {
+    if (market) { m->a=farmer ? PI*.5f : -PI*.5f; return; }
     m->a=home ? PI : -PI*.5f;
     if (!home && farmer && s.tick%90==0)
       grow(idx(lane-1,18,bed));

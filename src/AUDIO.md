@@ -39,3 +39,23 @@ After running the test suite, render the listening sample with
 SDL_AUDIODRIVER=dummy build/foleytest build/foley.raw
 ffmpeg -f s16le -ar 22050 -ac 1 -i build/foley.raw -b:a 128k ../measurements/isles-foley.mp3
 ```
+
+## Market day arrangements
+
+[Listen to the region reel](../measurements/regions.mp3). Each segment
+is eight bars (19.2 seconds). The sequence is the island, west village,
+east village, cavern, coast, high ridge and music box. The arrangement
+changes at the next bar boundary. Existing notes finish their envelopes.
+
+The music box overrides the location while in range. The cave arrangement
+uses the low register below Y13. Ridges start at Y24. At other elevations,
+village music takes priority over water. Outdoor birds, cave droplets and
+coastal surf use the effects level. Their random sequence is separate from
+gameplay and the music clock.
+
+To reproduce the music reel from src after the tests, run
+
+```sh
+build/scoretest build/regions.raw
+ffmpeg -f s16le -ar 22050 -ac 1 -i build/regions.raw -ss 153.6 -b:a 96k ../measurements/regions.mp3
+```

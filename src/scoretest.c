@@ -23,6 +23,21 @@ int main(int argc, char **argv) {
     }
   }
   assert(checksums[0] != checksums[1]);
+  D tracks[REGIONS]={0};
+  for (region=0;region<REGIONS;region++) {
+    afterDark=0;
+    for (int beat=0;beat<64;beat++) {
+      mix_audio(NULL,(Uint8 *)samples,sizeof samples);
+      int peak=0;
+      for (int i=0;i<EIGHTH;i++) peak=max(peak,abs(samples[i]));
+      assert(peak>500 && peak<32767);
+      tracks[region]^=digest((U *)samples,sizeof samples);
+      if (file) assert(fwrite(samples,1,sizeof samples,file)==sizeof samples);
+    }
+    for (int j=0;j<region;j++) assert(tracks[j]!=tracks[region]);
+  }
+  region=ISLES;
+  puts("PASS seven score arrangements, 64 beats each");
   scoreLevel = 0;
   for (int i=0;i<3;i++)
     mix_audio(NULL,(Uint8 *)samples,sizeof samples);

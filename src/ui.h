@@ -18,7 +18,7 @@ enum {
   FAILSAVE,
   COPY_SLOT
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN"};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX"};
 static int pattern;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
@@ -187,7 +187,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == HELP || page == MAP) {
     if (dx || dy || tab)
-      cur = (cur + 1) % (page==HELP ? 3 : 2);
+      cur = (cur + (dx<0 || dy<0 ? 2 : 1)) % 3;
     if (ok || back)
       openpage(returnto);
     return;
@@ -451,7 +451,7 @@ static void hud(void) {
   int target = victim(p, fminf(4, h.t));
   if (target >= 0 || h.k >= 0) {
     const char *label = target < 0 ? names[world[h.k]]
-        : s.crit[target].kind >= TRADER ? quote(s.crit[target].kind,p->belt[p->slot]).label
+        : s.crit[target].kind >= TRADER ? offer(&s.crit[target],p->belt[p->slot]).label
         : s.crit[target].kind == 2 ? "DUSK WISP"
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "GRAZER - OFFER BERRIES";
@@ -459,6 +459,8 @@ static void hud(void) {
       label=open_door(world[h.k]) ? "L2 CLOSE DOOR" : "L2 OPEN DOOR";
     if (target<0 && h.k>=0) {
       int a=world[h.k];
+      if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
+      if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
       if (a==OVEN) label="L2 BAKE  1 FRUIT + 1 PLANK";
       if (a==READY) label="L2 TAKE TWO PIES";
       if (a==SPROUT || a==BLOOM)
@@ -518,6 +520,30 @@ static void guide(void) {
     text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
 }
 static void atlas(void) {
+  if (cur==2) {
+    text(-1,44,GOLD,1,"VILLAGE REQUESTS");
+    if (s.crit[6].kind!=FARMER) {
+      text(-1,92,DIM,1,"NO VILLAGES ON THIS ISLAND");
+      text(-1,110,WHITE,1,"START A NEW SLOT FOR VILLAGES");
+      return;
+    }
+    for (int i=0;i<2;i++) {
+      int stage=s.trust[i], y=61+51*i;
+      text(52,y,TEAL,1,"%s  X%d   TRUST %d/%d",i?"EAST":"WEST",village_x(6+i*2),stage,LEN(projects));
+      if (stage<LEN(projects)) {
+        const Project *job=projects+stage;
+        text(52,y+13,WHITE,1,"%s",job->name);
+        text(52,y+26,GOLD,1,"%s",job->deal.label);
+      } else {
+        text(52,y+13,WHITE,1,"FRIENDS   BETTER SEED AND PIE DEALS");
+        text(52,y+26,GOLD,1,"9 SEEDS PER BERRY   3 COPPER PER SALE");
+      }
+    }
+    text(-1,165,DIM,1,"EQUIP REQUESTED GOODS AND USE L2");
+    text(-1,181,WHITE,1,"%s",market_hours() ? "MARKET OPEN ON THE ROAD" :
+        showers() || sun()<.36f ? "SHELTERING AT THE COTTAGES" : "WORKING IN THE FIELDS");
+    return;
+  }
   if (cur) {
     text(-1, 44, GOLD, 1, "CREW JOURNAL   %d / 6", badges());
     for (int i = 0; i < 6; i++) {
@@ -529,7 +555,7 @@ static void atlas(void) {
     }
     text(-1, 160, badges() >= 3 ? TEAL : DIM, 1, "3   HOLD JUMP TO GLIDE");
     text(-1, 173, badges() >= 6 ? TEAL : DIM, 1, "6   UP TO TOGGLE FLIGHT");
-    text(-1, 188, WHITE, 1, "R3 OR P TO MARK A RALLY POINT");
+    text(-1, 188, WHITE, 1, "RIGHT   VILLAGE REQUESTS");
     return;
   }
   Player *p = self();
@@ -601,7 +627,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     0.4.1");
+         notice[0] ? notice : "A SELECT     B BACK     0.5");
     return;
   }
   dim(152);
@@ -656,6 +682,10 @@ static void menuart(void) {
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
     text(-1, 184, TEAL, 1, "Y BUILD   < %s >", shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
+         pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
+         pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :
+         pattern==CLOCKWORK ? "1 PLANK   L2 FORECAST" :
+         pattern==CHIMES ? "1 PLANK   L2 PLAY OR STOP" :
          pattern==KILN ? "1 BRICK   FEED FRUIT AND PLANK" :
          pattern==ENTRY ? "2 PLANKS   L2 OPEN OR CLOSE" :
          pattern==LIBRARY ? "1 PLANK   L2 READ" :

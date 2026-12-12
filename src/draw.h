@@ -97,6 +97,20 @@ static void textures(void) {
             if (!x || !y || x + y == 7)
               col = WHITE;
             break;
+          case CLOCK_BLOCK:
+            if (!x || x==7 || !y || y==7) col=0x542633;
+            else if (side!=1 && y<6) {
+              col=(y==1 || y==5) && (x==1 || x==6) ? GOLD : 0xffe4a2;
+              if ((x==3 && y<=3) || (y==3 && x>=3 && x<=5)) col=INK;
+            } else if (y==6) col=x==4 ? GOLD : INK;
+            break;
+          case MUSIC_ON: case MUSIC_BOX:
+            if (!x || x==7 || !y || y==7) col=0x452135;
+            else if (side==1) col=(x+y)%2 ? GOLD : 0x793e32;
+            else if (y==1 || y==6) col=0xd19153;
+            else if ((x==4 && y>1) || (y==2 && x==5) || (x==3 && y>=4))
+              col=i==MUSIC_ON ? TEAL : GOLD;
+            break;
           case SHELF:
             if (side==1 || x==0 || x==7 || y%4==3) col=0x643322;
             else if (y%4==0) col=0x352135;
@@ -236,7 +250,28 @@ static void sprite(V o, V f, V rt, V up, V pos, float height, int kind,
       }
     }
 }
-static void terrain(Player *p, int part, int lanes) {
+// For an upward ray, the greater horizontal component gives a lower
+// bound on travel time to a column. Test every column in its quadrant
+// once per frame. A small margin keeps boundary texels on the DDA path.
+static float skySlope[4];
+static SDL_atomic_t nextRow;
+static void sky_bounds(V o) {
+  int x0=fl(o.x), z0=fl(o.z);
+  for (int i=0;i<4;i++) skySlope[i]=0;
+  int radius=2*farclip+2;
+  for (int z=max(0,z0-radius);z<=min(W-1,z0+radius);z++)
+    for (int x=max(0,x0-radius);x<=min(W-1,x0+radius);x++) {
+      float dy=skyline[x+z*W]-o.y+.01f;
+      if (dy<=0) continue;
+      int dist=max(abs(x-x0),abs(z-z0))-1;
+      float slope=dist<=0 ? 1e6f : dy/dist;
+      for (int i=0;i<4;i++) {
+        if ((i&1 ? x>x0 : x<x0) || (i&2 ? z>z0 : z<z0)) continue;
+        if (slope>skySlope[i]) skySlope[i]=slope;
+      }
+    }
+}
+static void terrain(Player *p) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
@@ -263,11 +298,16 @@ static void terrain(Player *p, int part, int lanes) {
         if ((m == LAMP || m == BEAM || m==BAKING || m==BROWNING) && count < 16)
           lights[count++] = v(x + .5f, y + .5f, z + .5f);
       }
-  for (int j = part * step; j < SH; j += step * lanes) {
+  for (;;) {
+    int start=SDL_AtomicAdd(&nextRow, 6);
+    if (start>=SH) break;
+    for (int j=start;j<start+6;j+=step) {
     V base = add(f, mul(up, (120 - j) / 195.f));
     for (int i = 0; i < SW; i += step) {
       V d = add(base, mul(rt, (i - 160) / 195.f));
-      Hit a = trace(o, d, far, false);
+      float slope=skySlope[(d.x<0)+2*(d.z<0)];
+      Hit a = d.y>0 && slope<1e6f && d.y > slope*fmaxf(fabsf(d.x),fabsf(d.z))
+                ? (Hit){-1,-1,0,far} : trace(o,d,far,false);
       D col;
       if (a.k < 0) {
         col = mix(horizon, high, (int)limit(d.y * 510, 0, 256));
@@ -326,6 +366,7 @@ static void terrain(Player *p, int part, int lanes) {
         depth[j + 1][i] = depth[j + 1][i + 1] = depth[j][i + 1] = a.t;
       }
     }
+    }
   }
 }
 static SDL_Thread *worker;
@@ -337,7 +378,7 @@ static int render_worker(void *data) {
     SDL_SemWait(begin_rows);
     if (!camera)
       return 0;
-    terrain(camera, 1, 2);
+    terrain(camera);
     SDL_SemPost(rows_done);
   }
 }
@@ -365,13 +406,16 @@ static void stop_worker(void) {
 static void view(Player *p) {
   // Each renderer owns disjoint scanlines. No mutation of the world until both
   // have returned.
+  if (worker) sky_bounds(eyes(p));
+  else for (int i=0;i<4;i++) skySlope[i]=1e6f;
+  SDL_AtomicSet(&nextRow,0);
   if (worker) {
     camera = p;
     SDL_SemPost(begin_rows);
-    terrain(p, 0, 2);
+    terrain(p);
     SDL_SemWait(rows_done);
   } else
-    terrain(p, 0, 1);
+    terrain(p);
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));

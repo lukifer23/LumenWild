@@ -2,7 +2,17 @@
 // Local presentation only. Never consume the simulation's random stream.
 #include "score.h"
 static SDL_AudioDeviceID audio;
-static int breeze, patter;
+static int breeze, patter, habitat, natureGain;
+static int landscape(Player *p) {
+  V q=p->pos;
+  if (q.y<13) return CAVERN;
+  if (q.y>=24) return RIDGE;
+  if (s.crit[6].kind==FARMER && fabsf(q.z-64)<10) {
+    if (fabsf(q.x-43)<10) return WEST;
+    if (fabsf(q.x-85)<10) return EAST;
+  }
+  return nearby(p,SEA) ? COAST : ISLES;
+}
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int world = page == PLAY;
@@ -10,16 +20,22 @@ static void soundtrack(void) {
                 page == VAULT || page == MAP || (page == OPTIONS && returnto == PAUSED);
   int level = world ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
-  int wind=0, drops=0;
+  int wind=0, drops=0, place=ISLES, track=ISLES, volume=0;
   if (world) {
     V pos=self()->pos;
     bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
+    place=landscape(self());
+    track=nearby(self(),MUSIC_ON) ? CARILLON : place;
+    volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
   }
-  if (!audio || (wind == breeze && drops==patter && level == last && dark == night && playing == world))
+  if (!audio || (place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == world))
     return;
   SDL_LockAudioDevice(audio);
+  habitat=place;
+  natureGain=volume;
+  region=track;
   breeze = wind;
   patter = drops;
   scoreLevel = last = level;
@@ -50,6 +66,39 @@ static int wind_sample(void) {
   float hiss=((int)(noiseState>>16)-32768-air)*(.15f+drip)*rainGain*.0026f;
   return (int)((air-low)*gain*gust*.0016f+hiss);
 }
+// Independent event times and envelopes for droplets, birds and surf.
+static int nature_sample(void) {
+  static D rng=7711, phase, pitch, tide;
+  static int wait, life, length, kind;
+  static float wash, gain;
+  gain+=(natureGain-gain)*.001f;
+  if (gain<.001f) return 0;
+  rng=rng*1664525u+1013904223u;
+  tide+=44601;
+  wash+=((int)(rng>>16)-32768-wash)*.19f;
+  float ambient=habitat==COAST ? wash*(.023f+.018f*waveTable[tide>>21]) : 0;
+  if (!wait) {
+    kind=habitat;
+    wait=22050+(rng>>16)*(kind==CAVERN ? 1 : 2);
+    if (kind==CAVERN || (!patter && !afterDark && kind!=COAST)) {
+      length=life=kind==CAVERN ? 5500 : 2800+(rng&2047);
+      pitch=tuning[(kind==CAVERN ? 72 : 85)+(rng%10)];
+      phase=0;
+    }
+  }
+  wait--;
+  if (life) {
+    int age=length-life;
+    float tail=(float)life/length;
+    phase+=pitch;
+    if (kind==CAVERN) pitch+=pitch/28000;
+    else pitch=age<length/3 ? pitch+pitch/4500 : pitch-pitch/9000;
+    float envelope=tail*tail*fminf(1,age/170.f);
+    ambient+=waveTable[phase>>21]*envelope*(kind==CAVERN ? 360 : 195);
+    life--;
+  }
+  return (int)(ambient*gain);
+}
 static void mix_audio(void *user, Uint8 *stream, int bytes) {
   (void)user;
   int16_t *out = (int16_t *)stream;
@@ -62,7 +111,7 @@ static void mix_audio(void *user, Uint8 *stream, int bytes) {
       scored += abs(score)>100;
       sounded += abs(sum)>100;
     }
-    int mixed = score + sum + wind_sample();
+    int mixed = score + sum + wind_sample() + nature_sample();
     int magnitude = abs(mixed);
     if (magnitude > 24000)
       mixed = (mixed < 0 ? -1 : 1) * (24000 + (magnitude-24000)*8192/(magnitude-24000+8192));

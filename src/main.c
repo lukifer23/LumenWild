@@ -117,6 +117,7 @@ static int tests(const char *base) {
   pattern_tests(base);
   settlement_tests(base);
   harvest_tests(base);
+  project_tests(base);
   generate(1701, 3);
   s.tick = DAY * 3 - 1;
   s.days = 2;
@@ -217,12 +218,13 @@ static int probe(const char *ip, int port, int id, bool inspect) {
                                   : .98f)
                      : (id == 2 && (frames == 4 || frames == 8) ? 1.f : 0),
           .pit = frames == 0 ? (id == 2 ? -.31f : -.65f) : 0,
-          .bits = frames == 12 ? USE | ((id == 2 ? WALL : SINGLE) << SHAPE_SHIFT) : snack ? ACT : 0});
+          .bits = frames == 12 ? USE | ((id == 2 ? WALL : id == 1 ? CHIMES : SINGLE) << SHAPE_SHIFT) : snack ? ACT : 0});
       if (++frames == 90) {
         printf(
             "peer %d saw %d guests, world %08x -> %08x, boards %d, initial boards %d, tick %u inventory %08x\n",
             me, seen, init, digest(world, SZ), self()->inv[BOARD], boards, s.tick,
             digest((U *)self()->inv, sizeof self()->inv));
+        if (!memchr(world,MUSIC_BOX,SZ)) return 5;
         return s.tick > firsttick + 30 && digest(world, SZ) != init ? 0 : 4;
       }
     }
@@ -246,6 +248,11 @@ int main(int argc, char **argv) {
   signal(SIGINT, stop);
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
+  if (argc == 3 && !strcmp(argv[1], "--crossing")) {
+    if (mkdir(argv[2],0700)) return 2;
+    crossing(argv[2]);
+    return 0;
+  }
   if (argc == 3 && !strcmp(argv[1], "--village")) {
     if (mkdir(argv[2],0700)) return 2;
     village_route(argv[2]);

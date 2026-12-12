@@ -9,6 +9,64 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Market day · 0.5
+
+![Arch and bridge at camp alongside the village request log](measurements/market.png)
+
+On the development Tekko, open Local World and select **slot 6**. Press
+X to copy it to an empty slot if you want to keep the original. Use
+Play / Resume. Open the atlas with Select and press left once for
+**Village Requests**. On desktop use M and the left arrow.
+
+Each village keeps its own trust score for the whole crew. Look for
+Moss in the green hat and Sol at the bakery. They meet on their lanes
+by the road from 10:40 until about 12:27. They return to their plots
+and ovens after market and take shelter at night or in rain. Step
+away to give them room to move.
+
+| Request | Hand in with L2 | Reward |
+| --- | --- | --- |
+| Repair the canal | 4 cut stone to Moss | 6 sunfruit |
+| Glaze the bakery | 3 glass to Sol | 2 fleece |
+| Feed the harvest crew | 2 trail pies to Moss | 5 lanterns |
+
+Equip the requested item on your belt before trading. The first two
+jobs need four mined stone and three sand in total if you craft the
+blocks at your workbench. Bake a sunfruit with a plank for the pies.
+The player who delivers gets the goods. Finishing all three jobs
+makes the crew friends in that village. One berry then buys nine seeds
+from Moss, and three pies buy three copper from Sol. Requests update
+the journal and trade rates. They do not alter player construction.
+
+### New builds
+
+Pause and cycle patterns with Y. Resume and aim at the ground.
+
+| Pattern | Cost | Use |
+| --- | --- | --- |
+| Arch | 13 building blocks | Aim at the center of a five-wide, four-high gateway. |
+| Bridge | 25 building blocks | Aim at the middle of the near end. The deck extends five blocks ahead with side rails. |
+| Clock | 1 plank | L2 shows local time, rain outlook and market hours. |
+| Music box | 1 plank | L2 toggles a bell arrangement. Stand within three blocks horizontally and two vertically to hear it with music enabled. |
+
+To play the Creative crossing shown above, use a fresh directory, then
+open slot 8 in it.
+
+```sh
+./src/build/lumenwild --crossing "$PWD/crossing-demo"
+./src/build/lumenwild --play "$PWD/crossing-demo"
+```
+
+[Listen to all seven arrangements](measurements/regions.mp3).
+West and east villages, caves, the coast and high ridges have their
+own phrases alongside the island theme and music box. The change
+takes effect at the next bar. Separate effects add birds, surf and drips.
+
+**Save compatibility** — 0.5 loads 0.4 worlds with zero village trust.
+Older worlds without villages keep their original terrain. Once saved
+in 0.5 the new file needs 0.5. Keep an older copy for rollback.
+All co-op players and the server must use the same version.
+
 ## Copy a world · 0.4.1
 
 From Local World or Host Co-op, select a saved slot and press **X** on
@@ -78,7 +136,7 @@ In Expedition and Dusk Rush, exposed players lose an extra food point
 on each ten-second storm check. Get under a solid roof or craft a cloak.
 Haven and Creative remain safe.
 
-Use 0.4 for the host and all guests. Existing islands keep their buildings
+Use 0.5 for the host and all guests. Existing islands keep their buildings
 and residents. Start a fresh world for the villages. Older saves can still
 use the new oven, crops and weather. Back up saves before upgrading because
 older versions cannot read the new world states.
@@ -172,7 +230,7 @@ for the build, USB helper and rollback.
 ### Building with patterns
 
 Press Start and tap Y to cycle through single, row (3), wall (3×2),
-floor (3×3), stairs, gable, door, bookshelf and oven. Press B to resume. On desktop use Escape, Q and Escape.
+floor (3×3), stairs, gable, door, bookshelf, oven, arch, bridge, clock and music box. Press B to resume. On desktop use Escape, Q and Escape.
 Aim at open ground about three blocks away, then press L2 or D-pad left.
 The outline turns pink if the whole shape cannot fit or you are short on
 materials. No materials are spent on a rejected shape. Ladders, lanterns,
@@ -226,7 +284,7 @@ chmod 755 lumenwild tether
 sh launch.sh verify
 ```
 
-Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 14 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
+Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 19 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
 
 4. At idle home, run `sh launch.sh play` from the same directory. Choose Local World → slot 1 → Expedition → Play. Toggle Show FPS under Settings. Start at low detail with a 36-block view. Try 24 if slow. Select Save and Leave, then Exit at the title. Relaunch and verify changes.
 5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of nine slots uses isleN.lw with a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.

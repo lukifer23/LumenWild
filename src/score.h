@@ -4,6 +4,8 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, REGIONS };
+static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
 static unsigned scored, sounded;
@@ -42,7 +44,22 @@ static void play_beat(int step) {
   };
   bool reprise = step >= 128;
   int bar = step / 8 % 16, beat = step % 8;
-  const int *c = chords[bar];
+  // Regional phrases share the island pulse. Change harmony on bar lines,
+  // letting sustained notes from the last bar decay through the same room.
+  static int scene;
+  if (!beat) scene=region;
+  static const int progress[REGIONS][8]={
+    {0}, {3,0,5,7,3,2,7,0}, {0,1,2,3,5,6,7,0},
+    {2,5,2,1,3,5,1,2}, {0,3,0,7,2,3,7,0},
+    {5,3,2,0,5,1,7,2}, {0,2,3,7,5,3,7,0}
+  };
+  // Scale degrees index the chord. Negative entries leave space.
+  static const int phrase[REGIONS][8]={
+    {0}, {1,2,3,-1,2,-1,1,2}, {3,-1,2,1,-1,2,3,-1},
+    {1,-1,-1,-1,-1,2,-1,-1}, {2,-1,1,3,-1,-1,2,-1},
+    {3,-1,-1,1,-1,3,-1,2}, {1,3,2,3,1,2,3,2}
+  };
+  const int *c = chords[scene ? progress[scene][bar%8] : bar];
   if (!beat) {
     for (int i = 0; i < 3; i++)
       note(i,c[i+1],8*EIGHTH,3100,1520,0);
@@ -50,13 +67,19 @@ static void play_beat(int step) {
   if (!(beat % 4))
     note(3,c[0]+(beat ? 7 : 0),4*EIGHTH,380,2850,1);
   int key = reprise ? (beat==1 || beat==4 || beat==6 ? c[1+(bar+beat)%3]+12 : 0) : melody[bar][beat];
+  if (scene) {
+    int degree=phrase[scene][beat];
+    if (reprise && degree>0 && (bar&1)) degree=4-degree;
+    key=degree<0 ? 0 : c[degree]+(scene==CAVERN ? 0 : 12);
+    if (scene==CARILLON && beat%3==1) key+=12;
+  }
   if (key)
-    note(4 + step%4,key - (afterDark ? 12 : 0),4*EIGHTH,185,5400,2);
-  if (reprise ? (beat%3==0) : (!afterDark || (beat&1))) {
+    note(4 + step%4,key - (afterDark ? 12 : 0),4*EIGHTH,scene==RIDGE ? 1700 : 185,scene==CARILLON ? 4200 : 5400,scene==CARILLON ? 5 : 2);
+  if (scene!=CAVERN && (reprise ? (beat%3==0) : (!afterDark || (beat&1)))) {
     int string = (int[]){1,2,3,2,1,3,2,3}[beat];
     note(8+step%3,c[string]+(afterDark ? 12 : 0),3*EIGHTH,60,2350,3);
   }
-  if (!reprise && !afterDark && !(beat&1))
+  if (!reprise && !afterDark && scene<=EAST && !(beat&1))
     note(11,beat%4 ? 65 : 48,beat%4 ? 1200 : 3000,45,2600,4);
 }
 static int music_sample(void) {
@@ -87,6 +110,10 @@ static int music_sample(void) {
     case 1: amp *= tail; tone += .52f*second; break;
     case 2: amp *= tail*tail; tone += .25f*second + .12f*waveTable[(a*3)>>21]; break;
     case 3: amp *= tail*tail*tail; tone += .35f*waveTable[(a*3)>>21]; break;
+    case 5:
+      amp*=tail*tail*tail;
+      tone+=.34f*waveTable[(a*4)>>21]+.17f*waveTable[(a*7)>>21];
+      break;
     case 4:
       amp *= tail*tail;
       tone = p->length == 1200 ? (hash(age)&1023)/512.f-1 : fundamental;

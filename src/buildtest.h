@@ -231,3 +231,31 @@ static void harvest_tests(const char *base) {
   assert(p->hp>=7 && p->food>=8 && p->inv[FOOD]==1);
   puts("PASS resident schedules, storm shelter, cloak, brick oven, capacity, shared collection and meal");
 }
+static void project_tests(const char *base) {
+  assert(openworld(base,6,1,1701)==0);
+  s.tick=2100;
+  for(int i=0;i<90;i++) step();
+  for(int j=6;j<10;j++) assert(fabsf(s.crit[j].pos.z-64.5f)<.1f);
+  Player *p=self();
+  p->inv[BLOCK]=4;
+  p->inv[FRUIT]=995;
+  exchange(p,&s.crit[6],BLOCK);
+  assert(!s.trust[0] && p->inv[BLOCK]==4);
+  p->inv[FRUIT]=0;
+  exchange(p,&s.crit[6],BLOCK);
+  assert(s.trust[0]==1 && !p->inv[BLOCK] && p->inv[FRUIT]==6);
+  s.p[1].inv[BLOCK]=4;
+  exchange(&s.p[1],&s.crit[6],BLOCK);
+  assert(s.p[1].inv[BLOCK]==4 && s.trust[0]==1);
+  assert(savegame() && openworld(base,6,0,1)==1 && s.trust[0]==1);
+  s.p[1].inv[GLASS]=3;
+  exchange(s.p+1,&s.crit[7],GLASS);
+  assert(s.trust[0]==2 && s.p[1].inv[WOOL]==2);
+  p->inv[FOOD]=2;
+  exchange(p,&s.crit[6],FOOD);
+  assert(s.trust[0]==3 && p->inv[LAMP]==8 && !s.trust[1]);
+  assert(offer(s.crit+6,BUSH).count==9 && offer(s.crit+8,BUSH).count==6);
+  assert(offer(s.crit+7,FOOD).count==3 && offer(s.crit+9,FOOD).count==2);
+  assert(savegame() && openworld(base,6,0,1)==1 && s.trust[0]==3);
+  puts("PASS market, shared requests, capacity, duplicate delivery, local friendship rewards and reload");
+}

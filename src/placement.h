@@ -1,6 +1,6 @@
 #pragma once
 // Use the same cell list in the renderer and the authoritative simulation.
-enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN };
+enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 15 << SHAPE_SHIFT };
 typedef struct {
   int cells[25], n, item, shape;
@@ -42,28 +42,30 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if (oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
+  if (face>=CLOCK_BLOCK || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.
   bool alongX = h.side == 2 || (h.side == 1 && fabsf(cosf(p->yaw)) >= fabsf(sinf(p->yaw)));
   int shape=plan.shape;
-  if (shape>KILN) { plan.error="UNKNOWN PATTERN"; return plan; }
+  if (shape>CHIMES) { plan.error="UNKNOWN PATTERN"; return plan; }
   if (shape==KILN && a!=BRICK) plan.error="SELECT BRICK";
-  if (shape==ENTRY || shape==LIBRARY) {
+  if (shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES) {
     if (a!=BOARD) plan.error="SELECT PLANKS";
     if (shape==ENTRY && (cy<1 || !solid(at(cx,cy-1,cz)) || door(at(cx,cy-1,cz))))
       plan.error="DOOR NEEDS SOLID GROUND";
   }
-  int half=shape==GABLE ? 2 : (shape==ROW || shape==WALL || shape==DECK);
-  int height=shape==STAIRS ? 2 : (shape==WALL || shape==ENTRY);
-  int length=shape==GABLE ? 4 : shape==STAIRS ? 2 : shape==DECK;
-  if (shape==GABLE || shape==STAIRS)
+  int half=shape==GABLE || shape==ARCH ? 2 : shape==BRIDGE ? 1 : (shape==ROW || shape==WALL || shape==DECK);
+  int height=shape==ARCH ? 3 : shape==BRIDGE ? 1 : shape==STAIRS ? 2 : (shape==WALL || shape==ENTRY);
+  int length=shape==GABLE || shape==BRIDGE ? 4 : shape==STAIRS ? 2 : shape==DECK;
+  if (shape==GABLE || shape==STAIRS || shape==BRIDGE)
     alongX=fabsf(cosf(p->yaw))>=fabsf(sinf(p->yaw));
   int sign=(alongX ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
   for (int up=0;up<=height;up++)
     for (int across=-half;across<=half;across++)
       for (int step=shape==DECK ? -1 : shape==STAIRS ? up : 0;step<=length;step++) {
+        if (shape==ARCH && up<3 && abs(across)<2 && !(up==2 && abs(across)==1)) continue;
+        if (shape==BRIDGE && up && !across) continue;
         int forward=step*sign;
         int x=cx+(alongX ? across : forward), z=cz+(alongX ? forward : across);
         int y=cy+up+(shape==GABLE ? 2-abs(2-step) : 0);

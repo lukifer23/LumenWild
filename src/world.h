@@ -67,7 +67,7 @@ enum {
   CORE,
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
-  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, MATERIALS
+  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -77,14 +77,14 @@ static const char *names[] = {
     "BEDROCK", "LADDER",    "COT",      "VAULT",     "BASALT",   "BEACON",
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
-    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY"};
+    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328};
 static bool oven(int m) { return m>=OVEN && m<=READY; }
 static bool door(int m) { return m>=DOOR && m<=OPEN_TOP; }
 static bool open_door(int m) { return m==OPEN_DOOR || m==OPEN_TOP; }
@@ -115,6 +115,16 @@ static int inside(int x, int y, int z) {
 }
 static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
 static U world[SZ];
+// Upper bound for sky culling. Includes non-solid blocks like blossoms.
+static U skyline[W*W];
+static void refresh_column(int k) {
+  int c=k%(W*W), h=H;
+  while (h && !world[c+(h-1)*W*W]) h--;
+  skyline[c]=h;
+}
+static void refresh_sky(void) {
+  for (int i=0;i<W*W;i++) refresh_column(i);
+}
 static int at(int x, int y, int z) {
   return inside(x, y, z) ? world[idx(x, y, z)] : y >= H ? AIR : ROOT;
 }
@@ -124,7 +134,10 @@ static bool solid(int a) {
 }
 static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
+  {
     world[idx(x, y, z)] = a;
+    if (a && y>=skyline[x+z*W]) skyline[x+z*W]=y+1;
+  }
 }
 static D hash(D a) {
   a ^= a >> 16;
@@ -169,6 +182,7 @@ typedef struct {
   int deeds[6], pinX, pinZ, pinTime;
   Player p[N];
   Mob crit[M];
+  int trust[2]; // Shared village projects completed, west then east.
 } State;
 static State s;
 enum { TRADER=3, FARMER, BAKER };
@@ -253,6 +267,7 @@ static void first(Player *p) {
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
+  memset(skyline, 0, sizeof skyline);
   s.mode = mode;
   s.rng = s.seed = seed;
   s.tick = 1100;
@@ -368,7 +383,8 @@ static inline Hit trace(V o, V d, float range, bool look) {
   int k = idx(x, y, z), last = -1, side = 0;
   float t = 0;
   int wet = inside(x, y, z) && world[k] == SEA;
-  while (t < range && inside(x, y, z)) {
+  if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
+  while (t < range) {
     int h = world[k];
     if (h && !(h == SEA && (look || wet))) {
       // Window frames occlude sprites. Open texels continue the same ray,
@@ -384,18 +400,21 @@ static inline Hit trace(V o, V d, float range, bool look) {
     last = k;
     if (u < w && u < r) {
       x += sx;
+      if ((unsigned)x>=W) break;
       k += sx;
       side = 0;
       t = u;
       u += a;
     } else if (w < r) {
       y += sy;
+      if ((unsigned)y>=H) break;
       k += sy * W * W;
       side = 1;
       t = w;
       w += b;
     } else {
       z += sz;
+      if ((unsigned)z>=W) break;
       k += sz * W;
       side = 2;
       t = r;

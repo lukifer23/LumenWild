@@ -279,3 +279,37 @@ static void village_route(const char *base) {
   assert(p->inv[COPPER]==2 && p->inv[FOOD]==1 && p->inv[BOARD]==14);
   puts("PASS village walk, planting, bloom, harvest, oven reload, four pies, barter and saved inventory");
 }
+
+// Build from the west approach. Walk beneath the arch onto the raised deck.
+static void crossing(const char *base) {
+  assert(openworld(base,8,2,1701)==0);
+  act_tick((Cmd){.slot=0,.bits=FLY});
+  walk_to(58.5f,68.5f);
+  look_at(v(61.5f,17.99f,68.5f));
+  use_shape(ARCH,13);
+  assert(at(61,21,68)==BOARD && at(61,18,66)==BOARD);
+  look_at(v(62.5f,17.99f,68.5f));
+  use_shape(BRIDGE,25);
+  assert(at(66,19,69)==BOARD && at(66,18,68)==BOARD && !at(66,19,68));
+  look_at(v(60.5f,17.99f,67.5f));
+  use_shape(CLOCKWORK,1);
+  look_at(v(60.5f,18.5f,67.5f));
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(strstr(self()->note,"MARKET"));
+  look_at(v(60.5f,17.99f,69.5f));
+  use_shape(CHIMES,1);
+  look_at(v(60.5f,18.5f,69.5f));
+  use_shape(SINGLE,1);
+  assert(at(60,18,69)==MUSIC_ON);
+  walk_to(56.5f,68.5f);
+  look_at(v(61.5f,19.5f,68.5f));
+  cabin_view(base,"crossing");
+  assert(savegame() && openworld(base,8,0,1)==1 && at(60,18,69)==MUSIC_ON);
+  walk_to(59.5f,68.5f);
+  look_at(v(60.5f,18.5f,69.5f));
+  use_shape(SINGLE,1);
+  assert(at(60,18,69)==MUSIC_BOX);
+  walk_to(65.5f,68.5f);
+  assert(self()->pos.y>=19);
+  puts("PASS arch, bridge traversal, weather clock, music box toggle and reload");
+}

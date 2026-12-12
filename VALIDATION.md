@@ -422,3 +422,57 @@ The device used KMSDRM, OpenGL ES 2 and ALSA. The playtest counted
 
 High detail still spikes. Its median matched the previous run, while
 p95 rose 2 ms and peak rose 6 ms. These are single runs.
+
+## 0.5 Market day
+
+The development Tekko ran ARM SHA-256
+`f87e2639b99c903c89667c533d1133502f3dfc237ac1a67c1f88be3c909f7255`.
+All seven install checks passed. The replaced files are in pre-market.
+The original four save files remained byte-identical during testing.
+
+### Coverage
+
+- Desktop and Tekko passed the market routine, rejected deliveries into
+  full packs, duplicate submissions, shared project progression across
+  players, village-specific rewards, save and reload. These are simulation
+  tests. The separate village route still exercises planting and barter.
+- The Creative crossing uses player movement, aimed placement, inspection
+  and direct use through normal simulation ticks. The player builds a
+  gateway, bridge, clock and music box, saves with the box playing, reloads,
+  switches it off and crosses the raised deck. Crossing and request screen
+  captures matched across architectures.
+- Desktop address and undefined behavior sanitizers passed the simulation
+  and crossing. A separate run migrated a copy of the 0.4 village save,
+  checked the pie and copper, saved in 0.5 and reopened with the same
+  terrain checksum. The new eight-byte state extension is zeroed on import.
+- The supervised handheld test ran on KMSDRM, GLES2 and ALSA. Scripted
+  input built, mined and replaced a wall. It also verified camera fallback,
+  inventory, world copying and corruption recovery. The test counted
+  51 sounds and 117 particles. The desktop score test rendered 64 beats
+  per arrangement as well as the day and night cycles.
+- One Tekko via USB, a desktop guest via a serial pseudo-terminal and a
+  direct desktop guest joined a loopback host. Eight edits included a
+  music box and wall. All three clients saw world checksum `25fc85e4`
+  before and after server restart. Inventory hashes `89d8dba8`,
+  `cfdc63fc` and `e818110a` persisted in guest order. Both serial sessions
+  closed normally. The Tekko loopback interface returned to its prior state.
+
+### Rendering
+
+Both terrain threads claim six rows at a time. An upper bound on terrain
+height in each quadrant lets upward rays miss the world without walking
+empty cells. Single-thread rendering disables this shortcut. The 19 desktop
+screens matched pixel for pixel with and without it. Before the new UI
+was added, the renderer changes also matched all 18 previous captures.
+
+| Tekko, 180 frames per run | Total | Median | p95 | Peak |
+| --- | ---: | ---: | ---: | ---: |
+| Low detail, first | 3265 ms | 18 ms | 19 ms | 20 ms |
+| Low detail, second | 3265 ms | 18 ms | 19 ms | 22 ms |
+| High detail, first | 6634 ms | 35 ms | 45 ms | 63 ms |
+| High detail, second | 6483 ms | 35 ms | 43 ms | 48 ms |
+
+The 0.4.1 high-detail run measured 39 ms median, 50 ms p95 and 80 ms
+peak. Both 0.5 runs improved these timings. Occasional slow frames remain.
+Before relaunch, slots 6 through 9 were separately copied to
+`pre-market/saves` under the development install and verified with SHA-256.

@@ -62,6 +62,7 @@ static void change(int k, int m) {
     return;
   edit_effect(k, world[k], m);
   world[k] = m;
+  refresh_column(k);
   changes[nc++] = k;
   dirty = true;
 }
@@ -187,6 +188,21 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     change(base+W*W,next+1);
     return;
   }
+  if (m==MUSIC_BOX || m==MUSIC_ON) {
+    if (nc==LEN(changes)) return;
+    change(k,m==MUSIC_ON ? MUSIC_BOX : MUSIC_ON);
+    msg(p,m==MUSIC_ON ? "MUSIC BOX CLOSED" : "MUSIC BOX - STAY WITHIN 3 BLOCKS");
+    return;
+  }
+  if (m==CLOCK_BLOCK) {
+    char report[44];
+    D now=s.tick%DAY, start=rain_start(), minutes=(now*1440/DAY+360)%1440;
+    snprintf(report,sizeof report,"%02u:%02u  %s  %s",minutes/60,minutes%60,
+             now<start ? "RAIN AHEAD" : showers() ? "RAIN NOW" : "CLEAR",
+             market_hours() ? "MARKET OPEN" : now<2100 ? "MARKET AT 10:40" : "MARKET CLOSED");
+    msg(p,report);
+    return;
+  }
   if (m==SHELF) {
     static const char *tips[]={"3 SAND + 1 STONE MAKES 6 GLASS",
       "GABLE - AIM AT CENTER OF NEAR EAVE","GRAZERS TRADE FLEECE FOR BERRIES",
@@ -275,7 +291,8 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     if (!plan.n || nc + plan.n > LEN(changes))
       return;
     for (int i = 0; i < plan.n; i++) {
-      int block=plan.shape==KILN ? OVEN : plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
+      int block=plan.shape==CLOCKWORK ? CLOCK_BLOCK : plan.shape==CHIMES ? MUSIC_BOX :
+                plan.shape==KILN ? OVEN : plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
       change(plan.cells[i],block);
       deed(0);
     }
@@ -312,7 +329,7 @@ static void mine(Player *p, Hit h) {
   int j = victim(p, fminf(4, h.t));
   if (j>=0 && s.crit[j].kind>=TRADER) {
     p->mine=0;
-    msg(p,quote(s.crit[j].kind,p->belt[p->slot]).label);
+    msg(p,offer(&s.crit[j],p->belt[p->slot]).label);
     return;
   }
   if (j >= 0) {
@@ -373,7 +390,7 @@ static void mine(Player *p, Hit h) {
   }
   if (oven(a) && a!=OVEN) { msg(p,"COLLECT THE PIES FIRST"); return; }
   if (nc==LEN(changes)) return;
-  int drop = a==OVEN ? BRICK : a==BLOOM ? BEAN : a == SHELF ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
+  int drop = a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
