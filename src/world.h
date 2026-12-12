@@ -190,7 +190,7 @@ typedef struct {
   int trust[2]; // Shared village projects completed, west then east.
 } State;
 static State s;
-enum { TRADER=3, FARMER, BAKER };
+enum { TRADER=3, FARMER, BAKER, MOTH };
 static D rain_start(void) { return 3000+hash(s.seed+s.tick/DAY)%1800; }
 static bool mist(void) {
   D t=s.tick%DAY;
@@ -269,6 +269,7 @@ static void first(Player *p) {
   }
 }
 #include "villages.h"
+#include "glowdeep.h"
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
@@ -349,6 +350,7 @@ static void generate(D seed, int mode) {
   }
   settle(64, 64, HEART);
   villages();
+  carve_roosts();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);
   s.p[0].active = 1;
@@ -364,6 +366,10 @@ static void generate(D seed, int mode) {
     if (i>=6 && i<=9) {
       m->kind=i%2 ? BAKER : FARMER;
       m->pos=v(lane_x(i)+.5f,18,62.5f);
+    }
+    if (i==WEST_MOTH || i==EAST_MOTH) {
+      m->kind=MOTH;
+      m->pos=v(roost_x(i)+.5f,FLOOR_Y+.25f,FORK_Z+.5f);
     }
     if (i==10) {
       m->kind=TRADER;

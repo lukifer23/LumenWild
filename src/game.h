@@ -442,7 +442,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.7 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.8 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -482,6 +482,7 @@ static int game(int argc, char **argv) {
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
   V lastPos = self()->pos;
   int lastPage = TITLE, priorTrust[2]={-1,-1};
+  int priorGlow=-1;
   unsigned phase = 0;
   D last = millis(), counter = last, shown = 0, autosave = last, repeat = 0;
   int frames = 0, prior = 0, trigger = 0, pausedctl = 0, rel = 0;
@@ -679,6 +680,21 @@ static int game(int argc, char **argv) {
         broadcast();
       }
     }
+    int glow=bonded(s.crit+WEST_MOTH) | (bonded(s.crit+EAST_MOTH)<<1);
+    if (page==PLAY && priorGlow>=0 && (glow & ~priorGlow)) {
+      cue(FXChink,.46f,1.17f,0);
+      cue(FXSetGlass,.54f,1.46f,140);
+      if (glow==3) cue(FXChink,.45f,1.76f,290);
+      for (int j=0;j<2;j++) if ((glow & ~priorGlow) & (1<<j)) {
+        V pos=add(s.crit[WEST_MOTH+j].pos,v(0,1,0));
+        for (int i=0;i<24;i++) {
+          float a=i*2.4f;
+          V speed=v(.07f*cosf(a),.02f+.012f*(i%8),.07f*sinf(a));
+          motes[emitted++%LEN(motes)]=(Mote){pos,speed,s.tick,i%2 ? GOLD : TEAL,true};
+        }
+      }
+    }
+    priorGlow=page==PLAY ? glow : -1;
     // React to authoritative progress only, including jobs done by a guest.
     for (int town=0;town<2;town++) {
       int rank=s.trust[town];

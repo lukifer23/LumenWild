@@ -93,7 +93,7 @@ static int tests(const char *base) {
     assert(s.loss == (i == 3));
   }
   generate(1701, 1);
-  s.crit[0].kind = BAKER+1;
+  s.crit[0].kind = MOTH;
   assert(!valid(&s));
   s.crit[0].kind = 1;
   int pane = idx(64, 20, 65), wall = pane - W;
@@ -119,6 +119,20 @@ static int tests(const char *base) {
   harvest_tests(base);
   project_tests(base);
   site_tests(base);
+  generate(1701,0);
+  s.crit[WEST_MOTH].hp=5;
+  assert(!valid(&s));
+  s.crit[WEST_MOTH].hp=4;
+  for (int i=0;i<4;i++) {
+    s.crit[EAST_MOTH].hp=i ? 4 : 3;
+    self()->pos=i==3 ? v(64.5f,18,66.5f) : v(68.5f,7,43.5f);
+    self()->food=9;
+    s.tick=i==2 ? 2099 : 1049;
+    in[0]=(Cmd){.slot=-1};
+    step();
+    assert(self()->food==(i==1 ? 9 : 8));
+  }
+  puts("PASS cave hunger before and after bonding, surface hunger and invalid moth state");
   generate(1701, 3);
   s.tick = DAY * 3 - 1;
   s.days = 2;
@@ -249,6 +263,11 @@ int main(int argc, char **argv) {
   signal(SIGINT, stop);
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
+  if (argc==3 && !strcmp(argv[1], "--glowdeep")) {
+    if (mkdir(argv[2],0700)) return 2;
+    glow_route(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1], "--homestead")) {
     if (mkdir(argv[2],0700)) return 2;
     homestead(argv[2]);

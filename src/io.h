@@ -5,6 +5,7 @@
 #define PREVIOUS_MAGIC 0x344e574cU
 #define MAGIC 0x354e574cU
 #define PORT 36470
+#define WIRE_REV 16
 #define CAP (SZ * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
@@ -81,8 +82,10 @@ static bool valid(State *t) {
   }
   for (int j = 0; j < M; j++)
     if (!finiteV(t->crit[j].pos) || !isfinite(t->crit[j].a) ||
-        (t->crit[j].kind<1 || t->crit[j].kind>BAKER ||
-         (t->crit[j].kind>TRADER && (j<6 || j>9))))
+        (t->crit[j].kind<1 || t->crit[j].kind>MOTH ||
+         (t->crit[j].kind==MOTH ? ((j!=WEST_MOTH && j!=EAST_MOTH) ||
+          (t->crit[j].hp!=3 && t->crit[j].hp!=4)) :
+         (t->crit[j].kind>TRADER && (j<6 || j>9)))))
       return false;
   return true;
 }
@@ -324,7 +327,7 @@ static void merge(Cmd *d, Cmd c) {
 static bool handle(Peer *p, int kind, U *a, int n) {
   if (!client) {
     if (!p->id) {
-      if (kind != 1 || n != 2 || a[1]!=INN || !a[0] || a[0] >= N || s.p[*a].active)
+      if (kind != 1 || n != 2 || a[1]!=WIRE_REV || !a[0] || a[0] >= N || s.p[*a].active)
         return false;
       p->id = *a;
       s.p[p->id].active = 1;
@@ -399,7 +402,7 @@ static void pump(void) {
       if (poll(&f, 1, 0) < 1)
         continue;
       packet[16] = p->waiting;
-      packet[17]=INN; // Last supported construction pattern.
+      packet[17]=WIRE_REV; // Includes glowmoth state.
       enqueue(p, wrap(1, 2));
       p->waiting = 0;
     }

@@ -1,0 +1,68 @@
+#pragma once
+// Two former roaming grazer slots hold the roosts on new islands. Older
+// saves retain their grazers. The fourth HP marks a fed, protected moth.
+enum { WEST_MOTH=4, EAST_MOTH=5, MOUTH=68, FORK_Z=43, FLOOR_Y=7 };
+static int roost_x(int id) { return MOUTH+(id==WEST_MOTH ? -10 : 10); }
+static bool bonded(const Mob *m) { return m->kind==MOTH && m->hp==4; }
+static int glow_rank(void) { return bonded(s.crit+WEST_MOTH)+bonded(s.crit+EAST_MOTH); }
+static bool glowdeep(void) { return s.crit[WEST_MOTH].kind==MOTH; }
+static void carve_roosts(void) {
+  // Carve after natural shafts. A continuous tiled spine and four blocks
+  // of headroom allow auto-step in both directions, even under a hill.
+  for (int z=61;z>=FORK_Z;z--) {
+    int y=max(FLOOR_Y,min(18,z-40));
+    for (int x=MOUTH-1;x<=MOUTH+1;x++) {
+      put(x,y-1,z,x==MOUTH ? TILES : BLOCK);
+      for (int h=y;h<(z>=55 ? H : y+4);h++) put(x,h,z,AIR);
+      if (z<55) put(x,y+4,z,CHAR);
+    }
+    if (z==59 || z==54 || z==49) {
+      for (int side=-1;side<=1;side+=2) {
+        int x=MOUTH+side*2;
+        put(x,y,z,BLOCK);
+        put(x,y+1,z,LAMP);
+        put(x,y+2,z,AIR);
+      }
+    }
+  }
+  for (int side=-1;side<=1;side+=2) {
+    int x=MOUTH+side*2;
+    for (int y=18;y<=21;y++) put(x,y,58,y==20 ? LAMP : BLOCK);
+  }
+  for (int x=MOUTH-2;x<=MOUTH+2;x++) put(x,22,58,x==MOUTH ? STAR : TILES);
+  for (int x=MOUTH-10;x<=MOUTH+10;x++) {
+    for (int z=FORK_Z-1;z<=FORK_Z+1;z++) {
+      put(x,FLOOR_Y-1,z,z==FORK_Z ? TILES : ROCK);
+      for (int h=0;h<4;h++) put(x,FLOOR_Y+h,z,AIR);
+      put(x,FLOOR_Y+4,z,CHAR);
+    }
+    if ((x-MOUTH)%4==0) put(x,FLOOR_Y+1,FORK_Z-2,LAMP);
+  }
+  for (int id=WEST_MOTH;id<=EAST_MOTH;id++) {
+    int cx=roost_x(id);
+    for (int dx=-5;dx<=5;dx++) for (int dz=-5;dz<=5;dz++) {
+      int x=cx+dx,z=FORK_Z+dz,d=dx*dx+dz*dz;
+      D r=noise(x,z,s.seed+319);
+      if (d>17+(int)(r%8)) continue;
+      int roof=FLOOR_Y+6-d/8;
+      put(x,FLOOR_Y-1,z,d<3 ? JADE : !dz ? TILES : CHAR);
+      for (int y=FLOOR_Y;y<roof;y++) put(x,y,z,AIR);
+      put(x,roof,z,r%7 ? CHAR : STAR);
+      if (d>=10 && abs(dz)>1 && r%3==0) {
+        int h=1+(r>>8)%3;
+        for (int j=0;j<h;j++) put(x,FLOOR_Y+j,z,j==h-1 ? STAR : COPPER);
+      }
+    }
+    for (int dx=-1;dx<=1;dx++) {
+      put(cx+dx,FLOOR_Y,FORK_Z+2,AIR);
+      put(cx+dx,FLOOR_Y+1,FORK_Z+2,AIR);
+      put(cx+dx,FLOOR_Y,FORK_Z+3,COPPER);
+      put(cx+dx,FLOOR_Y+1,FORK_Z+3,AIR);
+    }
+    put(cx,FLOOR_Y,FORK_Z-2,AIR);
+    put(cx,FLOOR_Y+1,FORK_Z-2,AIR);
+    put(cx,FLOOR_Y,FORK_Z-3,STAR);
+    put(cx,FLOOR_Y+1,FORK_Z-3,LAMP);
+  }
+  refresh_sky();
+}

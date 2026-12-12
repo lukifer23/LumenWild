@@ -175,6 +175,18 @@ static int victim(Player *p, float limitD);
 static void use_pattern(Player *p, Hit h, int pattern) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=victim(p,fminf(4,h.t));
+  if (target>=0 && s.crit[target].kind==MOTH) {
+    Mob *m=s.crit+target;
+    if (bonded(m)) msg(p,glow_rank()==2 ? "BOTH LIT - PIP WANTS SUNSTONE" : "FIND THE OTHER ROOST");
+    else if (a!=BUSH || (!p->inv[BUSH] && s.mode!=2)) msg(p,"EQUIP BERRIES AND USE L2");
+    else {
+      if (s.mode!=2) p->inv[BUSH]--;
+      m->hp=4;
+      p->score+=50;
+      allmsg(glow_rank()==2 ? "TWO MOTHS - CAVE HUNGER HALVED" : "MOTH LIGHT - THE CREW GLOWS BELOW Y13");
+    }
+    return;
+  }
   if (target>=0 && s.crit[target].kind>=TRADER) {
     exchange(p,&s.crit[target],a);
     return;
@@ -338,7 +350,7 @@ static void mine(Player *p, Hit h) {
   int j = victim(p, fminf(4, h.t));
   if (j>=0 && s.crit[j].kind>=TRADER) {
     p->mine=0;
-    msg(p,offer(&s.crit[j],p->belt[p->slot]).label);
+    msg(p,s.crit[j].kind==MOTH ? "GLOWMOTH - USE L2" : offer(&s.crit[j],p->belt[p->slot]).label);
     return;
   }
   if (j >= 0) {
@@ -365,7 +377,7 @@ static void mine(Player *p, Hit h) {
   int a = world[h.k];
   for (int i=0;i<M;i++) {
     Mob *m=&s.crit[i];
-    if (m->kind>=TRADER && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
+    if (m->kind>=TRADER && m->kind!=MOTH && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
       msg(p,"TRADER STAND");
       return;
     }
@@ -524,7 +536,7 @@ static void player(Player *p, Cmd c) {
       p->food=max(0,p->food-1);
       msg(p,"COLD - FIND COVER OR WEAR A CLOAK");
     }
-    if (s.tick % 1050 == 0)
+    if (s.tick % (p->pos.y<13 && glow_rank()==2 ? 2100 : 1050) == 0)
       p->food = max(0, p->food - 1);
     if (s.tick % 135 == 0) {
       if (p->food >= 7)
@@ -540,6 +552,21 @@ static void mobs(void) {
   bool night = sun() < .36f;
   for (int i = 0; i < M; i++) {
     Mob *m = &s.crit[i];
+    if (m->kind==MOTH) {
+      // Hover near home and turn toward visitors. Never drift through a wall.
+      float t=s.tick*.041f+i;
+      V q=v(roost_x(i)+.5f+.65f*sinf(t),FLOOR_Y+.3f+.18f*cosf(t*2),
+            FORK_Z+.5f+.48f*cosf(t));
+      if (!blocked(q)) m->pos=q;
+      float nearest=25;
+      m->a=t;
+      for (int j=0;j<N;j++) if (s.p[j].active) {
+        V d=add(s.p[j].pos,mul(m->pos,-1));
+        float distance=dot(d,d);
+        if (distance<nearest) { nearest=distance; m->a=atan2f(d.x,-d.z); }
+      }
+      continue;
+    }
     int bad = m->kind == 2;
     if (m->hp <= 0) {
       if (--m->wait <= 0) {

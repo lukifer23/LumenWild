@@ -195,3 +195,26 @@ static void grazer(Player *cam, Mob m, int id) {
     cube(l,head,i*.314f,.16f+.035f*sinf(s.tick*.16f+i),.12f,.16f,.11f,.16f,0x804439);
   }
 }
+
+static void glowmoth(Player *cam,Mob m,int id) {
+  Lens l=lens(cam);
+  Joint body=upright(add(m.pos,v(0,1,0)),m.a);
+  D rim=bonded(&m) ? GOLD : id==WEST_MOTH ? 0xb78cff : 0xff8296;
+  cube(l,body,0,0,0,.18f,.19f,.43f,0x233358);
+  cube(l,body,0,0,-.22f,.16f,.16f,.19f,bonded(&m) ? GOLD : TEAL);
+  cube(l,body,0,.025f,.21f,.26f,.25f,.23f,rim);
+  for (int side=-1;side<=1;side+=2) {
+    cube(l,body,.073f*side,.045f,.33f,.054f,.08f,.027f,INK);
+    cube(l,body,.10f*side,.18f,.21f,.032f,.15f,.04f,WHITE);
+    float a=side*(.28f+.72f*sinf(s.tick*.41f+id));
+    Joint wing=body;
+    wing.right=add(mul(body.right,cosf(a)),mul(body.up,sinf(a)));
+    wing.up=add(mul(body.up,cosf(a)),mul(body.right,-sinf(a)));
+    wing=pivot(wing,0,0,0,.94f);
+    cube(l,wing,.36f*side,0,.075f,.58f,.055f,.33f,rim);
+    cube(l,wing,.51f*side,0,.23f,.31f,.055f,.13f,rim);
+    cube(l,wing,.31f*side,0,-.17f,.36f,.055f,.22f,TEAL);
+    cube(l,wing,.47f*side,0,.09f,.17f,.072f,.17f,INK);
+    cube(l,wing,.47f*side,0,.09f,.085f,.087f,.085f,WHITE);
+  }
+}

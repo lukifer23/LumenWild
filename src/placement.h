@@ -29,7 +29,7 @@ static const char *occupied_by(int x,int y,int z) {
   for (int j=0;j<M;j++) {
     Mob *m=&s.crit[j];
     if (m->kind>=TRADER && m->hp>0 && intersects_player(m->pos,x,y,z))
-      return "TRADER IN THE WAY";
+      return m->kind==MOTH ? "MOTH IN THE WAY" : "TRADER IN THE WAY";
     if (m->kind==1 && m->hp>0 && get(m->pos)!=SEA &&
         fl(m->pos.x)==x && fl(m->pos.y)==y && fl(m->pos.z)==z)
       return "GRAZER IN THE WAY";

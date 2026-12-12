@@ -301,6 +301,7 @@ static void terrain(Player *p) {
   }
   V lights[16];
   int count = 0;
+  if (p->pos.y<13 && glow_rank()) lights[count++]=o;
   int ox = fl(o.x), oy = fl(o.y), oz = fl(o.z);
   for (int y = max(1, oy - 5); y <= min(H - 1, oy + 5); y++)
     for (int z = max(0, oz - 6); z <= min(W - 1, oz + 6); z++)
@@ -438,6 +439,10 @@ static void view(Player *p) {
       continue;
     V relative = add(m.pos,mul(o,-1));
     float z = dot(relative,f);
+    if (m.kind==MOTH) {
+      if (z>.35f && z<farclip && fabsf(dot(relative,rt))<z+1) glowmoth(p,m,i);
+      continue;
+    }
     if (m.kind>=TRADER) {
       if (z>.35f && z<farclip) trader(p,m);
       continue;

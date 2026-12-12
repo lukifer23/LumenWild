@@ -9,6 +9,34 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Glowdeep · 0.8
+
+On the development Tekko, choose **Local World → Slot 2 → Play / Resume**.
+You're facing the lantern gate with berries equipped in Expedition mode.
+Walk straight ahead, follow the mosaic steps down and explore both
+branches at the fork.
+
+![The cave entrance, a glowmoth and its gold wings after feeding](measurements/glowdeep.png)
+
+- Aim at each glowmoth with berries selected and press **L2** once.
+  Its wings turn gold. Select opens the map with both roosts marked.
+- The first bond lights the area around each player below Y13.
+  The second halves regular hunger drain below Y13 in Expedition and
+  Dusk Rush. Both rewards persist for the crew.
+- Look for copper along the south edge of each chamber. Craft a drill
+  with three copper and four planks to mine sunstone. After both bonds,
+  equip sunstone and press L2 near Pip at camp for four trail pies per stone.
+
+New islands have the gate at **X68 Z58**. Older saves keep their terrain
+and grazers. Use 0.8 for every co-op participant and the host.
+To create a desktop demo with the entrance in slot 2 and the completed
+trip in slot 1, use a fresh directory.
+
+```sh
+./src/build/lumenwild --glowdeep "$PWD/glowdeep-demo"
+./src/build/lumenwild --play "$PWD/glowdeep-demo"
+```
+
 ## Forge Fair · 0.7
 
 [Watch the Tekko replay with sound](measurements/tekko-forge.mp4) · [Test results](VALIDATION.md#forge-fair-on-tekko-one)

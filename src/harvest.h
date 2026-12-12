@@ -11,9 +11,13 @@ static Trade quote(int role,int item) {
     if (item==FOOD) return (Trade){FOOD,3,COPPER,2,"SOL  3 PIES FOR 2 COPPER"};
     return (Trade){ROCK,2,BRICK,3,"SOL  2 STONE FOR 3 BRICKS"};
   }
+  if (item==STAR && glow_rank()==2)
+    return (Trade){STAR,1,FOOD,4,"PIP  1 SUNSTONE FOR 4 PIES"};
   if (item==BUSH) return (Trade){BUSH,2,SAND,3,"PIP  2 BERRIES FOR 3 SAND"};
   if (item==ROCK) return (Trade){ROCK,3,COPPER,1,"PIP  3 STONE FOR 1 COPPER"};
   if (item==FRUIT) return (Trade){FRUIT,2,WOOL,1,"PIP  2 SUNFRUIT FOR 1 FLEECE"};
+  if (glowdeep()) return (Trade){0,0,0,0,glow_rank()==2 ?
+    "PIP - BRING SUNSTONE FOR PIES" : "PIP - FEED MOTHS AT CAVE 68 58"};
   return (Trade){0,0,0,0,"PIP - OFFER BERRIES STONE OR SUNFRUIT"};
 }
 typedef struct {

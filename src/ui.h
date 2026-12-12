@@ -538,6 +538,7 @@ static void hud(void) {
   int target = victim(p, fminf(4, h.t));
   if (target >= 0 || h.k >= 0) {
     const char *label = target < 0 ? names[world[h.k]]
+        : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
         : s.crit[target].kind >= TRADER ? offer(&s.crit[target],p->belt[p->slot]).label
         : s.crit[target].kind == 2 ? "DUSK WISP"
         : s.crit[target].wait ? "GRAZER - RESTING"
@@ -666,6 +667,14 @@ static void atlas(void) {
     for(int i=6;i<=8;i+=2) box(53+village_x(i),106,5,5,TEAL);
     text(190,105,TEAL,1,"VILLAGES");
   }
+  if (glowdeep()) {
+    box(53+MOUTH,42+58,5,5,0xb78cff);
+    for (int id=WEST_MOTH;id<=EAST_MOTH;id++)
+      box(53+roost_x(id),42+FORK_Z,5,5,bonded(s.crit+id) ? GOLD : 0xb78cff);
+    text(190,169,0xd8bfff,1,"MOTHS %d/2",glow_rank());
+    text(-1,199,WHITE,1,"%s",glow_rank()==2 ? "LIGHT + HALF HUNGER / PIP BUYS ORE" :
+      "CAVE 68 58 - FEED BOTH MOTHS BERRIES");
+  }
   box(117, 106, 5, 5, PINK);
   for (int j = 0; j < N; j++)
     if (s.p[j].active) {
@@ -716,7 +725,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     0.7");
+         notice[0] ? notice : "A SELECT     B BACK     0.8");
     return;
   }
   dim(152);

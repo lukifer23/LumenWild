@@ -605,3 +605,36 @@ per scene. All 21 reference images matched across both Tekko runs and
 the desktop suite. Desktop tests also passed three-peer restart and
 inventory checks, both terrain thread modes, the 64-bar day and night
 score, and a headless AddressSanitizer and UndefinedBehaviorSanitizer run.
+
+### Glowdeep on Tekko One
+
+The 0.8 ARM executable has SHA-256
+`0da3e46e8785520c48180a648286b838fae0ccb9d0a9f57dc3a9830d8a6081eb`.
+All seven manifest entries verified. The previous game, playtest and
+manifest remain in pre-glowdeep. The new Expedition entrance save went
+into empty slot 2. Every existing save retained its checksum.
+
+The desktop and Tekko executables ran `--glowdeep` with fresh directories.
+Player commands walked from camp to both roosts, fed both moths,
+retried each feeding, saved and reloaded each bond, mined copper,
+crafted a drill, extracted sunstone and returned to Pip for four pies.
+The [three route views](measurements/glowdeep.png) and slot 2 save
+matched byte for byte. A separate SDL button replay on the Tekko passed
+wall placement, mining, repair, camera switching, inventory, vault,
+copying and recovery checks. These were automated runs.
+
+The desktop suite walked both branches and returned on seeds 1 through
+40. A simultaneous feeding test charged one berry and restored the bond
+and inventories from a snapshot. The three-peer desktop restart test
+passed with two serial pseudo-terminals and one direct loopback connection.
+Network revision 16 requires matching clients. A 0.7 island loaded with
+its original grazers and completed east village progress. Headless
+AddressSanitizer and UndefinedBehaviorSanitizer runs covered the new
+route and simulation suite, including cave and surface hunger ticks.
+
+One two-thread Tekko verification run produced 21 reference frames
+matching desktop and [ten scene measurements](measurements/tekko-glowdeep.csv).
+The 180-frame low-detail sweep measured 18/19/36 ms and high detail
+33/39/48 ms (median/p95/peak). World generation measured 129 ms in this
+run, up from 38–39 ms in the two 0.7 runs. More runs are needed to
+establish whether this startup difference persists.

@@ -417,3 +417,58 @@ static void hamlet(const char *base) {
   assert(world[stove]==READY && at(67,18,69)==CHEST);
   puts("PASS bakehouse, oven, lodge, respawn point and saved vault block");
 }
+
+// Walk down from spawn, visit both branches and return using player commands.
+static void approach_cave(void) {
+  walk_to(64.5f,65.5f);
+  walk_to(68.5f,65.5f);
+  walk_to(68.5f,63.5f);
+  look_at(v(68.5f,19.4f,58));
+}
+static void glow_route(const char *base) {
+  assert(openworld(base,2,0,1701)==0);
+  approach_cave();
+  act_tick((Cmd){.slot=5});
+  assert(savegame() && openworld(base,2,0,1)==1 && !glow_rank());
+  cabin_view(base,"entrance");
+  assert(openworld(base,1,0,1701)==0);
+  Player *p=self();
+  approach_cave();
+  walk_to(68.5f,50.5f);
+  walk_to(68.5f,43.5f);
+  await_ground();
+  assert(fl(p->pos.y)==FLOOR_Y);
+  for (int i=WEST_MOTH;i<=EAST_MOTH;i++) {
+    int side=i==WEST_MOTH ? -1 : 1;
+    walk_to(roost_x(i)+.5f-side*2.2f,43.5f);
+    act_tick((Cmd){.slot=5});
+    look_at(add(s.crit[i].pos,v(0,1,0)));
+    assert(victim(p,4)==i);
+    if (i==WEST_MOTH) cabin_view(base,"roost");
+    act_tick((Cmd){.slot=-1,.bits=USE});
+    assert(bonded(s.crit+i) && p->inv[BUSH]==4-glow_rank());
+    act_tick((Cmd){.slot=-1,.bits=USE});
+    assert(p->inv[BUSH]==4-glow_rank());
+    if (i==EAST_MOTH) cabin_view(base,"bond");
+    assert(savegame() && openworld(base,1,0,0)==1 && glow_rank()==i-WEST_MOTH+1);
+    walk_to(68.5f,43.5f);
+  }
+  walk_to(78.5f,43.5f);
+  walk_to(78.5f,44.8f);
+  for (int x=77;x<=79;x++) harvest(x,7,46,.5f);
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=4});
+  assert(p->inv[PICK]==1);
+  walk_to(78.5f,42.2f);
+  harvest(78,8,40,.5f);
+  harvest(78,7,40,.5f);
+  assert(p->inv[STAR]==1);
+  walk_to(78.5f,43.5f);
+  walk_to(68.5f,43.5f);
+  walk_to(68.5f,53.5f);
+  walk_to(68.5f,61.5f);
+  walk_to(66.5f,61.5f);
+  deliver(10,STAR);
+  assert(p->inv[FOOD]==4 && !p->inv[STAR]);
+  assert(savegame() && openworld(base,1,0,0)==1 && glow_rank()==2 && p->inv[FOOD]==4);
+  puts("PASS camp descent, two glowmoth bonds, repeat feeding, reload, ore, ascent and Pip barter");
+}
