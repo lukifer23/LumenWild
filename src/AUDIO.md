@@ -74,3 +74,21 @@ air meter reaches its final three seconds. These cues use the SFX level.
 
 The desktop foley test checks attenuation after the filter settles and
 verifies that the dry path recovers the original sample level.
+
+## Island sounds in 1.1
+
+[Hear the isolated nature layer](../measurements/wildlife-1.1.mp3).
+The clip uses SFX level 8 with music and wind omitted. Each scene runs
+for five seconds followed by a one-second fade and rest.
+
+| Start | Scene |
+| --- | --- |
+| 0 s | Daytime birds alternate between three phrases. |
+| 6 s | Gulls call over breaking surf. |
+| 12 s | Short cricket pulses repeat in groups after dark. |
+| 18 s | Cave droplets ring out singly or in pairs. |
+
+The audio callback varies pitch, spacing and phrase length independently
+of world generation. Rain suppresses new outdoor calls. The surface layer
+fades away indoors and underwater. The desktop foley test checks each
+scene for output, level, fade to silence and unchanged simulation RNG.

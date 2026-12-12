@@ -522,3 +522,53 @@ static void lagoon_route(const char *base) {
   assert(savegame() && openworld(base,2,0,1)==1 && p->inv[JADE]==1 && p->inv[FOOD]==2);
   puts("PASS pier walk, early reel, saved line, catch, oven, dive, arch, jadite and surface");
 }
+
+// Drive placement and planting through normal input, then obstruct Sol's porch.
+static void courtyard(const char *base) {
+  assert(openworld(base,3,2,1701)==0);
+  act_tick((Cmd){.slot=0,.bits=FLY});
+  walk_to(64.5f,65.5f);
+  look_at(v(64.5f,17.99f,68.5f));
+  use_shape(GREENHOUSE,24);
+  assert(at(64,18,69)==SEA && at(64,21,69)==GLASS);
+  walk_to(64.5f,67.5f);
+  act_tick((Cmd){.slot=6});
+  look_at(v(63.85f,18.99f,69.5f));
+  use_shape(SINGLE,1);
+  int crop=idx(63,19,69);
+  assert(world[crop]==SPROUT && watered(crop));
+  walk_to(64.5f,65.5f);
+  walk_to(68.5f,65.5f);
+  act_tick((Cmd){.slot=0});
+  look_at(v(68.5f,17.99f,68.5f));
+  use_shape(PAVILION,17);
+  assert(at(69,20,69)==LAMP && at(68,20,69)==TILES);
+  act_tick((Cmd){.slot=-1,.bits=FLY});
+  for(int i=0;i<43;i++) act_tick((Cmd){.slot=-1,.bits=JUMP});
+  walk_to(66.5f,74.5f);
+  look_at(v(66.5f,19.5f,69.5f));
+  cabin_view(base,"courtyard");
+  walk_to(70.5f,68.5f);
+  walk_to(70.5f,64.5f);
+  for(int i=0;i<43;i++) act_tick((Cmd){.slot=-1,.bits=DOWN});
+  walk_to(86.5f,64.5f);
+  walk_to(86.5f,63.5f);
+  stack_on(89,18,63,BOARD);
+  walk_to(85.5f,63.5f);
+  look_at(v(88.5f,19,63.5f));
+  Mob *sol=s.crit+9;
+  bool detour=false;
+  D end=rain_start()+280;
+  while (s.tick<end) {
+    act_tick((Cmd){.slot=-1});
+    assert(!blocked(sol->pos));
+    if (!detour && fabsf(sol->pos.x-89.5f)>.9f && fl(sol->pos.z)==63) {
+      detour=true;
+      cabin_view(base,"detour");
+      assert(savegame() && openworld(base,3,2,0)==1);
+    }
+  }
+  assert(detour && dist(sol->pos,v(89.5f,18,62.5f))<.01f);
+  assert(world[crop]==FRUIT && at(69,20,69)==LAMP);
+  puts("PASS greenhouse irrigation and fruit, pavilion lights, porch detour and mid-walk reload");
+}

@@ -179,6 +179,25 @@ static void harvest_tests(const char *base) {
     assert(s.crit[i].kind==(i%2 ? BAKER : FARMER));
     assert(!blocked(s.crit[i].pos));
   }
+  // A fence and a gap in the floor close all five paths from the porch.
+  Mob *sol=s.crit+9;
+  for(int x=87;x<=91;x++) change(idx(x,18,63),BOARD);
+  change(idx(89,18,63),AIR);
+  change(idx(89,17,63),AIR);
+  V porch=sol->pos;
+  for(int i=0;i<120;i++) step();
+  assert(dist(sol->pos,porch)<.001f);
+  change(idx(89,17,63),BLOCK);
+  for(int x=87;x<=91;x++) change(idx(x,18,63),AIR);
+  // A second player with berries should attract grazers, never the baker.
+  s.p[1]=*p;
+  s.p[1].pos=v(85.5f,18,62.5f);
+  s.p[1].slot=5;
+  p->pos=v(89.5f,18,63.5f);
+  step();
+  assert(fabsf(fabsf(sol->a)-PI)<.01f && dist(sol->pos,porch)<.001f);
+  s.p[1]=(Player){0};
+  spawn(p);
   for(int i=0;i<110;i++) step();
   assert(s.crit[9].pos.z>66);
   s.tick=rain_start()+300;
@@ -290,6 +309,30 @@ static void site_tests(const char *base) {
   p->yaw=PI;
   p->pitch=-.5f;
   Hit h=aim(p);
+  for (int shape=PAVILION;shape<=GREENHOUSE;shape++) {
+    Blueprint b=blueprint(shape);
+    assert(b.n==(shape==GREENHOUSE ? 24 : 17));
+    for (int j=1;j<ITEMS;j++) if (b.cost[j]) p->inv[j]=b.cost[j];
+    Plan lot=plan_build(p,h,shape);
+    assert(lot.n==b.n && !lot.error);
+    int missing=shape==GREENHOUSE ? GLASS : TILES;
+    p->inv[missing]--;
+    D before=digest(world,SZ);
+    use_pattern(p,h,shape);
+    assert(digest(world,SZ)==before && p->inv[BOARD]==b.cost[BOARD]);
+    p->inv[missing]++;
+    merge(in,(Cmd){.slot=-1,.bits=USE | (shape<<SHAPE_SHIFT)});
+    merge(in,(Cmd){.slot=-1});
+    step();
+    assert(nc==b.n);
+    for (int j=1;j<ITEMS;j++) if (b.cost[j]) assert(!p->inv[j]);
+    for (int j=0;j<lot.n;j++) {
+      assert(world[lot.cells[j]]==lot.blocks[j]);
+      change(lot.cells[j],AIR);
+    }
+    nc=0;
+  }
+  puts("PASS pavilion and greenhouse, missing stock, queued use and exact costs");
   assert(!unlocked(GARDEN));
   s.trust[1]=1;
   assert(unlocked(GARDEN) && !unlocked(BAKEHOUSE));

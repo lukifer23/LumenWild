@@ -153,8 +153,15 @@ static void trader(Player *cam,Mob m) {
   bool farmer=m.kind==FARMER, baker=m.kind==BAKER;
   float breath=.018f*sinf(s.tick*.11f+m.pos.x);
   root.pos.y+=breath;
-  float step=(m.kind!=TRADER && (fabsf(m.a)<.001f || fabsf(m.a-PI)<.001f))
-      ? sinf(m.pos.z*5)*.48f : 0;
+  // A footfall per tile, including side trips around player construction.
+  float step=(farmer || baker) && !m.wait ? sinf((m.pos.x+m.pos.z)*PI)*.51f : 0;
+  bool onDuty=(farmer || baker) && !m.wait && !market_hours() &&
+              !showers() && sun()>=.36f && fabsf(m.a+PI*.5f)<.001f &&
+              fabsf(m.pos.z-(farmer ? 65.5f+(s.tick/180)%6 : 66.5f))<.01f &&
+              fabsf(m.pos.x-(fl(m.pos.x)+.5f))<.01f;
+  float reach=onDuty ? .5f-.5f*cosf((s.tick%90)*(2*PI/90)) : 0;
+  root.pos.y+=.12f*step*step;
+  root=pivot(root,0,0,0,-reach*(farmer ? .28f : .12f));
   cube(l,root,0,.82f,0,.60f,.76f,.44f,farmer ? 0x238e61 : baker ? 0x6550a4 : 0xa84643);
   if (baker || farmer) cube(l,root,0,.78f,.23f,.45f,.61f,.04f,baker ? WHITE : 0xb96a37);
   cube(l,root,0,.79f,0,.62f,.11f,.46f,0x62332e);
@@ -165,6 +172,7 @@ static void trader(Player *cam,Mob m) {
     float wave=m.wait && i==1 ? 1.7f+.4f*sinf(s.tick*.36f) : .43f;
     bool selling=!m.wait && i==1 && (farmer || baker) && market_hours() &&
                  fabsf(m.pos.z-64.5f)<.1f;
+    if (onDuty && (baker || i==1)) wave+=reach*(farmer ? .91f : .72f);
     if (selling) wave=1.24f+.13f*sinf(s.tick*.12f+m.pos.x);
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,0xe58040);
@@ -174,7 +182,7 @@ static void trader(Player *cam,Mob m) {
       cube(l,arm,0,-.55f,.12f,.055f,.25f,.25f,farmer ? TEAL : GOLD);
     }
   }
-  Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f));
+  Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f)-.18f*reach);
   cube(l,head,0,0,0,.5f,.47f,.47f,0xab5b3b);
   cube(l,head,0,.23f,0,.86f,.09f,.8f,GOLD);
   cube(l,head,0,.33f,0,.5f,.17f,.49f,baker ? WHITE : farmer ? 0x228755 : 0xeb9238);

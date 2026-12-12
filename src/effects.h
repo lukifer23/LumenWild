@@ -70,37 +70,61 @@ static int wind_sample(void) {
   float hiss=((int)(noiseState>>16)-32768-air)*(.15f+drip)*rainGain*.0026f;
   return (int)((air-low)*gain*gust*.0016f+hiss);
 }
-// Independent event times and envelopes for droplets, birds and surf.
+// Phrase timing is in 22.05 kHz samples. Each call has its own pitch contour,
+// note spacing and rests. Nothing here touches the island generator.
+enum { SONG, TRILL, DROP, GULL, CRICKET, FINCH, CALLS };
 static int nature_sample(void) {
   static D rng=7711, phase, pitch, tide;
-  static int wait, life, length, kind;
-  static float wash, gain;
+  static int wait,life,length,kind,noteIndex,notes,base,previous=-1;
+  static float wash,gain;
   gain+=(natureGain-gain)*.001f;
-  if (gain<.001f) return 0;
+  if (gain<.001f) { life=wait=notes=0; return 0; }
   rng=rng*1664525u+1013904223u;
   tide+=44601;
   wash+=((int)(rng>>16)-32768-wash)*.19f;
   float ambient=habitat==COAST ? wash*(.023f+.018f*waveTable[tide>>21]) : 0;
-  if (!wait) {
-    kind=habitat;
-    wait=22050+(rng>>16)*(kind==CAVERN ? 1 : 2);
-    if (kind==CAVERN || (!patter && !afterDark && kind!=COAST)) {
-      length=life=kind==CAVERN ? 5500 : 2800+(rng&2047);
-      pitch=tuning[(kind==CAVERN ? 72 : 85)+(rng%10)];
-      phase=0;
+  if (!wait && !life) {
+    static const int contour[CALLS][5]={
+      {0,4,2,7,4},{0,2,0,2,-3},{0,-5},{0,-3,2},{0,0,1,0,0},{0,-5,-2,-7}
+    };
+    static const int root[]={82,87,72,76,90,84};
+    static const int duration[]={2200,960,4900,6000,580,1460};
+    static const int gap[]={720,415,2600,1700,810,1020};
+    static const int count[]={4,5,2,3,5,4};
+    if (!notes) {
+      if (patter && habitat!=CAVERN) return (int)(ambient*gain);
+      if (habitat==CAVERN) kind=DROP;
+      else if (afterDark) kind=CRICKET;
+      else if (habitat==COAST) kind=GULL;
+      else {
+        int choice=(rng>>16)%3;
+        kind=choice==2 ? FINCH : choice;
+        if (kind==previous) kind=kind==SONG ? TRILL : kind==TRILL ? FINCH : SONG;
+      }
+      previous=kind;
+      noteIndex=0;
+      notes=count[kind]-((rng>>9)&1);
+      base=root[kind]+(rng>>24)%5;
     }
+    phase=0;
+    pitch=tuning[base+contour[kind][noteIndex++]];
+    length=life=duration[kind]+(rng>>23)*duration[kind]/2048;
+    wait=--notes ? gap[kind]+(int)((rng>>10)&255) :
+         kind==CRICKET ? 7800+(int)(rng>>18) : 26000+(int)(rng>>16);
   }
-  wait--;
   if (life) {
     int age=length-life;
     float tail=(float)life/length;
     phase+=pitch;
-    if (kind==CAVERN) pitch+=pitch/28000;
-    else pitch=age<length/3 ? pitch+pitch/4500 : pitch-pitch/9000;
-    float envelope=tail*tail*fminf(1,age/170.f);
-    ambient+=waveTable[phase>>21]*envelope*(kind==CAVERN ? 360 : 195);
+    if (kind==DROP) pitch+=pitch/28000;
+    else if (kind==GULL) pitch=age<length/4 ? pitch+pitch/9500 : pitch-pitch/18000;
+    else if (kind!=CRICKET) pitch=age<length/3 ? pitch+pitch/5000 : pitch-pitch/9600;
+    float voice=waveTable[phase>>21];
+    if (kind==GULL) voice+=.31f*waveTable[(phase*2)>>21]+.16f*waveTable[(phase*3)>>21];
+    float envelope=tail*tail*fminf(1,age/(kind==CRICKET ? 85.f : 170.f));
+    ambient+=voice*envelope*(kind==DROP ? 360 : kind==CRICKET ? 98 : 195);
     life--;
-  }
+  } else wait--;
   return (int)(ambient*gain);
 }
 // Crossfade into a one-pole low pass over the first fraction of a dive.

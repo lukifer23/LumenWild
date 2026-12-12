@@ -19,7 +19,7 @@ enum {
   COPY_SLOT,
   PLANS
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE"};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE"};
 static int pattern, tracking;
 static bool filtered;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
@@ -452,7 +452,7 @@ static void plans_panel(void) {
     Blueprint b=blueprint(cur);
     // Project the same bill of blocks from the side nearest the builder.
     for (int depth=3;depth>=-1;depth--)
-      for (int y=0;y<=2;y++)
+      for (int y=0;y<=3;y++)
         for (int i=0;i<b.n;i++) {
           int x=b.parts[i].x,z=b.parts[i].z;
           if (x+z!=depth || b.parts[i].y!=y) continue;
@@ -764,7 +764,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.0");
+         notice[0] ? notice : "A SELECT     B BACK     1.1");
     return;
   }
   dim(152);

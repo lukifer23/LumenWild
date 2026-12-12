@@ -271,6 +271,11 @@ int main(int argc, char **argv) {
     return 0;
   }
 #endif
+  if (argc==3 && !strcmp(argv[1], "--courtyard")) {
+    if (mkdir(argv[2],0700)) return 2;
+    courtyard(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1], "--lagoon")) {
     if (mkdir(argv[2],0700)) return 2;
     lagoon_route(argv[2]);

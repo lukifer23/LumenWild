@@ -751,3 +751,40 @@ includes generation times of 44.0 and 48.3 ms. Each row below covers
 
 Median and p95 gameplay times matched 0.9. The second high-detail run
 had one 69 ms peak. Low detail remains the smoother setting.
+
+### Courtyards 1.1 on Tekko One
+
+One Tekko One ran the ARM game with SHA-256
+`aee97a82c9ccde0c9834b066e203eae072ad9abfe201d77b992108bcf8bbba82`.
+The five-bit construction field requires co-op revision 19. Save layout
+and command size are unchanged.
+
+- `--courtyard` placed 24 greenhouse blocks, planted a watered bed and
+  placed 17 pavilion blocks. The crop ripened. Sol walked around a plank
+  on the way home in rain and finished the trip after a mid-route reload.
+  Both handheld frames matched desktop byte for byte.
+- Desktop tests checked exact inventory charges, missing materials,
+  queued placements, a blocked lane with a hole and competing visitors.
+  AddressSanitizer and UndefinedBehaviorSanitizer passed the simulation
+  suite and courtyard route. The full suite included three guests, two
+  serial PTYs, a server restart and 21 single/dual renderer comparisons.
+- The first SDL controller replay counted 16 plans and selected the
+  wrong plan after the list grew to 18. The corrected replay derives the
+  button sequence from the list length. Desktop and Tekko both passed
+  building, mining, replacement, camera, inventory and save recovery.
+  The Tekko produced 117 particles, 50 sounds and music and effects
+  peaks of 14878 and 14685. These tests inject SDL events. Speaker
+  balance and physical controls need a hands-on check.
+
+All 21 handheld reference frames matched the desktop. The first high
+detail run overlapped a USB transfer and measured 40 ms median and
+66 ms p95. A repeat with idle USB measured 35 ms median, 40 ms p95
+and 41 ms peak. Low detail measured 18 ms median and 19 ms p95 in
+both runs. Each run presents 180 frames per detail level.
+[Scene measurements from the idle run](measurements/tekko-1.1.csv)
+cover ten scene and range combinations. A desktop experiment shortening
+sky rays showed no consistent benefit and was dropped.
+
+Before relaunch, all nine original save slots and companion files matched
+their pre-install checksums. The launched game owned the active ALSA
+playback stream.

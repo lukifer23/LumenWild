@@ -1,7 +1,7 @@
 #pragma once
 // Use the same cell list in the renderer and the authoritative simulation.
-enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN };
-enum { SHAPE_SHIFT = 8, SHAPE_MASK = 15 << SHAPE_SHIFT };
+enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE };
+enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT };
 typedef struct {
   int cells[25], n, item, shape;
   U blocks[25];
@@ -53,7 +53,19 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==GARDEN) {
+  if (shape==PAVILION || shape==GREENHOUSE) {
+    bool glass=shape==GREENHOUSE;
+    int roof=glass ? 3 : 2;
+    for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++) {
+      if (x && z!=1)
+        for (int y=0;y<roof;y++) component(&b,x,y,z,BOARD);
+      component(&b,x,roof,z,glass ? GLASS : x && z==1 ? LAMP : TILES);
+    }
+    if (glass) {
+      component(&b,0,0,1,SEA);
+      for (int x=-1;x<=1;x+=2) component(&b,x,0,1,DIRT);
+    }
+  } else if (shape==GARDEN) {
     for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++)
       component(&b,x,0,z,x && z!=1 ? BLOCK : x || z!=1 ? DIRT : SEA);
   } else {
@@ -74,7 +86,7 @@ static Blueprint blueprint(int shape) {
   return b;
 }
 static bool unlocked(int shape) {
-  return shape<GARDEN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
+  return shape<GARDEN || shape>INN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
 }
 static int lead_item(int shape) { return shape==GARDEN ? DIRT : BOARD; }
 static Plan plan_site(Player *p,Hit h,int shape) {
@@ -89,7 +101,7 @@ static Plan plan_site(Player *p,Hit h,int shape) {
   bool south=fabsf(cosf(p->yaw))>=fabsf(sinf(p->yaw));
   int sign=(south ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
   int dx=south ? 0 : sign,dz=south ? sign : 0;
-  int high=shape==GARDEN ? 1 : shape==INN ? 3 : 2;
+  int high=shape==GARDEN ? 1 : (shape==INN || shape==GREENHOUSE) ? 3 : 2;
   // Require a level lot, including the empty space inside the building.
   for (int i=-1;i<=1;i++) for (int j=0;j<=2;j++) {
     int x=cx+j*dx-i*dz,z=cz+j*dz+i*dx;
@@ -130,7 +142,7 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
   // On a vertical surface, follow the wall. On a floor, span across the view.
   bool alongX = h.side == 2 || (h.side == 1 && fabsf(cosf(p->yaw)) >= fabsf(sinf(p->yaw)));
   int shape=plan.shape;
-  if (shape>=GARDEN && shape<=INN) return plan_site(p,h,shape);
+  if (shape>=GARDEN && shape<=GREENHOUSE) return plan_site(p,h,shape);
   if (shape>CHIMES) { plan.error="UNKNOWN PATTERN"; return plan; }
   if (shape==KILN && a!=BRICK) plan.error="SELECT BRICK";
   if (shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES) {

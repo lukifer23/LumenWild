@@ -123,8 +123,47 @@ static void tend_world(void) {
       grow(k);
   }
 }
-// Each worker has a clear lane between the garden and the cottage awning.
-// Never step through player construction, holes or an occupied doorway.
+// Replan on the current terrain so edits and reloaded saves need no cached path.
+// Search only the five columns around this cottage, from porch to garden.
+static bool worker_tile(int x,int z) {
+  return solid(at(x,17,z)) && !door(at(x,17,z)) &&
+         at(x,18,z)==AIR && at(x,19,z)==AIR;
+}
+static void walk_lane(Mob *m,int lane,int dest) {
+  enum { WIDTH=5, ROWS=10, SIZE=WIDTH*ROWS };
+  int x=fl(m->pos.x),z=fl(m->pos.z),left=lane-2;
+  if (x<left || x>=left+WIDTH || z<62 || z>=62+ROWS) return;
+  int start=(z-62)*WIDTH+x-left,end=(dest-62)*WIDTH+2;
+  int parent[SIZE]={0},queue[SIZE]={start};
+  parent[start]=start+1;
+  for (int i=0,n=1;i<n && !parent[end];i++) {
+    int cell=queue[i],col=cell%WIDTH,row=cell/WIDTH;
+    const int offset[]={-WIDTH,WIDTH,-1,1};
+    for (int j=0;j<4;j++) {
+      int k=cell+offset[j];
+      if ((unsigned)k>=SIZE || parent[k] ||
+          (k/WIDTH!=row && k%WIDTH!=col)) continue;
+      if (!worker_tile(left+k%WIDTH,62+k/WIDTH)) continue;
+      parent[k]=cell+1;
+      queue[n++]=k;
+    }
+  }
+  if (!parent[end]) return;
+  int next=end;
+  while (next!=start && parent[next]!=start+1) next=parent[next]-1;
+  // Reach the lane centre before turning to keep shoulders clear of corners.
+  float dx=x+.5f-m->pos.x,dz=z+.5f-m->pos.z;
+  if (next%WIDTH!=start%WIDTH)
+    dx=fabsf(dz)<.001f ? dx+next-start : 0;
+  if (next/WIDTH!=start/WIDTH)
+    dz=fabsf(dx)<.001f ? dz+(next-start)/WIDTH : 0;
+  V q=add(m->pos,v(limit(dx,-.043f,.043f),0,limit(dz,-.043f,.043f)));
+  if (blocked(q)) return;
+  for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2)
+    if (!worker_tile(fl(q.x+i*.28f),fl(q.z+j*.28f))) return;
+  m->a=atan2f(dx,-dz);
+  m->pos=q;
+}
 static void workday(Mob *m,int id,Player *p,float distance) {
   int lane=lane_x(id);
   bool farmer=m->kind==FARMER;
@@ -137,12 +176,8 @@ static void workday(Mob *m,int id,Player *p,float distance) {
     m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
     return;
   }
-  if (fabsf(dz)>.05f) {
-    m->a=dz>0 ? PI : 0;
-    V q=add(m->pos,v(0,0,dz>0 ? .043f : -.043f));
-    int z=fl(q.z+(dz>0 ? .28f : -.28f));
-    if (solid(at(lane,17,z)) && !blocked(q) && at(lane,18,z)!=SEA)
-      m->pos=q;
+  if (fabsf(dz)>.001f || fabsf(m->pos.x-lane-.5f)>.001f) {
+    walk_lane(m,lane,fl(dest));
   } else {
     if (market) { m->a=farmer ? PI*.5f : -PI*.5f; return; }
     m->a=home ? PI : -PI*.5f;

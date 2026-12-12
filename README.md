@@ -9,6 +9,39 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Courtyards · 1.1
+
+Open **Pause → L1 Build Plans**. Press Up twice from Single for the
+pavilion or once for the greenhouse. Neither requires village trust.
+Select with **A**, equip planks, aim at the middle of the near edge
+of a level 3×3 site and press **L2**. Leave the space above the site clear.
+
+| Plan | Materials | What to try |
+| --- | --- | --- |
+| Greenhouse | 12 planks, 9 glass, 2 earth | Plant seeds on the two raised beds beside the water. The channel irrigates both beds under the glass roof. |
+| Pavilion | 8 planks, 7 mosaic, 2 lanterns | Walk through the open sides after dusk to see the lanterns light the site. |
+
+![Two building plans, a planted greenhouse beside a pavilion and Sol walking around a new plank in the rain](measurements/courtyard-1.1.png)
+
+Moss and Sol can walk around obstacles on the way to work, market and
+shelter. They wait when the path is closed. Watch for their reach and
+step animations. In co-op the nearest visitor gets their attention,
+even if another player is holding berries.
+
+[Listen to the new outdoor sounds and cave drops](measurements/wildlife-1.1.mp3)
+or see the [audio notes](src/AUDIO.md#island-sounds-in-11).
+Existing 0.9 and 1.0 worlds use the same save format. Use **1.1 on
+all peers** for the expanded plan list. [Validation results](VALIDATION.md#courtyards-11-on-tekko-one).
+
+To reproduce the build on desktop, run the following after compiling.
+Use a new directory. The test leaves a Creative save in slot 3 during
+Sol's detour. The two buildings stand south of camp near X 64–68, Z 69.
+
+```sh
+./src/build/lumenwild --courtyard "$PWD/courtyard-demo"
+./src/build/lumenwild --play "$PWD/courtyard-demo"
+```
+
 ## Lumenwild 1.0
 
 [Watch the desktop dive and inventory replay with game audio](measurements/reef-1.0.mp4)
@@ -36,8 +69,8 @@ score. All nine existing slots on the development Tekko were preserved.
 Try the swimming strokes and [underwater sound](src/AUDIO.md) at the
 pier in slot 1. The air warning sounds with three seconds left.
 
-1.0 uses the 0.9 save format. Run 1.0 on every co-op peer and server
-for single-item vault transfers. [See the test results](VALIDATION.md#lumenwild-10-on-tekko-one).
+1.0 uses the 0.9 save format. Version 1.0 introduced single-item
+vault transfers. [See the test results](VALIDATION.md#lumenwild-10-on-tekko-one).
 
 ## Sunfin Lagoon · 0.9
 
@@ -59,7 +92,7 @@ camp on new islands, with mangroves to the west and a coral reef to the east.
    Haven and Creative allow unlimited dives.
 
 Fishing works in older worlds on exposed water at least two blocks deep.
-The lagoon itself requires a new island. **Saves written by 0.9 or 1.0 require
+The lagoon itself requires a new island. **Saves written by 0.9 through 1.1 require
 0.9 or later**. Back up older worlds before upgrading. Use the same version on
 the host and every guest.
 

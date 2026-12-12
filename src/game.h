@@ -223,6 +223,14 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   paint(); grab(dir,"plans");
   menu(0,0,1,0,0);
   assert(page==PLANS && notice[0]);
+  menu(1,0,0,0,0);
+  assert(cur==PAVILION);
+  menu(1,0,0,0,0);
+  assert(cur==GREENHOUSE);
+  menu(0,0,1,0,0);
+  assert(page==PLAY && pattern==GREENHOUSE);
+  openpage(PLANS);
+  cur=pattern;
   menu(0,1,0,0,0);
   assert(cur==DECK);
   menu(0,0,1,0,0);
@@ -458,7 +466,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.0 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.1 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);

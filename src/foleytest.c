@@ -61,6 +61,27 @@ int main(int argc,char **argv) {
   unsigned before=voiceIndex;
   surface(BOARD,PUT_DOWN,1);
   assert(voiceIndex==before);
+  tune();
+  D state=s.rng;
+  for (int scene=0;scene<4;scene++) {
+    habitat=scene==1 ? COAST : scene==3 ? CAVERN : ISLES;
+    afterDark=scene==2;
+    natureGain=6;
+    int crossings=0,peak=0,prev=0;
+    for (int i=0;i<22050*6;i++) {
+      int sample=nature_sample();
+      if (sample>0 && prev<=0) crossings++;
+      peak=max(peak,abs(sample));
+      prev=sample;
+    }
+    assert(peak>150 && peak<16000 && crossings>200);
+    natureGain=0;
+    for (int i=0;i<22050;i++) nature_sample();
+    assert(!nature_sample() && s.rng==state);
+  }
+  patter=1; natureGain=6; habitat=ISLES; afterDark=0;
+  for (int i=0;i<44100;i++) assert(!nature_sample());
+  puts("PASS birds, gulls and surf, crickets, cave drops, rain suppression, fade and RNG isolation");
   SDL_CloseAudioDevice(audio);
   SDL_Quit();
   if(file) assert(!fclose(file));

@@ -61,9 +61,10 @@ static int play_session(void *user) {
       // Use the build planner to return from wall to single. Trying
       // the locked lodge first must leave the planner open.
       press(6); press(9);
-      press(11); press(11); press(11);
+      for (int j=0;j<WALL+LEN(shapes)-INN;j++) press(11);
       press(0);
-      press(12); press(0);
+      for (int j=INN;j<LEN(shapes);j++) press(12);
+      press(0);
       SDL_Delay(320);
       pad_event(14,true);
       wait_edit(2);

@@ -607,9 +607,9 @@ static void mobs(void) {
     for (int j = 0; j < N; j++)
       if (s.p[j].active) {
         float l = dist(s.p[j].pos, m->pos);
-        bool bait = !bad && !m->wait && l < 8 &&
+        bool bait = m->kind==1 && !m->wait && l < 8 &&
                     s.p[j].belt[s.p[j].slot] == BUSH && s.p[j].inv[BUSH];
-        bool following = p && !bad && !m->wait && d < 8 &&
+        bool following = p && m->kind==1 && !m->wait && d < 8 &&
                          p->belt[p->slot] == BUSH && p->inv[BUSH];
         if ((bait && !following) || (bait == following && l < d)) {
           d = l;
