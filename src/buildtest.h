@@ -259,3 +259,52 @@ static void project_tests(const char *base) {
   assert(savegame() && openworld(base,6,0,1)==1 && s.trust[0]==3);
   puts("PASS market, shared requests, capacity, duplicate delivery, local friendship rewards and reload");
 }
+
+static void site_tests(const char *base) {
+  assert(openworld(base,7,1,1701)==0);
+  Player *p=self();
+  p->yaw=PI;
+  p->pitch=-.5f;
+  Hit h=aim(p);
+  assert(!unlocked(GARDEN));
+  s.trust[1]=1;
+  assert(unlocked(GARDEN) && !unlocked(BAKEHOUSE));
+  s.trust[1]=2;
+  assert(unlocked(BAKEHOUSE) && !unlocked(INN));
+  p->inv[BOARD]=19;
+  p->inv[LAMP]=2;
+  p->inv[BED]=1;
+  p->inv[CHEST]=1;
+  assert(plan_build(p,h,INN).error);
+  s.trust[1]=3;
+  Plan lot=plan_build(p,h,INN);
+  assert(lot.n==23 && !lot.error);
+  p->inv[CHEST]=0;
+  D before=digest(world,SZ);
+  use_pattern(p,h,INN);
+  assert(digest(world,SZ)==before && p->inv[BOARD]==19);
+  p->inv[CHEST]=1;
+  int k=lot.cells[0];
+  change(k,ROCK);
+  use_pattern(p,h,INN);
+  assert(world[k]==ROCK && p->inv[CHEST]==1 && p->inv[BOARD]==19);
+  change(k,AIR);
+  s.p[1].active=1;
+  s.p[1].pos=v(k%W+.5f,k/(W*W),k/W%W+.5f);
+  use_pattern(p,h,INN);
+  assert(world[k]==AIR && p->inv[CHEST]==1);
+  s.p[1].active=0;
+  use_pattern(p,h,INN);
+  assert(world[k]==BOARD && !p->inv[BOARD] && !p->inv[CHEST] && !p->inv[BED] && !p->inv[LAMP]);
+  for(int i=0;i<lot.n;i++) if(lot.blocks[i]==BED) {
+    use(p,(Hit){.k=lot.cells[i]});
+    spawn(p);
+    assert(!blocked(p->pos) && fl(p->pos.y)==19);
+  }
+  command(p,STORE,BUSH);
+  assert(s.vault[BUSH]==4 && !p->inv[BUSH]);
+  assert(savegame() && openworld(base,7,0,0)==1 && s.vault[BUSH]==4);
+  command(self(),TAKE,BUSH);
+  assert(self()->inv[BUSH]==4 && !s.vault[BUSH]);
+  puts("PASS trust locks, missing stock, obstruction, teammate, exact debit, indoor spawn and vault reload");
+}

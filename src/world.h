@@ -117,9 +117,11 @@ static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
 static U world[SZ];
 // Upper bound for sky culling. Includes non-solid blocks like blossoms.
 static U skyline[W*W];
+static D skyRevision;
 static void refresh_column(int k) {
   int c=k%(W*W), h=H;
   while (h && !world[c+(h-1)*W*W]) h--;
+  if (skyline[c]!=h) skyRevision++;
   skyline[c]=h;
 }
 static void refresh_sky(void) {
@@ -136,7 +138,10 @@ static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
   {
     world[idx(x, y, z)] = a;
-    if (a && y>=skyline[x+z*W]) skyline[x+z*W]=y+1;
+    if (a && y>=skyline[x+z*W]) {
+      skyline[x+z*W]=y+1;
+      skyRevision++;
+    }
   }
 }
 static D hash(D a) {
@@ -372,17 +377,26 @@ typedef struct {
   int k, prev, side;
   float t;
 } Hit;
-static inline Hit trace(V o, V d, float range, bool look) {
-  int x = fl(o.x), y = fl(o.y), z = fl(o.z), sx = d.x < 0 ? -1 : 1,
-      sy = d.y < 0 ? -1 : 1, sz = d.z < 0 ? -1 : 1;
-  float a = 1 / (fabsf(d.x) + 1e-8f), b = 1 / (fabsf(d.y) + 1e-8f),
-        c = 1 / (fabsf(d.z) + 1e-8f);
-  float u = (sx < 0 ? o.x - x : x + 1 - o.x) * a,
-        w = (sy < 0 ? o.y - y : y + 1 - o.y) * b,
-        r = (sz < 0 ? o.z - z : z + 1 - o.z) * c;
-  int k = idx(x, y, z), last = -1, side = 0;
-  float t = 0;
-  int wet = inside(x, y, z) && world[k] == SEA;
+// All rays in a screen row share an origin and vertical component.
+typedef struct {
+  int x,y,z,k,sy;
+  float b,w;
+  bool wet;
+} RayRow;
+static inline RayRow ray_row(V o,float dy) {
+  int x=fl(o.x), y=fl(o.y), z=fl(o.z), sy=dy<0 ? -1 : 1;
+  int k=idx(x,y,z);
+  float b=1/(fabsf(dy)+1e-8f);
+  return (RayRow){x,y,z,k,sy,b,(sy<0 ? o.y-y : y+1-o.y)*b,
+                  inside(x,y,z) && world[k]==SEA};
+}
+static inline Hit trace_row(V o,V d,float range,bool look,RayRow row) {
+  int x=row.x,y=row.y,z=row.z,sy=row.sy,k=row.k,wet=row.wet;
+  int sx=d.x<0 ? -1 : 1,sz=d.z<0 ? -1 : 1;
+  float a=1/(fabsf(d.x)+1e-8f),c=1/(fabsf(d.z)+1e-8f);
+  float u=(sx<0 ? o.x-x : x+1-o.x)*a,r=(sz<0 ? o.z-z : z+1-o.z)*c;
+  float b=row.b,w=row.w,t=0;
+  int last=-1,side=0;
   if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
   while (t < range) {
     int h = world[k];
@@ -422,6 +436,9 @@ static inline Hit trace(V o, V d, float range, bool look) {
     }
   }
   return (Hit){-1, -1, 0, range};
+}
+static inline Hit trace(V o,V d,float range,bool look) {
+  return trace_row(o,d,range,look,ray_row(o,d.y));
 }
 static V eyes(Player *p) { return add(p->pos, v(0, 1.57f, 0)); }
 static V dir(Player *p) {

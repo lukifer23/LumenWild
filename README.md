@@ -9,6 +9,49 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Homestead · 0.6
+
+On the development Tekko, choose **Games → LumenWild → Local World**.
+Try **slot 4** for the Creative lodge and glass-roofed bakehouse, or
+**slot 5** for the Haven garden with all three eastern requests complete.
+Slot 6 still has the earlier Haven world if you want to earn the plans
+yourself.
+
+![Build plans, request tracking, garden and bakehouse](measurements/homestead.png)
+
+**Find a resident.** Press Select then left to open Village Requests.
+Tap X to cycle west, east and off. Return to play for the resident's
+direction, distance and your progress toward the requested quantity.
+It follows the resident as they move, changes target after deliveries
+and resets at the title. Use E in place of X on desktop.
+
+**Build from a plan.** Press Start then L1 or R1 (Escape and a square
+bracket on desktop). Up and down move one entry. Left and right skip
+four. A selects the pattern and resumes play. B cancels. The three
+new plans show a model and your inventory against each requirement.
+The first material is equipped when stocked. Y in the pause menu still
+cycles through unlocked patterns.
+
+| Plan | Trust in either village | Materials | What it does |
+| --- | ---: | --- | --- |
+| Garden | 1 | 4 earth, 4 cut stone | Water in the center irrigates all four planting beds. |
+| Bakehouse | 2 | 8 planks, 9 glass, 1 brick | A covered oven bakes two pies per fruit and plank. |
+| Lodge | 3 | 19 planks, 2 lanterns, 1 cot, 1 vault | Use the cot to set spawn and the vault tab for shared storage. |
+
+Trust is shared across the crew. Creative has all plans immediately.
+Aim at the top of the middle block on the near edge of a level 3×3
+plot. The build extends away from you. Keep the interior clear, including
+the space above the planting beds. Press L2 to place. Missing materials,
+obstructions and crew members in the way cancel the whole placement.
+The underlying save layout is unchanged from 0.5. Use 0.6 on every peer.
+
+To generate both playable examples from scratch, choose a new directory.
+
+```sh
+./src/build/lumenwild --homestead "$PWD/homestead-demo"
+./src/build/lumenwild --play "$PWD/homestead-demo"
+```
+
 ## Market day · 0.5
 
 ![Arch and bridge at camp alongside the village request log](measurements/market.png)
@@ -136,7 +179,7 @@ In Expedition and Dusk Rush, exposed players lose an extra food point
 on each ten-second storm check. Get under a solid roof or craft a cloak.
 Haven and Creative remain safe.
 
-Use 0.5 for the host and all guests. Existing islands keep their buildings
+Use 0.6 for the host and all guests. Existing islands keep their buildings
 and residents. Start a fresh world for the villages. Older saves can still
 use the new oven, crops and weather. Back up saves before upgrading because
 older versions cannot read the new world states.
@@ -230,11 +273,11 @@ for the build, USB helper and rollback.
 ### Building with patterns
 
 Press Start and tap Y to cycle through single, row (3), wall (3×2),
-floor (3×3), stairs, gable, door, bookshelf, oven, arch, bridge, clock and music box. Press B to resume. On desktop use Escape, Q and Escape.
+floor (3×3), stairs, gable, door, bookshelf, oven, arch, bridge, clock, music box and unlocked village plans. Press B to resume. On desktop use Escape, Q and Escape.
 Aim at open ground about three blocks away, then press L2 or D-pad left.
 The outline turns pink if the whole shape cannot fit or you are short on
 materials. No materials are spent on a rejected shape. Ladders, lanterns,
-furniture and seeds remain single placements. Returning to the title resets
+individual furnishings and seeds remain single placements outside plans. Returning to the title resets
 the pattern. Use this build on both the host and guests for pattern support.
 
 ![Tekko previews and saved wall](measurements/building.png)
@@ -284,7 +327,7 @@ chmod 755 lumenwild tether
 sh launch.sh verify
 ```
 
-Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 19 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
+Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 21 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
 
 4. At idle home, run `sh launch.sh play` from the same directory. Choose Local World → slot 1 → Expedition → Play. Toggle Show FPS under Settings. Start at low detail with a 36-block view. Try 24 if slow. Select Save and Leave, then Exit at the title. Relaunch and verify changes.
 5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of nine slots uses isleN.lw with a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.

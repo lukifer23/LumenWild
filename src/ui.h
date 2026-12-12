@@ -16,10 +16,11 @@ enum {
   WAITING,
   CONFIRM,
   FAILSAVE,
-  COPY_SLOT
+  COPY_SLOT,
+  PLANS
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX"};
-static int pattern;
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE"};
+static int pattern, tracking;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
 static char basepath[600], notice[44];
@@ -50,7 +51,7 @@ static void slotinfo(void) {
 }
 static void openpage(int i) {
   if (i == TITLE)
-    pattern = SINGLE;
+    pattern = tracking = 0;
   if (i == CREATE)
     slotinfo();
   page = i;
@@ -78,7 +79,8 @@ static const char *labels[] = {"",
                                "LINKING",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
-                               "COPY WORLD"};
+                               "COPY WORLD",
+                               "BUILD PLANS"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -183,6 +185,28 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == WAITING) {
     if (back)
       front();
+    return;
+  }
+  if (page==PLANS) {
+    if (back) { openpage(PAUSED); return; }
+    if (dx || dy) {
+      cur=(cur+dy+4*dx+LEN(shapes))%LEN(shapes);
+      notice[0]=0;
+    }
+    if (ok) {
+      if (!unlocked(cur)) { warn("EARN TRUST IN ONE VILLAGE"); return; }
+      pattern=cur;
+      openpage(PLAY);
+      freeze=1;
+      int item=pattern==KILN ? BRICK :
+               pattern>=GARDEN ? lead_item(pattern) :
+               pattern==ENTRY || pattern==LIBRARY || pattern==CHIMES || pattern==CLOCKWORK ? BOARD : 0;
+      if (item && self()->inv[item]) sendop(EQUIP,item);
+    }
+    return;
+  }
+  if (page == MAP && cur==2 && tab && s.crit[6].kind==FARMER) {
+    tracking=(tracking+1)%3;
     return;
   }
   if (page == HELP || page == MAP) {
@@ -408,8 +432,71 @@ static void row(int i, int y, const char *label, const char *value) {
   text(54, y, cur == i ? GOLD : WHITE, 1, "%s", label);
   text(266 - 6 * strlen(value), y, cur == i ? TEAL : DIM, 1, "%s", value);
 }
+static void plans_panel(void) {
+  int first=min(LEN(shapes)-9,max(0,cur-4));
+  for (int i=first;i<first+9;i++) {
+    int y=50+(i-first)*16;
+    if (i==cur) box(46,y-3,89,13,0x27485e);
+    text(51,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
+    if (!unlocked(i)) text(122,y,PINK,1,"%d",i-GARDEN+1);
+  }
+  text(146,50,TEAL,1,"%02d / %02d",cur+1,LEN(shapes));
+  if (cur>=GARDEN) {
+    Blueprint b=blueprint(cur);
+    // Project the same bill of blocks from the side nearest the builder.
+    for (int depth=3;depth>=-1;depth--)
+      for (int y=0;y<=2;y++)
+        for (int i=0;i<b.n;i++) {
+          int x=b.parts[i].x,z=b.parts[i].z;
+          if (x+z!=depth || b.parts[i].y!=y) continue;
+          int u=218+(x-z)*15,v=113-depth*6-y*13;
+          D c=tint[b.parts[i].block];
+          for (int j=-14;j<=14;j++) {
+            int top=v+abs(j)*6/15;
+            box(u+j,top,1,13,lit(c,j<0 ? 160 : 210));
+            box(u+j,v-6+abs(j)*6/15,1,12-2*(abs(j)*6/15),c);
+          }
+        }
+    int y=135;
+    for (int i=1;i<ITEMS;i++) if (b.cost[i]) {
+      int have=self()->inv[i];
+      text(146,y,have>=b.cost[i] || s.mode==2 ? WHITE : PINK,1,"%s",names[i]);
+      text(218,y,GOLD,1,"%3d/%d",have,b.cost[i]);
+      y+=12;
+    }
+    text(146,186,unlocked(cur)?TEAL:PINK,1,unlocked(cur) ? "3X3 LEVEL SITE" : "NEEDS TRUST %d",cur-GARDEN+1);
+  } else {
+    const char *description[]={"ONE BLOCK","3 WIDE","3 WIDE  2 HIGH","3X3 FLOOR","3 STEPS","5X5 ROOF",
+      "L2 OPEN OR CLOSE","L2 READ TIPS","L2 BAKE PIES","5 WIDE  4 HIGH","5 LONG WITH RAILS","L2 FORECAST","L2 PLAY OR STOP"};
+    int count[]={1,3,6,9,6,25,2,1,1,13,25,1,1};
+    text(146,84,GOLD,1,"%s",shapes[cur]);
+    text(146,106,WHITE,1,"%s",description[cur]);
+    text(146,134,TEAL,1,"%d %s",count[cur],cur==KILN ? "BRICK" :
+      cur==ENTRY || cur==LIBRARY || cur==CLOCKWORK || cur==CHIMES ? "PLANKS" : "BLOCKS");
+    text(146,178,DIM,1,"LEFT RIGHT SKIP 4");
+  }
+}
+static void trail(Player *p) {
+  if (!tracking || s.crit[6].kind!=FARMER) return;
+  int town=tracking-1,stage=s.trust[town];
+  if (stage>=LEN(projects)) {
+    text(-1,54,GOLD,1,"%s FRIENDS",town ? "EAST":"WEST");
+    return;
+  }
+  const Project *job=projects+stage;
+  Mob *m=&s.crit[6+town*2+(job->role==BAKER)];
+  float dx=m->pos.x-p->pos.x,dz=m->pos.z-p->pos.z;
+  float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
+  int distance=(int)hypotf(dx,dz);
+  const char *turn=distance<2 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
+  Trade t=job->deal;
+  box(43,50,234,14,INK);
+  text(-1,53,p->inv[t.pay]>=t.cost ? TEAL : GOLD,1,"%s %s %d   %s %d/%d",
+       job->role==FARMER ? "MOSS" : "SOL",turn,distance,names[t.pay],p->inv[t.pay],t.cost);
+}
 static void hud(void) {
   Player *p = self();
+  trail(p);
   panel(5, 5, 87, 24);
   text(10, 10, PINK, 1, "HP");
   text(10, 19, GOLD, 1, "FD");
@@ -529,7 +616,7 @@ static void atlas(void) {
     }
     for (int i=0;i<2;i++) {
       int stage=s.trust[i], y=61+51*i;
-      text(52,y,TEAL,1,"%s  X%d   TRUST %d/%d",i?"EAST":"WEST",village_x(6+i*2),stage,LEN(projects));
+      text(52,y,tracking==i+1 ? GOLD : TEAL,1,"%s  X%d   TRUST %d/%d",i?"EAST":"WEST",village_x(6+i*2),stage,LEN(projects));
       if (stage<LEN(projects)) {
         const Project *job=projects+stage;
         text(52,y+13,WHITE,1,"%s",job->name);
@@ -539,7 +626,7 @@ static void atlas(void) {
         text(52,y+26,GOLD,1,"9 SEEDS PER BERRY   3 COPPER PER SALE");
       }
     }
-    text(-1,165,DIM,1,"EQUIP REQUESTED GOODS AND USE L2");
+    text(-1,165,GOLD,1,"X TRACK %s   EQUIP GOODS AND USE L2",tracking==1 ? "WEST" : tracking==2 ? "EAST" : "OFF");
     text(-1,181,WHITE,1,"%s",market_hours() ? "MARKET OPEN ON THE ROAD" :
         showers() || sun()<.36f ? "SHELTERING AT THE COTTAGES" : "WORKING IN THE FIELDS");
     return;
@@ -627,12 +714,13 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     0.5");
+         notice[0] ? notice : "A SELECT     B BACK     0.6");
     return;
   }
   dim(152);
   panel(37, 12, 246, 215);
   text(-1, 22, GOLD, 2, "%s", labels[page]);
+  if (page==PLANS) plans_panel();
   if (page == HELP)
     guide();
   if (page == MAP)
@@ -680,10 +768,11 @@ static void menuart(void) {
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
-    text(-1, 184, TEAL, 1, "Y BUILD   < %s >", shapes[pattern]);
+    text(-1, 184, TEAL, 1, "Y CYCLE   < %s >", shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
          pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :
+         pattern>=GARDEN ? "AIM AT NEAR EDGE OF LEVEL 3X3" :
          pattern==CLOCKWORK ? "1 PLANK   L2 FORECAST" :
          pattern==CHIMES ? "1 PLANK   L2 PLAY OR STOP" :
          pattern==KILN ? "1 BRICK   FEED FRUIT AND PLANK" :
@@ -760,12 +849,13 @@ static void menuart(void) {
   }
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
+       : page == PLANS ? "A SELECT    ARROWS MOVE    B BACK"
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
        : page == CREATE && occupied > 0 ? "X COPY WORLD    A SELECT    B BACK"
        : page == BOOK ? "Y MAKE UP TO 5 BATCHES   B BACK"
        : page == BAG ? "L1 R1 BELT   Y NEXT STOCKED ITEM"
        : page == VAULT ? "PACK / VAULT    LEFT RIGHT TABS"
-       : page == PAUSED ? (third ? "X FIRST PERSON    B RESUME" : "X THIRD PERSON    B RESUME")
+       : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST"
        : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"
                       : "LEFT RIGHT CHANGE    B BACK");

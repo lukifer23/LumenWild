@@ -4,6 +4,8 @@ set -eu
 cd "$(dirname "$0")"
 unset OUT LW_SINGLE
 sh build.sh desktop
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) skytest.c $(pkg-config --libs sdl2) -lm -o build/skytest
+./build/skytest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) playtest.c \
   $(pkg-config --libs sdl2) -lm -o build/playtest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) scoretest.c \
@@ -19,14 +21,15 @@ python3 check.py
 ./build/lumenwild --lodge "$root/lodge"
 ./build/lumenwild --village "$root/village"
 ./build/lumenwild --crossing "$root/crossing"
+./build/lumenwild --homestead "$root/homestead"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 ./build/playtest "$root/session"
 ./build/lumenwild --verify "$root/dual"
 LW_SINGLE=1 ./build/lumenwild --verify "$root/single"
 set -- "$root/dual/"*.bmp
-test "$#" -eq 19
+test "$#" -eq 21
 for scene in "$@"; do cmp "$scene" "$root/single/${scene##*/}"; done
 for run in dual single; do
   test "$(wc -l < "$root/$run/route.csv")" -eq 11
 done
-echo "PASS 19 identical captures, both terrain thread modes, ten scene/range combinations"
+echo "PASS 21 identical captures, both terrain thread modes, ten scene/range combinations"

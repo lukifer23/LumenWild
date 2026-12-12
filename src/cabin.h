@@ -313,3 +313,107 @@ static void crossing(const char *base) {
   assert(self()->pos.y>=19);
   puts("PASS arch, bridge traversal, weather clock, music box toggle and reload");
 }
+
+// Earn the plans without seeded stock. Every exchange goes through aiming
+// and the normal use input, including after a mid-project reload.
+static void deliver(int id,int item) {
+  act_tick((Cmd){.slot=0,.op=EQUIP,.item=item});
+  assert(self()->belt[0]==item);
+  look_at(add(s.crit[id].pos,v(0,1,0)));
+  assert(victim(self(),4)==id);
+  use_shape(SINGLE,0);
+}
+static void homestead(const char *base) {
+  assert(openworld(base,5,1,1701)==0);
+  Player *p=self();
+  walk_to(65.5f,66.5f);
+  walk_to(65.5f,63.5f);
+  deliver(10,BUSH);
+  assert(p->inv[SAND]==3);
+  walk_to(65.5f,64.5f);
+  walk_to(78.5f,64.5f);
+  walk_to(85.5f,64.5f);
+  for (int z=65;z<=71;z++) {
+    walk_to(85.5f,z+.5f);
+    harvest(84,17,z,.5f);
+    harvest(84,16,z,.5f);
+  }
+  assert(p->inv[ROCK]==7);
+  act_tick((Cmd){.slot=-1,.op=CRAFT_FIVE,.item=1});
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=5});
+  assert(p->inv[BLOCK]==8 && p->inv[GLASS]==6);
+  walk_to(85.5f,64.5f);
+  while (s.tick<2200) act_tick((Cmd){.slot=-1});
+  assert(market_hours());
+  walk_to(83.5f,64.5f);
+  deliver(8,BLOCK);
+  assert(s.trust[1]==1 && p->inv[FRUIT]==6);
+  assert(savegame() && openworld(base,5,0,0)==1 && s.trust[1]==1);
+  walk_to(87.5f,64.5f);
+  deliver(9,GLASS);
+  assert(s.trust[1]==2 && p->inv[WOOL]==2);
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=13});
+  walk_to(83.5f,64.5f);
+  deliver(8,FOOD);
+  assert(s.trust[1]==3 && p->inv[LAMP]==8 && !s.trust[0]);
+  walk_to(73.5f,64.5f);
+  walk_to(65.5f,64.5f);
+  walk_to(65.5f,65.5f);
+  walk_to(64.5f,65.5f);
+  act_tick((Cmd){.slot=0,.op=EQUIP,.item=DIRT});
+  look_at(v(64.5f,17.99f,67.5f));
+  use_shape(GARDEN,9);
+  assert(!p->inv[BLOCK] && at(64,18,68)==SEA);
+  act_tick((Cmd){.slot=6});
+  look_at(v(64.5f,18.99f,67.5f));
+  use_shape(SINGLE,1);
+  int k=idx(64,19,67);
+  assert(world[k]==SPROUT && watered(k));
+  for(int i=0;i<730 && world[k]!=FRUIT;i++) act_tick((Cmd){.slot=-1});
+  assert(world[k]==FRUIT);
+  look_at(v(64.5f,19.5f,67.5f));
+  walk_to(61.5f,65.5f);
+  walk_to(61.5f,70.5f);
+  act_tick((Cmd){.slot=5});
+  look_at(v(64.5f,18.7f,68.5f));
+  cabin_view(base,"garden");
+  walk_to(61.5f,65.5f);
+  act_tick((Cmd){.slot=6});
+  walk_to(64.5f,65.5f);
+  look_at(v(64.5f,19.5f,67.5f));
+  use_shape(SINGLE,1);
+  assert(world[k]==AIR && p->inv[FRUIT]==7);
+  assert(savegame() && openworld(base,5,0,0)==1 && at(64,18,68)==SEA);
+  puts("PASS barter, mine, craft, complete three live requests, irrigate, harvest and reload");
+}
+static void hamlet(const char *base) {
+  assert(openworld(base,4,2,1701)==0);
+  act_tick((Cmd){.slot=0,.bits=FLY});
+  walk_to(64.5f,65.5f);
+  look_at(v(64.5f,17.99f,68.5f));
+  use_shape(BAKEHOUSE,18);
+  int stove=idx(64,18,70);
+  assert(world[stove]==OVEN);
+  look_at(v(64.5f,18.5f,70.5f));
+  use_shape(SINGLE,1);
+  assert(world[stove]==BAKING);
+  walk_to(68.5f,65.5f);
+  look_at(v(68.5f,17.99f,68.5f));
+  use_shape(INN,23);
+  assert(at(69,18,69)==BED && at(67,18,69)==CHEST);
+  walk_to(68.5f,68.5f);
+  look_at(v(69.5f,18.5f,69.5f));
+  use_shape(SINGLE,0);
+  assert(self()->homeX==69);
+  walk_to(68.5f,65.5f);
+  act_tick((Cmd){.slot=-1,.bits=FLY});
+  for(int i=0;i<35;i++) act_tick((Cmd){.slot=-1,.bits=JUMP});
+  walk_to(65.5f,61.5f);
+  look_at(v(66.5f,19.5f,69.5f));
+  for(int i=0;i<75;i++) act_tick((Cmd){.slot=5});
+  cabin_view(base,"hamlet");
+  assert(savegame() && openworld(base,4,0,0)==1 && self()->homeX==69);
+  for(int i=0;i<360 && world[stove]!=READY;i++) act_tick((Cmd){.slot=-1});
+  assert(world[stove]==READY && at(67,18,69)==CHEST);
+  puts("PASS bakehouse, oven, lodge, respawn point and saved vault block");
+}

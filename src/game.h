@@ -211,6 +211,20 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   paint(); grab(dir,"farm-guide");
   openpage(MAP); cur=2;
   paint(); grab(dir,"projects");
+  menu(0,0,0,0,1);
+  assert(tracking==1);
+  openpage(PLAY);
+  paint(); grab(dir,"trail");
+  tracking=0;
+  openpage(PLANS);
+  cur=INN;
+  paint(); grab(dir,"plans");
+  menu(0,0,1,0,0);
+  assert(page==PLANS && notice[0]);
+  menu(0,1,0,0,0);
+  assert(cur==DECK);
+  menu(0,0,1,0,0);
+  assert(page==PLAY && pattern==DECK);
   return done ? 2 : 0;
 }
 static void escapePlay(void) {
@@ -220,8 +234,14 @@ static void escapePlay(void) {
 }
 static void button(int b) {
   if (page != PLAY) {
+    if (page==PAUSED && (b==9 || b==10)) {
+      openpage(PLANS);
+      cur=pattern;
+      cue(FXTurn,.45f,1,0);
+      return;
+    }
     if (page == PAUSED && b == 3) {
-      pattern = (pattern + 1) % LEN(shapes);
+      do pattern=(pattern+1)%LEN(shapes); while (!unlocked(pattern));
       cue(FXTurn,.45f,1,0);
       return;
     }
@@ -422,7 +442,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.5 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.6 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -461,7 +481,7 @@ static int game(int argc, char **argv) {
   D lastStrike = 0;
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
   V lastPos = self()->pos;
-  int lastPage = TITLE;
+  int lastPage = TITLE, priorTrust[2]={-1,-1};
   unsigned phase = 0;
   D last = millis(), counter = last, shown = 0, autosave = last, repeat = 0;
   int frames = 0, prior = 0, trigger = 0, pausedctl = 0, rel = 0;
@@ -657,6 +677,23 @@ static int game(int argc, char **argv) {
 #endif
         broadcast();
       }
+    }
+    // React to authoritative progress only, including jobs done by a guest.
+    for (int town=0;town<2;town++) {
+      int rank=s.trust[town];
+      if (page==PLAY && priorTrust[town]>=0 && rank>priorTrust[town]) {
+        const Project *job=&projects[rank-1];
+        V pos=s.crit[6+2*town+(job->role==BAKER)].pos;
+        cue(FXForge,.32f,.8f,0);
+        cue(FXChink,.5f,1.f,90);
+        if (rank==LEN(projects)) cue(FXChink,.56f,1.44f,230);
+        for (int i=0;i<24;i++) {
+          float a=i*2.4f;
+          V velocity=v(.063f*cosf(a),.08f+.009f*(i%9),.063f*sinf(a));
+          motes[emitted++%LEN(motes)]=(Mote){add(pos,v(0,1.9f,0)),velocity,s.tick,i%2 ? GOLD : TEAL,true};
+        }
+      }
+      priorTrust[town]=page==PLAY ? rank : -1;
     }
     if (savefile[0] && !client && dirty && now - autosave >= 35000) {
       if (!savegame())

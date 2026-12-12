@@ -118,6 +118,7 @@ static int tests(const char *base) {
   settlement_tests(base);
   harvest_tests(base);
   project_tests(base);
+  site_tests(base);
   generate(1701, 3);
   s.tick = DAY * 3 - 1;
   s.days = 2;
@@ -248,6 +249,12 @@ int main(int argc, char **argv) {
   signal(SIGINT, stop);
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
+  if (argc==3 && !strcmp(argv[1], "--homestead")) {
+    if (mkdir(argv[2],0700)) return 2;
+    homestead(argv[2]);
+    hamlet(argv[2]);
+    return 0;
+  }
   if (argc == 3 && !strcmp(argv[1], "--crossing")) {
     if (mkdir(argv[2],0700)) return 2;
     crossing(argv[2]);

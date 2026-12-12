@@ -24,7 +24,7 @@ static void preview(Player *cam) {
   Hit h = aim(p);
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = plan_build(p,h,pattern);
-  if (!plan.n)
+  if (!plan.n && !plan.error)
     return;
   D color = plan.error ? PINK : TEAL;
   V o = eyes(cam), f = dir(cam), r = v(cosf(cam->yaw),0,sinf(cam->yaw)),
@@ -41,13 +41,15 @@ static void preview(Player *cam) {
           (Corner){160+195*dot(r,d)/z,120-195*dot(up,d)/z,z};
       for (int bit = 1; bit <= 4; bit *= 2)
         if (n & bit)
-          preview_edge(corners[n^bit], corners[n], color);
+          preview_edge(corners[n^bit], corners[n], plan.shape>=GARDEN && !plan.error ? tint[plan.blocks[i]] : color);
     }
   }
   if (plan.error || plan.shape) {
     char label[44];
     if (plan.error)
       snprintf(label,sizeof label,"%s",plan.error);
+    else if (plan.shape>=GARDEN)
+      snprintf(label,sizeof label,"%s  %d BLOCKS",shapes[plan.shape],plan.n);
     else
       snprintf(label,sizeof label,"%s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
     int w = 10 + 6 * strlen(label);

@@ -476,3 +476,67 @@ The 0.4.1 high-detail run measured 39 ms median, 50 ms p95 and 80 ms
 peak. Both 0.5 runs improved these timings. Occasional slow frames remain.
 Before relaunch, slots 6 through 9 were separately copied to
 `pre-market/saves` under the development install and verified with SHA-256.
+
+## 0.6 Homestead
+
+The installed ARM game SHA-256 is
+`494422900f65f4c48d293b8810a07a9cfab92752e42804b0fda8229444402c00`.
+The 0.5 executable, playtest and manifest are in pre-homestead.
+The new version preserves the 0.5 save format. The guest handshake
+now verifies the pattern set so an older host cannot interpret a
+three-material building as an ordinary placement.
+
+### Gameplay coverage
+
+Run `src/build/lumenwild --homestead NEW_DIRECTORY`. The route drives
+normal movement, aim, equip, craft and use commands. In Haven the
+player buys sand from Pip, mines seven stone, makes cut stone and
+glass and meets Moss and Sol at the eastern market. The route saves
+and reloads after the first exchange, earns all three plans, returns
+to camp, builds the garden, plants a seed and harvests the crop.
+The Creative route builds both shelters, starts the oven, sets a
+respawn point, reloads and waits for the pies to finish.
+
+Both routes passed on desktop and one Tekko. Slots 4 and 5 and both
+gameplay captures matched byte for byte on ARM and desktop. The
+previously empty slots on the handheld received those saves. Original
+slot checksums for slots 6 through 9 were unchanged. The two menu test
+captures for the planner and request tracking also matched.
+
+The simulation tests cover missing materials, a blocked corner, a second
+player inside the footprint, trust restrictions, exact material charges,
+indoor respawn, vault storage and withdrawal after reload. Address and
+undefined behavior sanitizers passed those tests, both new routes and
+a round trip with a copy of a 0.5 village save.
+
+The desktop SDL test opens the planner, attempts the locked lodge, then
+selects Single to repair a wall after mining the center plank. The desktop
+network suite used two serial pseudo-terminal pairs and one loopback
+guest. All three inventories and the shared world survived server restart.
+
+### Terrain
+
+The horizon cache uses eight direction sectors and invalidates when the eye
+changes column or one-sixteenth block elevation, or a column changes height.
+Single-thread rendering bypasses the shortcut. All 21 desktop capture
+pairs were identical. The sky test sampled 2.4 million upward rays across
+five worlds and terrain edits. Every ray skipped by the optimized path
+also missed with full voxel traversal.
+
+The first 0.6 handheld run overlapped a USB transfer. Low detail measured
+22/29/38 ms and high detail 60/81/88 ms (median/p95/peak). That run
+used a preliminary 64-sector renderer. A desktop comparison also found
+extra work. The final revision uses eight sectors and shares the origin
+and vertical traversal parameters across each scanline.
+
+Across four desktop runs of 180 high-detail views at camp, median paint
+time was 1.346–1.387 ms versus 1.413–1.428 ms for 0.5. These timings
+exclude presentation. A separate 540-view comparison covering camp,
+village and elevated cameras matched 0.5 pixel and depth hashes.
+
+The final ARM game SHA-256 is
+`f38723f00db8b12d1bed60982fcf6fe136bcb093f5bdc1fb5061e9f9d0112cba`.
+All seven manifest entries verified. Both new gameplay routes passed
+again with the final executable. The running slot 3 session retained
+the earlier 0.6 binary. A clean handheld frame benchmark and supervised
+controller replay of the final build remain outstanding.

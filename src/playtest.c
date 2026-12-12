@@ -58,10 +58,12 @@ static int play_session(void *user) {
       press(13);
       wait_edit(1);
       SDL_Delay(800);
-      // From wall, cycle through the remaining patterns to single, then remove the center.
-      press(6);
-      for (int j=WALL;j<LEN(shapes);j++) press(3);
-      press(1);
+      // Use the build planner to return from wall to single. Trying
+      // the locked lodge first must leave the planner open.
+      press(6); press(9);
+      press(11); press(11); press(11);
+      press(0);
+      press(12); press(0);
       SDL_Delay(320);
       pad_event(14,true);
       wait_edit(2);

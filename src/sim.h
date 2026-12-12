@@ -291,15 +291,17 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     if (!plan.n || nc + plan.n > LEN(changes))
       return;
     for (int i = 0; i < plan.n; i++) {
-      int block=plan.shape==CLOCKWORK ? CLOCK_BLOCK : plan.shape==CHIMES ? MUSIC_BOX :
+      int block=plan.shape>=GARDEN ? plan.blocks[i] :
+                plan.shape==CLOCKWORK ? CLOCK_BLOCK : plan.shape==CHIMES ? MUSIC_BOX :
                 plan.shape==KILN ? OVEN : plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
       change(plan.cells[i],block);
       deed(0);
     }
-    if (a == CHEST)
-      deed(4);
-    if (s.mode != 2)
-      p->inv[a] -= plan.n;
+    if (a == CHEST || plan.shape==INN) deed(4);
+    if (s.mode!=2 && plan.shape>=GARDEN) {
+      Blueprint b=blueprint(plan.shape);
+      for (int i=1;i<ITEMS;i++) p->inv[i]-=b.cost[i];
+    } else if (s.mode!=2) p->inv[a]-=plan.n;
     return;
   }
   if (s.mode != 2)

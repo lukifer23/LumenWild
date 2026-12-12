@@ -62,6 +62,8 @@ static void exchange(Player *p,Mob *m,int item) {
       snprintf(news,sizeof news,"%s  %s  %d/%d",town ? "EAST" : "WEST",
                rank==LEN(projects) ? "FRIENDS" : job->name,rank,LEN(projects));
       allmsg(news);
+      msg(p,rank==1 ? "GARDEN PLAN - PAUSE THEN L1" :
+            rank==2 ? "BAKEHOUSE PLAN - PAUSE THEN L1" : "FRIENDS - LODGE PLAN UNLOCKED");
       return;
     }
     char note[44];
