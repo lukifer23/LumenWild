@@ -1,0 +1,294 @@
+#define _DEFAULT_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#include "io.h"
+#undef NDEBUG
+#include <assert.h>
+#include "buildtest.h"
+#include "cabin.h"
+static volatile sig_atomic_t done;
+static void stop(int sig) {
+  (void)sig;
+  done = 1;
+}
+static void waitms(int n) {
+  struct timespec ts = {0, 1000000 * n};
+  nanosleep(&ts, NULL);
+}
+static int tests(const char *base) {
+  if (mkdir(base, 0700))
+    return 2;
+  assert(openworld(base, 1, 0, 8917) == 0);
+  Player *p = self();
+  assert(!blocked(p->pos));
+  assert(world[idx(64, 18, 64)] == HEART);
+  D h = digest(world, SZ);
+  generate(8917, 0);
+  assert(h == digest(world, SZ));
+  for (int i = 0; i < 30; i++)
+    step();
+  assert(p->ground);
+  p->yaw = 1.57f;
+  p->pitch = -.76f;
+  Hit a = aim(p);
+  assert(a.k >= 0 && a.prev >= 0);
+  int count = p->inv[BOARD];
+  use(p, a);
+  assert(world[a.prev] == BOARD && p->inv[BOARD] == count - 1);
+  in[0].bits = DIG;
+  for (int i = 0; i < 14; i++)
+    step();
+  in[0].bits = 0;
+  assert(p->inv[BOARD] == count);
+  give(p, COPPER, 6);
+  command(p, CRAFT, 4);
+  assert(p->inv[PICK]);
+  give(p, STAR, 3);
+  command(p, CRAFT, 15);
+  assert(p->inv[CORE]);
+  for (int i = 0; i < 3; i++) {
+    int k = idx(px[i], ground[px[i] + pz[i] * W], pz[i]);
+    use(p, (Hit){.k = k});
+  }
+  use(p, (Hit){.k = idx(64, 18, 64)});
+  assert(s.won && s.seals == 3);
+  assert(badges() == 3);
+  in[0].bits = PING;
+  step();
+  assert(s.pinTime == 900);
+  step();
+  assert(s.pinTime == 899);
+  for (int i = 0; i < 12; i++)
+    deed(0);
+  for (int i = 0; i < 3; i++)
+    deed(1);
+  deed(4);
+  assert(badges() == 6);
+  in[0].bits = FLY;
+  step();
+  assert(p->fly);
+  step();
+  assert(p->fly);
+  assert(savegame());
+  D checksum = digest(world, SZ);
+  step();
+  assert(savegame());
+  FILE *f = fopen(savefile, "wb");
+  assert(f);
+  fputs("torn", f);
+  fclose(f);
+  assert(openworld(base, 1, 0, 1) == 1 && s.won &&
+         checksum == digest(world, SZ) && badmain);
+  for (int i = 0; i < 4; i++) {
+    generate(239 + i, i);
+    in[0].bits = SPRINT | DIG | JUMP;
+    in[0].dz = 1;
+    for (int j = 0; j < DAY * 3; j++) {
+      in[0].yaw = .009f;
+      step();
+      if (j % 100 == 0) {
+        assert(valid(&s));
+        assert(snapshot(0) < CAP);
+      }
+    }
+    assert(s.loss == (i == 3));
+  }
+  generate(1701, 1);
+  s.crit[0].kind = 3;
+  assert(!valid(&s));
+  s.crit[0].kind = 1;
+  int pane = idx(64, 20, 65), wall = pane - W;
+  world[pane] = GLASS;
+  world[wall] = ROCK;
+  V eye = v(64.5f, 20.5f, 66.5f), forward = v(0, 0, -1);
+  assert(trace(eye, forward, 6, false).k == wall);
+  assert(trace(eye, forward, 6, true).k == pane);
+  eye.x = 64.02f;
+  assert(trace(eye, forward, 6, false).k == pane);
+  assert(solid(GLASS));
+  world[pane] = FRUIT;
+  p->inv[BEAN] = 999;
+  use(p, (Hit){.k = pane});
+  assert(world[pane] == FRUIT && !p->inv[FRUIT]);
+  p->inv[BEAN]--;
+  use(p, (Hit){.k = pane});
+  assert(!world[pane] && p->inv[FRUIT] == 3 && p->inv[BEAN] == 999);
+  build_camp(base);
+  grazer_test();
+  pattern_tests(base);
+  generate(1701, 3);
+  s.tick = DAY * 3 - 1;
+  s.days = 2;
+  in[0] = (Cmd){.bits = PING};
+  step();
+  assert(s.loss && !s.pinTime);
+  puts("PASS creature validation, glass sight and targeting, full harvest, dusk cutoff");
+  printf("PASS seeded worlds, walking, placement and dig, recipes, three "
+         "seals, win, corrupt-save fallback, 4 x 3 days. state=%zu cmd=%zu\n",
+         sizeof s, sizeof(Cmd));
+  return 0;
+}
+static int serve(const char *base, int slot, int mode, D seed, const char *ip,
+                 int port) {
+  listenfd = listener(port, ip);
+  if (listenfd < 0) {
+    perror("listen");
+    return 3;
+  }
+  int opened = openworld(base, slot, mode, seed);
+  if (opened < 0 || (!opened && !savegame())) {
+    fprintf(stderr, "%s\n", opened == -2 ? "Save slot already open" : "Cannot open or save world");
+    return 2;
+  }
+  s.p[0].active = 0;
+  printf("Lumenwild server %s:%d seed %u mode %d\n", ip, port, s.seed, s.mode);
+  fflush(stdout);
+  unsigned phase = 0;
+  D t = millis(), saved = t;
+  int old = 0;
+  while (!done) {
+    pump();
+    int n = 0;
+    for (int i = 1; i < N; i++)
+      n += s.p[i].active;
+    if (n != old) {
+      printf("players=%d\n", n);
+      fflush(stdout);
+      if (n < old && !savegame())
+        perror("save");
+      old = n;
+    }
+    if (millis() - t >= 33 + phase / 2) {
+      t += 33 + phase / 2;
+      phase = (phase + 1) % 3;
+      if (millis() - t > 120)
+        t = millis();
+      if (n) {
+        step();
+        broadcast();
+      }
+    }
+    if (dirty && millis() - saved > 30000) {
+      if (!savegame())
+        perror("save");
+      saved = millis();
+    }
+    waitms(2);
+  }
+  return !dirty || savegame() ? 0 : 4;
+}
+static int probe(const char *ip, int port, int id, bool inspect) {
+  if (!join(ip, port, id))
+    return 2;
+  D start = millis(), last = start, firsttick = 0;
+  int frames = 0, seen = 0, boards = 0;
+  D init = 0;
+  while (!done && millis() - start < 16000) {
+    pump();
+    if (neterr)
+      return 3;
+    if (joined && millis() - last >= 33) {
+      last = millis();
+      int n = 0;
+      for (int j = 1; j < N; j++)
+        n += s.p[j].active;
+      seen = max(seen, n);
+      if (!frames) {
+        init = digest(world, SZ);
+        boards = self()->inv[BOARD];
+        if (inspect) {
+          printf("peer %d world %08x inventory %08x\n", me, init,
+                 digest((U *)self()->inv, sizeof self()->inv));
+          return 0;
+        }
+        firsttick = s.tick;
+      }
+      // Distinct snack counts reveal guest inventories swapped on restart.
+      bool snack = frames >= 20 && frames < 20 + id * 6 && (frames - 20) % 6 == 0;
+      transmit((Cmd){
+          .slot = 0,
+          .dx = id == 1   ? -.6f
+                : id == 3 ? .6f
+                          : 0,
+          .yaw = frames == 0
+                     ? (id == 1   ? -.98f
+                        : id == 2 ? 1.f
+                                  : .98f)
+                     : (id == 2 && (frames == 4 || frames == 8) ? 1.f : 0),
+          .pit = frames == 0 ? (id == 2 ? -.31f : -.65f) : 0,
+          .bits = frames == 12 ? USE | ((id == 2 ? WALL : SINGLE) << SHAPE_SHIFT) : snack ? ACT : 0});
+      if (++frames == 90) {
+        printf(
+            "peer %d saw %d guests, world %08x -> %08x, boards %d, initial boards %d, tick %u inventory %08x\n",
+            me, seen, init, digest(world, SZ), self()->inv[BOARD], boards, s.tick,
+            digest((U *)self()->inv, sizeof self()->inv));
+        return s.tick > firsttick + 30 && digest(world, SZ) != init ? 0 : 4;
+      }
+    }
+    waitms(1);
+  }
+  return 5;
+}
+#ifndef HEADLESS
+#include "game.h"
+static void cabin_view(const char *base,const char *name) {
+  textures();
+  hd=1;
+  openpage(PLAY);
+  paint();
+  grab(base,name);
+}
+#endif
+int main(int argc, char **argv) {
+  signal(SIGPIPE, SIG_IGN);
+  signal(SIGTERM, stop);
+  signal(SIGINT, stop);
+  for (int i = 0; i < N; i++)
+    peers[i].fd = -1;
+  if (argc == 3 && !strcmp(argv[1], "--cabin")) {
+    if (mkdir(argv[2],0700)) return 2;
+    cabin(argv[2]);
+    return 0;
+  }
+  if (argc == 3 && !strcmp(argv[1], "--workshop")) {
+    // A new directory only. Import the finished island into an unused slot.
+    if (mkdir(argv[2], 0700))
+      return 2;
+    build_camp(argv[2]);
+    Player *p = self();
+    s.mode = 1;
+    give(p, BOARD, 25);
+    give(p, LOG, 12);
+    give(p, ROCK, 16);
+    give(p, GLASS, 12);
+    give(p, LAMP, 5);
+    give(p, COPPER, 6);
+    command(p, STORE, COPPER);
+    command(p, EQUIP, BOARD);
+    p->pitch = -.22f;
+    if (!savegame() || openworld(argv[2], 2, 0, 1) != 1 || badmain ||
+        self()->inv[BOARD] != 32 || s.vault[COPPER] != 6 ||
+        at(64,19,69) != CHEST || self()->belt[0] != BOARD)
+      return 3;
+    puts("PASS workshop reloaded with 32 planks and six copper in the vault");
+    return 0;
+  }
+  if (argc == 3 && !strcmp(argv[1], "--test"))
+    return tests(argv[2]);
+  if (argc >= 3 && !strcmp(argv[1], "--server")) {
+    int m = argc > 4 ? atoi(argv[4]) : 0;
+    if ((unsigned)m > 3)
+      return 2;
+    return serve(argv[2], 1, m, argc > 3 ? strtoul(argv[3], NULL, 10) : 1701,
+                 argc > 5 ? argv[5] : "127.0.0.1", PORT);
+  }
+  if (argc >= 4 && (!strcmp(argv[1], "--probe") || !strcmp(argv[1], "--inspect")))
+    return probe(argv[2], argc > 4 ? atoi(argv[4]) : PORT, atoi(argv[3]),
+                 !strcmp(argv[1], "--inspect"));
+#ifndef HEADLESS
+  return game(argc, argv);
+#else
+  puts("Usage: --server NEW_SAVE_DIR [seed] [mode 0-3] [bind IPv4] or --test "
+       "NEW_DIR");
+  return 1;
+#endif
+}

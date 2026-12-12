@@ -1,0 +1,141 @@
+#pragma once
+// A new Haven island, driven only by normal 30 Hz player commands.
+// No edits to the player, world or random state between ticks.
+static void act_tick(Cmd c) {
+  in[0] = c;
+  step();
+}
+static void walk_to(float x,float z) {
+  Player *p=self();
+  for(int i=0;i<150;i++) {
+    float dx=x-p->pos.x,dz=z-p->pos.z, d=hypotf(dx,dz);
+    if(d<.01f) return;
+    float a=cosf(p->yaw)/fmaxf(.131f,d),b=sinf(p->yaw)/fmaxf(.131f,d);
+    act_tick((Cmd){.slot=-1,.dx=a*dx+b*dz,.dz=b*dx-a*dz});
+  }
+  printf("Stopped at %f %f %f\n",p->pos.x,p->pos.y,p->pos.z);
+  assert(0);
+}
+static Hit look_at(V target) {
+  Player *p=self();
+  for(int i=0;i<4;i++) {
+    V d=add(target,mul(eyes(p),-1));
+    float yaw=remainderf(atan2f(d.x,-d.z)-p->yaw,2*PI);
+    float pitch=atan2f(d.y,hypotf(d.x,d.z))-p->pitch;
+    act_tick((Cmd){.slot=-1,.yaw=limit(yaw,-1,1),.pit=limit(pitch,-1,1)});
+    if(fabsf(yaw)<=1 && fabsf(pitch)<=1) break;
+  }
+  return aim(p);
+}
+static void harvest(int x,int y,int z,float offset) {
+  int k=idx(x,y,z);
+  Hit h=look_at(v(x+offset,y+.5f,z+.5f));
+  if(h.k!=k) printf("Miss %d %d %d hit %d %d %d\n",x,y,z,h.k%W,h.k/(W*W),h.k/W%W);
+  assert(h.k==k && world[k]);
+  for(int i=0;i<30 && world[k];i++) act_tick((Cmd){.slot=-1,.bits=DIG});
+  assert(!world[k]);
+}
+static void furnish(int x,int y,int z,int item,V support) {
+  Player *p=self();
+  if(p->belt[p->slot]!=item) act_tick((Cmd){.slot=-1,.op=EQUIP,.item=item});
+  Hit h=look_at(support);
+  if(h.prev!=idx(x,y,z)) printf("Place %d %d %d got %d %d %d\n",x,y,z,h.prev%W,h.prev/(W*W),h.prev/W%W);
+  assert(h.prev==idx(x,y,z) && p->belt[p->slot]==item);
+  int n=p->inv[item];
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  if(at(x,y,z)!=item) printf("Failed %d %d %d item %d stock %d %s\n",x,y,z,item,n,p->note);
+  assert(at(x,y,z)==item && p->inv[item]==n-1);
+}
+static void stack_on(int x,int y,int z,int item) {
+  furnish(x,y,z,item,v(x+.5f,y-.01f,z+.5f));
+}
+#ifndef HEADLESS
+static void cabin_view(const char *base,const char *name);
+#else
+#define cabin_view(base,name) ((void)0)
+#endif
+static void await_ground(void) {
+  for(int i=0;i<60 && !self()->ground;i++) act_tick((Cmd){.slot=-1});
+  assert(self()->ground);
+}
+static void cabin(const char *base) {
+  assert(openworld(base,8,1,11790)==0);
+  Player *p=self();
+  walk_to(64.5f,65.5f);
+  for(int x=58;x<=70;x+=12) {
+    walk_to(x==58 ? 60.5f : 68.5f,65.5f);
+    harvest(x==58 ? 59 : 69,21,65,.5f);
+    for(int y=18;y<22;y++) harvest(x,y,65,.5f);
+  }
+  assert(p->inv[LOG]==8);
+  puts("Harvested 8 cedar");
+  walk_to(61.31f,65.5f);
+  for(int y=17;y>=14;y--) harvest(60,y,65,.13f);
+  assert(p->inv[COPPER]==1);
+  for(int y=15;y<=17;y++) furnish(60,y,65,DIRT,v(59.99f,y+.35f,65.5f));
+  walk_to(60.5f,65.5f);
+  for(int z=64;z<=66;z++) {
+    walk_to(60.5f,z+.5f);
+    harvest(61,17,z,.5f);
+    harvest(61,16,z,.5f);
+    furnish(61,17,z,p->inv[DIRT] ? DIRT : TILES,v(62.01f,17.5f,z+.5f));
+  }
+  assert(p->inv[ROCK]==3);
+  for(int i=0;i<2;i++) act_tick((Cmd){.slot=-1,.op=CRAFT_FIVE,.item=0});
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=1});
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=8});
+  assert(p->inv[BOARD]==50 && p->inv[BLOCK]==4 && p->inv[CHEST]==1);
+  puts("Mined copper and 3 stone, crafted 40 planks, 4 cut stone and a vault");
+  walk_to(60.5f,69.5f);
+  walk_to(64.5f,69.5f);
+  for(int y=18;y<=20;y++)
+    for(int pass=0;pass<2;pass++)
+    for(int x=-2;x<=2;x++) for(int z=-2;z<=2;z++) {
+      if(abs(x)!=2 && abs(z)!=2) continue;
+      if((abs(x)==2 && abs(z)==2) != (pass==0)) continue;
+      if(y==20) {
+        await_ground();
+        act_tick((Cmd){.slot=-1,.bits=JUMP});
+        for(int i=0;i<8;i++) act_tick((Cmd){.slot=-1});
+      }
+      bool corner=abs(x)==2 && abs(z)==2;
+      int item=y==18 && corner ? BLOCK : y==19 && corner && x==2 ? LAMP : BOARD;
+      stack_on(64+x,y,69+z,item);
+    }
+  await_ground();
+  // Cut a two-block entrance, side windows, then close the ceiling inward.
+  harvest(64,19,67,.5f);
+  harvest(66,18,69,.5f);
+  harvest(64,19,71,.5f);
+  harvest(66,19,69,.5f);
+  for(int i=0;i<3;i++) { int x=(int[]){-1,1,0}[i];
+    for(int z=-1;z<=1;z+=2)
+      furnish(64+x,20,69+z,BOARD,v(64.5f+x,20.1f,69.5f+z*1.51f));
+  }
+  for(int i=0;i<3;i++) { int x=(int[]){-1,1,0}[i];
+    furnish(64+x,20,69,BOARD,v(64.5f+x,20.1f,70.01f));
+  }
+  stack_on(63,18,70,CHEST);
+  stack_on(65,18,70,LAMP);
+  walk_to(65.2f,68.45f);
+  act_tick((Cmd){.slot=3});
+  look_at(v(63.5f,18.5f,70.5f));
+  cabin_view(base,"vault");
+  int berries=p->inv[BUSH];
+  act_tick((Cmd){.slot=-1,.op=STORE,.item=BUSH});
+  assert(s.vault[BUSH]==berries && !p->inv[BUSH]);
+  walk_to(65.2f,69.5f);
+  walk_to(71.5f,69.5f);
+  walk_to(71.5f,71.3f);
+  look_at(v(64.5f,19.5f,69.5f));
+  for(int i=0;i<35;i++) act_tick((Cmd){.slot=3});
+  cabin_view(base,"cabin");
+  D before=digest(world,SZ);
+  assert(savegame() && openworld(base,8,1,0)==1 && !badmain);
+  assert(before==digest(world,SZ) && s.vault[BUSH]==berries && self()->inv[BOARD]==3);
+  walk_to(71.5f,69.5f);
+  walk_to(64.5f,69.5f);
+  act_tick((Cmd){.slot=-1,.op=TAKE,.item=BUSH});
+  assert(self()->inv[BUSH]==berries && !s.vault[BUSH]);
+  printf("PASS cabin, full roof, two windows, 3 lamps, vault deposit, exit, reload, re-entry and withdrawal at tick %u\n",s.tick);
+}

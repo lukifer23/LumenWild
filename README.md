@@ -1,0 +1,158 @@
+# Lumenwild • The Lantern Isles
+
+## Installed Tekko build 0.2
+
+Choose **Games → LumenWild → Local World**. Press left twice from slot 1
+to reach **slot 8**. Resume to face the new cabin. Walk through the
+entrance to reach the vault. Press X, move left to the vault tab, select
+berries and press Y to withdraw the stack. The player has three spare
+planks in the pack. Pin them to the belt with A to start adding on.
+
+![Cabin and vault](measurements/cabin.png)
+
+[Watch the cabin replay](measurements/cabin-replay.mp4) ·
+[See and hear the Tekko test](measurements/tekko-foley.mp4) ·
+[Compare the sounds without music](measurements/isles-foley.mp3)
+
+The cabin replay uses a separate desktop camera and the game score.
+The Tekko clip captures the actual device framebuffer and mixer during
+the wall test. See [audio credits and reproduction](src/AUDIO.md).
+
+### Earlier workshop
+
+Choose LumenWild on the third row of Games. In Local World, press left
+from slot 1 to select **slot 9**. Choose Play / Resume to enter the Haven
+workshop. The two lanterns flank a shared vault. Other slots are independent.
+
+1. Look at the ground beside the counter. Tap L2 or D-pad left to place
+   a plank. The starting 32 should drop to 31. Hold R2 or D-pad right to
+   recover it. Aim at the top of a plank to stack another.
+2. Press Start then X to switch camera, or use Settings → Camera. On desktop
+   use V. The shoulder camera pulls in near walls. Both views use the same
+   interaction ray from the player.
+3. Press X for the pack. Left opens the vault tab from the pack. Choose
+   copper and press A to retrieve six. Right from the pack opens recipes.
+   Craft a drill with three copper and four planks. Gear works automatically.
+4. Start → Save and Leave, then reopen slot 9 to check the build and gear.
+   The menu flags backup recovery and damaged slots.
+5. Select berries and approach a grazer. Use L2 to trade one berry for
+   fleece. Each grazer rests for 30 seconds before another trade.
+
+### Music, movement and mining
+
+[Watch the Tekko gameplay test with sound](measurements/tekko-build-mine.mp4)
+or [listen to Lantern Paths](measurements/lantern-paths.mp3). The track
+changes arrangement at night. Settings → Music controls the score, while
+Settings → SFX controls action sounds. Press X on SFX to test its level.
+The first-person hand shows your selected material and swings when you dig.
+Watch the fractures spread across the targeted block. After mining a hole
+in a wall, switch back to Single before replacing that plank.
+
+The installed launch and cable
+paths differ from the original package below. See [hardware notes](VALIDATION.md)
+for the build, USB helper and rollback.
+
+### Building with patterns
+
+Press Start and tap Y to cycle through single, row (3), wall (3×2) and
+floor (3×3). Press B to resume. On desktop use Escape, Q and Escape.
+Aim at open ground about three blocks away, then press L2 or D-pad left.
+The outline turns pink if the whole shape cannot fit or you are short on
+materials. No materials are spent on a rejected shape. Ladders, lanterns,
+furniture and seeds remain single placements. Returning to the title resets
+the pattern. Use this build on both the host and guests for pattern support.
+
+![Tekko previews and saved wall](measurements/building.png)
+
+- In the pack, Y jumps to the next stocked item. L1 and R1 choose the belt
+  slot to edit. Press A to pin the highlighted item.
+- In the workbench, A makes one batch and Y makes up to five, limited by
+  ingredients and stack space. In the vault, Y withdraws even when the pack
+  already holds that material. Q is the keyboard equivalent of Y.
+- A grazer follows the closest player offering berries within eight blocks.
+  Aim at a resting grazer to see the time until its next trade.
+
+## Native test release 0.1 for Tekko One
+
+Restore the sky beacon before the islands lose their light. Make a farm above the caves, bring friends, or fly out with unlimited materials and build a town. Everything needed by the game is generated locally. The ARM build uses the operating system's SDL2, math library and libc.
+
+Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This is a standalone game folder, not an OS image or an App Installer package. No SD reflash, launcher replacement, privilege changes, login scripts or global emulator edits are needed.
+
+## Local development
+
+See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The supplied HOME folder is the original release. Current Tekko builds go to `src/build/HOME/lumenwild`. Use the same revision on every peer.
+
+The updated verifier also writes `route.csv` with presentation intervals, CPU paint times, peak process RSS and world generation time. It samples camp, water, mountain, cave and night views at two distances. A verification run never opens the game saves. Allow the full route to finish before launching another run.
+
+## First run on a Mac
+
+Unzip and open Terminal in the extracted Lumenwild folder. The supplied ARM Linux binaries are only for the Tekko. Build locally on macOS with the Command Line Tools and SDL2 development files. Check for existing tools first. If needed, install Apple's command line tools with `xcode-select --install` and the missing packages with `brew install sdl2 pkgconf`.
+
+```sh
+cd src
+sh build.sh desktop
+./build/lumenwild --play "$HOME/Lumenwild-local"
+```
+
+For the Mac server and cable helper alone, run `sh build.sh host` in src. This path uses the system C compiler and requires no SDL. All builds stay in src/build by default. Apple Silicon host tools were cross-compiled during development. Actual macOS runtime testing is still due.
+
+## Try one Tekko
+
+1. Save and exit any other game. Confirm the home screen is idle and the correct development unit is attached. Keep any existing MTP and serial sessions exclusive. Stop if another session is using the port. Check the OS, available space under /home/player and /tmp, and that /usr/local/bin/appctl and SDL2 are available. The 128 GB retail label tells us nothing about free space. Allow at least 10 MiB temporary space for each capture run and 64 MiB for saves and backups.
+2. Use your existing MTP client to copy just the supplied HOME/lumenwild directory into HOME. The result should be /home/player/lumenwild/lumenwild. Use a fresh directory. If it exists, preserve it and verify the backup before updating. Do not copy the source tree or write to Barrelwing's directories. Close the MTP transfer.
+3. Use your normal authorized USB serial shell. Verify the path, checksums and permissions. These commands run on the console.
+
+```sh
+cd /home/player/lumenwild
+sha256sum -c SHA256SUMS
+chmod 755 lumenwild tether
+sh launch.sh verify
+```
+
+Run each command only if the last one succeeded. The wrapper verifies the manifest again and looks for an idle launcher using the 0.1.0 supervisor. It uses the existing appctl permission path. If it refuses, inspect its status before continuing. The command queues a launch. Wait for the home screen to return. The printed directory under /tmp contains detail0.txt, detail1.txt and 14 BMPs. Inspect /dev/shm/application/application.log if available. A second run with `sh launch.sh single` compares one rendering thread. Each run uses a new output directory. Neither diagnostic opens the game saves.
+
+4. At idle home, run `sh launch.sh play` from the same directory. Choose Local World → slot 1 → Expedition → Play. Toggle Show FPS under Settings. Start at low detail with a 36-block view. Try 24 if slow. Select Save and Leave, then Exit at the title. Relaunch and verify changes.
+5. The application uses /home/player/.local/lumenwild for saves. Check that its parent is writable by player. Back up the folder when the game is closed. Each of nine slots uses isleN.lw with a .bak fallback. Current builds also use an advisory .lock file per slot. Leave it in place. An occupied slot resumes its original seed and mode. To reclaim a slot, close the game and archive all of that slot's files together off-device first. Do not mix builds or open a save twice. Remove only the newly copied game directory after exit to uninstall. Keep saves for later. Nothing registers the app permanently.
+
+## Field guide
+
+| Action | Logical SDL controller | Desktop |
+| --- | --- | --- |
+| Walk, look | Left and right sticks | WASD, mouse or arrows |
+| Jump, swim up, glide | A | Space |
+| Fly or climb down | B | Left Ctrl |
+| Sprint | Hold left stick click | Left Shift |
+| Dig or repel | Hold right trigger or D-pad right | Hold left mouse or T |
+| Place or use | Left trigger or D-pad left | Right mouse or R |
+| Belt | L1 and R1 | Wheel or 1–8 |
+| Pack, workbench | X, D-pad down | E, C |
+| Change tabs | Left or right in pack | Left or right |
+| Quick snack | Y | Q |
+| Atlas and journal | Select then right | M then right |
+| Rally marker | Right stick click | P |
+| Toggle unlocked flight | D-pad up | F |
+| Pause or save | Start | Escape |
+| Navigate, accept, back | D-pad or stick, A, B | Arrows, Enter, Escape |
+
+SDL button names may differ from printed labels. Avoid Start and Select together due to system shortcuts. Walking automatically steps up one block. Recall in the pause menu resets spawn to camp and costs food.
+
+* **Expedition** has hunger, falls, drowning, night wisps and an open-ended beacon quest. A death keeps the pack and costs score. Lanterns deter attacks nearby. Keep berries for snacks or craft seeds from them. Hold dig on roaming wool creatures for fleece.
+* **Haven** keeps gathering and crafting while disabling danger and hunger. **Creative** starts in flight with unlimited stock. **Dusk Rush** ends at the third day rollover if the beacon is still dark. A lost slot remains as a result. Choose another slot for a fresh attempt.
+* Use the gold cube at any three of the four gold map markers. Gather cedar for planks. Three copper and four planks make a drill. Mine three cyan sunstones below height 13 and save three more copper to make a star core. The player with the core uses the purple hearth at the center of camp, X64 Z64. Restoring dawn ends hostile encounters and keeps the world playable.
+* Pin items from the pack to the active slot. Gear works automatically. Plant seeds on top of earth or meadow. Use ripe crops to harvest three fruit and recover one seed. A full stack leaves the crop unpicked. Craft glass for windows that let you see out while keeping a solid wall. Use a cot to set a respawn point. Stand within a few blocks of a vault and open the third inventory tab to store a stack or withdraw one if your stack is empty. Vault contents are shared across all vaults. Creative skips storage.
+* The journal tracks six crew goals. Three unlock gliding by holding jump while falling. Six unlock flight for everyone. Rally markers last 30 seconds. Teal map dots show teammates. A pink square marks camp. The magenta marker is the last rally call.
+
+## Multiplayer
+
+Only play on trusted, isolated connections. There is no encryption, account system or authentication. Anyone who reaches a listening game can claim an unused slot and change that world. Never port-forward the service. All participants need the same build. The host owns the world, inventories and simulation. Join with the same guest number each session. Online menus do not pause the world.
+
+**Direct IPv4** works wherever compatible hosts already have IP connectivity. Choose Host Co-op on one device, then Join a World on the others. Set guest 1, 2 or 3, enter the host's reachable IPv4 address one byte at a time and select Join Address. X advances a byte by ten. Uses TCP 36470. The graphical host can also play, for up to four players total. A headless server supports three guests. Do not assume that stock USB gives a network address.
+
+**Mac and two or three USB consoles** is experimental. Use the known data path via each OTG port and a compatible USB-A data cable or hub. The Mac is the host. No console needs network configuration. Use a distinct serial device for each. Avoid opening the same serial port in two programs.
+
+1. In src on the Mac run `sh build.sh host` then `./build/islesd --server "$HOME/Lumenwild-crew" 1701 0`. The default bind is loopback only. Modes 0–3 follow the menu order. Existing saves take priority over seed and mode. You can instead use Host Co-op on a desktop game on a trusted network.
+2. In one new Mac terminal per device, from src, list `ls /dev/cu.usbmodem*`. Identify the exact console by attaching one at a time. Run `./build/tether /dev/cu.usbmodemEXACT` with its actual path. The initial phase is a manual serial terminal. Press Return if needed. Use an existing authorized session or sign in if prompted. The helper sends no login commands and stores no credentials.
+3. From the handheld shell launch the game as above. After it reaches the title, run `/home/player/lumenwild/tether` in the same serial terminal. Keep it in the foreground. Wait for LWREADY. On that handheld choose Join a World, select a unique guest slot and choose USB via Mac. Repeat for other devices. A local TCP connection to 127.0.0.1 port 36471 now travels over the serial helper to the Mac's loopback server. No new network service is installed.
+4. Leave from each game's menu. Ctrl-] in the Mac terminal ends a stuck link. The helper handles one session. Reopen a normal terminal and sign out of any remaining serial shell after use. Stop the dedicated server with Ctrl-C so it saves. If a link fails, check its slot, server, serial ownership, shell output on the same channel, loopback availability and cable. A true UART at 115200 may be too slow. USB CDC performance must be tested.
+
+**One bare OTG cable between handhelds remains unverified.** The 0.1.0 gadget exposes serial and MTP. Two devices in peripheral mode cannot host one another. This release does not force USB roles, change power delivery, upgrade firmware or install drivers. Validate a supported host role, device enumeration and a usable transport on a separate test setup before attempting a direct link. See RESEARCH.md for the decision and test sequence.

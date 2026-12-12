@@ -1,0 +1,301 @@
+# Lumenwild development record
+
+## 2026-12-11 · local baseline
+
+The supplied ZIP SHA-256 was
+`ab2b004303777ce54898fbc0ef5369b6910338770f8e4e42a3d67e92f602d12b`.
+The initial import is `e2712a8`. The archive, supplied HOME package, screenshots,
+SDK and build outputs stay outside Git. The source launch script matched the package.
+The reference checkout was inspected read-only at `abc6afa` on feat/tekko-linux-native.
+Its launcher, saves and native directory are reserved for Barrelwing.
+
+Host tests ran on x86-64 Linux with GCC 16.2.1, Python 3.14.10 and sdl2-compat
+2.32.74. The requested M3 Pro, macOS runtime and Mac USB setup remain untested.
+Run `cd src && sh test.sh` with TCP 36470 and 36471 available. It uses
+disposable directories and one pseudo-terminal. The desktop binary is
+`src/build/lumenwild`. Start it from the project root with
+`./src/build/lumenwild --play "$PWD/saves"`.
+
+### ARM reproduction
+
+All three original manifest entries passed. Both executables use ARM EABI5
+hard float and /lib/ld-linux-armhf.so.3. The original game needs libSDL2-2.0.so.0,
+libm.so.6 and libc.so.6. The helper needs libc.so.6. Zig 0.14.1 targeted
+arm-linux-gnueabihf.2.36 and cortex_a7 at -O3. The original source object
+linked against a local ARM build of SDL 2.32.10 exactly reproduced the game
+(`30f3e845207f27864547356a6ae1605996b62a571c06683ac218bae86540585d`).
+Tether matched (`a82e45adae2445dc5ff66247dcc9d4bcb9b81d53f15a67c330e5482466b714eb`).
+Linking that same object to the private SDK changed the game binary to
+`f77377f2ebcd1e2f49f4e20aace85c0c29f621e96c55fa2105c8c01fe8e0cc85`.
+Use the private SDK for current handheld builds. Never install either library.
+
+### Findings and regressions
+
+- The server rotated saves before detecting a port conflict. It now binds first.
+  A separate advisory lock protects each slot across file renames. Other
+  clients using the original release do not observe that lock. Leave lock files
+  in place while playing. Corruption recovery and startup refusal both passed.
+- The renderer indexed sprite art by unchecked creature kind. Invalid kinds
+  and nonfinite angles now fail state validation.
+- On the last Dusk Rush tick, actions could still run after loss. The
+  deadline now stops the simulation immediately. A harvest now waits for
+  room for all three fruit and the seed.
+- Glass now has open sight lines with solid frames and remains selectable.
+  The title reuses a cached 320×240 image (300 KiB) while its view is unchanged.
+- Three local guests including one over both serial programs and a PTY
+  agreed on voxel digest c563a062 → 534d7986. All three distinct full
+  inventory digests and the edited map matched after server restart.
+  Duplicate guest admission was refused. Physical serial throughput is unknown.
+- SDL events passed save, leave and reopen. Four modes each ran three day
+  cycles. All 14 BMPs matched between one and two threads. GCC AddressSanitizer
+  and UndefinedBehaviorSanitizer passed simulation and capture runs.
+
+### Linux desktop measurements
+
+Wayland, OpenGL, two terrain threads, 160×120 terrain. PipeWire opened.
+The verification route rotates at each position for 60 measured frames after
+three warmups. Times are between presentation returns including driver waits.
+The diagnostic omits normal gameplay throttling. RSS is process high-water
+memory. Seed 1701 generation took 1.215 ms. Peak RSS was 120780 KiB.
+These measurements apply only to this Linux desktop session.
+
+| Scene | 24 blocks median / p95 ms | 36 blocks median / p95 ms | 36 blocks mean paint ms |
+|---|---:|---:|---:|
+| Camp | 6.968 / 13.894 | 6.935 / 7.203 | 0.645 |
+| Water | 6.971 / 7.197 | 6.928 / 7.388 | 0.487 |
+| Mountain | 6.977 / 7.215 | 6.942 / 7.227 | 1.084 |
+| Cave | 6.960 / 7.234 | 6.927 / 7.221 | 0.429 |
+| Night | 6.928 / 7.221 | 6.945 / 7.250 | 0.645 |
+
+### Hardware status
+
+On December 11 the Linux host connected to one GA36-MB A23 over USB CDC ACM.
+The panel reported 640×480. The device reported goodluckOS 0.0.1 and Linux
+7.2.9-dirty armv7l. Its appctl SHA-256 matched the 0.1.0 release exactly
+(`8b32ebc9ef6d90a196bd92d31dda17ed72e5d0444974141e9a35f76e22d04a51`).
+The device clock was behind the host. All timings use elapsed time.
+Preflight showed 506092 KiB RAM, 451036 KiB available, 497032 KiB free on
+/home/player and 65184 KiB free in /tmp. The owner confirmed idle home.
+
+The first serial transfer failed because timeout was absent. Its temporary
+files were empty. A shell reader received the retry and the compressed archive
+matched the host hash before extraction. Installed only in the new
+`/home/player/lumenwild` directory. The ARM loader resolved SDL2 2.32.10,
+libm and libc. All manifest entries matched on device. The game SHA-256 was
+`fd79519771980a329a117eb29ace84a5612e34d0e756bad2872401c9c78dfe67`.
+A verified local copy is in `src/build/known-good-404b703/lumenwild`.
+
+The [release device tree](https://github.com/CodeZombie/goodluckOS/blob/0.1.0/kernel/dts/ga36mb.dtsi#L278-L285)
+declares OTG and ID detection. The [startup script](https://github.com/CodeZombie/goodluckOS/blob/0.1.0/rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget)
+configures a peripheral. The declaration alone does not verify the actual board wiring, power role,
+host enumeration or a transport between consoles. Keep the USB mode unchanged.
+The [supervisor](https://github.com/CodeZombie/goodluckOS/blob/0.1.0/rootfs/board/my-device/rootfs-overlay/usr/local/bin/appctl#L334-L345)
+only prints populated groups. Confirm the launcher and absence of an active
+application, plus actual idle home, before each request.
+
+### Tekko rendering and launch
+
+The supervisor launched verify and single as player and returned to the
+launcher after each. Both reported KMSDRM, OpenGL ES 2, ALSA open and
+GA36-MB Gamepad. Menu crafting, equip and back passed in both. All 14
+BMP hashes matched between runs. [Scene timings](measurements/tekko-2026-12-11.csv)
+cover 60 measured frames per view and range, using seed 1701 at low detail.
+World generation took 24.6–24.8 ms. Peak route RSS was 17736 KiB.
+
+| Terrain threads | Detail | 180 frames (ms) | Median (ms) | p95 (ms) | Peak (ms) |
+|---|---|---:|---:|---:|---:|
+| 2 | Low | 3283 | 18 | 19 | 36 |
+| 2 | High | 6390 | 35 | 45 | 63 |
+| 1 | Low | 3437 | 18 | 23 | 25 |
+| 1 | High | 11411 | 62 | 80 | 86 |
+
+Keep two terrain threads, low detail and 36 blocks by default. Mountain
+p95 at 36 blocks fell from 32.012 to 19.948 ms with two threads. The
+24-block setting reduced that to 18.318 ms. Measurements include display
+waiting and exclude live multiplayer.
+
+Play launched as player with /home/player/.local/lumenwild as the save
+path. Sampled RSS was 18072 KiB. Logged out of serial with play running.
+Physical button labels, sticks, triggers, audible output, gameplay exit,
+cold save reload and physical co-op still need testing.
+
+## 2026-12-11 · three-game home and workshop
+
+The installed home now has Barrelwing, Super Mario Advance 2 and LumenWild.
+The separate menu build reads the reference tree and applies a patch to copies
+under src/build. The original menu and ROMs remain in place. Seven screens,
+selection codes, volume indicator and power confirmation passed on Linux
+and on the Tekko. The supervisor returned to the new home after testing.
+Physical launch of all three entries via the D-pad still needs confirmation.
+
+Set TEKKO_SDK to the private ARM library folder and run
+`bash launcher/package.sh` from this repository. BW_ROOT defaults to the
+adjacent Barellwing checkout. The output archive is src/build/v2.tgz.
+The installed directory is /home/player/lumenwild-v2. The first standalone
+build remains in /home/player/lumenwild. The installed game digest is
+`bf4de44761a995295fbce74d1a6e933388e21a0074a6e55c008d8a966c15407a`.
+
+For rollback, at idle home first compare the live .local/launcher.sh digest
+to `a60b08c3b4f4a90545fa7b7413aa6a3e3d0e49c98b1e368f65de8b96c3b0c87e`.
+A later update may own this file. The preserved lumenwild-v2/previous.sh
+has digest `47159647ee38a32bf55cd0d8e6c25048b51e10dadd02db94ec52ac11192a8685`.
+Copy that verified backup to an unused sibling file, check its hash and
+rename it onto .local/launcher.sh. The change applies at next home entry.
+
+### Hardware evidence
+
+- [Two-thread route](measurements/tekko-v2.csv) before the camera update
+  had a 19 ms worst p95 rounded to whole milliseconds. Live play no longer
+  waits an extra 28 ms between presents. In the camera build the scripted
+  run had 56 presents in 1009–1016 ms during three first-person windows
+  and 56 in 1014 ms during one third-person window. These are short samples.
+- The first SDL event script missed early buttons on hardware. It now waits
+  for the input gate to open. The script placed a plank, switched the view,
+  saved, resumed, checked the plank count and rally marker, and exited.
+  The deterministic construction test placed three planks and two lanterns,
+  crafted and placed a vault using one supplied copper, stored seven planks,
+  reopened the world and retrieved the stack. The test deliberately damaged
+  disposable saves to verify both backup detection and unreadable-slot handling.
+- [Device captures](measurements/tekko-camera.png) show the same counter
+  in both views before adding workshop supplies. The target matched, player
+  position stayed unchanged and a close wall forced first person.
+- The speaker and DAC switches were on. Headphone volume was 68% and DAC
+  was 71%. The new mixer delivered 64257 nonzero samples with peak 25222
+  in the scripted run. ALSA reported RUNNING and advancing hardware pointers.
+  Software readings alone cannot establish audible sound.
+- The empty ninth slot received a Haven workshop built on this Tekko.
+  It includes extra building supplies. Its initial digest after readback was
+  `3a507fe5cabd111e5567471c89869c031693e761f717604520898cbb28166db3`.
+  For a separate reproduction use `lumenwild --workshop NEW_DIRECTORY`.
+  The generated isle2.lw is the stocked file. Never overwrite existing slots.
+
+### Wired multiplayer
+
+One physical Tekko ran an ARM probe over USB CDC with two local guests
+on a Linux server. All three saw three guests, placed one plank apiece
+and changed the world digest from c563a062 to 534d7986. After restarting
+the server, that digest and inventories 89d8dba8, 343f13b9 and e818110a
+matched. The first attempt failed because lo was down. The new
+`sh /home/player/lumenwild-v2/usb-session.sh` wrapper temporarily brings
+up an unconfigured loopback and restores it on exit. Use it in place of
+the plain device tether in the README. An initial reconnect leaked a late
+frame into the serial shell. After adding a close acknowledgement and drain,
+both connections ended cleanly and loopback was down and unaddressed.
+No USB role, network service or persistent network configuration changed.
+This tests protocol clients. Sustained interactive co-op, a second physical
+handheld, direct OTG and macOS still need validation.
+
+## 2026-12-11 · construction patterns
+
+The owner confirmed audible sound from the camera build. The next installed
+game SHA-256 is `d21fe5228bae55b62d0f4e685704276aa273b5bbf8a644180e58c9bd308fcd74`.
+The previous binaries and manifest are in the device's lumenwild-v2/pre-wall
+directory. The ninth slot's digest was unchanged after testing.
+
+- Scripted SDL input on the Tekko selected Wall from pause, placed six
+  planks, changed cameras, saved, left and resumed. All six coordinates
+  contained planks and ten of the initial sixteen remained in inventory.
+  The [three device captures](measurements/building.png) show an available
+  wall, the rejected five-plank case and the reloaded wall. The two previews
+  used a fresh world with controlled supply counts. Live first-person
+  windows recorded 56 presents per 1015–1016 ms.
+- The physical USB probe as guest 2 placed a wall with two Linux guests
+  adding one plank each. All three reported world f2a33ae2 after the edits
+  and on restart. Inventories were 89d8dba8, cfdc63fc and e818110a.
+  The serial bridge closed cleanly and loopback returned to its prior state.
+- The host suite and headless address and undefined-behavior sanitizer run
+  passed. Tests cover rejection on a player, occupied cell or insufficient
+  stock, merged inputs, a nine-cell floor, batch limits and a grazer choosing
+  the player holding berries over a closer guest. The controller script uses
+  injected SDL events. Hardware button labels and a second Tekko remain open.
+- Final Tekko verification returned to home with 14 captures and passed
+  the menu checks. Low detail took 3284 ms for 180 presents, with median
+  18 ms and p95 19 ms. High detail took 6447 ms, median 35 ms and p95 45 ms.
+
+## 2026-12-11 · gameplay audio and movement
+
+The earlier owner report confirmed title audio only. The old world loop
+played one 190 ms note every two seconds. Its eight-tick impact check could
+miss a seven-tick mining action. The new build starts an impact immediately
+and runs an independent 16-bar score on the audio clock. It adds separate
+music and effects levels, jointed explorers and nearby grazers, a moving
+first-person hand, material feedback, and progressive block fractures.
+The installed game digest is
+`b811cab35eaf5763c96a9b02eeb840d8bce5e6e478e79730d0f3bc00229304ba`.
+The prior game, playtest and manifest are under lumenwild-v2/pre-score.
+
+[Watch the Tekko recording](measurements/tekko-build-mine.mp4). The test
+executable uses the game loop with scripted SDL controller, keyboard and
+mouse events. It waited for actual changes before releasing dig. It used
+a temporary world. Slot 9 retained its previous digest.
+
+| Action | Device tick | Center cell | Planks |
+| --- | ---: | --- | ---: |
+| Build 3 × 2 wall | 1157 | Plank | 10 |
+| Hold dig on lower center | 1208 | Air | 11 |
+| Place one replacement | 1240 | Plank | 10 |
+
+After changing camera, strafing and jumping, the script saved, left and
+resumed. All six wall coordinates and the final inventory passed. The
+Tekko recorded two placement cues, one strike and one break. During play,
+202511 music samples and 41806 effect samples exceeded 100 in magnitude.
+The recording pairs the device framebuffer at 15 FPS with the 22050 Hz mono
+mixer signal. Both raw files matched their device SHA-256 values. The clip
+does not measure speaker loudness or physical button mapping. The standalone
+[score](measurements/lantern-paths.mp3) was rendered on the host through the
+same mixer. Both arrangements and mute passed scoretest.
+
+Low detail took 3283 ms for 180 frames, median 18 ms, p95 19 ms. High detail
+took 7093 ms, median 38 ms, p95 49 ms. The previous high-detail run took
+6447 ms. Further profiling is needed at high detail. The host integration
+suite, both renderer modes, and address and undefined-behavior sanitizer
+playtest passed.
+
+To capture a new clip, set LW_CAPTURE=1 when running playtest with a new
+directory. Reserve 30 MiB for the test. Convert the resulting files with
+
+```sh
+ffmpeg -f rawvideo -pix_fmt rgb565le -s 320x240 -r 15 -i view.raw \
+  -f s16le -ar 22050 -ac 1 -i mix.raw -vf scale=960:720:flags=neighbor \
+  -pix_fmt yuv420p -c:v libx264 -crf 15 -c:a aac -b:a 112k -movflags +faststart gameplay.mp4
+```
+
+## 2026-12-11 · 0.2 cabin and material sounds
+
+The installed ARM executable has SHA-256
+`c092dc0f776e8e8d0d49f9c975db0c91865e044d3dbb39339ec306e1fc4772bb`.
+All seven deployed files passed the manifest check. The preceding binaries
+and manifest are in /home/player/lumenwild-v2/pre-foley on the Tekko.
+
+Run `src/build/lumenwild --cabin NEW_DIRECTORY` to repeat the route. The
+directory must be new. The test starts Haven seed 11790 in slot 8 with
+the normal starter pack. Scripted movement, aiming, jump, dig, use, equip,
+craft, deposit and withdrawal go through the simulation tick. It uses
+known coordinates and bypasses menu navigation. It does not inject
+inventory or alter the map directly. It harvested eight logs, mined
+one copper and three stone, crafted 40 planks, four cut stone and a vault,
+then constructed a 5×5 shelter with a grass floor, open doorway, two
+window openings, roof, three lights and storage. After a world checksum
+comparison on reload, the player walked back inside and retrieved the
+berries. The saved state remains outside with berries deposited.
+
+Desktop and Tekko both finished at tick 2409. Both BMP files and the
+save matched between machines. The save SHA-256 was
+`b20b93f29c6c29ba41dab8893dbb8d312b62200ecd37f1b86a4a66dfe20a749b`.
+It was copied to vacant slot 8 and verified. Slot 9 retained its checksum.
+The [replay](measurements/cabin-replay.mp4) uses desktop simulation frames
+at double speed with an observer camera, two short holds and music added
+from scoretest.
+
+The separate [Tekko SDL test](measurements/tekko-foley.mp4) placed six
+planks, mined one and replaced it, leaving 10. Camera, vault, saved
+inventory, reopen and fallback assertions passed. Both raw captures
+matched their device hashes. Gameplay music peaked at 14878, effects at
+15338 and output at 20389. The device reported ALSA playback active.
+The recording cannot establish physical speaker quality or confirm hand
+operation of every button. Low detail took 3265 ms for 180 presents
+(median 18 ms, p95 19 ms). High took 7118 ms (median 38 ms, p95 48 ms).
+
+The full host suite passed including 123 distinct clips, 50 shuffles of
+each of 27 groups, 32 bars each of day and night scoring, three simulated
+peers, restart inventory checks and identical images in both render modes.

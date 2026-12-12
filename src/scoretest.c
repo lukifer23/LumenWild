@@ -1,0 +1,35 @@
+// Render every bar through the game's mixer with all effect voices silent.
+#define main lumenwild_entry
+#include "main.c"
+#undef main
+int main(int argc, char **argv) {
+  FILE *file = argc == 2 ? fopen(argv[1],"wb") : NULL;
+  assert(argc == 1 || file);
+  tune();
+  int16_t samples[EIGHTH];
+  D checksums[2] = {0};
+  for (int night=0;night<=1;night++) {
+    scoreLevel = 7;
+    afterDark = night;
+    for (int beat=0;beat<256;beat++) {
+      mix_audio(NULL,(Uint8 *)samples,sizeof samples);
+      int peak = 0;
+      for (int i=0;i<EIGHTH;i++)
+        peak = max(peak,abs(samples[i]));
+      assert(peak > 600 && peak < 32767);
+      checksums[night] ^= digest((U *)samples,sizeof samples);
+      if (file)
+        assert(fwrite(samples,1,sizeof samples,file)==sizeof samples);
+    }
+  }
+  assert(checksums[0] != checksums[1]);
+  scoreLevel = 0;
+  for (int i=0;i<3;i++)
+    mix_audio(NULL,(Uint8 *)samples,sizeof samples);
+  for (int i=0;i<EIGHTH;i++)
+    assert(samples[i]==0);
+  if (file)
+    assert(!fclose(file));
+  puts("PASS 32 bars each of day and night music, no silent beats, mute fade");
+  return 0;
+}

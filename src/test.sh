@@ -1,0 +1,29 @@
+#!/bin/sh
+# Use disposable profiles and the real executables. No physical serial ports.
+set -eu
+cd "$(dirname "$0")"
+unset OUT LW_SINGLE
+sh build.sh desktop
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) playtest.c \
+  $(pkg-config --libs sdl2) -lm -o build/playtest
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) scoretest.c \
+  $(pkg-config --libs sdl2) -lm -o build/scoretest
+./build/scoretest
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) foleytest.c \
+  $(pkg-config --libs sdl2) -lm -o build/foleytest
+SDL_AUDIODRIVER=dummy ./build/foleytest
+root=$(mktemp -d build/check.XXXXXXXX)
+echo "Test data: $root"
+python3 check.py
+./build/lumenwild --cabin "$root/cabin"
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+./build/playtest "$root/session"
+./build/lumenwild --verify "$root/dual"
+LW_SINGLE=1 ./build/lumenwild --verify "$root/single"
+set -- "$root/dual/"*.bmp
+test "$#" -eq 14
+for scene in "$@"; do cmp "$scene" "$root/single/${scene##*/}"; done
+for run in dual single; do
+  test "$(wc -l < "$root/$run/route.csv")" -eq 11
+done
+echo "PASS 14 identical captures, both terrain thread modes, ten scene/range combinations"

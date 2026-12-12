@@ -1,0 +1,401 @@
+// Lumenwild | original voxel sandbox
+#pragma once
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#define W 128
+#define H 48
+#define SZ (W * W * H)
+#define DAY 10800
+#define N 4
+#define M 22
+#define PI 3.14159265f
+#define LEN(a) ((int)(sizeof(a) / sizeof((a)[0])))
+typedef uint8_t U;
+typedef uint32_t D;
+enum {
+  AIR,
+  GRASS,
+  DIRT,
+  ROCK,
+  LOG,
+  LEAF,
+  SAND,
+  SEA,
+  SNOW,
+  ICE,
+  COPPER,
+  STAR,
+  BOARD,
+  BLOCK,
+  GLASS,
+  LAMP,
+  BRICK,
+  ROSE,
+  JADE,
+  SPROUT,
+  FRUIT,
+  BUSH,
+  RELIC,
+  HEART,
+  ROOT,
+  STEPS,
+  BED,
+  CHEST,
+  CHAR,
+  BEAM,
+  WOOL,
+  TILES,
+  BEAN,
+  FOOD,
+  PICK,
+  BOOTS,
+  COAT,
+  CORE,
+  ITEMS
+};
+static const char *names[] = {
+    "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
+    "SAND",    "WATER",     "SNOW",     "ICE",       "COPPER",   "SUNSTONE",
+    "PLANK",   "CUT STONE", "GLASS",    "LANTERN",   "BRICK",    "CORAL",
+    "JADITE",  "SEEDLING",  "SUNFRUIT", "BERRIES",   "SKY SEAL", "HEARTH",
+    "BEDROCK", "LADDER",    "COT",      "VAULT",     "BASALT",   "BEACON",
+    "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
+    "CLOAK",   "STAR CORE"};
+static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
+                   0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
+                   0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
+                   0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
+                   0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
+                   0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
+                   0x8e98cd, 0xfba666};
+static const char *modes[] = {"EXPEDITION", "HAVEN", "CREATIVE", "DUSK RUSH"};
+typedef struct {
+  float x, y, z;
+} V;
+static V v(float x, float y, float z) { return (V){x, y, z}; }
+static V add(V a, V b) { return v(a.x + b.x, a.y + b.y, a.z + b.z); }
+static V mul(V a, float f) { return v(a.x * f, a.y * f, a.z * f); }
+static float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static float dist(V a, V b) {
+  V d = add(a, mul(b, -1));
+  return sqrtf(dot(d, d));
+}
+static float limit(float x, float a, float b) {
+  return x < a ? a : x > b ? b : x;
+}
+static int min(int a, int b) { return a < b ? a : b; }
+static int max(int a, int b) { return a > b ? a : b; }
+static int fl(float x) {
+  int n = (int)x;
+  return n - (x < n);
+}
+static int inside(int x, int y, int z) {
+  return (unsigned)x < W && (unsigned)y < H && (unsigned)z < W;
+}
+static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
+static U world[SZ];
+static int at(int x, int y, int z) {
+  return inside(x, y, z) ? world[idx(x, y, z)] : y >= H ? AIR : ROOT;
+}
+static int get(V q) { return at(fl(q.x), fl(q.y), fl(q.z)); }
+static bool solid(int a) {
+  return a != AIR && a != SEA && a != STEPS && a != SPROUT;
+}
+static void put(int x, int y, int z, int a) {
+  if (inside(x, y, z))
+    world[idx(x, y, z)] = a;
+}
+static D hash(D a) {
+  a ^= a >> 16;
+  a *= 0x7feb352du;
+  a ^= a >> 15;
+  a *= 0x846ca68bu;
+  return a ^ (a >> 16);
+}
+static D noise(int x, int z, D s) {
+  return hash((D)x * 31657 + (D)z * 109987 + s);
+}
+static float smooth(float x) { return x * x * (3 - 2 * x); }
+static float field(int x, int z, int step, D s) {
+  int a = x / step, b = z / step;
+  float u = smooth(x / (float)step - a), t = smooth(z / (float)step - b);
+  return (((noise(a, b, s) & 255) * (1 - u) + (noise(a + 1, b, s) & 255) * u) *
+              (1 - t) +
+          ((noise(a, b + 1, s) & 255) * (1 - u) +
+           (noise(a + 1, b + 1, s) & 255) * u) *
+              t) /
+         255;
+}
+typedef struct {
+  V pos;
+  float yaw, pitch, vy;
+  int hp, food, slot, ground, mine, aim, cool, hurt, fly, homeX, homeY, homeZ,
+      active, deaths, score;
+  int inv[ITEMS];
+  U belt[8];
+  char note[44];
+  int ttl;
+} Player;
+typedef struct {
+  V pos;
+  float a;
+  int kind, hp, wait;
+} Mob;
+typedef struct {
+  D seed, tick, rng;
+  int mode, seals, won, days, victoryTicks, loss;
+  int vault[ITEMS];
+  int deeds[6], pinX, pinZ, pinTime;
+  Player p[N];
+  Mob crit[M];
+} State;
+static State s;
+static int me;
+static Player *self(void) { return &s.p[me]; }
+static int px[] = {22, 101, 97, 26}, pz[] = {16, 27, 107, 96};
+static D rnd(void) {
+  s.rng = s.rng * 1664525 + 1013904223;
+  return s.rng;
+}
+static int top(int x, int z) {
+  int y = H - 1;
+  while (y > 0 && !solid(at(x, y, z)))
+    y--;
+  return y + 1;
+}
+static int ground[W * W];
+static void settle(int x, int z, int a) {
+  int h = ground[x + z * W];
+  for (int i = x - 3; i <= x + 3; i++)
+    for (int j = z - 3; j <= z + 3; j++) {
+      int r = abs(i - x) + abs(j - z);
+      for (int y = 1; y < H; y++)
+        put(i, y, j,
+            y < h - 1    ? ROCK
+            : y == h - 1 ? (r <= 3 ? TILES : GRASS)
+                         : 0);
+      if (abs(i - x) == 2 && abs(j - z) == 2) {
+        for (int y = 0; y < 3; y++)
+          put(i, h + y, j, BLOCK);
+        put(i, h + 3, j, LAMP);
+      }
+    }
+  put(x, h, z, a);
+}
+static void spawn(Player *p) {
+  p->pos = v(p->homeX + .5f, p->homeY + .05f, p->homeZ + .5f);
+  while (p->pos.y < H - 2 &&
+         (solid(get(p->pos)) || solid(get(add(p->pos, v(0, 1, 0))))))
+    p->pos.y += 1;
+  p->vy = 0;
+  p->hp = p->food = 10;
+  p->ground = 0;
+  p->hurt = 45;
+  p->pitch = -.15f;
+  p->yaw = 0;
+  p->mine = 0;
+}
+static void first(Player *p) {
+  memset(p, 0, sizeof *p);
+  p->homeX = 64;
+  p->homeY = ground[idx(64, 0, 64)];
+  p->homeZ = 66;
+  spawn(p);
+  memcpy(p->belt, (U[]){BOARD, DIRT, ROCK, LOG, LAMP, BUSH, BEAN, BLOCK}, 8);
+  p->inv[BOARD] = 16;
+  p->inv[BUSH] = 4;
+  p->inv[LAMP] = 3;
+  p->inv[BEAN] = 2;
+  if (s.mode == 2) {
+    for (int i = 1; i < ITEMS; i++)
+      p->inv[i] = 99;
+    p->fly = 1;
+  }
+}
+static void generate(D seed, int mode) {
+  memset(&s, 0, sizeof s);
+  memset(world, 0, sizeof world);
+  s.mode = mode;
+  s.rng = s.seed = seed;
+  s.tick = 1100;
+  for (int z = 0; z < W; z++)
+    for (int x = 0; x < W; x++) {
+      int d = min(min(x, z), min(W - 1 - x, W - 1 - z));
+      float a = field(x, z, 18, seed), b = field(x, z, 7, seed + 52);
+      int h = (int)limit(9 + 12 * a + 5 * b + max(0, 37 - z) * .24f -
+                             max(0, 11 - d) * 1.36f,
+                         5, 33);
+      if (abs(x - 64) < 11 && abs(z - 64) < 11)
+        h = 18 + max(0, max(abs(x - 64), abs(z - 64)) - 6) * (h - 18) / 5;
+      if (abs(x - 64) <= 4 && abs(z - 64) <= 4)
+        h = 18;
+      ground[x + z * W] = h;
+      int surface = h >= 23            ? SNOW
+                    : h <= 15          ? SAND
+                    : x > 82 && z > 72 ? ROSE
+                                       : GRASS;
+      for (int y = 0; y < max(h, 15); y++) {
+        D r = noise(x, z, seed + y * 1117);
+        int m = !y                       ? ROOT
+                : y >= h                 ? SEA
+                : y == h - 1             ? surface
+                : y >= h - 3             ? DIRT
+                : r % 55 == 0 && y <= 12 ? STAR
+                : r % 23 == 0            ? COPPER
+                : y < 5                  ? CHAR
+                                         : ROCK;
+        put(x, y, z, m);
+      }
+    }
+  // Elliptic tunnels and open shafts.
+  for (int i = 0; i < 30; i++) {
+    float x = 5 + rnd() % 118, z = 5 + rnd() % 118,
+          y = i % 3 ? 5 + rnd() % 7 : 19, dir = rnd() % 63 * .1f;
+    for (int j = 0; j < 49; j++) {
+      for (int a = -2; a <= 2; a++)
+        for (int b = -2; b <= 2; b++)
+          for (int c = -2; c <= 2; c++) {
+            int u = (int)x + a, t = (int)y + b, w = (int)z + c;
+            if (a * a + b * b + c * c <= 6 && t > 1 && inside(u, t, w) &&
+                (abs(u - 64) > 10 || abs(w - 64) > 10) && at(u, t, w) != SEA)
+              put(u, t, w, AIR);
+          }
+      dir += (int)(rnd() % 13) * .036f - .216f;
+      x += cosf(dir);
+      z += sinf(dir);
+      y = limit(y + (int)(rnd() % 9) * .1f - .49f, 4, 23);
+    }
+  }
+  for (int z = 3; z < W - 3; z++)
+    for (int x = 3; x < W - 3; x++) {
+      int h = ground[x + z * W], m = at(x, h - 1, z);
+      if ((abs(x - 64) < 6 && abs(z - 64) < 8) ||
+          (m != GRASS && m != SNOW && m != ROSE))
+        continue;
+      D hsh = noise(x, z, seed + 19);
+      if (hsh % 39 == 0) {
+        int k = 4 + hsh % 3;
+        for (int a = -2; a <= 2; a++)
+          for (int b = -2; b <= 2; b++)
+            for (int t = -1; t <= 1; t++)
+              if (abs(a) + abs(b) + abs(t) <= 3)
+                put(x + a, h + k + t, z + b, t == 1 && m == SNOW ? SNOW : LEAF);
+        for (int j = 0; j < k; j++)
+          put(x, h + j, z, LOG);
+      } else if (hsh % 46 == 0)
+        put(x, h, z, BUSH);
+    }
+  for (int i = 0; i < 4; i++) {
+    ground[px[i] + pz[i] * W] = max(17, ground[px[i] + pz[i] * W]);
+    settle(px[i], pz[i], RELIC);
+  }
+  settle(64, 64, HEART);
+  for (int j = 0; j < N; j++)
+    first(&s.p[j]);
+  s.p[0].active = 1;
+  for (int i = 0; i < M; i++) {
+    Mob *m = &s.crit[i];
+    int x = 4 + rnd() % 119, z = 4 + rnd() % 119;
+    if (i < 3) {
+      x = 56 + i * 7;
+      z = 55 + i;
+    }
+    m->pos = v(x + .5f, top(x, z), z + .5f);
+    m->kind = i < 11 ? 1 : 2;
+    m->hp = 3;
+    m->a = rnd() % 63 * .1f;
+  }
+}
+typedef struct {
+  int k, prev, side;
+  float t;
+} Hit;
+static inline Hit trace(V o, V d, float range, bool look) {
+  int x = fl(o.x), y = fl(o.y), z = fl(o.z), sx = d.x < 0 ? -1 : 1,
+      sy = d.y < 0 ? -1 : 1, sz = d.z < 0 ? -1 : 1;
+  float a = 1 / (fabsf(d.x) + 1e-8f), b = 1 / (fabsf(d.y) + 1e-8f),
+        c = 1 / (fabsf(d.z) + 1e-8f);
+  float u = (sx < 0 ? o.x - x : x + 1 - o.x) * a,
+        w = (sy < 0 ? o.y - y : y + 1 - o.y) * b,
+        r = (sz < 0 ? o.z - z : z + 1 - o.z) * c;
+  int k = idx(x, y, z), last = -1, side = 0;
+  float t = 0;
+  int wet = inside(x, y, z) && world[k] == SEA;
+  while (t < range && inside(x, y, z)) {
+    int h = world[k];
+    if (h && !(h == SEA && (look || wet))) {
+      // Window frames occlude sprites. Open texels continue the same ray,
+      // while interaction rays always stop on the solid pane.
+      if (h != GLASS || look)
+        return (Hit){k, last, side, t};
+      V point = add(o, mul(d, t));
+      int u8 = (int)((side == 0 ? point.z : point.x) * 8) & 7;
+      int v8 = (int)((side == 1 ? point.z : point.y) * 8) & 7;
+      if (!u8 || !v8 || u8 == 7 || v8 == 7)
+        return (Hit){k, last, side, t};
+    }
+    last = k;
+    if (u < w && u < r) {
+      x += sx;
+      k += sx;
+      side = 0;
+      t = u;
+      u += a;
+    } else if (w < r) {
+      y += sy;
+      k += sy * W * W;
+      side = 1;
+      t = w;
+      w += b;
+    } else {
+      z += sz;
+      k += sz * W;
+      side = 2;
+      t = r;
+      r += c;
+    }
+  }
+  return (Hit){-1, -1, 0, range};
+}
+static V eyes(Player *p) { return add(p->pos, v(0, 1.57f, 0)); }
+static V dir(Player *p) {
+  float f = cosf(p->pitch);
+  return v(sinf(p->yaw) * f, sinf(p->pitch), -cosf(p->yaw) * f);
+}
+static Hit aim(Player *p) { return trace(eyes(p), dir(p), 6, true); }
+static bool blocked(V a) {
+  if (a.x < .3f || a.x > W - .3f || a.z < .3f || a.z > W - .3f || a.y < 0 ||
+      a.y > H - 1.85f)
+    return true;
+  for (int i = 0; i < 4; i++)
+    for (int j = 0; j < 3; j++)
+      if (solid(at(fl(a.x + (i & 1 ? .28f : -.28f)), fl(a.y + .87f * j),
+                   fl(a.z + (i & 2 ? .28f : -.28f)))))
+        return true;
+  return false;
+}
+static float sun(void) {
+  return limit(.43f + .85f * sinf((s.tick % DAY) * 2 * PI / DAY), .06f, 1);
+}
+static void msg(Player *p, const char *t) {
+  snprintf(p->note, sizeof p->note, "%s", t);
+  p->ttl = 72;
+}
+static void allmsg(const char *t) {
+  for (int i = 0; i < N; i++)
+    msg(&s.p[i], t);
+}

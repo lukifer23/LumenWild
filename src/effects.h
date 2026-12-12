@@ -1,0 +1,138 @@
+#pragma once
+// Local presentation only. Never consume the simulation's random stream.
+#include "score.h"
+static SDL_AudioDeviceID audio;
+static int breeze;
+static void soundtrack(void) {
+  static int last = -1, night = -1, playing = -1;
+  int world = page == PLAY;
+  bool atCamp = page == PAUSED || page == BAG || page == BOOK ||
+                page == VAULT || page == MAP || (page == OPTIONS && returnto == PAUSED);
+  int level = world ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
+  int dark = sun() < .36f;
+  int wind = world ? sound * (self()->pos.y < 14 ? 1 : 4) : 0;
+  if (!audio || (wind == breeze && level == last && dark == night && playing == world))
+    return;
+  SDL_LockAudioDevice(audio);
+  breeze = wind;
+  scoreLevel = last = level;
+  afterDark = night = dark;
+  inWorld = playing = world;
+  SDL_UnlockAudioDevice(audio);
+}
+#ifdef LW_PAD_TEST
+static int16_t recording[22050*30];
+static int recorded;
+static bool capture;
+#endif
+#include "foley.h"
+// Slow, filtered gusts. Use a private stream on the audio thread.
+static int wind_sample(void) {
+  static D noiseState=12741, clock;
+  static float air, low, gain;
+  gain += (breeze-gain)*.0005f;
+  if (gain<.001f) return 0;
+  noiseState = noiseState*1664525u+1013904223u;
+  air += ((int)(noiseState>>16)-32768-air)*.067f;
+  low += (air-low)*.012f;
+  clock += 28009;
+  float gust = .7f + .22f*waveTable[clock>>21] + .08f*waveTable[(clock*3)>>21];
+  return (int)((air-low)*gain*gust*.0016f);
+}
+static void mix_audio(void *user, Uint8 *stream, int bytes) {
+  (void)user;
+  int16_t *out = (int16_t *)stream;
+  for (int i = 0; i < bytes / 2; i++) {
+    int sum = foley_sample();
+    int score = music_sample();
+    if (inWorld) {
+      scorePeak = max(scorePeak,abs(score));
+      fxPeak = max(fxPeak,abs(sum));
+      scored += abs(score)>100;
+      sounded += abs(sum)>100;
+    }
+    int mixed = score + sum + wind_sample();
+    int magnitude = abs(mixed);
+    if (magnitude > 24000)
+      mixed = (mixed < 0 ? -1 : 1) * (24000 + (magnitude-24000)*8192/(magnitude-24000+8192));
+    out[i] = mixed;
+#ifdef LW_PAD_TEST
+    if (capture && recorded < LEN(recording))
+      recording[recorded++] = out[i];
+#endif
+    if (out[i]) {
+      audibleSamples++;
+      audioPeak = max(audioPeak, abs(out[i]));
+    }
+  }
+}
+typedef struct {
+  V start, velocity;
+  D born, color;
+  bool glow;
+} Mote;
+static Mote motes[96];
+static unsigned emitted, breakCues, placeCues, strikesPlayed;
+static bool liveEffects;
+static void chips(Player *p, Hit h) {
+  V face = add(eyes(p),mul(dir(p),h.t-.06f));
+  for (int i=0;i<5;i++) {
+    D r=hash(h.k+s.tick+i);
+    V velocity=add(mul(dir(p),-.052f),v(((int)(r&63)-32)*.0015f,
+                   .04f+((r>>8)&63)*.001f,((int)((r>>16)&63)-32)*.0015f));
+    motes[emitted++%LEN(motes)]=(Mote){face,velocity,s.tick,tint[world[h.k]],false};
+  }
+}
+static void edit_effect(int k, int old, int material) {
+  if (!liveEffects || page != PLAY || old == material || (old == SPROUT && material == FRUIT))
+    return;
+  V center = v(k % W + .5f, k / (W * W) + .5f, k / W % W + .5f);
+  if (dist(center, self()->pos) > 12)
+    return;
+  bool removed = material == AIR;
+  int m = removed ? old : material;
+  bool glow = m == LAMP || m == GLASS || m == BEAM || m == STAR;
+  // One impact per tick, even when a whole floor arrives together.
+  static D impactTick;
+  if (impactTick != s.tick) {
+    impactTick = s.tick;
+    if (audio && sound) {
+      if (removed) breakCues++;
+      else placeCues++;
+    }
+    surface(m,removed ? BREAK_UP : PUT_DOWN,1.05f / (1+.062f*dist(center,self()->pos)));
+  }
+  for (int i = 0; i < 14; i++) {
+    D r = hash(k + i * 113 + s.tick);
+    float a = i * 2.4f;
+    V radial = v(cosf(a), 0, sinf(a));
+    V start = add(center, mul(radial, removed ? .16f : .61f));
+    start.y += (r & 255) / 256.f - .4f;
+    V speed = mul(radial, .028f + (r >> 8 & 63) * .0009f);
+    speed.y = .045f + (r >> 16 & 63) * .0016f;
+    motes[emitted++ % LEN(motes)] = (Mote){
+        start, speed, s.tick, mix(tint[m], glow ? GOLD : WHITE, r & 127), glow};
+  }
+}
+static void draw_motes(Player *p) {
+  V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
+    up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
+           cosf(p->yaw) * sinf(p->pitch));
+  for (int i = 0; i < LEN(motes); i++) {
+    Mote m = motes[i];
+    D age = s.tick - m.born;
+    if (!m.color || age >= 15)
+      continue;
+    V a = add(add(m.start, mul(m.velocity, age)), mul(o, -1));
+    a.y -= (m.glow ? .002f : .011f) * age * age;
+    float z = dot(f, a);
+    if (z < .3f)
+      continue;
+    int x = 160 + 195 * dot(rt, a) / z, y = 120 - 195 * dot(up, a) / z;
+    int radius = min(3, (15 - age) * .38f / z);
+    for (int j = max(0, y-radius); j <= min(SH-1, y+radius); j++)
+      for (int u = max(0, x-radius); u <= min(SW-1, x+radius); u++)
+        if (z < depth[j][u] && (!m.glow || u == x || j == y))
+          pixels[j][u] = mix(m.color, pixels[j][u], age * 16);
+  }
+}

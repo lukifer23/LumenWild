@@ -1,0 +1,14 @@
+*.zip
+/HOME/
+/shots/
+/src/build/
+/build/
+/sdk/
+/saves/
+*.lw*
+*.bmp
+*.log
+.DS_Store
+__pycache__/
+
+/MAC-CODEX.md

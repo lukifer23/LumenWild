@@ -1,0 +1,665 @@
+#pragma once
+#include "draw.h"
+enum {
+  TITLE,
+  CREATE,
+  PLAY,
+  PAUSED,
+  BAG,
+  BOOK,
+  VAULT,
+  MAP,
+  OPTIONS,
+  HELP,
+  CONNECT,
+  WAITING,
+  CONFIRM,
+  FAILSAVE
+};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR"};
+static int pattern;
+static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
+                                addr[] = {192, 168, 36, 1};
+static char basepath[600], notice[44];
+static D seed = 1701;
+static Cmd next;
+static int occupied;
+static State info;
+static void slotinfo(void) {
+  occupied = 0;
+  if (!basepath[0])
+    return;
+  for (int i = 0; i < 2; i++) {
+    char path[680];
+    snprintf(path, sizeof path, "%s/isle%d.lw%s", basepath, slot,
+             i ? ".bak" : "");
+    int result = loadfile(path, &info);
+    if (result == 1) {
+      occupied = i + 1;
+      return;
+    }
+    if (result < 0)
+      occupied = -1;
+  }
+}
+static void openpage(int i) {
+  if (i == TITLE)
+    pattern = SINGLE;
+  if (i == CREATE)
+    slotinfo();
+  page = i;
+  cur = 0;
+  memset(&next, 0, sizeof next);
+  next.slot = -1;
+  notice[0] = 0;
+}
+static const char *title[] = {"LOCAL WORLD", "HOST CO-OP", "JOIN A WORLD",
+                              "FIELD GUIDE", "SETTINGS",   "EXIT"};
+static const char *pausemenu[] = {
+    "BACK TO GAME",   "OPEN MAP",   "FIELD GUIDE",   "SETTINGS",
+    "RECALL TO CAMP", "SAVE WORLD", "SAVE AND LEAVE"};
+static const char *labels[] = {"",
+                               "WORLD SELECT",
+                               "",
+                               "CAMP MENU",
+                               "PACK",
+                               "WORKBENCH",
+                               "SHARED VAULT",
+                               "ATLAS",
+                               "OPTIONS",
+                               "FIELD GUIDE",
+                               "WIRED AND LAN",
+                               "LINKING",
+                               "LEAVE WITHOUT SAVING",
+                               "SAVE FAILED"};
+static int entries(void) {
+  switch (page) {
+  case TITLE:
+    return LEN(title);
+  case CREATE:
+    return 4;
+  case PAUSED:
+    return client ? 6 : 7;
+  case BAG:
+  case VAULT:
+    return ITEMS - 1;
+  case BOOK:
+    return LEN(recipes);
+  case CONNECT:
+    return 7;
+  case OPTIONS:
+    return 8;
+  case CONFIRM:
+  case FAILSAVE:
+    return 2;
+  default:
+    return 1;
+  }
+}
+static void warn(const char *w) { snprintf(notice, sizeof notice, "%s", w); }
+static void front(void) {
+  netreset();
+  closeworld();
+  generate(1701, 0);
+  openpage(TITLE);
+  freeze = 0;
+}
+static void launch(void) {
+  if (hosting) {
+    listenfd = listener(PORT, "0.0.0.0");
+    if (listenfd < 0) {
+      warn("PORT BUSY");
+      return;
+    }
+  }
+  int r = openworld(basepath, slot, mode, seed);
+  if (r < 0) {
+    closeworld();
+    netreset();
+    warn(r == -2 ? "SAVE SLOT ALREADY OPEN" : "CANNOT OPEN - CHECK SAVES");
+    return;
+  }
+  if (!r && !savegame()) {
+    closeworld();
+    netreset();
+    warn("CANNOT SAVE - CHECK SPACE");
+    return;
+  }
+  msg(self(), badmain ? "RECOVERED BACKUP"
+              : r     ? "WELCOME BACK"
+                      : "SELECT FOR MAP - START FOR GUIDE");
+  openpage(PLAY);
+  freeze = 1;
+}
+static int nav(int delta) { return (cur + delta + entries()) % entries(); }
+static void sendop(int op, int item) {
+  if (!client && listenfd < 0 && op != RECALL) {
+    if (!s.loss) {
+      command(self(), op, item);
+      dirty = true;
+    }
+    return;
+  }
+  next.op = op;
+  next.item = item;
+}
+static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
+static void prefs(bool save) {
+  char filename[650];
+  optionspath(filename);
+  if (save)
+    mkdir(basepath, 0700);
+  FILE *f = fopen(filename, save ? "w" : "r");
+  if (!f)
+    return;
+  if (save)
+    fprintf(f, "%d %d %d %d %d %d %d\n", hd, farclip, sense, sound, showfps, third, music);
+  else {
+    int a, b, c, d, e;
+    if (fscanf(f, "%d %d %d %d %d", &a, &b, &c, &d, &e) == 5) {
+      hd = !!a;
+      farclip = limit(b, 16, 56);
+      sense = limit(c, 1, 10);
+      sound = limit(d, 0, 10);
+      showfps = !!e;
+      int cameraMode;
+      third = fscanf(f, "%d", &cameraMode) == 1 && cameraMode != 0;
+      int volume;
+      music = fscanf(f, "%d", &volume) == 1 ? limit(volume, 0, 10) : (sound ? 7 : 0);
+    }
+  }
+  fclose(f);
+}
+static void menu(int dy, int dx, int ok, int back, int tab) {
+  if (page == PLAY)
+    return;
+  if (page == WAITING) {
+    if (back)
+      front();
+    return;
+  }
+  if (page == HELP || page == MAP) {
+    if (dx || dy || tab)
+      cur = (cur + 1) % 2;
+    if (ok || back)
+      openpage(returnto);
+    return;
+  }
+  if (page == BAG || page == BOOK || page == VAULT) {
+    if (back) {
+      openpage(PLAY);
+      freeze = 1;
+      return;
+    }
+    if (tab || dx) {
+      openpage(BAG + (page - BAG + (dx < 0 ? 2 : 1)) % 3);
+      return;
+    }
+    if (dy)
+      cur = nav(dy);
+    if (ok) {
+      sendop(page == BAG            ? EQUIP
+             : page == BOOK         ? CRAFT
+             : self()->inv[cur + 1] ? STORE
+                                    : TAKE,
+             page == BOOK ? cur : cur + 1);
+    }
+    return;
+  }
+  if (dy) {
+    cur = nav(dy);
+    notice[0] = 0;
+  }
+  if (page == TITLE) {
+    if (back) {
+      cur = 5;
+      return;
+    }
+    if (!ok)
+      return;
+    switch (cur) {
+    case 0:
+    case 1:
+      hosting = cur;
+      openpage(CREATE);
+      break;
+    case 2:
+      openpage(CONNECT);
+      break;
+    case 3:
+    case 4:
+      returnto = TITLE;
+      openpage(cur == 3 ? HELP : OPTIONS);
+      break;
+    case 5:
+      done = 1;
+      break;
+    }
+    return;
+  }
+  if (page == CREATE) {
+    if (back) {
+      openpage(TITLE);
+      return;
+    }
+    if (dx || ok) {
+      int a = dx ? dx : 1;
+      if (cur == 0) {
+        slot = (slot - 1 + a + 9) % 9 + 1;
+        slotinfo();
+      }
+      if (occupied && cur > 0 && cur < 3)
+        return;
+      if (cur == 1)
+        mode = (mode + a + 4) % 4;
+      if (cur == 2)
+        seed = ok ? hash(millis()) % 999999 : (seed + a + 1000000) % 1000000;
+      if (cur == 3 && ok)
+        launch();
+    }
+    return;
+  }
+  if (page == PAUSED) {
+    if (tab) {
+      third = !third;
+      prefs(true);
+      openpage(PLAY);
+      freeze = 1;
+      return;
+    }
+    if (back || (!cur && ok)) {
+      openpage(PLAY);
+      freeze = 1;
+      return;
+    }
+    if (!ok)
+      return;
+    if (cur <= 3) {
+      returnto = PAUSED;
+      openpage(cur == 1 ? MAP : cur == 2 ? HELP : OPTIONS);
+    } else if (cur == 4) {
+      openpage(PLAY);
+      sendop(RECALL, 0);
+    } else if (client)
+      front();
+    else if (!savegame())
+      openpage(FAILSAVE);
+    else if (cur == 6)
+      front();
+    else
+      warn("SAVED");
+    return;
+  }
+  if (page == FAILSAVE || page == CONFIRM) {
+    if (back || (ok && !cur))
+      openpage(PAUSED);
+    else if (ok && cur == 1) {
+      if (page == FAILSAVE)
+        openpage(CONFIRM);
+      else
+        front();
+    }
+    return;
+  }
+  if (page == OPTIONS) {
+    if (back || (ok && cur == 7)) {
+      prefs(true);
+      openpage(returnto);
+      return;
+    }
+    if (!dx && !ok)
+      return;
+    if (!dx)
+      dx = 1;
+    switch (cur) {
+    case 0:
+      hd = !hd;
+      break;
+    case 1:
+      farclip = limit(farclip + dx * 4, 16, 56);
+      break;
+    case 2:
+      sense = limit(sense + dx, 1, 10);
+      break;
+    case 3:
+      sound = limit(sound + dx, 0, 10);
+      break;
+    case 4:
+      showfps = !showfps;
+      break;
+    case 5:
+      third = !third;
+      break;
+    case 6:
+      music = limit(music + dx, 0, 10);
+      break;
+    }
+    return;
+  }
+  if (page == CONNECT) {
+    if (back) {
+      openpage(TITLE);
+      return;
+    }
+    if (dx || ok || tab) {
+      int d = dx ? dx : 1;
+      if (cur == 0)
+        guest = (guest + 2 + d) % 3 + 1;
+      else if (cur <= 4)
+        addr[cur - 1] = (addr[cur - 1] + 256 + d * (tab ? 10 : 1)) % 256;
+      else if (ok) {
+        char ip[32];
+        snprintf(ip, sizeof ip, "%d.%d.%d.%d", addr[0], addr[1], addr[2],
+                 addr[3]);
+        int usb = cur == 6;
+        if (join(usb ? "127.0.0.1" : ip, usb ? PORT + 1 : PORT, guest))
+          openpage(WAITING);
+        else
+          warn("CONNECTION FAILED");
+      }
+    }
+  }
+}
+static void row(int i, int y, const char *label, const char *value) {
+  if (i == cur) {
+    box(45, y - 4, 230, 15, 0x27485e);
+    box(45, y - 4, 3, 15, TEAL);
+  }
+  text(54, y, cur == i ? GOLD : WHITE, 1, "%s", label);
+  text(266 - 6 * strlen(value), y, cur == i ? TEAL : DIM, 1, "%s", value);
+}
+static void hud(void) {
+  Player *p = self();
+  panel(5, 5, 87, 24);
+  text(10, 10, PINK, 1, "HP");
+  text(10, 19, GOLD, 1, "FD");
+  for (int i = 0; i < 10; i++) {
+    box(25 + i * 6, 10, 5, 6, i < p->hp ? PINK : PURPLE);
+    box(25 + i * 6, 20, 5, 5, i < p->food ? GOLD : PURPLE);
+  }
+  panel(204, 5, 110, 24);
+  text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
+       sun() < .36 ? "NIGHT" : "LIGHT");
+  text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : "SEALS %d/3", s.seals);
+  if (showfps)
+    text(101, 9, GOLD, 1, "%d FPS", fps);
+  if (client || listenfd >= 0) {
+    int n = 0;
+    for (int j = 0; j < N; j++)
+      n += s.p[j].active;
+    text(103, 19, WHITE, 1, "CREW %d  P%d", n, me);
+  }
+  for (int i = 0; i < 8; i++) {
+    int x = 43 + i * 29, m = p->belt[i], a = p->inv[m];
+    box(x, 204, 28, 32, i == p->slot ? GOLD : 0x4d5675);
+    box(x + 2, 206, 24, 28, INK);
+    icon(x + 6, 208, m, 2);
+    if (s.mode == 2)
+      text(x + 11, 226, TEAL, 1, "+");
+    else
+      text(x + 5, 226, a ? WHITE : PINK, 1, "%3d", a);
+  }
+  box(155, 119, 11, 3, INK);
+  box(159, 115, 3, 11, INK);
+  box(156, 120, 9, 1, WHITE);
+  box(160, 116, 1, 9, WHITE);
+  Hit h = aim(p);
+  if (p->mine && h.k >= 0) {
+    box(143, 129, 34, 4, INK);
+    box(144, 130, min(32, p->mine * 32 / cost(p, world[h.k])), 2, GOLD);
+  }
+  int target = victim(p, fminf(4, h.t));
+  if (target >= 0 || h.k >= 0) {
+    const char *label = target < 0 ? names[world[h.k]]
+        : s.crit[target].kind == 2 ? "DUSK WISP"
+        : s.crit[target].wait ? "GRAZER - RESTING"
+        : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "GRAZER - OFFER BERRIES";
+    char timer[36];
+    if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
+      snprintf(timer, sizeof timer, "GRAZER RESTING  %dS", (s.crit[target].wait+29)/30);
+      label = timer;
+    }
+    int w = strlen(label) * 6 + 10;
+    box(160 - w / 2, 139, w, 12, INK);
+    text(-1, 141, DIM, 1, "%s", label);
+  }
+  const char *note = p->ttl ? p->note : names[p->belt[p->slot]];
+  int nw = strlen(note) * 6 + 10;
+  box(160 - nw / 2, 188, nw, 13, INK);
+  text(-1, 191, p->ttl ? TEAL : WHITE, 1, "%s", note);
+  if (p->hurt > 28) {
+    box(0, 0, 320, 2, PINK);
+    box(0, 238, 320, 2, PINK);
+  }
+  if (s.won && s.victoryTicks > 0) {
+    panel(36, 65, 248, 63);
+    text(-1, 75, GOLD, 2, "DAWN RESTORED");
+    text(-1, 98, TEAL, 1, "DAY %d   SCORE %d", s.days + 1, p->score);
+    text(-1, 112, WHITE, 1, "THE ISLES ARE SAFE - KEEP BUILDING");
+  }
+  if (s.loss) {
+    panel(36, 78, 248, 65);
+    text(-1, 89, PINK, 2, "DUSK FELL");
+    text(-1, 111, WHITE, 1, "SCORE %d - SEALS %d", p->score, s.seals);
+    text(-1, 124, GOLD, 1, "START TO LEAVE - TRY A NEW SLOT");
+  }
+}
+static void guide(void) {
+  static const char *lines[][11] = {
+      {"MOVE   LEFT STICK / WASD", "LOOK   RIGHT STICK / ARROWS",
+       "R2     DIG / REPEL    HOLD", "L2     PLACE / USE SHRINE",
+       "L1 R1  CHANGE BELT SLOT", "A      JUMP / SWIM UP",
+       "B      DESCEND / BACK", "X      PACK     Y  EAT",
+       "SELECT ATLAS    START PAUSE", "CREATIVE   UP TO FLY",
+       "START THEN X   CHANGE CAMERA"},
+      {"RESTORE THE FALLEN DAWN", "FIND 3 GOLD SEALS ON YOUR MAP",
+       "USE THE GOLD CUBE AT EACH", "DIG COPPER AND GATHER WOOD",
+       "MAKE A DRILL IN WORKBENCH", "DIG SUNSTONE BELOW Y 13",
+       "CRAFT A CORE - USE CAMP ALTAR", "LANTERNS WARD OFF NIGHT WISPS",
+       "USE A COT TO SET RESPAWN", "PLANT SEEDS ON MEADOW OR DIRT",
+       "PACK LEFT/RIGHT CHANGES TABS"}};
+  for (int i = 0; i < 11; i++)
+    text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
+}
+static void atlas(void) {
+  if (cur) {
+    text(-1, 44, GOLD, 1, "CREW JOURNAL   %d / 6", badges());
+    for (int i = 0; i < 6; i++) {
+      int y = 64 + i * 15;
+      int complete = s.deeds[i] == goals[i];
+      box(57, y, 6, 6, complete ? TEAL : PURPLE);
+      text(72, y, complete ? TEAL : WHITE, 1, "%s", quests[i]);
+      text(230, y, GOLD, 1, "%d/%d", s.deeds[i], goals[i]);
+    }
+    text(-1, 160, badges() >= 3 ? TEAL : DIM, 1, "3   HOLD JUMP TO GLIDE");
+    text(-1, 173, badges() >= 6 ? TEAL : DIM, 1, "6   UP TO TOGGLE FLIGHT");
+    text(-1, 188, WHITE, 1, "R3 OR P TO MARK A RALLY POINT");
+    return;
+  }
+  Player *p = self();
+  for (int x = 0; x < W; x++)
+    for (int z = 0; z < W; z++) {
+      int h = top(x, z);
+      pixels[z + 44][x + 55] =
+          h < 15 ? tint[SEA] : lit(tint[at(x, h - 1, z)], min(300, h * 12));
+    }
+  for (int i = 0; i < 4; i++) {
+    int x = px[i], z = pz[i];
+    bool live = false;
+    for (int y = 1; y < H; y++)
+      if (at(x, y, z) == RELIC)
+        live = true;
+    box(53 + x, 42 + z, 5, 5, live ? GOLD : INK);
+  }
+  box(117, 106, 5, 5, PINK);
+  for (int j = 0; j < N; j++)
+    if (s.p[j].active) {
+      V q = s.p[j].pos;
+      box(54 + q.x, 43 + q.z, 3, 3, j == me ? WHITE : TEAL);
+    }
+  box(54 + p->pos.x + 4 * sinf(p->yaw), 43 + p->pos.z - 4 * cosf(p->yaw), 2, 2,
+      INK);
+  if (s.pinTime) {
+    box(52 + s.pinX, 41 + s.pinZ, 7, 7, 0xff5af3);
+    text(190, 180, 0xff5af3, 1, "PING %d %d", s.pinX, s.pinZ);
+  }
+  text(-1, 188, GOLD, 1, "RIGHT   CREW JOURNAL");
+  text(190, 49, WHITE, 1, "YOU %d %d", (int)p->pos.x, (int)p->pos.z);
+  text(190, 63, TEAL, 1, "HEIGHT %d", (int)p->pos.y);
+  text(190, 79, GOLD, 1, "GOLD SEALS");
+  text(190, 93, PINK, 1, "CAMP 64 64");
+  text(190, 113, DIM, 1, "SCORE %d", p->score);
+  text(190, 126, DIM, 1, "DEATHS %d", p->deaths);
+  text(190, 145, TEAL, 1, "SEED");
+  text(190, 157, WHITE, 1, "%u", s.seed);
+}
+static void menuart(void) {
+  char a[90];
+  Player *p = self();
+  if (page == TITLE) {
+    dim(56);
+    box(31, 18, 258, 44, INK);
+    box(31, 18, 258, 2, GOLD);
+    box(31, 60, 258, 2, TEAL);
+    text(-1, 25, 0x995534, 3, "LUMENWILD");
+    text(-1, 23, GOLD, 3, "LUMENWILD");
+    text(-1, 49, TEAL, 1, "THE LANTERN ISLES");
+    for (int j = 0; j < 2; j++) {
+      int x = j ? 259 : 48;
+      icon(x, 30, LAMP, 2);
+      box(x + 4, 26, 8, 3, GOLD);
+      box(x + 5, 46, 6, 2, TEAL);
+    }
+    panel(72, 77, 176, 120);
+    for (int i = 0; i < 6; i++) {
+      if (i == cur) {
+        box(78, 83 + 18 * i, 164, 17, 0x28435b);
+        box(78, 83 + 18 * i, 3, 17, TEAL);
+        text(86, 88 + i * 18, GOLD, 1, ">");
+      }
+      text(-1, 88 + i * 18, i == cur ? GOLD : WHITE, 1, "%s", title[i]);
+    }
+    box(0, 221, 320, 19, INK);
+    text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
+         notice[0] ? notice : "A SELECT     B BACK       0.2");
+    return;
+  }
+  dim(152);
+  panel(37, 12, 246, 215);
+  text(-1, 22, GOLD, 2, "%s", labels[page]);
+  if (page == HELP)
+    guide();
+  if (page == MAP)
+    atlas();
+  if (page == CREATE) {
+    snprintf(a, sizeof a, "< %02d >", slot);
+    row(0, 54, "SAVE SLOT", a);
+    row(1, 77, "MODE", modes[occupied > 0 ? info.mode : mode]);
+    snprintf(a, sizeof a, "%06u", occupied > 0 ? info.seed : seed);
+    row(2, 100, occupied ? "SEED" : "SEED / A REROLL", a);
+    row(3, 123, hosting ? "HOST / RESUME" : "PLAY / RESUME", "A");
+    if (occupied < 0)
+      text(-1, 148, PINK, 1, "UNREADABLE SAVE - SLOT PROTECTED");
+    else if (occupied > 0)
+      text(-1, 148, GOLD, 1, "DAY %d   SEALS %d   %s", info.days + 1,
+           info.seals,
+           info.loss  ? "ENDED"
+           : info.won ? "RESTORED"
+                      : "RESUME");
+    else
+      text(-1, 148, TEAL, 1, "%s",
+           ((const char *[]){"RESTORE DAWN / SURVIVE AT NIGHT",
+                             "QUIET BUILDING / NO HUNGER",
+                             "ENDLESS MATERIALS / FLIGHT",
+                             "RESTORE DAWN IN THREE DAYS"})[mode]);
+    if (occupied > 0)
+      text(-1, 166, occupied == 2 ? PINK : DIM, 1, "%s  HP %d  PLANKS %d",
+           occupied == 2 ? "BACKUP" : "SAVED", info.p[0].hp, info.p[0].inv[BOARD]);
+    else if (!occupied)
+      text(-1, 166, DIM, 1, "NEW WORLD - EMPTY SLOT");
+    text(-1, 181, hosting ? PINK : WHITE, 1, "%s",
+         hosting ? "HOST ON A TRUSTED LINK ONLY"
+                 : "NO AUTOMATIC WORLD REPLACEMENT");
+  }
+  if (page == PAUSED) {
+    for (int i = 0; i < entries(); i++)
+      row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
+    text(-1, 184, TEAL, 1, "Y BUILD   < %s >", shapes[pattern]);
+    text(-1, 195, DIM, 1, "%s",
+         client || listenfd >= 0 ? "ONLINE - TIME CONTINUES" : modes[s.mode]);
+  }
+  if (page == BAG || page == BOOK || page == VAULT) {
+    int start = max(0, min(entries() - 9, cur - 4));
+    for (int i = start; i < min(start + 9, entries()); i++) {
+      int y = 47 + 14 * (i - start), t = i + 1;
+      if (i == cur)
+        box(46, y - 3, 228, 13, 0x27485e);
+      if (page == BOOK) {
+        Recipe r = recipes[i];
+        t = r.out;
+        snprintf(a, sizeof a, "%d %s%s", r.na, names[r.a], r.nb ? " +" : "");
+        if (r.nb)
+          snprintf(a + strlen(a), sizeof a - strlen(a), " %d %s", r.nb,
+                   names[r.b]);
+        text(148, y, s.mode == 2 || (p->inv[r.a] >= r.na && p->inv[r.b] >= r.nb) ? TEAL : PINK,
+             1, "%s", a);
+      } else {
+        text(166, y, DIM, 1, "X%d", p->inv[t]);
+        if (page == VAULT)
+          text(207, y, TEAL, 1, "V %d", s.vault[t]);
+      }
+      icon(51, y, t, 1);
+      text(65, y, i == cur ? GOLD : WHITE, 1, "%s", names[t]);
+    }
+    if (page == BOOK) {
+      Recipe r = recipes[cur];
+      text(-1, 180, TEAL, 1, "A +%d  OWN %d   MISSING %d / %d", r.num,
+           p->inv[r.out], s.mode == 2 ? 0 : max(0, r.na - p->inv[r.a]),
+           s.mode == 2 ? 0 : max(0, r.nb - p->inv[r.b]));
+    } else
+      text(-1, 180, TEAL, 1, "%s",
+         page == BAG ? "A PIN TO BELT / GEAR AUTO"
+                     : "A STORE OR TAKE     Y TAKE");
+    if (page == BAG && !p->ttl)
+      text(-1, 195, GOLD, 1, "BELT %d   %s",p->slot+1,names[p->belt[p->slot]]);
+    else if (p->ttl)
+      text(-1, 195, GOLD, 1, "%s", p->note);
+  }
+  if (page == CONNECT) {
+    for (int i = 0; i < 5; i++) {
+      snprintf(a, sizeof a, "< %d >", i ? addr[i - 1] : guest);
+      row(i, 48 + i * 19, i ? "IPV4 BYTE" : "GUEST SLOT", a);
+    }
+    row(5, 146, "JOIN ADDRESS", "TCP 36470");
+    row(6, 165, "USB VIA MAC", "LOCAL LINK");
+    text(-1, 188, DIM, 1, "EACH GUEST NEEDS A UNIQUE SLOT");
+  }
+  if (page == WAITING)
+    text(-1, 92, TEAL, 1, "WAITING FOR WORLD...");
+  if (page == OPTIONS) {
+    for (int i = 0; i < 8; i++) {
+      snprintf(a, sizeof a, "%d",
+               (int[]){hd, farclip, sense, sound, showfps, third, music, 0}[i]);
+      row(i, 46 + i * 20,
+          ((const char *[]){"DETAIL", "VIEW BLOCKS", "LOOK SPEED", "SFX",
+                            "SHOW FPS", "CAMERA", "MUSIC", "RETURN"})[i],
+          i == 0   ? (hd ? "320X240" : "160X120")
+          : i == 5 ? (third ? "THIRD PERSON" : "FIRST PERSON")
+          : i == 7 ? ""
+                   : a);
+    }
+  }
+  if (page == CONFIRM || page == FAILSAVE) {
+    row(0, 86, "BACK TO MENU", "");
+    row(1, 115, page == CONFIRM ? "DISCARD CHANGES" : "ABANDON SAVE", "");
+  }
+  text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
+       notice[0]      ? notice
+       : page == BOOK ? "Y MAKE UP TO 5 BATCHES   B BACK"
+       : page == BAG ? "L1 R1 BELT   Y NEXT STOCKED ITEM"
+       : page == VAULT ? "PACK / VAULT    LEFT RIGHT TABS"
+       : page == PAUSED ? (third ? "X FIRST PERSON    B RESUME" : "X THIRD PERSON    B RESUME")
+       : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST"
+       : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"
+                      : "LEFT RIGHT CHANGE    B BACK");
+}

@@ -1,0 +1,119 @@
+#pragma once
+// Aim at the support face from camp and place through the regular player tick.
+static void build_at(int x, int y, int z, int item) {
+  Player *p = self();
+  V d = add(v(x + .5f, y - .01f, z + .5f), mul(eyes(p), -1));
+  p->yaw = atan2f(d.x, -d.z);
+  p->pitch = atan2f(d.y, hypotf(d.x, d.z));
+  command(p, EQUIP, item);
+  assert(p->belt[p->slot] == item && aim(p).prev == idx(x,y,z));
+  int before = p->inv[item];
+  in[0] = (Cmd){.slot = -1, .bits = USE};
+  step();
+  assert(at(x,y,z) == item && p->inv[item] == before - 1);
+}
+static void build_camp(const char *base) {
+  assert(openworld(base, 2, 0, 1701) == 0);
+  Player *p = self();
+  for (int i = 0; i < 12; i++)
+    step();
+  // Three-plank counter with lanterns either side of a crafted shared vault.
+  for (int x = 63; x <= 65; x++)
+    build_at(x, 18, 69, BOARD);
+  build_at(63, 19, 69, LAMP);
+  build_at(65, 19, 69, LAMP);
+  give(p, COPPER, 1);
+  command(p, CRAFT, 8);
+  build_at(64, 19, 69, CHEST);
+  command(p, STORE, BOARD);
+  assert(!p->inv[BOARD] && s.vault[BOARD] == 7 && s.deeds[0] == 6);
+  assert(savegame());
+  D built = digest(world, SZ);
+  closeworld();
+  assert(openworld(base, 2, 0, 1) == 1 && digest(world, SZ) == built);
+  assert(p->belt[0] == CHEST && p->inv[LAMP] == 1 && s.vault[BOARD] == 7);
+  command(p, TAKE, BOARD);
+  assert(!s.vault[BOARD] && p->inv[BOARD] == 7);
+  assert(savegame());
+  puts("PASS six aimed placements, lantern counter, craft, vault, reload and take");
+}
+static void grazer_test(void) {
+  generate(1701, 0);
+  Player *p = self();
+  Mob *m = s.crit;
+  m->pos = v(64.5f, 18, 69.5f);
+  p->slot = 5;
+  p->yaw = PI;
+  p->pitch = -.35f;
+  s.p[1].active = 1;
+  s.p[1].pos = v(64.5f, 18, 70.5f);
+  m->a = PI;
+  float before = dist(m->pos, p->pos);
+  mobs();
+  assert(dist(m->pos, p->pos) < before);
+  s.p[1].active = 0;
+  use(p, aim(p));
+  assert(p->inv[WOOL] == 1 && p->inv[BUSH] == 3 && m->wait == 900);
+  use(p, aim(p));
+  assert(p->inv[WOOL] == 1 && p->inv[BUSH] == 3);
+  int k = idx(64, 18, 68);
+  world[k] = BUSH;
+  p->inv[BUSH] = 997;
+  Hit h = aim(p);
+  assert(h.k == k && victim(p, h.t) < 0);
+  for (int i = 0; i < 7; i++)
+    mine(p,h);
+  assert(world[k] == BUSH && p->inv[BUSH] == 997);
+  p->inv[BUSH]--;
+  for (int i = 0; i < 7; i++)
+    mine(p,h);
+  assert(world[k] == AIR && p->inv[BUSH] == 999);
+  puts("PASS grazer lure, feed, cooldown, occlusion and full-stack mining");
+}
+static void pattern_tests(const char *base) {
+  assert(openworld(base, 3, 1, 1701) == 0);
+  Player *p = self();
+  p->yaw = PI;
+  p->pitch = -.5f;
+  Hit h = aim(p);
+  Plan plan = plan_build(p, h, WALL);
+  assert(plan.n == 6 && !plan.error && plan.cells[1] == h.prev);
+  D before = digest(world, SZ);
+  p->inv[BOARD] = 5;
+  use_pattern(p,h,WALL);
+  assert(digest(world,SZ) == before && p->inv[BOARD] == 5);
+  p->inv[BOARD] = 16;
+  s.p[1].active = 1;
+  s.p[1].pos = v(63.5f,18.05f,69.5f);
+  use_pattern(p,h,WALL);
+  assert(digest(world,SZ) == before && p->inv[BOARD] == 16);
+  s.p[1].active = 0;
+  world[plan.cells[4]] = ROCK;
+  use_pattern(p,h,WALL);
+  assert(world[plan.cells[0]] == AIR && p->inv[BOARD] == 16);
+  world[plan.cells[4]] = AIR;
+  merge(&in[0],(Cmd){.bits=USE | (WALL << SHAPE_SHIFT), .slot=-1});
+  merge(&in[0],(Cmd){.slot=-1});
+  step();
+  assert(nc == 6 && p->inv[BOARD] == 10 && s.deeds[0] == 6);
+  step();
+  assert(nc == 0 && p->inv[BOARD] == 10);
+  assert(savegame() && openworld(base,3,1,1)==1);
+  for (int i=0; i<plan.n; i++)
+    assert(world[plan.cells[i]] == BOARD);
+  p->pos.x = 60.5f;
+  h = aim(p);
+  Plan floor = plan_build(p,h,DECK);
+  assert(floor.n == 9 && !floor.error);
+  use_pattern(p,h,DECK);
+  assert(p->inv[BOARD] == 1 && nc == 9);
+  p->inv[LOG] = 7;
+  command(p,CRAFT_FIVE,0);
+  assert(p->inv[BOARD] == 26 && p->inv[LOG] == 2);
+  p->inv[BOARD] = 994;
+  command(p,CRAFT_FIVE,0);
+  assert(p->inv[BOARD] == 999 && p->inv[LOG] == 1);
+  command(p,CRAFT_FIVE,0);
+  assert(p->inv[BOARD] == 999 && p->inv[LOG] == 1);
+  puts("PASS wall collisions, inventory rollback, merged input, persistence, floor and batch limits");
+}

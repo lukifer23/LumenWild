@@ -1,0 +1,452 @@
+#pragma once
+#include "sim.h"
+#include <sys/file.h>
+#define MAGIC 0x344e574cU
+#define PORT 36470
+#define CAP (SZ * 2 + 16384)
+typedef struct {
+  D magic, len, sum, type;
+} Head;
+static U packet[CAP], work[CAP];
+static D digest(const U *p, int n) {
+  D a = 2166136261u;
+  while (n--)
+    a = (a ^ *p++) * 16777619;
+  return a;
+}
+static int pack(U *to, U *b, int n) {
+  int a = 0;
+  for (int i = 0; i < n;) {
+    int j = i + 1;
+    while (j < n && j - i < 255 && b[i] == b[j])
+      j++;
+    to[a++] = j - i;
+    to[a++] = b[i];
+    i = j;
+  }
+  return a;
+}
+static bool unpack(U *a, int n, U *out, int len) {
+  if (n % 2)
+    return false;
+  int j = 0;
+  for (int i = 0; i < n; i += 2) {
+    if (a[i] == 0 || j + a[i] > len)
+      return false;
+    memset(out + j, a[i + 1], a[i]);
+    j += a[i];
+  }
+  return j == len;
+}
+static int wrap(int kind, int n) {
+  Head h = {MAGIC, n, digest(packet + 16, n), kind};
+  memcpy(packet, &h, 16);
+  return n + 16;
+}
+static int snapshot(int slot) {
+  U *a = packet + 16;
+  memcpy(a, &s, sizeof s);
+  return wrap(10 + slot, sizeof s + pack(a + sizeof s, world, SZ));
+}
+static bool finiteV(V p) {
+  return p.x >= 0 && p.x < W && p.z >= 0 && p.z < W && p.y >= 0 && p.y < H;
+}
+static bool valid(State *t) {
+  if ((unsigned)t->pinX >= W || (unsigned)t->pinZ >= W ||
+      (unsigned)t->pinTime > 900)
+    return false;
+  for (int i = 0; i < 6; i++)
+    if ((unsigned)t->deeds[i] > (unsigned)goals[i])
+      return false;
+  if ((unsigned)t->mode > 3 || (unsigned)t->seals > 4)
+    return false;
+  for (int j = 0; j < N; j++) {
+    Player *p = t->p + j;
+    if (!finiteV(p->pos) || !inside(p->homeX, p->homeY, p->homeZ) ||
+        !isfinite(p->yaw) || !isfinite(p->pitch) || !isfinite(p->vy) ||
+        p->pitch > 1.6 || p->pitch < -1.6 || p->note[43] ||
+        (unsigned)p->slot >= 8 || (unsigned)p->hp > 10 ||
+        (unsigned)p->food > 10)
+      return false;
+    for (int i = 0; i < 8; i++)
+      if (p->belt[i] >= ITEMS)
+        return false;
+    for (int i = 0; i < ITEMS; i++)
+      if ((unsigned)p->inv[i] > 999 || (unsigned)t->vault[i] > 999)
+        return false;
+  }
+  for (int j = 0; j < M; j++)
+    if (!finiteV(t->crit[j].pos) || !isfinite(t->crit[j].a) ||
+        (t->crit[j].kind != 1 && t->crit[j].kind != 2))
+      return false;
+  return true;
+}
+static bool decode(U *a, int n, State *preview) {
+  State t;
+  if (n <= (int)sizeof t)
+    return false;
+  memcpy(&t, a, sizeof t);
+  if (!valid(&t) || !unpack(a + sizeof t, n - sizeof t, work, SZ))
+    return false;
+  for (int i = 0; i < SZ; i++)
+    if (work[i] > TILES)
+      return false;
+  if (preview) {
+    *preview = t;
+    return true;
+  }
+  s = t;
+  memcpy(world, work, SZ);
+  return true;
+}
+static char savefile[640], prev[648];
+static int badmain;
+static int loadfile(const char *name, State *preview) {
+  FILE *f = fopen(name, "rb");
+  if (!f)
+    return errno == ENOENT ? 0 : -1;
+  Head h;
+  int ok = fread(&h, 1, 16, f) == 16 && h.magic == MAGIC && h.type == 10 &&
+           h.len <= CAP - 16 && fread(packet, 1, h.len, f) == h.len &&
+           fgetc(f) == EOF && !ferror(f) && digest(packet, h.len) == h.sum &&
+           decode(packet, h.len, preview);
+  fclose(f);
+  return ok ? 1 : -1;
+}
+// Keep the lock on a stable inode across primary/backup renames.
+static int lockfd = -1;
+static void closeworld(void) {
+  if (lockfd >= 0)
+    close(lockfd);
+  lockfd = -1;
+  savefile[0] = 0;
+  dirty = false;
+}
+static int openworld(const char *base, int slot, int mode, D seed) {
+  closeworld();
+  if (!base[0] || strlen(base) > 590)
+    return -1;
+  if (mkdir(base, 0700) && errno != EEXIST)
+    return -1;
+  snprintf(savefile, sizeof savefile, "%s/isle%d.lw", base, slot);
+  char lockpath[652];
+  snprintf(lockpath, sizeof lockpath, "%s.lock", savefile);
+  lockfd = open(lockpath, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+  if (lockfd < 0 || flock(lockfd, LOCK_EX | LOCK_NB)) {
+    int busy = errno == EWOULDBLOCK;
+    closeworld();
+    return busy ? -2 : -1;
+  }
+  snprintf(prev, sizeof prev, "%s.bak", savefile);
+  int r = loadfile(savefile, NULL);
+  badmain = r < 0;
+  if (r != 1) {
+    int b = loadfile(prev, NULL);
+    if (b < 1 && (r < 0 || b < 0)) {
+      closeworld();
+      return -1;
+    }
+    if (b == 1) {
+      r = 1;
+      badmain = 1;
+    } else
+      generate(seed, mode);
+  }
+  for (int j = 0; j < N; j++) {
+    s.p[j].active = !j;
+    in[j] = (Cmd){.slot = -1};
+  }
+  dirty = !r || badmain || blocked(s.p[0].pos);
+  if (blocked(s.p[0].pos))
+    spawn(s.p);
+  return r;
+}
+static int savegame(void) {
+  if (lockfd < 0 || !savefile[0])
+    return 0;
+  char tmp[652];
+  snprintf(tmp, sizeof tmp, "%s.new", savefile);
+  int n = snapshot(0);
+  FILE *f = fopen(tmp, "wb");
+  if (!f)
+    return 0;
+  int ok =
+      fwrite(packet, 1, n, f) == (size_t)n && !fflush(f) && !fsync(fileno(f));
+  if (fclose(f) || !ok)
+    return 0;
+  if (!badmain && rename(savefile, prev) && errno != ENOENT)
+    return 0;
+  if (rename(tmp, savefile))
+    return 0;
+  char dir[640];
+  strcpy(dir, savefile);
+  *strrchr(dir, '/') = 0;
+  int fd = open(dir, O_RDONLY);
+  if (fd < 0)
+    return 0;
+  ok = !fsync(fd) || errno == EINVAL;
+  close(fd);
+  if (ok) {
+    badmain = 0;
+    dirty = 0;
+  }
+  return ok;
+}
+// Trusted local play: one authoritative simulation, snapshot on admission,
+// per-tick changes and a bounded nonblocking queue for each player.
+typedef struct {
+  int fd, used, start, end, id, waiting;
+  D last;
+  U rx[CAP], tx[CAP];
+} Peer;
+static Peer peers[N];
+static int listenfd = -1, client, joined, neterr;
+static D millis(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (D)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+static int tcp(int fd) {
+  int yes = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);
+  return fcntl(fd, F_SETFL, O_NONBLOCK);
+}
+static int listener(int port, const char *ip) {
+  int fd = socket(AF_INET, SOCK_STREAM, 0), yes = 1;
+  if (fd < 0)
+    return -1;
+  setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(port)};
+  if (inet_pton(AF_INET, ip, &a.sin_addr) != 1 ||
+      bind(fd, (void *)&a, sizeof a) || listen(fd, 4) || tcp(fd)) {
+    close(fd);
+    return -1;
+  }
+  return fd;
+}
+static void release(Peer *p) {
+  if (p->fd >= 0)
+    close(p->fd);
+  if (!client && p->id > 0) {
+    s.p[p->id].active = 0;
+    in[p->id] = (Cmd){.slot = -1};
+  }
+  p->fd = -1;
+  p->id = 0;
+  if (client) {
+    joined = 0;
+    neterr = 1;
+  }
+}
+static void netreset(void) {
+  if (listenfd >= 0)
+    close(listenfd);
+  listenfd = -1;
+  for (int i = 0; i < N; i++)
+    if (peers[i].fd >= 0)
+      release(peers + i);
+  client = joined = neterr = me = 0;
+}
+static void setup(Peer *p, int fd) {
+  p->used = p->start = p->end = p->waiting = p->id = 0;
+  p->fd = fd;
+  p->last = millis();
+  tcp(fd);
+}
+static void flushout(Peer *p) {
+  if (p->fd < 0 || p->end == p->start)
+    return;
+  int n = send(p->fd, p->tx + p->start, p->end - p->start, 0);
+  if (n > 0) {
+    p->start += n;
+    if (p->start == p->end)
+      p->start = p->end = 0;
+  } else if (n == 0 ||
+             (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR))
+    release(p);
+}
+static void enqueue(Peer *p, int n) {
+  if (p->fd < 0)
+    return;
+  if (p->end + n > CAP && p->start) {
+    memmove(p->tx, p->tx + p->start, p->end - p->start);
+    p->end -= p->start;
+    p->start = 0;
+  }
+  if (p->end + n > CAP) {
+    release(p);
+    return;
+  }
+  memcpy(p->tx + p->end, packet, n);
+  p->end += n;
+  flushout(p);
+}
+static bool join(const char *ip, int port, int id) {
+  int fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (fd < 0)
+    return false;
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(port)};
+  if (tcp(fd) || inet_pton(AF_INET, ip, &a.sin_addr) != 1 ||
+      (connect(fd, (void *)&a, sizeof a) && errno != EINPROGRESS)) {
+    close(fd);
+    return false;
+  }
+  setup(peers, fd);
+  client = 1;
+  peers->waiting = id;
+  return true;
+}
+static void merge(Cmd *d, Cmd c) {
+  int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING);
+  if (!(c.bits & USE))
+    c.bits = (c.bits & ~SHAPE_MASK) | (d->bits & SHAPE_MASK);
+  if (c.slot == -1)
+    c.slot = d->slot;
+  if (!c.op) {
+    c.op = d->op;
+    c.item = d->item;
+  }
+  c.yaw += d->yaw;
+  c.pit += d->pit;
+  c.bits |= edges;
+  *d = c;
+}
+static bool handle(Peer *p, int kind, U *a, int n) {
+  if (!client) {
+    if (!p->id) {
+      if (kind != 1 || n != 1 || !a[0] || a[0] >= N || s.p[*a].active)
+        return false;
+      p->id = *a;
+      s.p[p->id].active = 1;
+      if (blocked(s.p[p->id].pos))
+        spawn(s.p + p->id);
+      enqueue(p, snapshot(p->id));
+      return true;
+    }
+    if (kind != 2 || n != sizeof(Cmd))
+      return false;
+    Cmd c;
+    memcpy(&c, a, n);
+    if (!(fabsf(c.dx) <= 1.01f && fabsf(c.dz) <= 1.01f && fabsf(c.yaw) <= 4 &&
+          fabsf(c.pit) <= 4))
+      return false;
+    merge(in + p->id, c);
+    return true;
+  }
+  if (!joined) {
+    if (kind <= 10 || kind >= 10 + N || !decode(a, n, NULL))
+      return false;
+    me = kind - 10;
+    joined = 1;
+    return true;
+  }
+  if (kind != 3 || n < 1)
+    return false;
+  int count = *a++;
+  n--;
+  if (count > 64 || n < count * 5)
+    return false;
+  for (int i = 0; i < count; i++) {
+    D k;
+    memcpy(&k, a, 4);
+    if (k >= SZ || a[4] > TILES)
+      return false;
+    edit_effect(k, world[k], a[4]);
+    world[k] = a[4];
+    a += 5;
+    n -= 5;
+  }
+  State t;
+  if (!unpack(a, n, (U *)&t, sizeof t) || !valid(&t))
+    return false;
+  s = t;
+  return true;
+}
+static void pump(void) {
+  if (listenfd >= 0) {
+    int fd = accept(listenfd, NULL, NULL);
+    if (fd >= 0) {
+      int i = 1;
+      while (i < N && peers[i].fd >= 0)
+        i++;
+      if (i == N)
+        close(fd);
+      else
+        setup(peers + i, fd);
+    }
+  }
+  for (int i = 0; i < N; i++) {
+    Peer *p = peers + i;
+    if (p->fd < 0)
+      continue;
+    if (millis() - p->last > 15000) {
+      release(p);
+      continue;
+    }
+    if (p->waiting) {
+      struct pollfd f = {p->fd, POLLOUT, 0};
+      if (poll(&f, 1, 0) < 1)
+        continue;
+      packet[16] = p->waiting;
+      enqueue(p, wrap(1, 1));
+      p->waiting = 0;
+    }
+    flushout(p);
+    if (p->fd < 0)
+      continue;
+    int n = recv(p->fd, p->rx + p->used, CAP - p->used, 0);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+      continue;
+    if (n <= 0) {
+      release(p);
+      continue;
+    }
+    p->used += n;
+    p->last = millis();
+    int pos = 0;
+    while (p->used - pos >= 16) {
+      Head h;
+      memcpy(&h, p->rx + pos, 16);
+      if (h.magic != MAGIC || h.len > CAP - 16) {
+        release(p);
+        break;
+      }
+      if ((D)(p->used - pos) < 16 + h.len)
+        break;
+      U *a = p->rx + pos + 16;
+      if (h.sum != digest(a, h.len) || !handle(p, h.type, a, h.len)) {
+        release(p);
+        break;
+      }
+      if (p->fd < 0)
+        break;
+      pos += 16 + h.len;
+    }
+    if (pos && p->fd >= 0) {
+      p->used -= pos;
+      memmove(p->rx, p->rx + pos, p->used);
+    }
+  }
+}
+static void transmit(Cmd c) {
+  if (!joined)
+    return;
+  memcpy(packet + 16, &c, sizeof c);
+  enqueue(peers, wrap(2, sizeof c));
+}
+static void broadcast(void) {
+  if (listenfd < 0)
+    return;
+  U *a = packet + 16;
+  *a++ = nc;
+  for (int j = 0; j < nc; j++) {
+    memcpy(a, changes + j, 4);
+    a += 4;
+    *a++ = world[changes[j]];
+  }
+  int n = pack(a, (U *)&s, sizeof s);
+  n = wrap(3, n + 1 + 5 * nc);
+  for (int i = 1; i < N; i++)
+    if (peers[i].id)
+      enqueue(peers + i, n);
+}

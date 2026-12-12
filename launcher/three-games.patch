@@ -1,0 +1,185 @@
+--- a/art.py
++++ b/art.py
+@@ -9,5 +9,5 @@
+ from fontTools.ttLib import TTFont
+ 
+-assets = Path(__file__).resolve().parents[2] / 'public/assets'
++assets = Path(os.environ['BW_ROOT']) / 'public/assets'
+ out = Path(sys.argv[1])
+ out.mkdir(parents=True, exist_ok=True)
+@@ -47,5 +47,34 @@
+     d.line((162,30,420,30),fill='#304868',width=2)
+     text(613,29,'TEKKO ONE' if native else 'GAME BOY ADVANCE',17,mint,'rm')
+-    if paired:
++    if native and paired:
++        for i, (page,title,subtitle) in enumerate([
++                (0, 'BARRELWING', 'THE GREAT SKY HEIST'),
++                (5, 'SUPER MARIO ADVANCE 2', 'SUPER MARIO WORLD'),
++                (6, 'LUMENWILD', 'THE LANTERN ISLES')]):
++            y = 55 + 94*i
++            focus = active == page
++            box((22,y,617,y+85),'#17395b' if focus else '#142d4b',
++                gold if focus else '#305174',4,14)
++            text(133,y+30,title,19,gold if focus else cream,title=True)
++            text(133,y+60,subtitle,17,mint)
++            if focus:
++                d.polygon([(576,y+32),(591,y+42),(576,y+52)],fill=gold)
++            if i==0:
++                im.paste(art.resize((68,68),Image.Resampling.LANCZOS),(44,y+9))
++            if i==1:
++                box((48,y+18,110,y+66),deep,mint,2,6)
++                box((57,y+24,101,y+45),'#285474',mint,1,3)
++                for x in range(60,102,8):
++                    d.line((x,y+54,x,y+60),fill=gold,width=3)
++            if i==2:
++                box((66,y+10,90,y+27),deep,mint,3,5)
++                box((54,y+24,102,y+66),'#e97734',deep,3,4)
++                box((62,y+29,94,y+61),gold,cream,3,3)
++                for top in (21,63):
++                    box((50,y+top,106,y+top+8),'#34758c',mint,2,3)
++                for x,h in ((40,37),(112,49),(78,45)):
++                    d.line((x,y+h-6,x,y+h+6),fill=cream,width=3)
++                    d.line((x-5,y+h,x+5,y+h),fill=cream,width=3)
++    elif paired:
+         box((22,58,617,223),'#142d4b',gold if active==0 else '#305174',4,16)
+         icon=art.resize((140,140),Image.Resampling.LANCZOS)
+@@ -111,5 +140,5 @@
+ 
+ with (out/'screens.h').open('w') as header:
+-    for i in range(23):
++    for i in range(17,24):
+         screen=render(i)
+         screen.save(out/f'home-{i}.png')
+--- a/home.c
++++ b/home.c
+@@ -9,7 +9,7 @@
+ extern int uncompress(unsigned char*, unsigned long*, const unsigned char*, unsigned long);
+ enum { WIDTH=640, HEIGHT=480 };
+-enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND };
++enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES };
+ enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK };
+-enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE };
++enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES };
+ static bool paired, native;
+ static enum Page first(void) { return GAME; }
+@@ -17,7 +17,5 @@
+ #define IMAGE(n) {screen##n, sizeof(screen##n)}
+ static const struct { const unsigned char *data; unsigned long size; } art[] = {
+-    IMAGE(0), IMAGE(1), IMAGE(2), IMAGE(3), IMAGE(4),
+-    IMAGE(5), IMAGE(6), IMAGE(7), IMAGE(8), IMAGE(9), IMAGE(10),
+-    IMAGE(11), IMAGE(12), IMAGE(13), IMAGE(14), IMAGE(15), IMAGE(16), IMAGE(17), IMAGE(18), IMAGE(19), IMAGE(20), IMAGE(21), IMAGE(22)
++    IMAGE(17), IMAGE(18), IMAGE(19), IMAGE(20), IMAGE(21), IMAGE(22), IMAGE(23)
+ };
+ 
+@@ -28,7 +26,8 @@
+     }
+     if (action == BACK) *page = first();
+-    else if (action == UP) *page = paired && *page>=SETTINGS && *page<=POWER ? SECOND : GAME;
++    else if (action == UP) *page = *page == ISLES ? SECOND : (*page>=SETTINGS && *page<=POWER ? ISLES : GAME);
+     else if (action == DOWN && *page == GAME) *page = paired ? SECOND : SETTINGS;
+-    else if (action == DOWN && *page == SECOND) *page = SETTINGS;
++    else if (action == DOWN && *page == SECOND) *page = ISLES;
++    else if (action == DOWN && *page == ISLES) *page = SETTINGS;
+     else if (action == LEFT && *page > SETTINGS && *page <= POWER) --*page;
+     else if (action == RIGHT && *page >= SETTINGS && *page < POWER) ++*page;
+@@ -36,4 +35,5 @@
+         if (*page==GAME && native) return PLAY_NATIVE;
+         if (*page == SECOND) return PLAY_SECOND;
++        if (*page == ISLES) return PLAY_ISLES;
+         if (*page == POWER) *page = CONFIRM;
+         else return *page == GAME ? PLAY : *page == SETTINGS ? CONFIG : PUPPY;
+@@ -43,5 +43,5 @@
+ 
+ static bool draw(SDL_Renderer *renderer, SDL_Texture *texture, enum Page page, int level) {
+-    const int index = page + (native ? (paired ? 17 : 11) : (paired ? 5 : 0));
++    const int index = page;
+     unsigned long bytes = sizeof pixels;
+     if (uncompress(pixels, &bytes, art[index].data, art[index].size) || bytes != sizeof pixels)
+@@ -167,36 +167,25 @@
+ 
+ static int check(SDL_Renderer *r, SDL_Texture *t) {
+-    native=true;
+-    for(int has=0;has<2;++has) {
+-        paired=has;
+-        enum Page test=first();
+-        for(int i=0;i<=SECOND;++i) if(!draw(r,t,(enum Page)i,-1)) return 1;
+-        if(test!=GAME || move(&test,ACCEPT)!=PLAY_NATIVE) return 1;
+-        move(&test,DOWN);
+-        if(move(&test,ACCEPT)!=(paired ? PLAY_SECOND : CONFIG)) return 1;
+-        move(&test,BACK);
+-        if(test!=GAME || move(&test,ACCEPT)!=PLAY_NATIVE) return 1;
+-    }
+-    native=false;
++    native=paired=true;
+     enum Page p=GAME;
+-    paired=true;
+-    for(int i=0;i<=SECOND;i++) if(!draw(r,t,(enum Page)i,-1)) return 1;
++    for(int i=0;i<=ISLES;i++) if(!draw(r,t,(enum Page)i,-1)) return 1;
++    if(move(&p,ACCEPT)!=PLAY_NATIVE) return 1;
+     move(&p,DOWN);
+     if(move(&p,ACCEPT)!=PLAY_SECOND) return 1;
+-    move(&p,LEFT);
+-    if(p!=SECOND) return 1;
++    move(&p,DOWN);
++    if(move(&p,ACCEPT)!=PLAY_ISLES) return 1;
+     move(&p,DOWN);
+     if(move(&p,ACCEPT)!=CONFIG) return 1;
+     move(&p,UP);
+-    if(p!=SECOND) return 1;
++    if(p!=ISLES) return 1;
+     move(&p,UP);
+-    if(move(&p,ACCEPT)!=PLAY) return 1;
+-    paired=false;
+-    for(int i=0;i<=CONFIRM;i++) if(!draw(r,t,(enum Page)i,-1)) return 1;
++    if(p!=SECOND) return 1;
++    move(&p,BACK);
++    if(p!=GAME) return 1;
+     if(percentage(46,0,63,true)!=73 || percentage(63,0,63,true)!=100 ||
+        percentage(46,0,63,false)!=0 || percentage(0,0,0,true)!=-1) return 1;
+     for(int i=0;i<=100;i+=50) if(!draw(r,t,GAME,i)) return 1;
+-    if(move(&p,decode(SDL_CONTROLLER_BUTTON_A))!=PLAY) return 1;
+-    move(&p,decode(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
++    if(move(&p,decode(SDL_CONTROLLER_BUTTON_A))!=PLAY_NATIVE) return 1;
++    for(int i=0;i<3;i++) move(&p,decode(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
+     if(move(&p,ACCEPT)!=CONFIG) return 1;
+     move(&p,RIGHT);
+@@ -207,5 +196,5 @@
+     move(&p,ACCEPT);
+     if(move(&p,ACCEPT)!=SHUTDOWN) return 1;
+-    puts("23 640x480 screens, selection, tools and power confirmation passed");
++    puts("7 640x480 screens, selection, tools and power confirmation passed");
+     return 0;
+ }
+@@ -220,5 +209,5 @@
+     SDL_ShowCursor(SDL_DISABLE);
+     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");
+-    SDL_Window *w=SDL_CreateWindow("Barrelwing", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
++    SDL_Window *w=SDL_CreateWindow("Tekko One", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+         WIDTH,HEIGHT,verify ? SDL_WINDOW_HIDDEN : SDL_WINDOW_FULLSCREEN_DESKTOP);
+     SDL_Renderer *r=w ? SDL_CreateRenderer(w,-1,0) : NULL;
+--- a/launcher.sh
++++ b/launcher.sh
+@@ -23,5 +23,15 @@
+     second=/home/player/roms/gba/library-2.gba
+     if native_ready; then
+-        if [ -s "$second" ]; then "$native/menu" --pair --native; else "$native/menu" --native; fi
++        isles=/home/player/lumenwild-v2
++        if [ -s "$second" ] && [ -x "$isles/home" ] && [ -x "$isles/lumenwild" ]; then
++            "$isles/home" --pair --native
++            result=$?
++            case "$result" in
++                11|12|13|14|15|16) (exit "$result") ;;
++                *) "$native/menu" --pair --native ;;
++            esac
++        elif [ -s "$second" ]; then "$native/menu" --pair --native
++        else "$native/menu" --native
++        fi
+     else
+         promote
+@@ -30,4 +40,6 @@
+     selection=$?
+     case "$selection" in
++        16)
++            doas /usr/local/bin/appctl launch-application "$isles/lumenwild --play /home/player/.local/lumenwild" ;;
+         15)
+             [ -x "$native/bw-campaign" ] || exec /usr/bin/puppy

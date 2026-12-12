@@ -1,0 +1,185 @@
+// Drive the live desktop game loop, including save, quit, resume and exit.
+#define LW_PAD_TEST
+#define main lumenwild_entry
+#include "main.c"
+#undef main
+static void pad_event(int b, bool down) {
+  SDL_Event e = {.type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP};
+  e.cbutton.button = b;
+  assert(SDL_PushEvent(&e) == 1);
+}
+static void press(int b) {
+  pad_event(b,true);
+  SDL_Delay(75);
+  pad_event(b,false);
+  SDL_Delay(110);
+}
+static void strafe(SDL_Scancode key, int ms) {
+  SDL_Event e = {.type = SDL_KEYDOWN};
+  e.key.keysym.scancode = key;
+  SDL_PushEvent(&e);
+  SDL_Delay(ms);
+  e.type = SDL_KEYUP;
+  SDL_PushEvent(&e);
+}
+static void wait_edit(int stage) {
+  for (int i=0;i<300 && SDL_AtomicGet(&progress)<stage;i++)
+    SDL_Delay(5);
+  assert(SDL_AtomicGet(&progress)==stage);
+}
+static int play_session(void *user) {
+  (void)user;
+  for (int i = 0; i < 1000 && !SDL_AtomicGet(&input_ready); i++)
+    SDL_Delay(10);
+  assert(SDL_AtomicGet(&input_ready));
+  int keys[] = {0,  12, 12, 12, 0,  4,  14, 1, 2,  14, 1, 8, 6,
+                11, 0,  0,  12, 12, 12, 0,  6, 11, 0,  1, 0};
+  for (int i = 0; i < LEN(keys); i++) {
+    if (i == 5) {
+      SDL_Delay(500);
+      // Select a wall, then aim south across the open camp apron.
+      for (int j = 0; j < 4; j++) {
+        SDL_Event shape = {.type = SDL_CONTROLLERBUTTONDOWN};
+        shape.cbutton.button = (int[]){6,3,3,1}[j];
+        SDL_PushEvent(&shape);
+        SDL_Delay(200);
+      }
+      SDL_Event look = {.type = SDL_MOUSEMOTION};
+      look.motion.xrel = 1047;
+      look.motion.yrel = 117;
+      // Turn in several ticks to respect the one-radian simulation limit.
+      look.motion.xrel /= 4;
+      look.motion.yrel /= 4;
+      for (int j=0; j<4; j++) {
+        SDL_PushEvent(&look);
+        SDL_Delay(135);
+      }
+      SDL_Delay(480);
+      press(13);
+      wait_edit(1);
+      SDL_Delay(800);
+      // From wall, cycle through floor to single, then remove the center.
+      press(6); press(3); press(3); press(1);
+      SDL_Delay(320);
+      pad_event(14,true);
+      wait_edit(2);
+      pad_event(14,false);
+      SDL_Delay(1050);
+      press(13);
+      wait_edit(3);
+      SDL_Delay(720);
+      press(6); press(2);
+      SDL_Delay(450);
+      strafe(SDL_SCANCODE_A,680);
+      press(0);
+      strafe(SDL_SCANCODE_D,1160);
+      SDL_Delay(700);
+    }
+    SDL_Event e = {.type = SDL_CONTROLLERBUTTONDOWN};
+    e.cbutton.button = keys[i];
+    SDL_PushEvent(&e);
+    SDL_Delay(130);
+  }
+  SDL_Delay(300);
+  SDL_Event quit = {.type = SDL_QUIT};
+  SDL_PushEvent(&quit);
+  return 0;
+}
+int main(int argc, char **argv) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+  if (argc != 2 || mkdir(argv[1], 0700))
+    return 2;
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER))
+    return 2;
+  if (getenv("LW_CAPTURE")) {
+    movie = malloc((size_t)RATE*DURATION*FRAME_BYTES);
+    assert(movie);
+  }
+  SDL_Thread *t = SDL_CreateThread(play_session, "pad", NULL);
+  assert(t);
+  char *args[] = {"lumenwild", "--play", argv[1], NULL};
+  int rc = lumenwild_entry(3, args);
+  SDL_WaitThread(t, NULL);
+  write_clip(argv[1]);
+  assert(!rc && openworld(argv[1], 1, 0, 1701) == 1 && s.pinTime > 0 &&
+         !badmain);
+  assert(s.deeds[0] == 7 && self()->inv[BOARD] == 10 && emitted >= 117);
+  assert(third);
+  if (audio) {
+    printf("Placement cues %u, mining hits %u, break cues %u\n",placeCues,strikesPlayed,breakCues);
+    assert(placeCues == 2 && strikesPlayed >= 1 && breakCues == 1);
+    assert(voiceIndex && scored > 90000 && scorePeak > 3000 && sounded > 10000 && fxPeak > 7000);
+  }
+  audio = 0;
+  for (int x = 63; x <= 65; x++)
+    for (int y = 18; y <= 19; y++)
+      assert(at(x,y,69) == BOARD);
+  openpage(PLAY);
+  self()->ttl = 0;
+  self()->pos = v(64.5f,18.05f,66.5f);
+  self()->pitch = -.15f;
+  third = 0;
+  pattern = WALL;
+  paint();
+  grab(argv[1],"wall");
+  generate(1701,1);
+  self()->yaw = PI;
+  self()->pitch = -.5f;
+  D before = digest(world,SZ);
+  paint();
+  grab(argv[1],"preview");
+  self()->inv[BOARD] = 5;
+  paint();
+  grab(argv[1],"short");
+  assert(digest(world,SZ) == before && self()->inv[BOARD] == 5);
+  openpage(BAG);
+  button(3);
+  assert(self()->inv[cur+1]);
+  button(10);
+  assert(self()->slot == 1);
+  button(0);
+  assert(self()->belt[1] == cur+1);
+  command(self(), EQUIP, BOARD);
+  give(self(), LOG, 5);
+  openpage(BOOK);
+  button(3);
+  assert(self()->inv[BOARD] == 30 && !self()->inv[LOG]);
+  pattern = SINGLE;
+  closeworld();
+  build_camp(argv[1]);
+  // Capture both views from one saved position. Neither camera may move the player.
+  Player cam, original = *self();
+  assert(shoulder_view(&cam, self()));
+  assert(trace(eyes(&cam), dir(&cam), 11, true).k == aim(self()).k);
+  assert(!memcmp(&original, self(), sizeof original));
+  openpage(PLAY);
+  self()->ttl = 0;
+  third = 0;
+  paint();
+  grab(argv[1], "built-first");
+  third = 1;
+  paint();
+  grab(argv[1], "built-third");
+  // A solid block immediately behind the eye forces a first-person fallback.
+  int wall = idx(64, 19, 65);
+  U old = world[wall];
+  world[wall] = ROCK;
+  assert(!shoulder_view(&cam, self()));
+  world[wall] = old;
+  puts("PASS shoulder view, identical aim, wall fallback, pause toggle");
+  slot = 2;
+  slotinfo();
+  assert(occupied == 1 && info.p[0].inv[BOARD] == 7);
+  FILE *broken = fopen(savefile, "ab");
+  assert(broken && fputc(1, broken) == 1 && !fclose(broken));
+  slotinfo();
+  assert(occupied == 2 && info.vault[BOARD] == 7 && s.vault[BOARD] == 0);
+  broken = fopen(prev, "ab");
+  assert(broken && fputc(1, broken) == 1 && !fclose(broken));
+  slotinfo();
+  assert(occupied == -1);
+  printf("PASS live placement, %u particles, %u sounds, verified backup preview and corruption warning\n", emitted, voiceIndex);
+  puts("PASS SDL button events, map and journal, pack, workbench, rally "
+       "marker, save, reopen and leave");
+  return 0;
+}

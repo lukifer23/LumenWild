@@ -1,0 +1,141 @@
+#pragma once
+// Small jointed models share the terrain depth buffer. Local Z faces forward.
+typedef struct { V eye, right, up, forward; } Lens;
+typedef struct { V pos, right, up, forward; } Joint;
+typedef struct { float x,y,iz; } Vertex;
+static float gait, walking, swing, lift;
+static D struck, placed;
+static bool mining;
+static Lens lens(Player *p) {
+  float a = p->yaw, b = p->pitch;
+  return (Lens){eyes(p),v(cosf(a),0,sinf(a)),
+          v(-sinf(a)*sinf(b),cosf(b),cosf(a)*sinf(b)),dir(p)};
+}
+static Joint upright(V pos, float a) {
+  return (Joint){pos,v(cosf(a),0,sinf(a)),v(0,1,0),v(sinf(a),0,-cosf(a))};
+}
+static V local_point(Joint j,float x,float y,float z) {
+  return add(j.pos,add(mul(j.right,x),add(mul(j.up,y),mul(j.forward,z))));
+}
+static Joint pivot(Joint base,float x,float y,float z,float angle) {
+  Joint j = base;
+  j.pos = local_point(base,x,y,z);
+  j.up = add(mul(base.up,cosf(angle)),mul(base.forward,-sinf(angle)));
+  j.forward = add(mul(base.forward,cosf(angle)),mul(base.up,sinf(angle)));
+  return j;
+}
+static void facet(Vertex a, Vertex b, Vertex c, D color) {
+  float dx = b.x-a.x, dy = b.y-a.y, ex = c.x-a.x, ey = c.y-a.y;
+  float area = dx*ey - dy*ex;
+  if (area <= .001f)
+    return;
+  int x0 = max(0,fl(fminf(a.x,fminf(b.x,c.x))));
+  int x1 = min(SW-1,fl(fmaxf(a.x,fmaxf(b.x,c.x))));
+  int y0 = max(0,fl(fminf(a.y,fminf(b.y,c.y))));
+  int y1 = min(SH-1,fl(fmaxf(a.y,fmaxf(b.y,c.y))));
+  for (int y=y0; y<=y1; y++) {
+    float u = (x0+.5f-a.x)*ey - (y+.5f-a.y)*ex;
+    float w = (y+.5f-a.y)*dx - (x0+.5f-a.x)*dy;
+    for (int x=x0; x<=x1; x++, u+=ey, w-=dy) {
+      if (u<0 || w<0 || u+w>area)
+        continue;
+      float iz = a.iz + ((b.iz-a.iz)*u + (c.iz-a.iz)*w)/area;
+      if (iz * depth[y][x] > 1) {
+        depth[y][x] = 1/iz;
+        pixels[y][x] = color;
+      }
+    }
+  }
+}
+static void cube(Lens l, Joint j, float x,float y,float z,
+                 float width,float height,float length,D color) {
+  Vertex corner[8];
+  for (int i=0;i<8;i++) {
+    V q = local_point(j,x+((i&1)-.5f)*width,y+(((i>>1)&1)-.5f)*height,
+                        z+(((i>>2)&1)-.5f)*length);
+    V d = add(q,mul(l.eye,-1));
+    float t = dot(l.forward,d);
+    if (t < .045f)
+      return;
+    corner[i] = (Vertex){160+195*dot(l.right,d)/t,120-195*dot(l.up,d)/t,1/t};
+  }
+  static const U sides[6][4] = {{0,2,3,1},{4,5,7,6},{0,4,6,2},
+                                {1,3,7,5},{2,6,7,3},{0,1,5,4}};
+  static const int light[] = {225,242,164,190,292,130};
+  for (int i=0;i<6;i++) {
+    const U *q = sides[i];
+    D col = lit(color,light[i]);
+    facet(corner[q[0]],corner[q[1]],corner[q[2]],col);
+    facet(corner[q[0]],corner[q[2]],corner[q[3]],col);
+  }
+}
+static void explorer(Player *cam,Player *p,int id) {
+  Lens l = lens(cam);
+  V offset = add(p->pos,mul(l.eye,-1));
+  float z = dot(l.forward,offset);
+  if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > z+1)
+    return;
+  bool mine = p==self();
+  float stride = mine ? walking*sinf(gait) : sinf((p->pos.x+p->pos.z)*2.2f)*.55f;
+  float action = mine ? swing : p->mine ? .65f+.35f*sinf(s.tick*.85f) : 0;
+  float bob = fabsf(stride)*.055f - action*.06f - (mine ? lift*.075f : 0);
+  D coat = (D[]){0x29b8a8,0x57a7ff,0xef736e,0xb093ef}[id];
+  Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw);
+  for (int side=-1;side<=1;side+=2) {
+    float phase = stride * side;
+    Joint leg = pivot(root,side*.132f,.64f,0,p->ground ? phase*.68f : side*.48f);
+    cube(l,leg,0,-.22f,0,.217f,.44f,.24f,0x454466);
+    cube(l,leg,0,-.51f,.04f,.235f,.23f,.315f,0x502e32);
+    cube(l,leg,0,-.43f,.04f,.24f,.05f,.32f,0xd38849);
+    float reach = side>0 ? (action*1.65f+.25f) : 0;
+    Joint arm = pivot(root,side*.37f,1.18f,0,reach-phase*.65f);
+    cube(l,arm,0,-.16f,0,.185f,.38f,.24f,coat);
+    cube(l,arm,0,-.37f,0,.2f,.09f,.25f,GOLD);
+    cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
+    int item = p->belt[p->slot];
+    if (side>0 && (mine ? mining : p->mine)) {
+      if (p->inv[PICK]) {
+        cube(l,arm,0,-.67f,.05f,.19f,.34f,.2f,0x39445c);
+        cube(l,arm,0,-.87f,.05f,.135f,.12f,.135f,TEAL);
+        cube(l,arm,0,-.96f,.05f,.07f,.09f,.07f,WHITE);
+      }
+    } else if (side>0 && p->inv[item])
+      cube(l,arm,0,-.56f,.17f,.24f,.24f,.24f,tint[item]);
+  }
+  cube(l,root,0,.95f,0,.55f,.62f,.34f,coat);
+  cube(l,root,0,.73f,0,.57f,.11f,.36f,0x573137);
+  cube(l,root,0,1,-.22f,.43f,.48f,.2f,0x854434);
+  cube(l,root,0,1.13f,-.26f,.46f,.17f,.18f,0xd08143);
+  cube(l,root,0,1.05f,-.36f,.095f,.12f,.025f,GOLD);
+  cube(l,root,0,1.27f,0,.63f,.135f,.49f,0xef603c);
+  Joint head = pivot(root,0,1.52f,0,p->pitch*.55f);
+  cube(l,head,0,0,0,.55f,.46f,.5f,0x292941);
+  cube(l,head,0,-.025f,.205f,.46f,.31f,.12f,0xf1b577);
+  for (int i=-1;i<=1;i+=2)
+    cube(l,head,.105f*i,0,.27f,.052f,.09f,.025f,INK);
+  cube(l,head,0,.167f,0,.62f,.178f,.59f,coat);
+  cube(l,head,0,.104f,.06f,.67f,.06f,.65f,GOLD);
+  cube(l,head,0,.265f,0,.43f,.055f,.42f,0x219388);
+}
+static void grazer(Player *cam, Mob m, int id) {
+  Lens l = lens(cam);
+  Joint root = upright(m.pos,m.a);
+  float cycle = sinf((m.pos.x+m.pos.z)*5+id);
+  for(int i=-1;i<=1;i+=2)
+    for(int k=-1;k<=1;k+=2) {
+      Joint hoof = pivot(root,.22f*i,.38f,.32f*k,.42f*cycle*i*k);
+      cube(l,hoof,0,-.17f,0,.14f,.36f,.15f,0x513138);
+    }
+  cube(l,root,0,.57f,0,.68f,.56f,1,0xf7dec1);
+  cube(l,root,0,.86f,-.02f,.58f,.12f,.79f,WHITE);
+  cube(l,root,0,.7f,-.55f,.23f,.21f,.21f,WHITE);
+  float nod = m.wait ? -.38f+.25f*sinf(s.tick*.18f) : .07f*cycle;
+  Joint head = pivot(root,0,.78f,.42f,nod);
+  cube(l,head,0,0,.16f,.51f,.47f,.4f,0xb36446);
+  cube(l,head,0,-.105f,.38f,.36f,.17f,.16f,0xf1a369);
+  cube(l,head,0,.235f,.16f,.52f,.12f,.41f,WHITE);
+  for (int i=-1;i<=1;i+=2) {
+    cube(l,head,i*.15f,.045f,.367f,.08f,.09f,.03f,INK);
+    cube(l,head,i*.314f,.16f,.12f,.16f,.11f,.16f,0x804439);
+  }
+}

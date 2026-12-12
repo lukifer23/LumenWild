@@ -1,0 +1,56 @@
+#pragma once
+// Draw only visible parts of the proposed shape. Interpolate inverse depth
+// along screen-space edges, using the same projection as terrain and sprites.
+typedef struct { float x, y, z; } Corner;
+static void preview_edge(Corner a, Corner b, D color) {
+  if (a.z < .25f || b.z < .25f)
+    return;
+  int n = 1 + (int)fmaxf(fabsf(a.x-b.x),fabsf(a.y-b.y));
+  for (int i = 0; i <= n; i++) {
+    float t = i / (float)n;
+    int x = a.x + (b.x-a.x)*t, y = a.y + (b.y-a.y)*t;
+    if ((unsigned)x >= SW || (unsigned)y >= SH)
+      continue;
+    float z = 1 / ((1-t)/a.z + t/b.z);
+    if (z <= depth[y][x] + .045f)
+      pixels[y][x] = mix(pixels[y][x],color,196);
+  }
+}
+static void preview(Player *cam) {
+  Player *p = self();
+  if (s.mode!=2 && !p->inv[p->belt[p->slot]] && pattern==SINGLE) return;
+  if (p->mine || s.loss)
+    return;
+  Hit h = aim(p);
+  Plan plan = plan_build(p,h,pattern);
+  if (!plan.n)
+    return;
+  D color = plan.error ? PINK : TEAL;
+  V o = eyes(cam), f = dir(cam), r = v(cosf(cam->yaw),0,sinf(cam->yaw)),
+    up = v(-r.z*sinf(cam->pitch),cosf(cam->pitch),r.x*sinf(cam->pitch));
+  for (int i = 0; i < plan.n; i++) {
+    int k = plan.cells[i];
+    V base = v(k%W, k/(W*W), k/W%W);
+    Corner corners[8];
+    for (int n = 0; n < 8; n++) {
+      V offset = v(n&1, (n>>1)&1, (n>>2)&1);
+      V d = add(add(base,offset),mul(o,-1));
+      float z = dot(f,d);
+      corners[n] = z < .25f ? (Corner){0} :
+          (Corner){160+195*dot(r,d)/z,120-195*dot(up,d)/z,z};
+      for (int bit = 1; bit <= 4; bit *= 2)
+        if (n & bit)
+          preview_edge(corners[n^bit], corners[n], color);
+    }
+  }
+  if (plan.error || plan.shape) {
+    char label[44];
+    if (plan.error)
+      snprintf(label,sizeof label,"%s",plan.error);
+    else
+      snprintf(label,sizeof label,"%s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
+    int w = 10 + 6 * strlen(label);
+    box(160-w/2,34,w,13,INK);
+    text(-1,37,color,1,"%s",label);
+  }
+}

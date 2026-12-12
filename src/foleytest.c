@@ -1,0 +1,60 @@
+// Render real mixer output with music disabled. The SDL device stays paused.
+#define main lumenwild_entry
+#include "main.c"
+#undef main
+static void render(FILE *file,int ms) {
+  int16_t samples[22050];
+  size_t count=ms*22050/1000;
+  assert(count<=sizeof samples/sizeof *samples);
+  mix_audio(NULL,(Uint8 *)samples,count*2);
+  if(file) assert(fwrite(samples,2,count,file)==count);
+}
+int main(int argc,char **argv) {
+  FILE *file=argc==2 ? fopen(argv[1],"wb") : NULL;
+  assert(argc==1 || file);
+  assert(!SDL_Init(SDL_INIT_AUDIO));
+  SDL_AudioSpec spec={.freq=22050,.format=AUDIO_S16SYS,.channels=1,.samples=512,.callback=mix_audio};
+  audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+  assert(audio);
+  for(int group=0;group<FXCount;group++) {
+    int previous=-1;
+    for(int pass=0;pass<50;pass++) {
+      int mask=0;
+      for(int j=0;j<groups[group].count;j++) {
+        int i=variant(group);
+        assert(i!=previous && i>=groups[group].first && i<groups[group].first+groups[group].count);
+        int bit=1<<(i-groups[group].first);
+        assert(!(mask&bit));
+        mask|=bit;
+        previous=i;
+      }
+    }
+  }
+  for(int i=0;i<LEN(clips);i++) {
+    const int16_t *pcm=bankPCM+clips[i].start;
+    int peak=0;
+    for(int n=0;n<clips[i].length;n++) peak=max(peak,abs(pcm[n]));
+    assert(peak>=25999 && peak<=26000);
+    for(int j=0;j<i;j++)
+      assert(clips[i].length!=clips[j].length ||
+             memcmp(pcm,bankPCM+clips[j].start,clips[i].length*2));
+  }
+  int material[]={GRASS,BOARD,ROCK,SNOW,SEA,LOG,ROCK,DIRT,GLASS};
+  for(int i=0;i<LEN(material);i++) {
+    for(int j=0;j<5;j++) {
+      surface(material[i],i<5 ? WALK_ON : j<3 ? STRIKE : j==3 ? BREAK_UP : PUT_DOWN,
+              i<5 ? .42f : j<3 ? .62f : .9f);
+      render(file,i<5 ? 340 : j<3 ? 220 : 620);
+    }
+    render(file,360);
+  }
+  assert(audioPeak>8000 && audioPeak<32767);
+  sound=0;
+  unsigned before=voiceIndex;
+  surface(BOARD,PUT_DOWN,1);
+  assert(voiceIndex==before);
+  SDL_CloseAudioDevice(audio);
+  SDL_Quit();
+  if(file) assert(!fclose(file));
+  printf("PASS %d unique samples, %d shuffle groups, mute and mix peak %d\n",LEN(clips),FXCount,audioPeak);
+}

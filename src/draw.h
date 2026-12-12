@@ -1,0 +1,364 @@
+#pragma once
+#include <SDL.h>
+#include <stdarg.h>
+#define SW 320
+#define SH 240
+#define GOLD 0xffcf64
+#define TEAL 0x75f8da
+#define WHITE 0xfff2d6
+#define DIM 0x9eb7ce
+#define INK 0x101930
+#define PURPLE 0x292345
+#define PINK 0xff8489
+static D pixels[SH][SW], tex[ITEMS][3][64];
+static float depth[SH][SW];
+static int third, music = 7;
+static int hd = 0, farclip = 36, sense = 5, sound = 6, showfps = 0, fps;
+static D mix(D a, D b, int k) {
+  int l = 256 - k;
+  return (((a & 0xff00ff) * l + (b & 0xff00ff) * k) & 0xff00ff00) >> 8 |
+         (((a & 0xff00) * l + (b & 0xff00) * k) & 0xff0000) >> 8;
+}
+static D lit(D a, int k) {
+  return (min(255, (a >> 16) * k >> 8) << 16) |
+         (min(255, (a >> 8 & 255) * k >> 8) << 8) |
+         min(255, (a & 255) * k >> 8);
+}
+static void textures(void) {
+  for (int i = 0; i < ITEMS; i++)
+    for (int side = 0; side < 3; side++)
+      for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 8; x++) {
+          int t = y * 8 + x, r = hash(t + i * 13) % 89;
+          D col = tint[i];
+          int b = 225 + r * 2 / 3;
+          switch (i) {
+          case GRASS:
+            if (side != 1 && y > 1 + (int)(hash(x) % 3)) {
+              col = tint[DIRT];
+              if (y <= 4)
+                b -= 38;
+            } else if (y % 3 == 1 && r > 64)
+              b += 34;
+            break;
+          case LOG:
+            if (side != 1)
+              b = 178 + hash(x) % 94 + r / 3;
+            else {
+              col = 0xe5a068;
+              if (max(abs(x - 4), abs(y - 4)) % 2)
+                b -= 52;
+            }
+            break;
+          case COPPER:
+          case STAR:
+            if ((x - 2) * (x - 2) + (y - 5) * (y - 5) > 2 &&
+                (x - 5) * (x - 5) + (y - 2) * (y - 2) > 2)
+              col = 0x5a5261;
+            break;
+          case BOARD:
+          case BRICK:
+          case BLOCK:
+            if (!((y + 1) % 4) || !((x + (y / 4) * 4) % 8))
+              b = 156;
+            else if (!(y % 4))
+              b = 316;
+            break;
+          case LEAF:
+          case BUSH:
+            col = r < 17 ? 0x224650 : r < 54 ? 0x307350 : 0x75a744;
+            if (i == BUSH && r % 4 == 0)
+              col = 0xff5053;
+            break;
+          case SEA:
+          case ICE:
+            if (r > 80 || ((x + y * 3) % 9 == 0 && y % 2))
+              b = 320;
+            break;
+          case LAMP:
+          case BEAM:
+          case RELIC:
+            if (!x || !y || x == 7 || y == 7)
+              col = 0x793d35;
+            else if ((abs(x - 4) + abs(y - 4)) < 3)
+              col = 0xfff7b4;
+            break;
+          case HEART:
+          case TILES:
+            if (x == 0 || y == 0)
+              b = 145;
+            else if (abs(4 - x) + abs(4 - y) == 3)
+              col = i == HEART ? GOLD : TEAL;
+            break;
+          case STEPS:
+            col = x == 1 || x == 6 || y % 3 == 0 ? 0xffaf43 : 0x62352e;
+            break;
+          case GLASS:
+            if (!x || !y || x + y == 7)
+              col = WHITE;
+            break;
+          case CHEST:
+            if (!y || y == 3 || !x || x == 7)
+              col = 0x432943;
+            if (y == 3 && x == 4)
+              col = GOLD;
+            break;
+          case BED:
+            if (y < 3)
+              col = WHITE;
+            break;
+          case SPROUT:
+            if (x < 2 || x > 5)
+              b = 140;
+            break;
+          default:
+            break;
+          }
+          tex[i][side][t] = lit(col, b *
+                                         (side == 1   ? 256
+                                          : side == 0 ? 211
+                                                      : 174) /
+                                         256);
+        }
+}
+static void box(int x, int y, int w, int h, D c) {
+  for (int j = max(0, y); j < min(SH, y + h); j++)
+    for (int i = max(0, x); i < min(SW, x + w); i++)
+      pixels[j][i] = c;
+}
+static void dim(int amount) {
+  for (int y = 0; y < SH; y++)
+    for (int x = 0; x < SW; x++)
+      pixels[y][x] = mix(pixels[y][x], 0x091326, amount);
+}
+static void panel(int x, int y, int w, int h) {
+  box(x + 2, y + 3, w, h, 0x0a101e);
+  box(x, y, w, h, 0x627491);
+  box(x + 1, y + 1, w - 2, h - 2, INK);
+  box(x + 2, y + 2, w - 4, 1, 0x253449);
+}
+static const char alphabet[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+/<>:!?[]=%";
+static const U letters[][5] = {
+    {126, 9, 9, 9, 126},   {127, 73, 73, 73, 54},  {62, 65, 65, 65, 34},
+    {127, 65, 65, 34, 28}, {127, 73, 73, 73, 65},  {127, 9, 9, 9, 1},
+    {62, 65, 73, 73, 122}, {127, 8, 8, 8, 127},    {0, 65, 127, 65, 0},
+    {32, 64, 64, 64, 63},  {127, 8, 20, 34, 65},   {127, 64, 64, 64, 64},
+    {127, 2, 12, 2, 127},  {127, 4, 8, 16, 127},   {62, 65, 65, 65, 62},
+    {127, 9, 9, 9, 6},     {62, 65, 81, 33, 94},   {127, 9, 25, 41, 70},
+    {38, 73, 73, 73, 50},  {1, 1, 127, 1, 1},      {63, 64, 64, 64, 63},
+    {31, 32, 64, 32, 31},  {127, 32, 24, 32, 127}, {99, 20, 8, 20, 99},
+    {3, 4, 120, 4, 3},     {97, 81, 73, 69, 67},   {62, 81, 73, 69, 62},
+    {0, 66, 127, 64, 0},   {98, 81, 73, 73, 70},   {34, 65, 73, 73, 54},
+    {24, 20, 18, 127, 16}, {39, 69, 69, 69, 57},   {62, 73, 73, 73, 50},
+    {1, 113, 9, 5, 3},     {54, 73, 73, 73, 54},   {6, 73, 73, 73, 62},
+    {0, 96, 96, 0, 0},     {8, 8, 8, 8, 8},        {8, 8, 62, 8, 8},
+    {96, 16, 8, 4, 3},     {8, 20, 34, 65, 0},     {0, 65, 34, 20, 8},
+    {0, 54, 54, 0, 0},     {0, 0, 95, 0, 0},       {2, 1, 81, 9, 6},
+    {0, 127, 65, 65, 0},   {0, 65, 65, 127, 0},    {20, 20, 20, 20, 20},
+    {99, 19, 8, 100, 99}};
+static void text(int x, int y, D c, int size, const char *fmt, ...) {
+  char a[120];
+  va_list v;
+  va_start(v, fmt);
+  vsnprintf(a, sizeof a, fmt, v);
+  va_end(v);
+  if (x == -1)
+    x = (SW - ((int)strlen(a) * 6 - 1) * size) / 2;
+  for (char *p = a; *p; p++, x += size * 6) {
+    const char *l = strchr(alphabet, *p);
+    if (!l)
+      continue;
+    for (int i = 0; i < 5; i++)
+      for (int j = 0; j < 7; j++)
+        if (letters[l - alphabet][i] & (1 << j))
+          box(x + i * size, y + j * size, size, size, c);
+  }
+}
+static void icon(int x, int y, int a, int sz) {
+  for (int b = 0; b < 8; b++)
+    for (int i = 0; i < 8; i++)
+      box(x + i * sz, y + b * sz, sz, sz, tex[a][1][b * 8 + i]);
+}
+static void sprite(V o, V f, V rt, V up, V pos, float height, int kind,
+                   D color) {
+  V a = add(pos, mul(o, -1));
+  float z = dot(f, a);
+  if (z < .25f || z >= farclip)
+    return;
+  int h = min(300, 195 * height / z), x = 160 + 195 * dot(rt, a) / z - h / 2,
+      y = 120 - 195 * dot(up, a) / z - h / 2;
+  static const char *art[][12] = {
+      {"            ", "            ", "  22    22  ", "  23333332  ",
+       "   333333   ", " 333131313  ", "3333222222  ", "3333244422  ",
+       " 33333333   ", "  22   22   ", "  11   11   ", "            "},
+      {"     3      ", "   23 32    ", "  2444422   ", " 24444442   ",
+       " 24144142   ", " 24144142   ", "  244442    ", "  322223    ",
+       "  3 33 3    ", "    3       ", "            ", "            "},
+      {"    2222    ", "   233332   ", "   234342   ", "    4444    ",
+       "  32222223  ", "  32233223  ", "  42222224  ", "   333333   ",
+       "   22  22   ", "   22  22   ", "   11  11   ", "            "},
+      {"    1111    ", "   122221   ", "   122221   ", "   144441   ",
+       "  13333331  ", "  21444412  ", "  21433412  ", "  21444412  ",
+       "   122221   ", "   14  41   ", "   11  11   ", "            "}};
+  D cols[] = {0, 0x201930, color, kind == 1 ? 0xff894d : WHITE,
+              kind == 1 ? 0x99166a : 0xf4ad71};
+  for (int j = max(y, 0); j < min(y + h, 240); j++)
+    for (int i = max(x, 0); i < min(x + h, 320); i++) {
+      char t = art[kind][(j - y) * 12 / h][(i - x) * 12 / h];
+      if (t != ' ' && z < depth[j][i]) {
+        pixels[j][i] = cols[t - '0'];
+        depth[j][i] = z;
+      }
+    }
+}
+static void terrain(Player *p, int part, int lanes) {
+  V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
+    up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
+           cosf(p->yaw) * sinf(p->pitch));
+  int day = 256 * sun(), step = hd ? 1 : 2;
+  bool wet = get(o) == SEA;
+  int far = wet ? 10 : farclip;
+  D high = mix(0x24163d, 0x398fcb, day),
+    horizon = wet ? 0x156583 : mix(0x4a3764, 0xffdeb3, day);
+  V lights[16];
+  int count = 0;
+  int ox = fl(o.x), oy = fl(o.y), oz = fl(o.z);
+  for (int y = max(1, oy - 5); y <= min(H - 1, oy + 5); y++)
+    for (int z = max(0, oz - 6); z <= min(W - 1, oz + 6); z++)
+      for (int x = max(0, ox - 6); x <= min(W - 1, ox + 6); x++) {
+        int m = at(x, y, z);
+        if ((m == LAMP || m == BEAM) && count < 16)
+          lights[count++] = v(x + .5f, y + .5f, z + .5f);
+      }
+  for (int j = part * step; j < SH; j += step * lanes) {
+    V base = add(f, mul(up, (120 - j) / 195.f));
+    for (int i = 0; i < SW; i += step) {
+      V d = add(base, mul(rt, (i - 160) / 195.f));
+      Hit a = trace(o, d, far, false);
+      D col;
+      if (a.k < 0) {
+        col = mix(horizon, high, (int)limit(d.y * 510, 0, 256));
+        if (d.y > .08f && !wet) {
+          float ax = d.x / d.y, az = d.z / d.y;
+          if (day < 110 && noise(fl(ax * 60), fl(az * 60), 1) % 101 == 0)
+            col = WHITE;
+          if (noise(fl(ax * 1.3f + s.tick * .0004f), fl(az * 2.8f), 43) % 8 ==
+              0)
+            col = mix(col, WHITE, day / 2);
+          float sx = d.x / d.y - .85f, sz = d.z / d.y + 2.9f;
+          if (sx * sx + sz * sz < .14f)
+            col = day < 80 ? TEAL : 0xffffcc;
+        }
+      } else {
+        int m = world[a.k];
+        V pt = add(o, mul(d, a.t));
+        int tx = (int)((a.side == 0 ? pt.z : pt.x) * 8) & 7,
+            ty = a.side == 1 ? (int)(pt.z * 8) & 7 : 7 - ((int)(pt.y * 8) & 7);
+        if (m == SEA)
+          tx = (tx + s.tick / 12) % 8;
+        col = tex[m][a.side][tx + 8 * ty];
+        int light = 64 + day * 3 / 4;
+        if (pt.y < 14 && m != SEA)
+          light = max(54, light - (int)((14 - pt.y) * 21));
+        if (a.side == 1 && d.y > 0)
+          light = light * 3 / 4;
+        if (m == RELIC || m == BEAM || m == LAMP || m == STAR)
+          light = 315;
+        if (light < 220 && a.t < 11)
+          for (int l = 0; l < count; l++) {
+            V q = add(pt, mul(lights[l], -1));
+            light = max(light, 290 - (int)(dot(q, q) * 9));
+          }
+        col = lit(col, light);
+        if (a.k == p->aim && p->mine > 0) {
+          // Branching fracture spreads outwards as the block weakens.
+          static const U cracks[8][8] = {
+            {8,0,0,0,0,7,0,0}, {0,7,0,0,6,0,0,0},
+            {0,0,5,0,4,0,0,0}, {0,0,0,2,3,0,0,0},
+            {0,0,0,1,0,3,4,0}, {0,0,3,0,0,0,0,6},
+            {0,0,5,0,0,0,0,0}, {0,7,0,0,0,0,0,0}};
+          int line = cracks[ty][tx];
+          if (line && line*cost(p,m) <= p->mine*10)
+            col = INK;
+        }
+        int fog = (int)(a.t * a.t * 215 / (far * far));
+        col = mix(col, horizon, fog);
+      }
+      pixels[j][i] = col;
+      depth[j][i] = a.t;
+      if (step == 2) {
+        pixels[j + 1][i] = pixels[j + 1][i + 1] = pixels[j][i + 1] = col;
+        depth[j + 1][i] = depth[j + 1][i + 1] = depth[j][i + 1] = a.t;
+      }
+    }
+  }
+}
+static SDL_Thread *worker;
+static SDL_sem *begin_rows, *rows_done;
+static Player *camera;
+static int render_worker(void *data) {
+  (void)data;
+  for (;;) {
+    SDL_SemWait(begin_rows);
+    if (!camera)
+      return 0;
+    terrain(camera, 1, 2);
+    SDL_SemPost(rows_done);
+  }
+}
+static void start_worker(void) {
+  if (SDL_getenv("LW_SINGLE"))
+    return;
+  begin_rows = SDL_CreateSemaphore(0);
+  rows_done = SDL_CreateSemaphore(0);
+  if (begin_rows && rows_done)
+    worker = SDL_CreateThread(render_worker, "terrain", NULL);
+}
+static void stop_worker(void) {
+  if (worker) {
+    camera = NULL;
+    SDL_SemPost(begin_rows);
+    SDL_WaitThread(worker, NULL);
+    worker = NULL;
+  }
+  if (begin_rows)
+    SDL_DestroySemaphore(begin_rows);
+  if (rows_done)
+    SDL_DestroySemaphore(rows_done);
+}
+#include "models.h"
+static void view(Player *p) {
+  // Each renderer owns disjoint scanlines. No mutation of the world until both
+  // have returned.
+  if (worker) {
+    camera = p;
+    SDL_SemPost(begin_rows);
+    terrain(p, 0, 2);
+    SDL_SemWait(rows_done);
+  } else
+    terrain(p, 0, 1);
+  V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
+    up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
+           cosf(p->yaw) * sinf(p->pitch));
+  int day = 256 * sun();
+  for (int i = 0; i < M; i++) {
+    Mob m = s.crit[i];
+    if (m.hp <= 0 ||
+        (m.kind == 2 && (day >= 93 || s.won || s.mode == 1 || s.mode == 2)))
+      continue;
+    V relative = add(m.pos,mul(o,-1));
+    float z = dot(relative,f);
+    if (m.kind == 1 && z > .45f && z < min(15,farclip) &&
+        fabsf(dot(relative,rt)) < z+1) {
+      grazer(p,m,i);
+      continue;
+    }
+    sprite(o, f, rt, up,
+           add(m.pos, v(0, .57f + sinf((s.tick + i) * .1f) * .06f, 0)), 1.35f,
+           m.kind - 1, m.kind == 1 ? 0xab5536 : 0x9c51c4);
+  }
+  for (int i = 0; i < N; i++)
+    if (i != me && s.p[i].active)
+      explorer(p, s.p+i, i);
+}
