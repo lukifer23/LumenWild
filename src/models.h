@@ -117,10 +117,31 @@ static void explorer(Player *cam,Player *p,int id) {
   cube(l,head,0,.104f,.06f,.67f,.06f,.65f,GOLD);
   cube(l,head,0,.265f,0,.43f,.055f,.42f,0x219388);
 }
+static void trader(Player *cam,Mob m) {
+  Lens l=lens(cam);
+  Joint root=upright(m.pos,m.a);
+  cube(l,root,0,.73f,0,.60f,.94f,.44f,0xa84643);
+  cube(l,root,0,.79f,0,.62f,.11f,.46f,0x62332e);
+  cube(l,root,0,1.16f,0,.66f,.16f,.52f,TEAL);
+  for (int i=-1;i<=1;i+=2) {
+    cube(l,root,i*.16f,.14f,0,.24f,.28f,.37f,0x483347);
+    float wave=m.wait && i==1 ? 1.7f+.4f*sinf(s.tick*.36f) : .43f;
+    Joint arm=pivot(root,i*.40f,1.11f,0,wave);
+    cube(l,arm,0,-.19f,0,.18f,.42f,.22f,0xe58040);
+    cube(l,arm,0,-.44f,0,.17f,.16f,.18f,0xb86b43);
+  }
+  Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f));
+  cube(l,head,0,0,0,.5f,.47f,.47f,0xab5b3b);
+  cube(l,head,0,.23f,0,.86f,.09f,.8f,GOLD);
+  cube(l,head,0,.33f,0,.5f,.17f,.49f,0xeb9238);
+  cube(l,head,0,-.12f,.22f,.39f,.13f,.11f,WHITE);
+  for (int i=-1;i<=1;i+=2)
+    cube(l,head,i*.12f,.02f,.24f,.063f,.083f,.045f,INK);
+}
 static void grazer(Player *cam, Mob m, int id) {
   Lens l = lens(cam);
   Joint root = upright(m.pos,m.a);
-  float cycle = sinf((m.pos.x+m.pos.z)*5+id);
+  float cycle = m.wait>850 ? 0 : sinf((m.pos.x+m.pos.z)*5+id);
   for(int i=-1;i<=1;i+=2)
     for(int k=-1;k<=1;k+=2) {
       Joint hoof = pivot(root,.22f*i,.38f,.32f*k,.42f*cycle*i*k);
@@ -136,6 +157,6 @@ static void grazer(Player *cam, Mob m, int id) {
   cube(l,head,0,.235f,.16f,.52f,.12f,.41f,WHITE);
   for (int i=-1;i<=1;i+=2) {
     cube(l,head,i*.15f,.045f,.367f,.08f,.09f,.03f,INK);
-    cube(l,head,i*.314f,.16f,.12f,.16f,.11f,.16f,0x804439);
+    cube(l,head,i*.314f,.16f+.035f*sinf(s.tick*.16f+i),.12f,.16f,.11f,.16f,0x804439);
   }
 }

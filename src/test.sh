@@ -16,6 +16,7 @@ root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
 python3 check.py
 ./build/lumenwild --cabin "$root/cabin"
+./build/lumenwild --lodge "$root/lodge"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 ./build/playtest "$root/session"
 ./build/lumenwild --verify "$root/dual"

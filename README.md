@@ -1,6 +1,49 @@
 # Lumenwild • The Lantern Isles
 
-## Installed Tekko build 0.2
+An original SDL2 voxel sandbox for desktop and Tekko One. To play on a
+desktop with a C compiler, pkg-config and SDL2 development files installed,
+run these commands from the repository root.
+
+```sh
+sh src/build.sh desktop
+./src/build/lumenwild --play "$PWD/saves"
+```
+
+## The Lodge update · 0.3
+
+![Lodge, bookshelf and trader](measurements/lodge.png)
+
+On the development Tekko choose **Games → LumenWild → Local World**.
+Press left three times from slot 1 to select **slot 7**. This Creative
+save starts in flight. Press D-pad up to land. Walk up the stone stairs
+or press L2 at the front door. Inside, try the bookshelf, cot and vault.
+
+On desktop generate the demo in a fresh directory with
+`./src/build/lumenwild --lodge "$PWD/lodge-demo"`, then use
+`./src/build/lumenwild --play "$PWD/lodge-demo"` and open slot 7.
+The test refuses existing directories.
+
+Press Start and cycle with Y, or use Escape and Q on desktop.
+Press B or Escape to resume. Check the outline before placing.
+
+| New pattern | Cost | Placement |
+| --- | --- | --- |
+| Stairs | 6 building blocks | Three solid steps rise away from you. |
+| Gable | 25 building blocks | Target the middle of the nearest eave. The 5×5 roof rises two blocks at the ridge. |
+| Door | 2 planks | Leave two empty cells above solid ground. Use either half to toggle. Mining either half recovers both planks in Haven. |
+| Bookshelf | 1 plank | Use the shelf to read a building or farming tip. |
+
+New worlds include Pip, the orange-hatted trader just north of the camp
+altar. Hold berries, stone or sunfruit, aim at Pip and press L2 to trade.
+Two berries buy three sand. Combine those with one stone to craft six
+glass blocks for windows. Three stone buy one copper and two sunfruit
+buy one fleece. Rain helps uncovered crops mature on their next growth check.
+
+Use 0.3 on all peers. Existing 0.2 worlds keep their original residents.
+Back up old saves before upgrading. Older builds cannot load new trader
+or furniture data. The recordings below show the earlier 0.2 build.
+
+### Haven cabin on the development Tekko
 
 Choose **Games → LumenWild → Local World**. Press left twice from slot 1
 to reach **slot 8**. Resume to face the new cabin. Walk through the
@@ -54,8 +97,8 @@ for the build, USB helper and rollback.
 
 ### Building with patterns
 
-Press Start and tap Y to cycle through single, row (3), wall (3×2) and
-floor (3×3). Press B to resume. On desktop use Escape, Q and Escape.
+Press Start and tap Y to cycle through single, row (3), wall (3×2),
+floor (3×3), stairs, gable, door and bookshelf. Press B to resume. On desktop use Escape, Q and Escape.
 Aim at open ground about three blocks away, then press L2 or D-pad left.
 The outline turns pink if the whole shape cannot fit or you are short on
 materials. No materials are spent on a rejected shape. Ladders, lanterns,

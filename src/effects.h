@@ -10,7 +10,12 @@ static void soundtrack(void) {
                 page == VAULT || page == MAP || (page == OPTIONS && returnto == PAUSED);
   int level = world ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
-  int wind = world ? sound * (self()->pos.y < 14 ? 1 : 4) : 0;
+  int wind=0;
+  if (world) {
+    V pos=self()->pos;
+    bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
+    wind=sound*(outside ? (showers() ? 10 : 4) : 1);
+  }
   if (!audio || (wind == breeze && level == last && dark == night && playing == world))
     return;
   SDL_LockAudioDevice(audio);
@@ -100,8 +105,11 @@ static void edit_effect(int k, int old, int material) {
       if (removed) breakCues++;
       else placeCues++;
     }
-    surface(m,removed ? BREAK_UP : PUT_DOWN,1.05f / (1+.062f*dist(center,self()->pos)));
+    if (door(old) && door(material))
+      cue(open_door(material) ? FXCreak : FXLatch,.75f,1,0);
+    else surface(m,removed ? BREAK_UP : PUT_DOWN,1.05f / (1+.062f*dist(center,self()->pos)));
   }
+  if (door(old) && door(material)) return;
   for (int i = 0; i < 14; i++) {
     D r = hash(k + i * 113 + s.tick);
     float a = i * 2.4f;

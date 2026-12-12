@@ -163,10 +163,52 @@ static void command(Player *p, int op, int a) {
 }
 #include "placement.h"
 static int victim(Player *p, float limitD);
+static const char *offer(int item) {
+  return item==BUSH ? "L2  2 BERRIES FOR 3 SAND" :
+         item==ROCK ? "L2  3 STONE FOR 1 COPPER" :
+         item==FRUIT ? "L2  2 SUNFRUIT FOR 1 FLEECE" :
+         "PIP - OFFER BERRIES STONE OR SUNFRUIT";
+}
 static void use_pattern(Player *p, Hit h, int pattern) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
+  int target=victim(p,fminf(4,h.t));
+  if (target>=0 && s.crit[target].kind==TRADER) {
+    int out=a==BUSH ? SAND : a==ROCK ? COPPER : a==FRUIT ? WOOL : 0;
+    int price=a==ROCK ? 3 : 2, count=a==BUSH ? 3 : 1;
+    if (!out || p->inv[a]<price) msg(p,offer(a));
+    else if (p->inv[out]+count>999) msg(p,"PACK FULL");
+    else {
+      if (s.mode!=2) p->inv[a]-=price;
+      give(p,out,count);
+      s.crit[target].wait=45;
+      msg(p,out==SAND ? "PIP - 3 SAND" : out==COPPER ? "PIP - 1 COPPER" : "PIP - 1 FLEECE");
+    }
+    return;
+  }
+  if (door(m)) {
+    int base=k-((m-DOOR)&1)*W*W;
+    if (base<0 || base+W*W>=SZ || world[base]!=(open_door(m)?OPEN_DOOR:DOOR) ||
+        world[base+W*W]!=world[base]+1 || nc+2>LEN(changes)) return;
+    if (open_door(m)) {
+      for (int i=0;i<2;i++) {
+        const char *reason=occupied_by(base%W,base/(W*W)+i,base/W%W);
+        if (reason) { msg(p,reason); return; }
+      }
+    }
+    int next=open_door(m) ? DOOR : OPEN_DOOR;
+    change(base,next);
+    change(base+W*W,next+1);
+    return;
+  }
+  if (m==SHELF) {
+    static const char *tips[]={"3 SAND + 1 STONE MAKES 6 GLASS",
+      "GABLE - AIM AT CENTER OF NEAR EAVE","GRAZERS TRADE FLEECE FOR BERRIES",
+      "4 PLANKS + 2 FLEECE MAKES A COT"};
+    msg(p,tips[(s.tick/75)%LEN(tips)]);
+    return;
+  }
   if (a == BUSH) {
-    int j = victim(p, fminf(4, h.t));
+    int j = target;
     if (j >= 0 && s.crit[j].kind == 1) {
       Mob *grazer = s.crit + j;
       if (grazer->wait)
@@ -245,7 +287,8 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     if (!plan.n || nc + plan.n > LEN(changes))
       return;
     for (int i = 0; i < plan.n; i++) {
-      change(plan.cells[i], plan.item);
+      int block=plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
+      change(plan.cells[i],block);
       deed(0);
     }
     if (a == CHEST)
@@ -268,7 +311,7 @@ static int victim(Player *p, float limitD) {
     if (m->hp <= 0 || (m->kind == 2 &&
                        (s.mode == 1 || s.mode == 2 || s.won || sun() >= .36f)))
       continue;
-    V d = add(add(m->pos, v(0, .55f, 0)), mul(o, -1));
+    V d = add(add(m->pos, v(0, m->kind==TRADER ? 1.f : .55f, 0)), mul(o, -1));
     float t = dot(d, f);
     if (t > 0 && t < limitD && dot(d, d) - t * t < .50f) {
       best = j;
@@ -279,6 +322,11 @@ static int victim(Player *p, float limitD) {
 }
 static void mine(Player *p, Hit h) {
   int j = victim(p, fminf(4, h.t));
+  if (j>=0 && s.crit[j].kind==TRADER) {
+    p->mine=0;
+    msg(p,offer(p->belt[p->slot]));
+    return;
+  }
   if (j >= 0) {
     if (!p->cool) {
       Mob *m = &s.crit[j];
@@ -301,6 +349,13 @@ static void mine(Player *p, Hit h) {
     return;
   }
   int a = world[h.k];
+  for (int i=0;i<M;i++) {
+    Mob *m=&s.crit[i];
+    if (m->kind==TRADER && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
+      msg(p,"TRADER STAND");
+      return;
+    }
+  }
   if (a == HEART || a == BEAM || a == RELIC || a == ROOT) {
     if (a != ROOT)
       msg(p, "USE THE SHRINE");
@@ -317,7 +372,18 @@ static void mine(Player *p, Hit h) {
   if (++p->mine < cost(p, a))
     return;
   p->mine = 0;
-  int drop = a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
+  if (door(a)) {
+    int base=h.k-((a-DOOR)&1)*W*W;
+    if (base<0 || base+W*W>=SZ || world[base]!=(open_door(a)?OPEN_DOOR:DOOR) ||
+        world[base+W*W]!=world[base]+1 || nc+2>LEN(changes)) return;
+    if (s.mode!=2 && p->inv[BOARD]>997) { msg(p,"NEED ROOM FOR 2 PLANKS"); return; }
+    change(base,AIR);
+    change(base+W*W,AIR);
+    if (s.mode!=2) give(p,BOARD,2);
+    p->score++;
+    return;
+  }
+  int drop = a == SHELF ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
@@ -483,6 +549,10 @@ static void mobs(void) {
       continue;
     if (m->wait > 0)
       m->wait--;
+    if (m->kind==TRADER) {
+      m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
+      continue;
+    }
     if (bad && s.tick % 300 == (D)i * 5 && d > 28) {
       float a = (rnd() % 628) * .01f;
       m->pos.x = limit(p->pos.x + cosf(a) * 15, 1, 126);
@@ -555,7 +625,7 @@ static void step(void) {
   mobs();
   int base = (s.tick % 720) * ((SZ + 719) / 720);
   for (int k = base; k < min(SZ, base + (SZ + 719) / 720); k++)
-    if (nc < LEN(changes) && world[k] == SPROUT && rnd() % 3 == 0) {
+    if (nc < LEN(changes) && world[k] == SPROUT && (rnd()%3==0 || (showers() && outdoors(k)))) {
       world[k] = FRUIT;
       bool hit = false;
       for (int j = 0; j < N; j++)

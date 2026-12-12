@@ -16,7 +16,7 @@ enum {
   CONFIRM,
   FAILSAVE
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR"};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF"};
 static int pattern;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
@@ -379,7 +379,7 @@ static void hud(void) {
   }
   panel(204, 5, 110, 24);
   text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
-       sun() < .36 ? "NIGHT" : "LIGHT");
+       showers() ? "RAIN" : sun() < .36 ? "NIGHT" : "LIGHT");
   text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : "SEALS %d/3", s.seals);
   if (showfps)
     text(101, 9, GOLD, 1, "%d FPS", fps);
@@ -411,9 +411,12 @@ static void hud(void) {
   int target = victim(p, fminf(4, h.t));
   if (target >= 0 || h.k >= 0) {
     const char *label = target < 0 ? names[world[h.k]]
+        : s.crit[target].kind == TRADER ? offer(p->belt[p->slot])
         : s.crit[target].kind == 2 ? "DUSK WISP"
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "GRAZER - OFFER BERRIES";
+    if (target<0 && door(world[h.k]))
+      label=open_door(world[h.k]) ? "L2 CLOSE DOOR" : "L2 OPEN DOOR";
     char timer[36];
     if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
       snprintf(timer, sizeof timer, "GRAZER RESTING  %dS", (s.crit[target].wait+29)/30);
@@ -541,7 +544,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK       0.2");
+         notice[0] ? notice : "A SELECT     B BACK       0.3");
     return;
   }
   dim(152);
@@ -586,6 +589,10 @@ static void menuart(void) {
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
     text(-1, 184, TEAL, 1, "Y BUILD   < %s >", shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
+         pattern==ENTRY ? "2 PLANKS   L2 OPEN OR CLOSE" :
+         pattern==LIBRARY ? "1 PLANK   L2 READ" :
+         pattern==GABLE ? "5X5 ROOF   25 BLOCKS" :
+         pattern==STAIRS ? "3 STEPS   6 BLOCKS" :
          client || listenfd >= 0 ? "ONLINE - TIME CONTINUES" : modes[s.mode]);
   }
   if (page == BAG || page == BOOK || page == VAULT) {

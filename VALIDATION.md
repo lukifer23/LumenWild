@@ -299,3 +299,35 @@ operation of every button. Low detail took 3265 ms for 180 presents
 The full host suite passed including 123 distinct clips, 50 shuffles of
 each of 27 groups, 32 bars each of day and night scoring, three simulated
 peers, restart inventory checks and identical images in both render modes.
+
+## 2026-12-11 · 0.3 Lodge
+
+The Tekko executable SHA-256 is
+`87e96ddd02696c416c743d092db4ada2b8d05e1c1b9561818d882aabb7ab0a73`.
+The previous game, playtest and manifest are in pre-lodge under the
+development install. Back up saves separately before rolling back.
+
+The desktop and Tekko ran the same scripted Creative route through
+`--lodge NEW_DIRECTORY`. Movement, construction, mining the temporary
+supports, stair ascent, saving, reloading, entering and using the shelf all
+went through player commands. The test opens the door from outside. A
+separate desktop test loaded the original 0.2 Haven save, recovered the
+vault contents, installed a door from inside, opened it and walked out.
+The original file stayed unchanged. The Creative slot 7 save and both
+screenshots matched across platforms. Slot 7 SHA-256 was
+`a5538b5790577988ec87d220ac108924282bfea8a018814ff454e8affc8c3907`.
+Installing it preserved the existing hashes for slots 8 and 9.
+
+The full desktop suite passed, including rejected placements, door
+occupancy and mining, trading, crop growth, three guests with restart,
+live SDL controls and 14 matching renderer captures. Address and undefined
+behavior sanitizers passed the desktop simulation, lodge and cabin routes.
+The Tekko SDL wall test passed with 46 sounds and 117 particles. Gameplay
+score and effects peaked at 17333 and 13778 respectively.
+
+Tekko low detail took 3265 ms for 180 presents, median 18 ms and p95
+19 ms. High detail took 7036 ms, median 38 ms and p95 49 ms. The USB
+guest and two desktop guests saw the same eight edits, including a wall.
+After the server restarted, all three reported the same world checksum
+and each inventory matched its own pre-restart checksum. The bridge closed
+cleanly and restored loopback. This used one physical handheld.

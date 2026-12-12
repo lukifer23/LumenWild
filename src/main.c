@@ -93,7 +93,7 @@ static int tests(const char *base) {
     assert(s.loss == (i == 3));
   }
   generate(1701, 1);
-  s.crit[0].kind = 3;
+  s.crit[0].kind = TRADER+1;
   assert(!valid(&s));
   s.crit[0].kind = 1;
   int pane = idx(64, 20, 65), wall = pane - W;
@@ -115,6 +115,7 @@ static int tests(const char *base) {
   build_camp(base);
   grazer_test();
   pattern_tests(base);
+  settlement_tests(base);
   generate(1701, 3);
   s.tick = DAY * 3 - 1;
   s.days = 2;
@@ -244,6 +245,11 @@ int main(int argc, char **argv) {
   signal(SIGINT, stop);
   for (int i = 0; i < N; i++)
     peers[i].fd = -1;
+  if (argc == 3 && !strcmp(argv[1], "--lodge")) {
+    if (mkdir(argv[2],0700)) return 2;
+    lodge(argv[2]);
+    return 0;
+  }
   if (argc == 3 && !strcmp(argv[1], "--cabin")) {
     if (mkdir(argv[2],0700)) return 2;
     cabin(argv[2]);

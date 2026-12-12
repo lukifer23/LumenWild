@@ -22,6 +22,28 @@ static void attach(void) {
       pad = SDL_GameControllerOpen(j);
   freeze = 1;
 }
+// Project falling drops in world space so overhangs and walls shelter the player.
+static void rain(Player *cam) {
+  if (!showers()) return;
+  Lens l=lens(cam);
+  for (int i=0;i<280;i++) {
+    D r=hash(i+123);
+    float x=fl(l.eye.x)-5+(r&1023)*.01074f;
+    float z=fl(l.eye.z)-5+((r>>10)&1023)*.01074f;
+    float y=fl(l.eye.y)-3+(((r>>20)-s.tick*141)&4095)/512.f;
+    if (!inside(fl(x),fl(y),fl(z))) continue;
+    int k=idx(fl(x),fl(y),fl(z));
+    if (world[k] || !outdoors(k)) continue;
+    V d=add(v(x,y,z),mul(l.eye,-1));
+    float depthZ=dot(l.forward,d);
+    if (depthZ<.6f) continue;
+    int u=160+195*dot(l.right,d)/depthZ, b=120-195*dot(l.up,d)/depthZ;
+    if ((unsigned)u>=SW) continue;
+    for (int j=b;j<b+min(12,22/depthZ);j++)
+      if ((unsigned)j<SH && depthZ<depth[j][u])
+        pixels[j][u]=mix(pixels[j][u],0xb9e0ff,128);
+  }
+}
 static void paint(void) {
   if (page == TITLE || page == CREATE || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
@@ -43,6 +65,7 @@ static void paint(void) {
     if (external)
       explorer(&cam,self(),me);
     if (page == PLAY) {
+      rain(&cam);
       draw_motes(&cam);
       preview(&cam);
       if (!external)
@@ -376,7 +399,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.2 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.3 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -555,8 +578,15 @@ static int game(int argc, char **argv) {
         struck = lastStrike = now;
       }
       digging = hit;
-      if (page == PLAY && (c.bits & USE))
+      if (page == PLAY && (c.bits & USE)) {
         placed = now;
+        Hit focus=aim(p);
+        int npc=victim(p,fminf(4,focus.t));
+        if (npc>=0 && s.crit[npc].kind==TRADER)
+          cue(FXPack,.55f,1,0);
+        else if (focus.k>=0 && world[focus.k]==SHELF)
+          cue(FXTurn,.5f,1,0);
+      }
       if (page == PLAY && lastPage == PLAY) {
         V delta = add(p->pos, mul(lastPos, -1));
         float moved = hypotf(delta.x,delta.z);

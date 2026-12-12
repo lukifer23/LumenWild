@@ -44,7 +44,7 @@ static void furnish(int x,int y,int z,int item,V support) {
   int n=p->inv[item];
   act_tick((Cmd){.slot=-1,.bits=USE});
   if(at(x,y,z)!=item) printf("Failed %d %d %d item %d stock %d %s\n",x,y,z,item,n,p->note);
-  assert(at(x,y,z)==item && p->inv[item]==n-1);
+  assert(at(x,y,z)==item && p->inv[item]==n-(s.mode!=2));
 }
 static void stack_on(int x,int y,int z,int item) {
   furnish(x,y,z,item,v(x+.5f,y-.01f,z+.5f));
@@ -138,4 +138,80 @@ static void cabin(const char *base) {
   act_tick((Cmd){.slot=-1,.op=TAKE,.item=BUSH});
   assert(self()->inv[BUSH]==berries && !s.vault[BUSH]);
   printf("PASS cabin, full roof, two windows, 3 lamps, vault deposit, exit, reload, re-entry and withdrawal at tick %u\n",s.tick);
+}
+
+// A separate Creative build, using the same bounded movement and aim commands.
+static void use_shape(int shape,int count) {
+  act_tick((Cmd){.slot=-1,.bits=USE | (shape<<SHAPE_SHIFT)});
+  if (nc!=count) printf("Build %d changed %d cells. %s\n",shape,nc,self()->note);
+  assert(nc==count);
+}
+static void lodge(const char *base) {
+  assert(openworld(base,7,2,11790)==0);
+  act_tick((Cmd){.slot=-1,.bits=FLY});
+  Player *p=self();
+  walk_to(64.5f,69.5f);
+  for(int y=18;y<=19;y++)
+    for(int pass=0;pass<2;pass++)
+      for(int x=-2;x<=2;x++) for(int z=-2;z<=2;z++) {
+        bool corner=abs(x)==2 && abs(z)==2;
+        if((abs(x)!=2 && abs(z)!=2) || corner!=(pass==0) || (x==2 && !z)) continue;
+        int item=corner ? LOG : y==19 && (!x || !z || x==2) ? GLASS : y==18 ? BLOCK : BOARD;
+        stack_on(64+x,y,69+z,item);
+      }
+  stack_on(63,18,70,CHEST);
+  stack_on(63,18,68,BED);
+  stack_on(63,19,70,LAMP);
+  act_tick((Cmd){.slot=0,.op=EQUIP,.item=BOARD});
+  look_at(v(63.5f,17.99f,69.5f));
+  use_shape(LIBRARY,1);
+  assert(at(63,18,69)==SHELF);
+  walk_to(69.5f,69.5f);
+  // Use a temporary lintel support, then replace it with a door.
+  stack_on(66,18,69,BOARD);
+  stack_on(66,19,69,BOARD);
+  look_at(v(66.5f,19.5f,69.5f));
+  act_tick((Cmd){.slot=-1,.bits=JUMP});
+  for(int i=0;i<8;i++) act_tick((Cmd){.slot=-1});
+  look_at(v(66.5f,19.99f,69.5f));
+  use_shape(GABLE,25);
+  await_ground();
+  assert(at(64,22,69)==BOARD && at(62,20,69)==BOARD);
+  harvest(66,19,69,.5f);
+  harvest(66,18,69,.5f);
+  act_tick((Cmd){.slot=-1,.op=EQUIP,.item=BOARD});
+  look_at(v(66.5f,17.99f,69.5f));
+  use_shape(ENTRY,2);
+  assert(at(66,18,69)==DOOR && at(66,19,69)==DOOR_TOP);
+  walk_to(71.5f,69.5f);
+  walk_to(71.5f,71.5f);
+  act_tick((Cmd){.slot=-1,.op=EQUIP,.item=BLOCK});
+  look_at(v(69.5f,17.99f,71.5f));
+  use_shape(STAIRS,6);
+  walk_to(67.5f,71.5f);
+  assert(fl(p->pos.y)==21);
+  walk_to(71.5f,71.5f);
+  await_ground();
+  walk_to(71.5f,68.3f);
+  act_tick((Cmd){.slot=-1,.bits=FLY});
+  for(int i=0;i<14;i++) act_tick((Cmd){.slot=-1,.bits=JUMP});
+  walk_to(74.2f,69.85f);
+  look_at(v(64.5f,20.25f,69.5f));
+  for(int i=0;i<75;i++) act_tick((Cmd){.slot=5});
+  cabin_view(base,"lodge");
+  D before=digest(world,SZ);
+  assert(savegame() && openworld(base,7,2,0)==1 && !badmain && digest(world,SZ)==before);
+  walk_to(71.5f,69.5f);
+  act_tick((Cmd){.slot=-1,.bits=FLY});
+  await_ground();
+  walk_to(69.5f,69.5f);
+  look_at(v(66.5f,18.5f,69.5f));
+  use_shape(SINGLE,2);
+  walk_to(64.5f,69.5f);
+  assert(at(66,18,69)==OPEN_DOOR);
+  look_at(v(63.5f,18.5f,69.5f));
+  use_shape(SINGLE,0);
+  assert(p->ttl);
+  cabin_view(base,"reading");
+  puts("PASS Creative lodge, shelf, glass, two-sided door, roof, stair ascent, reload and re-entry");
 }

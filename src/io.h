@@ -77,7 +77,7 @@ static bool valid(State *t) {
   }
   for (int j = 0; j < M; j++)
     if (!finiteV(t->crit[j].pos) || !isfinite(t->crit[j].a) ||
-        (t->crit[j].kind != 1 && t->crit[j].kind != 2))
+        (t->crit[j].kind != 1 && t->crit[j].kind != 2 && t->crit[j].kind != TRADER))
       return false;
   return true;
 }
@@ -89,7 +89,7 @@ static bool decode(U *a, int n, State *preview) {
   if (!valid(&t) || !unpack(a + sizeof t, n - sizeof t, work, SZ))
     return false;
   for (int i = 0; i < SZ; i++)
-    if (work[i] > TILES)
+    if (!valid_block(work[i]))
       return false;
   if (preview) {
     *preview = t;
@@ -349,7 +349,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
   for (int i = 0; i < count; i++) {
     D k;
     memcpy(&k, a, 4);
-    if (k >= SZ || a[4] > TILES)
+    if (k >= SZ || !valid_block(a[4]))
       return false;
     edit_effect(k, world[k], a[4]);
     world[k] = a[4];

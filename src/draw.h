@@ -10,7 +10,7 @@
 #define INK 0x101930
 #define PURPLE 0x292345
 #define PINK 0xff8489
-static D pixels[SH][SW], tex[ITEMS][3][64];
+static D pixels[SH][SW], tex[MATERIALS][3][64];
 static float depth[SH][SW];
 static int third, music = 7;
 static int hd = 0, farclip = 36, sense = 5, sound = 6, showfps = 0, fps;
@@ -25,7 +25,7 @@ static D lit(D a, int k) {
          min(255, (a & 255) * k >> 8);
 }
 static void textures(void) {
-  for (int i = 0; i < ITEMS; i++)
+  for (int i = 0; i < MATERIALS; i++)
     for (int side = 0; side < 3; side++)
       for (int y = 0; y < 8; y++)
         for (int x = 0; x < 8; x++) {
@@ -96,6 +96,19 @@ static void textures(void) {
           case GLASS:
             if (!x || !y || x + y == 7)
               col = WHITE;
+            break;
+          case SHELF:
+            if (side==1 || x==0 || x==7 || y%4==3) col=0x643322;
+            else if (y%4==0) col=0x352135;
+            else col=(D[]){TEAL,0xc4413a,GOLD,0x44669e,0xe99555}[(x+y/4*2)%5];
+            break;
+          case OPEN_DOOR: case OPEN_TOP:
+          case DOOR: case DOOR_TOP:
+            if (!x || x==7 || y==7 || (i==DOOR_TOP && !y)) col=0x522039;
+            else if (i==DOOR_TOP && y>=2 && y<=4 && x>=2 && x<=5)
+              col=x==4 || y==3 ? 0x522039 : 0x74d9de;
+            else if (i==DOOR && x==6 && y==1) col=GOLD;
+            else if (x==2 || x==5) b=167;
             break;
           case CHEST:
             if (!y || y == 3 || !x || x == 7)
@@ -219,6 +232,7 @@ static void terrain(Player *p, int part, int lanes) {
   int day = 256 * sun(), step = hd ? 1 : 2;
   bool wet = get(o) == SEA;
   int far = wet ? 10 : farclip;
+  if (showers()) day=day*3/4;
   D high = mix(0x24163d, 0x398fcb, day),
     horizon = wet ? 0x156583 : mix(0x4a3764, 0xffdeb3, day);
   V lights[16];
@@ -349,6 +363,10 @@ static void view(Player *p) {
       continue;
     V relative = add(m.pos,mul(o,-1));
     float z = dot(relative,f);
+    if (m.kind==TRADER) {
+      if (z>.35f && z<farclip) trader(p,m);
+      continue;
+    }
     if (m.kind == 1 && z > .45f && z < min(15,farclip) &&
         fabsf(dot(relative,rt)) < z+1) {
       grazer(p,m,i);

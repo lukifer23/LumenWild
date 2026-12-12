@@ -43,8 +43,8 @@ static void draw_hand(Player *p) {
   float breath = .0035f*sinf(s.tick*.082f);
   float bob = .012f*walking*cosf(gait*2) + breath;
   float push = swing*(mining ? .105f : .072f);
-  Joint arm = {v(.205f + .015f*walking*sinf(gait) - push,
-                 -.19f+bob+.073f*swing-.04f*lift,.275f+.05f*swing),
+  Joint arm = {v(.235f + .015f*walking*sinf(gait) - push,
+                 -.221f+bob+.073f*swing-.04f*lift,.275f+.05f*swing),
                v(.936f,0,.352f),v(0,1,0),v(-.352f,0,.936f)};
   arm = pivot(arm,0,0,0,.23f+(mining ? .06f : .28f)*swing);
   cube(l,arm,0,0,0,.13f,.135f,.16f,0x26b4ad);
@@ -61,8 +61,18 @@ static void draw_hand(Player *p) {
     for (int i=-1;i<=1;i+=2)
       cube(l,arm,i*.021f*cosf(turn),.04f+i*.021f*sinf(turn),.45f,.027f,.027f,.065f,WHITE);
   } else if (!mining && p->inv[item]) {
-    Joint prop = pivot(arm,0,.084f,.235f,-.32f);
+    Joint prop = pivot(arm,0,.064f,.235f,-.32f);
+    prop.up=mul(prop.up,.76f);
+    prop.right=mul(prop.right,.76f);
+    prop.forward=mul(prop.forward,.76f);
     D col = tint[item];
+    if (item==BUSH || item==FRUIT) {
+      for (int j=-1;j<=1;j++)
+        cube(l,prop,.051f*j,j==0 ? .024f : -.026f,.01f*j,.072f,.074f,.068f,
+             j==0 ? 0xf66245 : col);
+      cube(l,prop,.026f,.069f,0,.092f,.026f,.043f,0x609a4b);
+      return;
+    }
     cube(l,prop,0,0,0,.15f,.15f,.15f,col);
     if (item == BOARD || item == BLOCK || item == BRICK) {
       for(int i=-1;i<=1;i++) {
