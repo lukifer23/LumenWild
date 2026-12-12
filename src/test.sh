@@ -8,6 +8,8 @@ sh build.sh desktop
 ./build/cavetest
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS tidetest.c -lm -o build/tidetest
 ./build/tidetest
+"${CC:-cc}" -O2 -std=c11 -DHEADLESS grovetest.c -lm -o build/grovetest
+./build/grovetest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) skytest.c $(pkg-config --libs sdl2) -lm -o build/skytest
 ./build/skytest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) playtest.c \
@@ -28,6 +30,7 @@ python3 check.py
 ./build/lumenwild --panels "$root/panels"
 ./build/lumenwild --courtyard "$root/courtyard"
 ./build/lumenwild --fair "$root/fair"
+./build/lumenwild --grove "$root/grove"
 ./build/lumenwild --lagoon "$root/lagoon"
 ./build/lumenwild --glowdeep "$root/glowdeep"
 ./build/lumenwild --homestead "$root/homestead"

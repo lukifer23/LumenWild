@@ -64,6 +64,21 @@ static void textures(void) {
             else if (!(y % 4))
               b = 316;
             break;
+          case TRELLIS:
+            col=(x==0 || y==7) ? 0x673731 : (x+y)%4==0 ? 0xd88e4e : 0xaa623e;
+            if (x==(y/2+2)%8 || y<2 || r<13) col=r<50 ? 0x21674b : 0x60ad49;
+            if ((y==1 && (x==1 || x==6)) || (y==4 && x==3)) col=0xffbe8b;
+            break;
+          case MOUND:
+            col=r<30 ? 0x895032 : r<75 ? 0xae7041 : 0xd29350;
+            if ((x+2*y)%7==0) col=0x60392e;
+            break;
+          case CANE: case BUD: case RIPE:
+            col=r<22 ? 0x164c45 : r<61 ? 0x357442 : 0x76ab4b;
+            if (x==(y+2)%7 || x==6-y/2) col=0x663828;
+            if (i!=CANE && ((x+1)%4<=1 && (y+x/4*2)%4<=1))
+              col=i==BUD ? 0xffdfa9 : y%2 ? 0xbf2454 : 0xff665a;
+            break;
           case LEAF:
           case BUSH:
             col = r < 17 ? 0x224650 : r < 54 ? 0x307350 : 0x75a744;

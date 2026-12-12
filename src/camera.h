@@ -59,6 +59,11 @@ static void draw_hand(Player *p) {
                  -.221f+bob+.073f*swing-.04f*lift,.275f+.068f*swing-.052f*windup+recoil),
                v(.936f,0,.352f),v(0,1,0),v(-.352f,0,.936f)};
   arm = pivot(arm,0,0,0,.23f+(mining ? .06f : .28f)*swing+.22f*windup);
+  if (!dive && !mining && p->belt[p->slot]==BUSH) {
+    // Bring the berry bunch forward in the palm as the grazer approaches.
+    float extend=offering*(1-swing);
+    arm.pos=add(arm.pos,v(-.089f*extend,.047f*extend,.096f*extend));
+  }
   float roll=arc*(.31f*windup-.28f*swing-.39f*followThrough);
   if (dive && !mining) roll+=.40f*cosf(stroke);
   V right=arm.right;

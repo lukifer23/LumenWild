@@ -627,3 +627,92 @@ static void fair_route(const char *base) {
   assert(p->inv[COPPER]==2 && p->inv[WOOL]==2 && p->inv[LAMP]==10);
   puts("PASS fourth request, kiln mosaic, night market, two fair trades, boots and reload");
 }
+
+#ifndef HEADLESS
+static void grove_panels(const char *base);
+#endif
+static void up_trail(void) {
+  walk_to(65.5f,66.5f);
+  walk_to(65.5f,64.5f);
+  walk_to(54.5f,64.5f);
+  walk_to(54.5f,49.5f);
+  walk_to(54.5f,43.6f);
+  await_ground();
+  assert(fl(self()->pos.y)==GROVE_Y);
+}
+// Use the same locked copy path as World Select. These checkpoints are
+// created only in the new directory allocated by --grove.
+static void grove_checkpoint(const char *base,int slotId) {
+  assert(savegame());
+  Head h;
+  memcpy(&h,packet,sizeof h);
+  closeworld();
+  assert(!copy_slot(base,7,slotId,1,h.sum));
+  assert(openworld(base,7,1,0)==1 && !badmain);
+}
+static void grove_route(const char *base) {
+  assert(openworld(base,7,1,1701)==0);
+  Player *p=self();
+  up_trail();
+  act_tick((Cmd){.slot=5});
+  look_at(v(54.5f,21.6f,40.5f));
+  assert(victim(p,4)==FERN);
+  grove_checkpoint(base,1);
+  cabin_view(base,"fern");
+#ifndef HEADLESS
+  grove_panels(base);
+#endif
+  use_shape(SINGLE,0);
+  Mob *m=s.crit+FERN;
+  assert(m->hp==LEADING_FERN && p->inv[BUSH]==3 && p->inv[WOOL]==1);
+  for(int i=0;i<95;i++) act_tick((Cmd){.slot=-1});
+  assert(m->pos.z<39 && m->pos.z>37);
+  float mid=m->pos.z;
+  assert(savegame() && openworld(base,7,1,0)==1 && m->pos.z==mid);
+  for(int i=0;i<110;i++) act_tick((Cmd){.slot=-1});
+  assert(m->pos.z>34 && dist(p->pos,m->pos)>7);
+  walk_to(54.5f,42.1f);
+  walk_to(52.5f,42.1f);
+  walk_to(52.5f,35.5f);
+  look_at(v(54.5f,21.45f,33.8f));
+  for(int i=0;i<150 && m->wait!=30;i++) act_tick((Cmd){.slot=-1});
+  assert(m->wait==30 && m->hp==LEADING_FERN);
+  cabin_view(base,"dig");
+  for(int i=0;i<32;i++) act_tick((Cmd){.slot=-1});
+  assert(m->hp==FOUND_ORE && at(53,21,32)==AIR);
+  walk_to(52.5f,33.5f);
+  harvest(53,20,32,.5f);
+  assert(p->inv[COPPER]==1);
+  walk_to(52.5f,35.5f);
+  look_at(v(51.5f,21.5f,34.5f));
+  use_shape(SINGLE,1);
+  assert(p->inv[BUSH]==5);
+  walk_to(52.5f,37.5f);
+  harvest(49,22,37,.5f);
+  act_tick((Cmd){.slot=-1,.op=CRAFT,.item=3});
+  assert(p->inv[LAMP]==8 && !p->inv[COPPER]);
+  walk_to(54.5f,37.5f);
+  walk_to(54.5f,44.5f);
+  act_tick((Cmd){.slot=0});
+  look_at(v(54.5f,20.99f,39.5f));
+  use_shape(ARBOR,19);
+  assert(!p->inv[BOARD] && p->inv[BUSH]==3 && p->inv[LAMP]==7);
+  int bed=idx(53,21,38);
+  assert(world[bed]==CANE || world[bed]==BUD);
+  assert(savegame() && openworld(base,7,1,0)==1 && m->hp==FOUND_ORE);
+  for(int i=0;i<1080 && world[bed]!=RIPE;i++) act_tick((Cmd){.slot=-1});
+  assert(world[bed]==RIPE);
+  act_tick((Cmd){.slot=5});
+  walk_to(55.6f,44.5f);
+  look_at(v(54.5f,22.4f,38.5f));
+  grove_checkpoint(base,2);
+  cabin_view(base,"arbor");
+  walk_to(54.5f,44.5f);
+  walk_to(54.5f,40.5f);
+  look_at(v(53.9f,21.5f,38.5f));
+  assert(aim(p).k==bed);
+  use_shape(SINGLE,1);
+  assert(p->inv[BUSH]==5 && world[bed]!=RIPE);
+  assert(savegame() && openworld(base,7,1,0)==1 && p->inv[BUSH]==5 && world[bed]!=RIPE);
+  puts("PASS Fern, mid-trail reload, copper dig, forage, mine, craft, arbor, regrowth and harvest");
+}

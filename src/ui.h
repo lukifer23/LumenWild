@@ -19,7 +19,7 @@ enum {
   COPY_SLOT,
   PLANS
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE"};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR"};
 static int pattern, tracking;
 static bool filtered;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
@@ -218,8 +218,9 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     return;
   }
   if (page == HELP || page == MAP) {
+    int pages=page==HELP ? 4 : 3;
     if (dx || dy || tab)
-      cur = (cur + (dx<0 || dy<0 ? 2 : 1)) % 3;
+      cur = (cur + (dx<0 || dy<0 ? pages-1 : 1)) % pages;
     if (ok || back)
       openpage(returnto);
     return;
@@ -581,13 +582,17 @@ static void hud(void) {
         label=watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
     }
     char timer[36];
-    if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
+    if (fern(target)) label=fern_prompt();
+    else if (target<0 && h.k>=0 && bramble(world[h.k]))
+      label=world[h.k]==RIPE ? "L2 PICK 2 BERRIES" : world[h.k]==BUD ? "BRAMBLE - FLOWERING" : "BRAMBLE - GROWING";
+    else if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
       snprintf(timer, sizeof timer, "GRAZER RESTING  %dS", (s.crit[target].wait+29)/30);
       label = timer;
     }
     int w = strlen(label) * 6 + 10;
-    box(160 - w / 2, 139, w, 12, INK);
-    text(-1, 141, DIM, 1, "%s", label);
+    int y=fern(target) ? 164 : 139;
+    box(160 - w / 2, y, w, 12, INK);
+    text(-1, y+2, fern(target) ? GOLD : DIM, 1, "%s", label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
   int nw = strlen(note) * 6 + 10;
@@ -629,7 +634,14 @@ static void guide(void) {
        "L2 HARVEST GOLD SUNFRUIT", "MOSS BUYS FRUIT FOR PLANKS",
        "OVEN L2   1 FRUIT AND 1 PLANK", "TAKE TWO PIES WHEN GOLD",
        "SOL BUYS PIES FOR COPPER", "SOL TRADES STONE FOR BRICKS",
-       "STORMS   WEAR CLOAK OR SHELTER"}};
+       "STORMS   WEAR CLOAK OR SHELTER"},
+      {"COPPERLEAF GROVE   NEW ISLANDS", "FOLLOW THE CAMP ROAD WEST TO X54",
+       "TURN NORTH AT THE LANTERN TRAIL", "FERN WAITS AT 54 40",
+       "L2 OFFER A BERRY FOR FLEECE", "WALK BESIDE HER TO THE DIG",
+       "HOLD R2 TO MINE THE COPPER", "L2 PICK RED BERRIES FROM CANES",
+       "CANES BLOOM AND FRUIT AGAIN", "PAUSE THEN L1 FOR BERRY ARBOR",
+       "16 PLANKS   2 BERRIES   1 LANTERN"}};
+  text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
     text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
 }
@@ -711,6 +723,10 @@ static void atlas(void) {
     text(-1,199,WHITE,1,"%s",glow_rank()==2 ? "LIGHT + HALF HUNGER / PIP BUYS ORE" :
       "CAVE 68 58 - FEED BOTH MOTHS BERRIES");
   }
+  if (fern(FERN)) {
+    box(53+GROVE_X,42+fl(s.crit[FERN].pos.z),5,5,0xff9254);
+    text(204,25,0xff9254,1,"FERN 54 %d",fl(s.crit[FERN].pos.z));
+  }
   if (s.lagoon) {
     box(53+64,42+82,5,5,0x58bfff);
     text(190,37,0x58bfff,1,"PIER 64 82");
@@ -741,6 +757,8 @@ static const char *saved_area(const State *state) {
   V q=state->p[0].pos;
   if (state->lagoon && q.z>=73 && q.z<104 && fabsf(q.x-64)<20) return "LAGOON";
   if (q.y<13) return "CAVES";
+  if (state->crit[FERN].kind==1 && state->crit[FERN].hp>=WAITING_FERN &&
+      fabsf(q.x-GROVE_X)<8 && q.z>=28 && q.z<46) return "GROVE";
   if (q.y>=24) return "RIDGE";
   if (state->crit[6].kind==FARMER && fabsf(q.z-64)<10) {
     if (fabsf(q.x-43)<10) return "WEST TOWN";
@@ -776,7 +794,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.2");
+         notice[0] ? notice : "A SELECT     B BACK     1.3");
     return;
   }
   dim(152);

@@ -197,10 +197,13 @@ static void command(Player *p, int op, int a) {
 static int victim(Player *p, float limitD);
 #include "harvest.h"
 #include "fishing.h"
+#include "foraging.h"
 static void use_pattern(Player *p, Hit h, int pattern) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=victim(p,fminf(4,h.t));
   if ((target<0 || s.anglers[p-s.p].timer) && fish_action(p,h)) return;
+  if (fern(target)) { feed_fern(p,a); return; }
+  if (target<0 && bramble(m)) { pick_berries(p,k); return; }
   if (target>=0 && s.crit[target].kind==MOTH) {
     Mob *m=s.crit+target;
     if (bonded(m)) msg(p,glow_rank()==2 ? "BOTH LIT - PIP WANTS SUNSTONE" : "FIND THE OTHER ROOST");
@@ -374,6 +377,7 @@ static int victim(Player *p, float limitD) {
 }
 static void mine(Player *p, Hit h) {
   int j = victim(p, fminf(4, h.t));
+  if (fern(j)) { p->mine=0; msg(p,fern_prompt()); return; }
   if (j>=0 && s.crit[j].kind>=TRADER) {
     p->mine=0;
     msg(p,s.crit[j].kind==MOTH ? "GLOWMOTH - USE L2" : offer(&s.crit[j],p->belt[p->slot]).label);
@@ -403,8 +407,8 @@ static void mine(Player *p, Hit h) {
   int a = world[h.k];
   for (int i=0;i<M;i++) {
     Mob *m=&s.crit[i];
-    if (m->kind>=TRADER && m->kind!=MOTH && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
-      msg(p,"TRADER STAND");
+    if ((fern(i) || (m->kind>=TRADER && m->kind!=MOTH)) && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
+      msg(p,fern(i) ? "FERN IS STANDING HERE" : "TRADER STAND");
       return;
     }
   }
@@ -437,7 +441,7 @@ static void mine(Player *p, Hit h) {
   }
   if (oven(a) && a!=OVEN) { msg(p,"COLLECT THE PIES FIRST"); return; }
   if (nc==LEN(changes)) return;
-  int drop = a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
+  int drop = bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
@@ -616,9 +620,9 @@ static void mobs(void) {
     for (int j = 0; j < N; j++)
       if (s.p[j].active) {
         float l = dist(s.p[j].pos, m->pos);
-        bool bait = m->kind==1 && !m->wait && l < 8 &&
+        bool bait = !fern(i) && m->kind==1 && !m->wait && l < 8 &&
                     s.p[j].belt[s.p[j].slot] == BUSH && s.p[j].inv[BUSH];
-        bool following = p && m->kind==1 && !m->wait && d < 8 &&
+        bool following = p && !fern(i) && m->kind==1 && !m->wait && d < 8 &&
                          p->belt[p->slot] == BUSH && p->inv[BUSH];
         if ((bait && !following) || (bait == following && l < d)) {
           d = l;
@@ -627,6 +631,7 @@ static void mobs(void) {
       }
     if (!p)
       continue;
+    if (fern(i)) { guide_step(m,p,d); continue; }
     if (m->wait > 0)
       m->wait--;
     if (m->kind>TRADER) { workday(m,i,p,d); continue; }

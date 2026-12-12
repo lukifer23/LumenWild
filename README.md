@@ -9,6 +9,57 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Copperleaf Grove · 1.3
+
+[Watch Fern lead the way to copper](measurements/grove-1.3.mp4) ·
+[See the Tekko test results](VALIDATION.md#copperleaf-grove-13-on-tekko-one)
+
+![Fern, the dig, the arbor plan and ripe berries on the trellis](measurements/grove-1.3.png)
+
+### Follow Fern
+
+1. On a **new island**, take the camp road west to X 54 and turn north.
+   Follow the lanterns uphill. The orange marker on the atlas follows
+   Fern, a grazer with a green sprig and a teal collar.
+2. At **X 54, Z 40**, equip berries, aim at Fern and press **L2**.
+   One berry earns one fleece and starts the shared dig. Travel beside
+   her. She waits if everyone falls more than seven blocks behind.
+3. If Fern stops, move out of her lane, remove any obstacles and fill
+   gaps in the trail. Once she paws away the loose soil at Z 32,
+   hold **R2** on the exposed copper. The dig is a one-time discovery.
+4. Combine one copper with one cedar at the workbench for five lanterns.
+   Pick ripe brambles with **L2** to gather two berries and leave the
+   cane intact. Digging removes the plant.
+
+### Grow berries at home
+
+**Pause → L1 → Up from Single** selects the Berry Arbor. Bring 16
+planks, two berries and one lantern. Equip planks and aim at the middle
+of the near edge of a clear, level 3×3 site. Press **L2** to build.
+Both canes flower and bear fruit repeatedly. Allow up to 36 seconds
+of world time for regrowth. The fourth Field Guide page covers the route.
+
+The grove and Fern appear on new islands. Existing 1.2 islands can build
+arbors and retain their original terrain and grazers. Back up saves
+before upgrading. Worlds containing grove or arbor blocks require 1.3.
+Run 1.3 on all co-op peers and hosts.
+
+### Play the demo
+
+After compiling, use a fresh directory for the replay. This creates
+three playable Haven checkpoints through the regular world and save code.
+
+```sh
+./src/build/lumenwild --grove "$PWD/copperleaf-demo"
+./src/build/lumenwild --play "$PWD/copperleaf-demo"
+```
+
+| Slot | Starting point |
+| --- | --- |
+| 1 | Facing Fern, berries selected, before feeding |
+| 2 | Facing the completed arbor, both canes ripe |
+| 7 | After picking the first crop |
+
 ## Night Market · 1.2
 
 [Watch Moss trade at the night market with the new score](measurements/fair-1.2.mp4)
@@ -35,7 +86,7 @@ The fair runs on dry nights. The lanterns leave the terrain untouched.
 Friendship prices continue after the fourth delivery. The atlas tracks
 the market square once the village has completed all four requests.
 
-**Use 1.2 on every co-op peer and host.** This version loads 1.1
+Version 1.2 loads 1.1
 worlds. Once a village reaches trust 4, older versions reject that save
 and may load an earlier backup. Make a copy before upgrading.
 
@@ -49,8 +100,8 @@ directory. Slot 5 opens near Sol after both night trades.
 
 ## Courtyards · 1.1
 
-Open **Pause → L1 Build Plans**. Press Up twice from Single for the
-pavilion or once for the greenhouse. Neither requires village trust.
+Open **Pause → L1 Build Plans**. In 1.3 press Up three times from Single for the
+pavilion or twice for the greenhouse. Neither requires village trust.
 Select with **A**, equip planks, aim at the middle of the near edge
 of a level 3×3 site and press **L2**. Leave the space above the site clear.
 

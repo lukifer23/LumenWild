@@ -67,7 +67,7 @@ enum {
   CORE,
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
-  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, MATERIALS
+  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -77,14 +77,14 @@ static const char *names[] = {
     "BEDROCK", "LADDER",    "COT",      "VAULT",     "BASALT",   "BEACON",
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
-    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON"};
+    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c};
 static bool oven(int m) { return m>=OVEN && m<=READY; }
 static bool door(int m) { return m>=DOOR && m<=OPEN_TOP; }
 static bool open_door(int m) { return m==OPEN_DOOR || m==OPEN_TOP; }
@@ -283,6 +283,7 @@ static void first(Player *p) {
 #include "villages.h"
 #include "glowdeep.h"
 #include "lagoon.h"
+#include "grove.h"
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
@@ -364,6 +365,7 @@ static void generate(D seed, int mode) {
   settle(64, 64, HEART);
   villages();
   lagoon();
+  grove();
   carve_roosts();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);
@@ -391,6 +393,11 @@ static void generate(D seed, int mode) {
     }
     m->hp = 3;
     m->a = rnd() % 63 * .1f;
+    if (i==FERN) {
+      m->pos=v(GROVE_X+.5f,GROVE_Y,TRAIL_HEAD+.5f);
+      m->hp=WAITING_FERN;
+      m->a=PI;
+    }
   }
 }
 typedef struct {

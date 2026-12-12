@@ -227,8 +227,10 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   assert(cur==PAVILION);
   menu(1,0,0,0,0);
   assert(cur==GREENHOUSE);
+  menu(1,0,0,0,0);
+  assert(cur==ARBOR);
   menu(0,0,1,0,0);
-  assert(page==PLAY && pattern==GREENHOUSE);
+  assert(page==PLAY && pattern==ARBOR);
   openpage(PLANS);
   cur=pattern;
   menu(0,1,0,0,0);
@@ -466,7 +468,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.2 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.3 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -506,6 +508,7 @@ static int game(int argc, char **argv) {
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
   V lastPos = self()->pos;
   int lastPage = TITLE, priorTrust[2]={-1,-1};
+  int priorFern=-1;
   int priorGlow=-1, priorLine=-1, priorFish=-1;
   unsigned phase = 0;
   D last = millis(), counter = last, shown = 0, autosave = last, repeat = 0;
@@ -744,6 +747,14 @@ static int game(int argc, char **argv) {
       }
     }
     priorGlow=page==PLAY ? glow : -1;
+    int stage=fern(FERN) ? s.crit[FERN].hp : 0;
+    if (page==PLAY && priorFern>=WAITING_FERN && stage>priorFern &&
+        dist(self()->pos,s.crit[FERN].pos)<12) {
+      cue(FXRustle,.45f,.89f,0);
+      cue(FXChink,.39f,stage==FOUND_ORE ? 1.55f : .94f,125);
+      if (stage==FOUND_ORE) cue(FXChink,.34f,1.92f,320);
+    }
+    priorFern=page==PLAY ? stage : -1;
     // React to authoritative progress only, including jobs done by a guest.
     for (int town=0;town<2;town++) {
       int rank=s.trust[town];
@@ -792,6 +803,13 @@ static int game(int argc, char **argv) {
         static D lastPose;
         float elapsed=limit((now-lastPose)*.001f,0,.12f);
         lastPose=now;
+        bool feed=false;
+        if (item==BUSH && self()->inv[BUSH] && !mining) {
+          Hit h=aim(self());
+          int id=victim(self(),fminf(4,h.t));
+          feed=id>=0 && s.crit[id].kind==1;
+        }
+        offering+=((float)feed-offering)*(1-expf(-10.f*elapsed));
         if (equipDip>0) equipDip*=expf(-17.f*elapsed);
         windup=phase<.22f ? sinf(phase*PI/.22f) : 0;
         float recovery=limit((phase-.48f)/.52f,0,1);

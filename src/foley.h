@@ -73,13 +73,13 @@ static void surface(int m, int action, float level) {
   int family = 0;
   switch (m) {
   case MUSIC_BOX: case MUSIC_ON: case CLOCK_BLOCK: case SHELF: case DOOR: case DOOR_TOP: case OPEN_DOOR: case OPEN_TOP:
-  case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
+  case TRELLIS: case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
   case COPPER: case CORE: family=8; break;
   case STAR: case JADE: case BEAM: case RELIC: family=9; break;
   case SAND: family=10; break;
   case BRICK: case TILES: case OVEN: case BAKING: case BROWNING: case READY: family=11; break;
-  case DIRT: family=2; break;
-  case LEAF: case GRASS: case ROSE: case SPROUT: case FRUIT: case BUSH: family=3; break;
+  case MOUND: case DIRT: family=2; break;
+  case CANE: case BUD: case RIPE: case LEAF: case GRASS: case ROSE: case SPROUT: case FRUIT: case BUSH: family=3; break;
   case GLASS: case LAMP: case ICE: family=4; break;
   case SNOW: family=5; break;
   case SEA: family=6; break;

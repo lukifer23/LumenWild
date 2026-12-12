@@ -828,3 +828,55 @@ The original nine slots and companion files matched their pre-install
 checksums. The demo profile in `demos/night-market-1.2` under the game
 directory contains the pre-trade world in slot 1. It is separate from
 the normal launcher profile. The game launched with ALSA running.
+
+### Copperleaf Grove 1.3 on Tekko One
+
+One Tekko One ran the game with ARM SHA-256
+`5e4b14d683b6b438c262db6fbb047d3415e6fe16ff98e2106ced69b8ac3c97ca`.
+Wire revision 21 adds the arbor plan and new world materials. Earlier
+saves retain their existing terrain. A desktop round trip of a 1.2
+night-market save retained the world checksum, the ordinary grazer,
+the open market and the player's boots.
+
+- `--grove` walked uphill, fed Fern and reloaded during the escort.
+  Fern waited when the player fell behind. The route followed her to
+  the dig, mined copper, harvested berries and cedar, crafted five lamps
+  and built the arbor. Both canes grew from the shared world clock.
+  The route harvested two berries and verified the pack and plant after
+  reload. Six images and the three playable saves matched desktop byte
+  for byte. [See four screens](measurements/grove-1.3.png).
+- The headless test reached Fern and uncovered copper on 40 island
+  seeds. Two simultaneous feeders paid one berry. A blocked path and
+  missing floor stopped Fern. A guest resumed the escort and a snapshot
+  restored the active dig. Glass and a previously mined cell survived
+  the dig. The test also checked full packs, duplicate picking and a
+  failed build's inventory. The simulation, grove tests and full route
+  passed AddressSanitizer and UndefinedBehaviorSanitizer.
+- The desktop network test ran three guests with two serial PTYs and
+  verified the world and inventories after restart. This was the regular
+  build replay. The two-feeder test exercised the shared simulation
+  directly. No second handheld was used.
+- The Tekko controller replay placed, mined and restored a plank.
+  It checked both camera views, inventory, save recovery and reload.
+  It registered 117 particles, 52 sounds and music and effects peaks
+  of 14878 and 14408. The [desktop recording](measurements/grove-1.3.mp4)
+  uses live SDL input replay and mixer output from the first 1.3 build.
+  Physical button feel and speaker balance require hands-on evaluation.
+
+All 21 standard handheld images matched the desktop reference. The
+[scene timings](measurements/tekko-1.3.csv) cover ten scene and range
+combinations. The camera rotation test below presents 180 frames per
+setting. It measures the standard route, not the grove specifically.
+
+| Detail | Median (ms) | p95 (ms) | Peak (ms) |
+| --- | ---: | ---: | ---: |
+| Low | 18 | 19 | 19 |
+| High | 35 | 41 | 68 |
+
+Low detail remains the smoother choice. Both medians and p95 values
+matched 1.2. High detail peaked at 68 ms, up from 50 ms in the 1.2 run.
+
+All nine original slots and companion files matched the backup checksums.
+The development Tekko launched with the separate `demos/copperleaf-1.3`
+profile and an active ALSA stream. The normal game launcher still uses
+the original profile.

@@ -1,6 +1,6 @@
 #pragma once
 // Use the same cell list in the renderer and the authoritative simulation.
-enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE };
+enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT };
 typedef struct {
   int cells[25], n, item, shape;
@@ -30,6 +30,7 @@ static const char *occupied_by(int x,int y,int z) {
     Mob *m=&s.crit[j];
     if (m->kind>=TRADER && m->hp>0 && intersects_player(m->pos,x,y,z))
       return m->kind==MOTH ? "MOTH IN THE WAY" : "TRADER IN THE WAY";
+    if (fern(j) && intersects_player(m->pos,x,y,z)) return "FERN IN THE WAY";
     if (m->kind==1 && m->hp>0 && get(m->pos)!=SEA &&
         fl(m->pos.x)==x && fl(m->pos.y)==y && fl(m->pos.z)==z)
       return "GRAZER IN THE WAY";
@@ -49,17 +50,20 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
   b->parts[i].y=y;
   b->parts[i].z=z;
   b->parts[i].block=block;
-  if (block!=SEA) b->cost[block==OVEN ? BRICK : block]++;
+  if (block!=SEA) b->cost[block==OVEN ? BRICK : bramble(block) ? BUSH : block==TRELLIS ? BOARD : block]++;
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==PAVILION || shape==GREENHOUSE) {
+  if (shape==PAVILION || shape==GREENHOUSE || shape==ARBOR) {
     bool glass=shape==GREENHOUSE;
     int roof=glass ? 3 : 2;
     for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++) {
       if (x && z!=1)
-        for (int y=0;y<roof;y++) component(&b,x,y,z,BOARD);
-      component(&b,x,roof,z,glass ? GLASS : x && z==1 ? LAMP : TILES);
+        for (int y=0;y<roof;y++) component(&b,x,y,z,shape==ARBOR ? TRELLIS : BOARD);
+      int tile=shape==ARBOR ? (!x && z==1 ? LAMP : TRELLIS) :
+               glass ? GLASS : x && z==1 ? LAMP : TILES;
+      component(&b,x,roof,z,tile);
+      if (shape==ARBOR && x && z==1) component(&b,x,0,z,CANE);
     }
     if (glass) {
       component(&b,0,0,1,SEA);
@@ -136,13 +140,13 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if (face>=CLOCK_BLOCK || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
+  if ((face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.
   bool alongX = h.side == 2 || (h.side == 1 && fabsf(cosf(p->yaw)) >= fabsf(sinf(p->yaw)));
   int shape=plan.shape;
-  if (shape>=GARDEN && shape<=GREENHOUSE) return plan_site(p,h,shape);
+  if (shape>=GARDEN && shape<=ARBOR) return plan_site(p,h,shape);
   if (shape>CHIMES) { plan.error="UNKNOWN PATTERN"; return plan; }
   if (shape==KILN && a!=BRICK) plan.error="SELECT BRICK";
   if (shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES) {

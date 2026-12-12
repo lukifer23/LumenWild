@@ -102,3 +102,11 @@ opens its fair at night. A nearby active music box takes precedence.
 The score test renders 64 beats of each arrangement and compares their
 audio checksums. The final hand-in adds two delayed glass and chime
 accents to the village completion sound.
+
+## Copperleaf Grove in 1.3
+
+[Hear Fern’s feeding and discovery cues in the desktop replay](../measurements/grove-1.3.mp4).
+A successful feeding plays a rustle and a low chime. The dig ends with
+two rising chimes. Both cues follow shared guide progress within twelve
+blocks. Picking ripe berries layers a short rustle and a delayed pack
+sound. Flowering and ripening stay quiet.

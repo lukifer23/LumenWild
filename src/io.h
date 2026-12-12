@@ -6,7 +6,7 @@
 #define GLOW_MAGIC 0x354e574cU
 #define MAGIC 0x364e574cU
 #define PORT 36470
-#define WIRE_REV 20
+#define WIRE_REV 21
 #define CAP (SZ * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
@@ -94,6 +94,11 @@ static bool valid(State *t) {
           (t->crit[j].hp!=3 && t->crit[j].hp!=4)) :
          (t->crit[j].kind>TRADER && (j<6 || j>9)))))
       return false;
+  const Mob *guide=t->crit+FERN;
+  if (guide->kind==1 && guide->hp>=WAITING_FERN &&
+      (guide->hp>FOUND_ORE || guide->pos.x!=GROVE_X+.5f ||
+       guide->pos.y!=GROVE_Y || guide->pos.z<dig_stop ||
+       guide->pos.z>TRAIL_HEAD+.5f || (unsigned)guide->wait>90)) return false;
   return true;
 }
 static bool decode(U *a, int n, State *preview, D magic) {
@@ -410,7 +415,7 @@ static void pump(void) {
       if (poll(&f, 1, 0) < 1)
         continue;
       packet[16] = p->waiting;
-      packet[17]=WIRE_REV; // Night market progress and kiln recipe.
+      packet[17]=WIRE_REV; // Copperleaf Grove and bramble stages.
       enqueue(p, wrap(1, 2));
       p->waiting = 0;
     }

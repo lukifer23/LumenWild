@@ -193,6 +193,13 @@ static void edit_effect(int k, int old, int material) {
     if (material==OVEN) cue(FXPack,.62f,1,0);
     return;
   }
+  if (bramble(old) && bramble(material)) {
+    if (old==RIPE) {
+      cue(FXRustle,.57f,1.18f,0);
+      cue(FXPack,.38f,1.41f,105);
+    }
+    return;
+  }
   bool removed = material == AIR;
   int m = removed ? old : material;
   bool glow = m == LAMP || m == GLASS || m == BEAM || m == STAR;

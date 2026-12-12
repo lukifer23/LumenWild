@@ -4,6 +4,7 @@
 #undef NDEBUG
 #include <assert.h>
 #include "buildtest.h"
+#include "copy.h"
 #include "cabin.h"
 static volatile sig_atomic_t done;
 static void stop(int sig) {
@@ -250,6 +251,22 @@ static int probe(const char *ip, int port, int id, bool inspect) {
 #ifndef HEADLESS
 #include "game.h"
 #include "paneltest.h"
+static void grove_panels(const char *base) {
+  assert(!strcmp(saved_area(&s),"GROVE"));
+  openpage(HELP);
+  button(13);
+  assert(cur==3);
+  paint(); grab(base,"grove-guide");
+  button(14);
+  assert(cur==0);
+  openpage(MAP);
+  paint(); grab(base,"grove-map");
+  openpage(PLANS);
+  button(11);
+  assert(cur==ARBOR);
+  paint(); grab(base,"arbor-plan");
+  openpage(PLAY);
+}
 static void fair_panels(const char *base) {
   openpage(BOOK);
   button(11);
@@ -284,6 +301,11 @@ int main(int argc, char **argv) {
     return 0;
   }
 #endif
+  if (argc==3 && !strcmp(argv[1], "--grove")) {
+    if (mkdir(argv[2],0700)) return 2;
+    grove_route(argv[2]);
+    return 0;
+  }
   if (argc==3 && !strcmp(argv[1], "--fair")) {
     if (mkdir(argv[2],0700)) return 2;
     fair_route(argv[2]);

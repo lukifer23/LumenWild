@@ -130,6 +130,7 @@ static void tend_world(void) {
   for(int k=start;k<min(SZ,start+band) && nc<LEN(changes);k++) {
     int a=world[k];
     if (a==BAKING || a==BROWNING) change(k,a+1);
+    if ((a==CANE || a==BUD) && (s.tick/180)%3==0) change(k,a+1);
     if ((a==SPROUT || a==BLOOM) && (s.tick/180)%2==0 &&
         (watered(k) || (showers() && outdoors(k)) || rnd()%3==0))
       grow(k);
