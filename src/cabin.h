@@ -215,3 +215,67 @@ static void lodge(const char *base) {
   cabin_view(base,"reading");
   puts("PASS Creative lodge, shelf, glass, two-sided door, roof, stair ascent, reload and re-entry");
 }
+
+// Gather, cook, save mid-bake and barter using a new Haven player's supplies.
+static void village_route(const char *base) {
+  assert(openworld(base,6,1,1701)==0);
+  walk_to(65.5f,66.5f);
+  walk_to(65.5f,64.5f);
+  walk_to(78.5f,64.5f);
+  walk_to(81.5f,64.5f);
+  walk_to(81.5f,66.5f);
+  Player *p=self();
+  int plot=idx(80,18,66);
+  act_tick((Cmd){.slot=6});
+  walk_to(82.5f,66.5f);
+  assert(look_at(v(80.5f,17.97f,66.5f)).prev==plot && watered(plot));
+  use_shape(SINGLE,1);
+  assert(world[plot]==SPROUT && p->inv[BEAN]==1);
+  bool flower=false;
+  for(int i=0;i<720 && world[plot]!=FRUIT;i++) {
+    act_tick((Cmd){.slot=-1});
+    if (!flower && world[plot]==BLOOM) {
+      flower=true;
+      cabin_view(base,"bloom");
+    }
+  }
+  assert(flower && world[plot]==FRUIT);
+  look_at(v(80.5f,18.5f,66.5f));
+  use_shape(SINGLE,1);
+  assert(p->inv[FRUIT]==3 && p->inv[BEAN]==2);
+  walk_to(81.5f,64.5f);
+  walk_to(86.5f,64.5f);
+  walk_to(86.5f,66.5f);
+  int stove=idx(88,18,66);
+  for(int batch=0;batch<2;batch++) {
+    assert(look_at(v(88.5f,18.5f,66.5f)).k==stove);
+    use_shape(SINGLE,1);
+    assert(world[stove]==BAKING || world[stove]==BROWNING);
+    if (!batch) {
+      cabin_view(base,"oven");
+      int state=world[stove];
+      assert(savegame() && openworld(base,6,1,0)==1 && !badmain);
+      assert(world[stove]==state && p->inv[BOARD]==15 && p->inv[FRUIT]==2);
+    }
+    for(int i=0;i<360 && world[stove]!=READY;i++) act_tick((Cmd){.slot=-1});
+    assert(world[stove]==READY);
+    use_shape(SINGLE,1);
+    assert(p->inv[FOOD]==2*(batch+1) && world[stove]==OVEN);
+  }
+  walk_to(86.5f,64.5f);
+  walk_to(89.5f,64.5f);
+  act_tick((Cmd){.slot=0,.op=EQUIP,.item=FOOD});
+  look_at(add(s.crit[9].pos,v(0,1,0)));
+  assert(victim(p,4)==9);
+  use_shape(SINGLE,0);
+  assert(p->inv[COPPER]==2 && p->inv[FOOD]==1);
+  cabin_view(base,"baker");
+  walk_to(85.5f,64.5f);
+  walk_to(85.5f,70.5f);
+  look_at(v(85.5f,19.5f,60.5f));
+  for(int i=0;i<75;i++) act_tick((Cmd){.slot=5});
+  cabin_view(base,"village");
+  assert(savegame() && openworld(base,6,1,0)==1 && !badmain);
+  assert(p->inv[COPPER]==2 && p->inv[FOOD]==1 && p->inv[BOARD]==14);
+  puts("PASS village walk, planting, bloom, harvest, oven reload, four pies, barter and saved inventory");
+}

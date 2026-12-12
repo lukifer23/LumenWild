@@ -57,8 +57,17 @@ static int push(int fd, const void *b, size_t n) {
   return !n;
 }
 static int local(int host) {
+  int port=host ? 36470 : 36471;
+  // Independent guest endpoints can coexist on a single test host.
+  const char *value=getenv("LW_TETHER_PORT");
+  if (!host && value) {
+    char *end;
+    long n=strtol(value,&end,10);
+    if (*end || n<1024 || n>65535 || n==36470) return -1;
+    port=(int)n;
+  }
   struct sockaddr_in a = {.sin_family = AF_INET,
-                          .sin_port = htons(host ? 36470 : 36471),
+                          .sin_port = htons(port),
                           .sin_addr = {.s_addr = htonl(INADDR_LOOPBACK)}};
   int fd = socket(AF_INET, SOCK_STREAM, 0), yes = 1;
   if (fd < 0)

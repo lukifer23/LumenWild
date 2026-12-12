@@ -1,7 +1,7 @@
 #pragma once
 // Use the same cell list in the renderer and the authoritative simulation.
-enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY };
-enum { SHAPE_SHIFT = 8, SHAPE_MASK = 7 << SHAPE_SHIFT };
+enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN };
+enum { SHAPE_SHIFT = 8, SHAPE_MASK = 15 << SHAPE_SHIFT };
 typedef struct {
   int cells[25], n, item, shape;
   const char *error;
@@ -27,7 +27,7 @@ static const char *occupied_by(int x,int y,int z) {
       return "PLAYER IN THE WAY";
   for (int j=0;j<M;j++) {
     Mob *m=&s.crit[j];
-    if (m->kind==TRADER && m->hp>0 && intersects_player(m->pos,x,y,z))
+    if (m->kind>=TRADER && m->hp>0 && intersects_player(m->pos,x,y,z))
       return "TRADER IN THE WAY";
     if (m->kind==1 && m->hp>0 && get(m->pos)!=SEA &&
         fl(m->pos.x)==x && fl(m->pos.y)==y && fl(m->pos.z)==z)
@@ -42,12 +42,14 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if (door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
+  if (oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.
   bool alongX = h.side == 2 || (h.side == 1 && fabsf(cosf(p->yaw)) >= fabsf(sinf(p->yaw)));
   int shape=plan.shape;
+  if (shape>KILN) { plan.error="UNKNOWN PATTERN"; return plan; }
+  if (shape==KILN && a!=BRICK) plan.error="SELECT BRICK";
   if (shape==ENTRY || shape==LIBRARY) {
     if (a!=BOARD) plan.error="SELECT PLANKS";
     if (shape==ENTRY && (cy<1 || !solid(at(cx,cy-1,cz)) || door(at(cx,cy-1,cz))))

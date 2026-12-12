@@ -16,7 +16,7 @@ enum {
   CONFIRM,
   FAILSAVE
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF"};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN"};
 static int pattern;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
@@ -180,7 +180,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == HELP || page == MAP) {
     if (dx || dy || tab)
-      cur = (cur + 1) % 2;
+      cur = (cur + 1) % (page==HELP ? 3 : 2);
     if (ok || back)
       openpage(returnto);
     return;
@@ -379,7 +379,7 @@ static void hud(void) {
   }
   panel(204, 5, 110, 24);
   text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
-       showers() ? "RAIN" : sun() < .36 ? "NIGHT" : "LIGHT");
+       showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
   text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : "SEALS %d/3", s.seals);
   if (showfps)
     text(101, 9, GOLD, 1, "%d FPS", fps);
@@ -411,12 +411,19 @@ static void hud(void) {
   int target = victim(p, fminf(4, h.t));
   if (target >= 0 || h.k >= 0) {
     const char *label = target < 0 ? names[world[h.k]]
-        : s.crit[target].kind == TRADER ? offer(p->belt[p->slot])
+        : s.crit[target].kind >= TRADER ? quote(s.crit[target].kind,p->belt[p->slot]).label
         : s.crit[target].kind == 2 ? "DUSK WISP"
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "GRAZER - OFFER BERRIES";
     if (target<0 && door(world[h.k]))
       label=open_door(world[h.k]) ? "L2 CLOSE DOOR" : "L2 OPEN DOOR";
+    if (target<0 && h.k>=0) {
+      int a=world[h.k];
+      if (a==OVEN) label="L2 BAKE  1 FRUIT + 1 PLANK";
+      if (a==READY) label="L2 TAKE TWO PIES";
+      if (a==SPROUT || a==BLOOM)
+        label=watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
+    }
     char timer[36];
     if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
       snprintf(timer, sizeof timer, "GRAZER RESTING  %dS", (s.crit[target].wait+29)/30);
@@ -460,7 +467,13 @@ static void guide(void) {
        "MAKE A DRILL IN WORKBENCH", "DIG SUNSTONE BELOW Y 13",
        "CRAFT A CORE - USE CAMP ALTAR", "LANTERNS WARD OFF NIGHT WISPS",
        "USE A COT TO SET RESPAWN", "PLANT SEEDS ON MEADOW OR DIRT",
-       "PACK LEFT/RIGHT CHANGES TABS"}};
+       "PACK LEFT/RIGHT CHANGES TABS"},
+      {"VILLAGES ON THE CAMP ROAD", "WEST 43 64     EAST 85 64",
+       "MOSS TRADES BERRIES FOR SEEDS", "PLANT BESIDE WATER FOR FAST GROWTH",
+       "L2 HARVEST GOLD SUNFRUIT", "MOSS BUYS FRUIT FOR PLANKS",
+       "OVEN L2   1 FRUIT AND 1 PLANK", "TAKE TWO PIES WHEN GOLD",
+       "SOL BUYS PIES FOR COPPER", "SOL TRADES STONE FOR BRICKS",
+       "STORMS   WEAR CLOAK OR SHELTER"}};
   for (int i = 0; i < 11; i++)
     text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
 }
@@ -494,6 +507,10 @@ static void atlas(void) {
         live = true;
     box(53 + x, 42 + z, 5, 5, live ? GOLD : INK);
   }
+  if (s.crit[6].kind==FARMER) {
+    for(int i=6;i<=8;i+=2) box(53+village_x(i),106,5,5,TEAL);
+    text(190,105,TEAL,1,"VILLAGES");
+  }
   box(117, 106, 5, 5, PINK);
   for (int j = 0; j < N; j++)
     if (s.p[j].active) {
@@ -511,8 +528,8 @@ static void atlas(void) {
   text(190, 63, TEAL, 1, "HEIGHT %d", (int)p->pos.y);
   text(190, 79, GOLD, 1, "GOLD SEALS");
   text(190, 93, PINK, 1, "CAMP 64 64");
-  text(190, 113, DIM, 1, "SCORE %d", p->score);
-  text(190, 126, DIM, 1, "DEATHS %d", p->deaths);
+  text(190, 117, DIM, 1, "SCORE %d", p->score);
+  text(190, 129, DIM, 1, "DEATHS %d", p->deaths);
   text(190, 145, TEAL, 1, "SEED");
   text(190, 157, WHITE, 1, "%u", s.seed);
 }
@@ -544,7 +561,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK       0.3");
+         notice[0] ? notice : "A SELECT     B BACK       0.4");
     return;
   }
   dim(152);
@@ -589,6 +606,7 @@ static void menuart(void) {
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
     text(-1, 184, TEAL, 1, "Y BUILD   < %s >", shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
+         pattern==KILN ? "1 BRICK   FEED FRUIT AND PLANK" :
          pattern==ENTRY ? "2 PLANKS   L2 OPEN OR CLOSE" :
          pattern==LIBRARY ? "1 PLANK   L2 READ" :
          pattern==GABLE ? "5X5 ROOF   25 BLOCKS" :

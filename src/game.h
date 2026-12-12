@@ -26,11 +26,16 @@ static void attach(void) {
 static void rain(Player *cam) {
   if (!showers()) return;
   Lens l=lens(cam);
-  for (int i=0;i<280;i++) {
+  bool snow=l.eye.y>=24;
+  bool windy=storm();
+  float drift=sinf(s.tick*.045f);
+  for (int i=0;i<(windy ? 425 : 280);i++) {
     D r=hash(i+123);
     float x=fl(l.eye.x)-5+(r&1023)*.01074f;
     float z=fl(l.eye.z)-5+((r>>10)&1023)*.01074f;
-    float y=fl(l.eye.y)-3+(((r>>20)-s.tick*141)&4095)/512.f;
+    float y=fl(l.eye.y)-3+(((r>>20)-s.tick*(snow ? 27 : 141))&4095)/512.f;
+    if (snow) x+=.23f*sinf(i+s.tick*.063f);
+    if (windy) x+=drift*.4f-(y-l.eye.y)*.28f;
     if (!inside(fl(x),fl(y),fl(z))) continue;
     int k=idx(fl(x),fl(y),fl(z));
     if (world[k] || !outdoors(k)) continue;
@@ -39,9 +44,12 @@ static void rain(Player *cam) {
     if (depthZ<.6f) continue;
     int u=160+195*dot(l.right,d)/depthZ, b=120-195*dot(l.up,d)/depthZ;
     if ((unsigned)u>=SW) continue;
-    for (int j=b;j<b+min(12,22/depthZ);j++)
-      if ((unsigned)j<SH && depthZ<depth[j][u])
-        pixels[j][u]=mix(pixels[j][u],0xb9e0ff,128);
+    int length=snow ? 2 : min(12,22/depthZ);
+    for (int j=0;j<length;j++) {
+      int col=u+(windy ? (int)(j*l.right.x*.28f) : 0);
+      if ((unsigned)col<SW && (unsigned)(b+j)<SH && depthZ<depth[b+j][col])
+        pixels[b+j][col]=mix(pixels[b+j][col],snow ? WHITE : 0xb9e0ff,snow ? 225 : 128);
+    }
   }
 }
 static void paint(void) {
@@ -188,6 +196,19 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   hd = 0;
   paint();
   grab(dir, "vista");
+  hd=1;
+  self()->pos=v(85.5f,18,70.5f);
+  self()->yaw=0;
+  self()->pitch=0;
+  s.tick=rain_start()+350;
+  paint(); grab(dir,"storm");
+  self()->pos.y=24;
+  self()->pitch=-.55f;
+  paint(); grab(dir,"snow");
+  s.tick=rain_start()+1200;
+  paint(); grab(dir,"mist");
+  openpage(HELP); cur=2;
+  paint(); grab(dir,"farm-guide");
   return done ? 2 : 0;
 }
 static void escapePlay(void) {
@@ -399,7 +420,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.3 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.4 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -582,7 +603,7 @@ static int game(int argc, char **argv) {
         placed = now;
         Hit focus=aim(p);
         int npc=victim(p,fminf(4,focus.t));
-        if (npc>=0 && s.crit[npc].kind==TRADER)
+        if (npc>=0 && s.crit[npc].kind>=TRADER)
           cue(FXPack,.55f,1,0);
         else if (focus.k>=0 && world[focus.k]==SHELF)
           cue(FXTurn,.5f,1,0);
@@ -656,6 +677,12 @@ static int game(int argc, char **argv) {
         D start = mining ? struck : placed;
         float phase = !start ? 1 : limit((now-start)/(mining ? 210.f : 270.f),0,1);
         // Quick extension, a brief impact and slower recovery.
+        static int priorItem=-1;
+        int item=self()->belt[self()->slot];
+        if (item!=priorItem) { equipDip=1; priorItem=item; }
+        else equipDip*=.67f;
+        windup=phase<.22f ? sinf(phase*PI/.22f) : 0;
+        phase=fmaxf(0,(phase-.16f)/.84f);
         float contact = mining ? .29f : .38f;
         float t = phase < contact ? phase/contact : (1-phase)/(1-contact);
         swing = t*t*(3-2*t);

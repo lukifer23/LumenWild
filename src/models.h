@@ -3,7 +3,7 @@
 typedef struct { V eye, right, up, forward; } Lens;
 typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
-static float gait, walking, swing, lift;
+static float gait, walking, swing, lift, windup, equipDip;
 static D struck, placed;
 static bool mining;
 static Lens lens(Player *p) {
@@ -78,18 +78,31 @@ static void explorer(Player *cam,Player *p,int id) {
   bool mine = p==self();
   float stride = mine ? walking*sinf(gait) : sinf((p->pos.x+p->pos.z)*2.2f)*.55f;
   float action = mine ? swing : p->mine ? .65f+.35f*sinf(s.tick*.85f) : 0;
+  bool wet=get(p->pos)==SEA;
+  float kick=wet ? sinf(s.tick*.32f) : 0;
+  float crouch=mine ? lift : 0;
   float bob = fabsf(stride)*.055f - action*.06f - (mine ? lift*.075f : 0);
   D coat = (D[]){0x29b8a8,0x57a7ff,0xef736e,0xb093ef}[id];
   Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw);
   for (int side=-1;side<=1;side+=2) {
     float phase = stride * side;
-    Joint leg = pivot(root,side*.132f,.64f,0,p->ground ? phase*.68f : side*.48f);
-    cube(l,leg,0,-.22f,0,.217f,.44f,.24f,0x454466);
-    cube(l,leg,0,-.51f,.04f,.235f,.23f,.315f,0x502e32);
-    cube(l,leg,0,-.43f,.04f,.24f,.05f,.32f,0xd38849);
-    float reach = side>0 ? (action*1.65f+.25f) : 0;
-    Joint arm = pivot(root,side*.37f,1.18f,0,reach-phase*.65f);
-    cube(l,arm,0,-.16f,0,.185f,.38f,.24f,coat);
+    float bend=wet ? .5f : p->ground ? .12f+.48f*fmaxf(0,phase)+.6f*crouch : .7f;
+    float thigh=wet ? .28f+side*.45f*kick : p->ground ? phase*.58f : side*.43f;
+    Joint leg=pivot(root,side*.132f,.64f,0,thigh+bend*.5f);
+    Joint shin=pivot(leg,0,-.26f,0,-bend);
+    cube(l,leg,0,-.13f,0,.217f,.29f,.24f,0x454466);
+    cube(l,shin,0,-.115f,0,.21f,.25f,.225f,0x353453);
+    cube(l,shin,0,-.27f,.04f,.235f,.22f,.315f,0x502e32);
+    cube(l,shin,0,-.17f,.04f,.24f,.05f,.32f,0xd38849);
+    float reach=side>0 ? .15f+action*(1.36f+p->pitch*.45f) : action*.42f;
+    if (side>0 && mine) reach-=windup*.34f;
+    float elbow=.22f+(side>0 ? .38f*(1-action) : .05f);
+    if (wet && !action) reach=.85f-side*.85f*kick;
+    Joint upper=pivot(root,side*.37f,1.18f,0,reach-phase*.57f);
+    Joint arm=pivot(upper,0,-.265f,0,elbow);
+    arm.pos=local_point(arm,0,.265f,0);
+    cube(l,upper,0,-.133f,0,.19f,.29f,.24f,coat);
+    cube(l,arm,0,-.33f,0,.186f,.18f,.225f,coat);
     cube(l,arm,0,-.37f,0,.2f,.09f,.25f,GOLD);
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
@@ -97,7 +110,8 @@ static void explorer(Player *cam,Player *p,int id) {
       if (p->inv[PICK]) {
         cube(l,arm,0,-.67f,.05f,.19f,.34f,.2f,0x39445c);
         cube(l,arm,0,-.87f,.05f,.135f,.12f,.135f,TEAL);
-        cube(l,arm,0,-.96f,.05f,.07f,.09f,.07f,WHITE);
+        for(int tooth=-1;tooth<=1;tooth+=2)
+          cube(l,arm,tooth*.038f*cosf(s.tick),-.96f,.05f+tooth*.038f*sinf(s.tick),.04f,.1f,.04f,WHITE);
       }
     } else if (side>0 && p->inv[item])
       cube(l,arm,0,-.56f,.17f,.24f,.24f,.24f,tint[item]);
@@ -120,20 +134,29 @@ static void explorer(Player *cam,Player *p,int id) {
 static void trader(Player *cam,Mob m) {
   Lens l=lens(cam);
   Joint root=upright(m.pos,m.a);
-  cube(l,root,0,.73f,0,.60f,.94f,.44f,0xa84643);
+  bool farmer=m.kind==FARMER, baker=m.kind==BAKER;
+  float breath=.018f*sinf(s.tick*.11f+m.pos.x);
+  root.pos.y+=breath;
+  float step=(m.kind!=TRADER && (fabsf(m.a)<.001f || fabsf(m.a-PI)<.001f))
+      ? sinf(m.pos.z*5)*.48f : 0;
+  cube(l,root,0,.82f,0,.60f,.76f,.44f,farmer ? 0x238e61 : baker ? 0x6550a4 : 0xa84643);
+  if (baker || farmer) cube(l,root,0,.78f,.23f,.45f,.61f,.04f,baker ? WHITE : 0xb96a37);
   cube(l,root,0,.79f,0,.62f,.11f,.46f,0x62332e);
   cube(l,root,0,1.16f,0,.66f,.16f,.52f,TEAL);
   for (int i=-1;i<=1;i+=2) {
-    cube(l,root,i*.16f,.14f,0,.24f,.28f,.37f,0x483347);
+    Joint leg=pivot(root,i*.16f,.49f,0,step*i);
+    cube(l,leg,0,-.21f,0,.24f,.46f,.30f,0x483347);
     float wave=m.wait && i==1 ? 1.7f+.4f*sinf(s.tick*.36f) : .43f;
-    Joint arm=pivot(root,i*.40f,1.11f,0,wave);
+    Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,0xe58040);
     cube(l,arm,0,-.44f,0,.17f,.16f,.18f,0xb86b43);
   }
   Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f));
   cube(l,head,0,0,0,.5f,.47f,.47f,0xab5b3b);
   cube(l,head,0,.23f,0,.86f,.09f,.8f,GOLD);
-  cube(l,head,0,.33f,0,.5f,.17f,.49f,0xeb9238);
+  cube(l,head,0,.33f,0,.5f,.17f,.49f,baker ? WHITE : farmer ? 0x228755 : 0xeb9238);
+  if (baker) cube(l,head,0,.45f,0,.62f,.18f,.57f,WHITE);
+  if (farmer) cube(l,head,.19f,.38f,.17f,.12f,.16f,.11f,PINK);
   cube(l,head,0,-.12f,.22f,.39f,.13f,.11f,WHITE);
   for (int i=-1;i<=1;i+=2)
     cube(l,head,i*.12f,.02f,.24f,.063f,.083f,.045f,INK);

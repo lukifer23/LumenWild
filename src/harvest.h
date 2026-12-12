@@ -1,0 +1,101 @@
+#pragma once
+// A resident gives one quoted exchange at a time. All costs and capacity
+// checks use the authoritative pack, including when two guests act together.
+typedef struct { int pay, cost, product, count; const char *label; } Trade;
+static Trade quote(int role,int item) {
+  if (role==FARMER) {
+    if (item==FRUIT) return (Trade){FRUIT,2,BOARD,5,"MOSS  2 SUNFRUIT FOR 5 PLANKS"};
+    return (Trade){BUSH,1,BEAN,6,"MOSS  1 BERRY FOR 6 SEEDS"};
+  }
+  if (role==BAKER) {
+    if (item==FOOD) return (Trade){FOOD,3,COPPER,2,"SOL  3 PIES FOR 2 COPPER"};
+    return (Trade){ROCK,2,BRICK,3,"SOL  2 STONE FOR 3 BRICKS"};
+  }
+  if (item==BUSH) return (Trade){BUSH,2,SAND,3,"PIP  2 BERRIES FOR 3 SAND"};
+  if (item==ROCK) return (Trade){ROCK,3,COPPER,1,"PIP  3 STONE FOR 1 COPPER"};
+  if (item==FRUIT) return (Trade){FRUIT,2,WOOL,1,"PIP  2 SUNFRUIT FOR 1 FLEECE"};
+  return (Trade){0,0,0,0,"PIP - OFFER BERRIES STONE OR SUNFRUIT"};
+}
+static void exchange(Player *p,Mob *m,int item) {
+  Trade t=quote(m->kind,item);
+  if (!t.pay || item!=t.pay || p->inv[t.pay]<t.cost) msg(p,t.label);
+  else if (p->inv[t.product]+t.count>999) msg(p,"PACK FULL");
+  else {
+    if (s.mode!=2) p->inv[t.pay]-=t.cost;
+    give(p,t.product,t.count);
+    m->wait=45;
+    char note[44];
+    snprintf(note,sizeof note,"RECEIVED %d %s",t.count,names[t.product]);
+    msg(p,note);
+  }
+}
+static void bake(Player *p,int k) {
+  if (nc==LEN(changes)) return;
+  if (world[k]==READY) {
+    if (p->inv[FOOD]>997) { msg(p,"NEED ROOM FOR TWO PIES"); return; }
+    change(k,OVEN);
+    give(p,FOOD,2);
+    msg(p,"BAKED TWO TRAIL PIES");
+  } else if (world[k]!=OVEN) msg(p,"PIES STILL BAKING");
+  else if (s.mode!=2 && (!p->inv[BOARD] || !p->inv[FRUIT]))
+    msg(p,"NEED 1 SUNFRUIT AND 1 PLANK");
+  else {
+    if (s.mode!=2) { p->inv[BOARD]--; p->inv[FRUIT]--; }
+    change(k,BAKING);
+    msg(p,"BAKING - RETURN WHEN GOLD");
+  }
+}
+static bool watered(int k) {
+  int x=k%W,z=k/W%W,y=k/(W*W)-1;
+  return at(x-1,y,z)==SEA || at(x+1,y,z)==SEA ||
+         at(x,y,z-1)==SEA || at(x,y,z+1)==SEA;
+}
+static void grow(int k) {
+  if (nc==LEN(changes)) return;
+  int x=k%W,y=k/(W*W),z=k/W%W;
+  if (world[k]==BLOOM) {
+    if (occupied_by(x,y,z)) return;
+    change(k,FRUIT);
+  } else if (world[k]==SPROUT) change(k,BLOOM);
+}
+// Slice the world into 180 bands. Oven stages last one sweep. Crops are
+// checked every other sweep, with each phase encoded in the world save.
+static void tend_world(void) {
+  int band=(SZ+179)/180, start=(s.tick%180)*band;
+  for(int k=start;k<min(SZ,start+band) && nc<LEN(changes);k++) {
+    int a=world[k];
+    if (a==BAKING || a==BROWNING) change(k,a+1);
+    if ((a==SPROUT || a==BLOOM) && (s.tick/180)%2==0 &&
+        (watered(k) || (showers() && outdoors(k)) || rnd()%3==0))
+      grow(k);
+  }
+}
+// Each worker has a clear lane between the garden and the cottage awning.
+// Never step through player construction, holes or an occupied doorway.
+static void workday(Mob *m,int id,Player *p,float distance) {
+  int lane=lane_x(id);
+  bool farmer=m->kind==FARMER;
+  bool home=showers() || sun()<.36f;
+  int bed=65+(s.tick/180)%6;
+  float dest=home ? 62.5f : farmer ? bed+.5f : 66.5f;
+  float dz=dest-m->pos.z;
+  if (distance<2.6f || m->wait>0) {
+    m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
+    return;
+  }
+  if (fabsf(dz)>.05f) {
+    m->a=dz>0 ? PI : 0;
+    V q=add(m->pos,v(0,0,dz>0 ? .043f : -.043f));
+    int z=fl(q.z+(dz>0 ? .28f : -.28f));
+    if (solid(at(lane,17,z)) && !blocked(q) && at(lane,18,z)!=SEA)
+      m->pos=q;
+  } else {
+    m->a=home ? PI : -PI*.5f;
+    if (!home && farmer && s.tick%90==0)
+      grow(idx(lane-1,18,bed));
+    if (!home && !farmer && s.tick%90==0) {
+      int k=idx(lane-1,18,66);
+      if (world[k]==BAKING || world[k]==BROWNING) change(k,world[k]+1);
+    }
+  }
+}

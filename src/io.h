@@ -77,7 +77,8 @@ static bool valid(State *t) {
   }
   for (int j = 0; j < M; j++)
     if (!finiteV(t->crit[j].pos) || !isfinite(t->crit[j].a) ||
-        (t->crit[j].kind != 1 && t->crit[j].kind != 2 && t->crit[j].kind != TRADER))
+        (t->crit[j].kind<1 || t->crit[j].kind>BAKER ||
+         (t->crit[j].kind>TRADER && (j<6 || j>9))))
       return false;
   return true;
 }

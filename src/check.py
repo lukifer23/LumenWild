@@ -37,15 +37,32 @@ def test(root):
     busy = subprocess.run(host + ["--server", str(other)], timeout=4)
     assert busy.returncode == 3 and not other.exists()
     print("PASS exclusive save lock and no writes on bind failure")
-    # Guest 3 traverses both serial bridges. 1 and 2 use direct TCP.
-    master, slave = pty.openpty()
-    tty.setraw(slave)
-    mac = launch(bridge + ["--hostfd"], stdin=master)
-    tekko = launch(cable, stdin=slave, stdout=slave)
-    time.sleep(.6)
-    assert mac.poll() is tekko.poll() is None
+    # Two independent serial endpoints attach to the same game host.
+    # Keep one direct connection to verify mixed transports.
+    def links():
+        tunnels = []
+        for port in (36472, 36471):
+            master, slave = pty.openpty()
+            tty.setraw(slave)
+            mac = launch(bridge + ["--hostfd"], stdin=master)
+            tekko = launch(cable, stdin=slave, stdout=slave,
+                           env=dict(os.environ, LW_TETHER_PORT=str(port)))
+            tunnels.append((mac, tekko, master, slave))
+        time.sleep(.6)
+        for mac, tekko, _, _ in tunnels:
+            assert mac.poll() is tekko.poll() is None
+        return tunnels
+
+    def drain(tunnels):
+        for mac, tekko, master, slave in tunnels:
+            assert tekko.wait(5) == mac.wait(5) == 0
+            os.close(master)
+            os.close(slave)
+
+    ports = {1:36470, 2:36472, 3:36471}
+    tunnels = links()
     peers = [launch((guest if i == 2 else host) +
-                    ["--probe", "127.0.0.1", str(i), str(36471 if i == 3 else 36470)],
+                    ["--probe", "127.0.0.1", str(i), str(ports[i])],
                     stdout=subprocess.PIPE, text=True) for i in (1, 2, 3)]
     time.sleep(1)
     # A duplicate ID cannot assume a running player's inventory.
@@ -63,9 +80,7 @@ def test(root):
         hashes.add(re.search(r"-> (\w+)", line).group(1))
     assert len(hashes) == 1
     assert len(set(inventories)) == 3
-    assert tekko.wait(5) == mac.wait(5) == 0
-    os.close(master)
-    os.close(slave)
+    drain(tunnels)
     server.terminate()
     assert server.wait(4) == 0
     assert (world / "isle1.lw").stat().st_size > 2048
@@ -74,14 +89,16 @@ def test(root):
     time.sleep(.25)
     assert server.poll() is None
     saved = hashes.pop()
-    resumed = [launch(host + ["--inspect", "127.0.0.1", str(i)],
+    tunnels = links()
+    resumed = [launch(host + ["--inspect", "127.0.0.1", str(i), str(ports[i])],
                       stdout=subprocess.PIPE, text=True) for i in (1, 2, 3)]
     for peer, inventory in zip(resumed, inventories):
         line, _ = peer.communicate(timeout=20)
         assert peer.returncode == 0 and f"world {saved} inventory {inventory}" in line, line
     server.terminate()
     assert server.wait(4) == 0
-    print("PASS 3 peers, serial PTY, eight block edits including a wall, matching worlds, duplicate rejection, all inventories after restart")
+    drain(tunnels)
+    print("PASS 3 peers, two serial PTYs, eight block edits including a wall, matching worlds, duplicate rejection, all inventories after restart")
 
 if __name__ == "__main__":
     try:

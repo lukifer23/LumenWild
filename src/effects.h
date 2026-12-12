@@ -2,7 +2,7 @@
 // Local presentation only. Never consume the simulation's random stream.
 #include "score.h"
 static SDL_AudioDeviceID audio;
-static int breeze;
+static int breeze, patter;
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int world = page == PLAY;
@@ -10,16 +10,18 @@ static void soundtrack(void) {
                 page == VAULT || page == MAP || (page == OPTIONS && returnto == PAUSED);
   int level = world ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
-  int wind=0;
+  int wind=0, drops=0;
   if (world) {
     V pos=self()->pos;
     bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
-    wind=sound*(outside ? (showers() ? 10 : 4) : 1);
+    wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
+    if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
   }
-  if (!audio || (wind == breeze && level == last && dark == night && playing == world))
+  if (!audio || (wind == breeze && drops==patter && level == last && dark == night && playing == world))
     return;
   SDL_LockAudioDevice(audio);
   breeze = wind;
+  patter = drops;
   scoreLevel = last = level;
   afterDark = night = dark;
   inWorld = playing = world;
@@ -34,7 +36,8 @@ static bool capture;
 // Slow, filtered gusts. Use a private stream on the audio thread.
 static int wind_sample(void) {
   static D noiseState=12741, clock;
-  static float air, low, gain;
+  static float air, low, gain, drip, rainGain;
+  rainGain+=(patter-rainGain)*.0005f;
   gain += (breeze-gain)*.0005f;
   if (gain<.001f) return 0;
   noiseState = noiseState*1664525u+1013904223u;
@@ -42,7 +45,10 @@ static int wind_sample(void) {
   low += (air-low)*.012f;
   clock += 28009;
   float gust = .7f + .22f*waveTable[clock>>21] + .08f*waveTable[(clock*3)>>21];
-  return (int)((air-low)*gain*gust*.0016f);
+  if ((noiseState>>24)<3) drip=.28f+((noiseState>>12)&255)/390.f;
+  drip*=.968f;
+  float hiss=((int)(noiseState>>16)-32768-air)*(.15f+drip)*rainGain*.0026f;
+  return (int)((air-low)*gain*gust*.0016f+hiss);
 }
 static void mix_audio(void *user, Uint8 *stream, int bytes) {
   (void)user;
@@ -89,11 +95,17 @@ static void chips(Player *p, Hit h) {
   }
 }
 static void edit_effect(int k, int old, int material) {
-  if (!liveEffects || page != PLAY || old == material || (old == SPROUT && material == FRUIT))
+  if (!liveEffects || page != PLAY || old == material || (old==SPROUT && material==BLOOM) || (old==BLOOM && material==FRUIT))
     return;
   V center = v(k % W + .5f, k / (W * W) + .5f, k / W % W + .5f);
   if (dist(center, self()->pos) > 12)
     return;
+  if (oven(old) && oven(material)) {
+    if (material==READY) cue(FXChink,.6f,1.12f,0);
+    if (material==BAKING) cue(FXLatch,.6f,.8f,0);
+    if (material==OVEN) cue(FXPack,.62f,1,0);
+    return;
+  }
   bool removed = material == AIR;
   int m = removed ? old : material;
   bool glow = m == LAMP || m == GLASS || m == BEAM || m == STAR;

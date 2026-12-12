@@ -67,7 +67,7 @@ enum {
   CORE,
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
-  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, MATERIALS
+  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -76,14 +76,16 @@ static const char *names[] = {
     "JADITE",  "SEEDLING",  "SUNFRUIT", "BERRIES",   "SKY SEAL", "HEARTH",
     "BEDROCK", "LADDER",    "COT",      "VAULT",     "BASALT",   "BEACON",
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
-    "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF"};
+    "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
+    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955};
+static bool oven(int m) { return m>=OVEN && m<=READY; }
 static bool door(int m) { return m>=DOOR && m<=OPEN_TOP; }
 static bool open_door(int m) { return m==OPEN_DOOR || m==OPEN_TOP; }
 static bool valid_block(int m) { return m<=TILES || (m>=DOOR && m<MATERIALS); }
@@ -118,7 +120,7 @@ static int at(int x, int y, int z) {
 }
 static int get(V q) { return at(fl(q.x), fl(q.y), fl(q.z)); }
 static bool solid(int a) {
-  return !open_door(a) && a != AIR && a != SEA && a != STEPS && a != SPROUT;
+  return !open_door(a) && a != AIR && a != SEA && a != STEPS && a != SPROUT && a != BLOOM;
 }
 static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
@@ -169,9 +171,15 @@ typedef struct {
   Mob crit[M];
 } State;
 static State s;
-enum { TRADER=3 };
+enum { TRADER=3, FARMER, BAKER };
+static D rain_start(void) { return 3000+hash(s.seed+s.tick/DAY)%1800; }
+static bool mist(void) {
+  D t=s.tick%DAY;
+  return t<800 || t>DAY-450 || t-rain_start()-1050<480;
+}
+static bool storm(void) { return s.tick%DAY-rain_start()-300<450; }
 static bool showers(void) {
-  D start=3000+hash(s.seed+s.tick/DAY)%1800;
+  D start=rain_start();
   return s.tick%DAY-start<1050;
 }
 static bool outdoors(int k) {
@@ -241,6 +249,7 @@ static void first(Player *p) {
     p->fly = 1;
   }
 }
+#include "villages.h"
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
@@ -319,6 +328,7 @@ static void generate(D seed, int mode) {
     settle(px[i], pz[i], RELIC);
   }
   settle(64, 64, HEART);
+  villages();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);
   s.p[0].active = 1;
@@ -331,6 +341,10 @@ static void generate(D seed, int mode) {
     }
     m->pos = v(x + .5f, top(x, z), z + .5f);
     m->kind = i < 11 ? 1 : 2;
+    if (i>=6 && i<=9) {
+      m->kind=i%2 ? BAKER : FARMER;
+      m->pos=v(lane_x(i)+.5f,18,62.5f);
+    }
     if (i==10) {
       m->kind=TRADER;
       m->pos=v(64.5f,18,61.5f);

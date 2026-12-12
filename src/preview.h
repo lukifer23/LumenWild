@@ -22,6 +22,7 @@ static void preview(Player *cam) {
   if (p->mine || s.loss)
     return;
   Hit h = aim(p);
+  if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = plan_build(p,h,pattern);
   if (!plan.n)
     return;

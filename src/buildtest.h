@@ -172,3 +172,62 @@ static void settlement_tests(const char *base) {
   assert(world[plot]==FRUIT);
   puts("PASS door occupancy, double-drop protection, trader barter and rain-fed crop");
 }
+static void harvest_tests(const char *base) {
+  assert(openworld(base,5,0,1701)==0);
+  Player *p=self();
+  for(int i=6;i<=9;i++) {
+    assert(s.crit[i].kind==(i%2 ? BAKER : FARMER));
+    assert(!blocked(s.crit[i].pos));
+  }
+  for(int i=0;i<110;i++) step();
+  assert(s.crit[9].pos.z>66);
+  s.tick=rain_start()+300;
+  for(int i=0;i<190;i++) step();
+  assert(s.crit[9].pos.z<63 && storm());
+  // Compare exposure at the same storm tick, avoiding a regular hunger tick.
+  D t=0;
+  for(int day=0;day<10 && !t;day++) {
+    s.tick=DAY*day;
+    D start=s.tick+rain_start()+300;
+    for(D q=start+1;q<start+450;q++)
+      if (q%300==0 && q%1050!=0) { t=q-1; break; }
+  }
+  assert(t);
+  for(int mode=0;mode<3;mode++) {
+    s.tick=t; p->food=10;
+    assert(storm());
+    p->inv[COAT]=mode==1;
+    p->pos=mode==2 ? v(81.5f,18,59.5f) : v(64.5f,18,66.5f);
+    step();
+    assert(p->food==(mode ? 10 : 9));
+  }
+  p->pos=v(64.5f,18,66.5f);
+  p->yaw=PI; p->pitch=-.5f;
+  p->belt[0]=BRICK;
+  p->inv[BRICK]=1;
+  Hit h=aim(p);
+  use_pattern(p,h,KILN);
+  int k=h.prev;
+  assert(world[k]==OVEN && !p->inv[BRICK]);
+  int boards=p->inv[BOARD];
+  bake(p,k);
+  assert(world[k]==OVEN && boards==p->inv[BOARD]);
+  p->inv[FRUIT]=1;
+  bake(p,k);
+  bake(p,k);
+  assert(world[k]==BAKING && !p->inv[FRUIT] && p->inv[BOARD]==boards-1);
+  for(int i=0;i<360;i++) step();
+  assert(world[k]==READY);
+  p->inv[FOOD]=998;
+  bake(p,k);
+  assert(world[k]==READY && p->inv[FOOD]==998);
+  p->inv[FOOD]=0;
+  bake(p,k);
+  bake(s.p+1,k);
+  assert(world[k]==OVEN && p->inv[FOOD]==2 && !s.p[1].inv[FOOD]);
+  p->hp=3; p->food=1;
+  in[0]=(Cmd){.slot=-1,.bits=ACT};
+  step();
+  assert(p->hp>=7 && p->food>=8 && p->inv[FOOD]==1);
+  puts("PASS resident schedules, storm shelter, cloak, brick oven, capacity, shared collection and meal");
+}

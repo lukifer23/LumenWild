@@ -331,3 +331,64 @@ guest and two desktop guests saw the same eight edits, including a wall.
 After the server restarted, all three reported the same world checksum
 and each inventory matched its own pre-restart checksum. The bridge closed
 cleanly and restored loopback. This used one physical handheld.
+
+## 2026-12-11 · 0.4 Village harvest
+
+The development Tekko ran the ARM binary with SHA-256
+`e7a1cc38bb8767674a075c015e0a6b9e8542251b830d1227b4e76c97ffaa6cf0`.
+All seven manifest entries verified. The previous game, tether, playtest
+and manifest are under pre-village in the development install.
+
+### Gameplay and saves
+
+Run `src/build/lumenwild --village NEW_DIRECTORY` with a new directory.
+The scripted Haven player walks from camp to the eastern plots, plants a
+seed in irrigated soil, waits for bloom and fruit, harvests, lights the
+outdoor oven, saves mid-bake and reloads. Two batches make four pies.
+The player trades three for two copper, walks to the overlook and saves
+again. Both runs use ordinary player commands, including bounded aim and
+movement. There are no inventory grants or direct map edits on the route.
+The desktop and Tekko produced identical hashes for both saves and all
+four gameplay captures. The resulting slot 6 hash is
+`bf1e15f5cdfdad0aa748b6ab3542d2d578bcedd31f0a271932a998368a807f39`.
+The device hashes for slots 7, 8 and 9 were unchanged.
+
+Existing desktop 0.2 and 0.3 saves loaded successfully. The 0.2 test
+entered the cabin and withdrew its berries. The 0.3 test checked both
+door halves. Neither source save was rewritten. The full desktop suite
+passed. Address and undefined behavior sanitizers passed the simulation
+and all three building and farming routes. The handheld passed the
+four-mode simulation, storm, cloak, trade and oven checks plus the live
+SDL event test for editing, cameras, audio and inventory. SDL events were
+injected programmatically. Physical button presses were not measured.
+
+### Rendering
+
+The two desktop render modes matched on 18 captures. The Tekko and desktop
+also matched on storm, snow, mist and field guide captures. Those four
+shots use selected camera positions and times in the renderer verifier.
+The [gallery](measurements/villages.png) includes three of them alongside
+three gameplay captures.
+
+| Tekko test, 180 presents | Total | Median | p95 | Peak |
+| --- | ---: | ---: | ---: | ---: |
+| Low detail | 3265 ms | 18 ms | 19 ms | 22 ms |
+| High detail | 7126 ms | 39 ms | 48 ms | 74 ms |
+
+Low-detail median and p95 matched 0.3. High-detail median rose 1 ms and
+p95 fell 1 ms in this run. Peak high-detail time rose from 52 to 74 ms.
+These are single runs. The ten-scene route peaked at 17,740 KiB RSS.
+
+### Multiplayer
+
+The host suite uses two concurrent serial pseudo-terminal pairs plus
+one direct TCP guest. Each bridge connects to the game server on 36470.
+LW_TETHER_PORT selects the guest-side loopback port, default 36471.
+The second local endpoint uses 36472. Restart uses the same transports.
+
+The separate hardware run had one Tekko over USB, one desktop guest over
+a serial pseudo-terminal and one direct desktop guest. All three saw the
+same eight edits. After the server restarted, the world checksum was
+`fd568bab` for every guest. Individual inventory checksums survived
+reconnection. Both serial links closed cleanly and the handheld loopback
+configuration was restored. A second physical Tekko was unavailable.

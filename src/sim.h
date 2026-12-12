@@ -163,28 +163,15 @@ static void command(Player *p, int op, int a) {
 }
 #include "placement.h"
 static int victim(Player *p, float limitD);
-static const char *offer(int item) {
-  return item==BUSH ? "L2  2 BERRIES FOR 3 SAND" :
-         item==ROCK ? "L2  3 STONE FOR 1 COPPER" :
-         item==FRUIT ? "L2  2 SUNFRUIT FOR 1 FLEECE" :
-         "PIP - OFFER BERRIES STONE OR SUNFRUIT";
-}
+#include "harvest.h"
 static void use_pattern(Player *p, Hit h, int pattern) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=victim(p,fminf(4,h.t));
-  if (target>=0 && s.crit[target].kind==TRADER) {
-    int out=a==BUSH ? SAND : a==ROCK ? COPPER : a==FRUIT ? WOOL : 0;
-    int price=a==ROCK ? 3 : 2, count=a==BUSH ? 3 : 1;
-    if (!out || p->inv[a]<price) msg(p,offer(a));
-    else if (p->inv[out]+count>999) msg(p,"PACK FULL");
-    else {
-      if (s.mode!=2) p->inv[a]-=price;
-      give(p,out,count);
-      s.crit[target].wait=45;
-      msg(p,out==SAND ? "PIP - 3 SAND" : out==COPPER ? "PIP - 1 COPPER" : "PIP - 1 FLEECE");
-    }
+  if (target>=0 && s.crit[target].kind>=TRADER) {
+    exchange(p,&s.crit[target],a);
     return;
   }
+  if (oven(m)) { bake(p,k); return; }
   if (door(m)) {
     int base=k-((m-DOOR)&1)*W*W;
     if (base<0 || base+W*W>=SZ || world[base]!=(open_door(m)?OPEN_DOOR:DOOR) ||
@@ -260,6 +247,7 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     return;
   }
   if (m == FRUIT) {
+    if (nc==LEN(changes)) return;
     if (s.mode != 2 && (p->inv[FRUIT] > 996 || p->inv[BEAN] == 999)) {
       msg(p, "MAKE ROOM FOR FRUIT AND SEED");
       return;
@@ -287,7 +275,7 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     if (!plan.n || nc + plan.n > LEN(changes))
       return;
     for (int i = 0; i < plan.n; i++) {
-      int block=plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
+      int block=plan.shape==KILN ? OVEN : plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
       change(plan.cells[i],block);
       deed(0);
     }
@@ -311,7 +299,7 @@ static int victim(Player *p, float limitD) {
     if (m->hp <= 0 || (m->kind == 2 &&
                        (s.mode == 1 || s.mode == 2 || s.won || sun() >= .36f)))
       continue;
-    V d = add(add(m->pos, v(0, m->kind==TRADER ? 1.f : .55f, 0)), mul(o, -1));
+    V d = add(add(m->pos, v(0, m->kind>=TRADER ? 1.f : .55f, 0)), mul(o, -1));
     float t = dot(d, f);
     if (t > 0 && t < limitD && dot(d, d) - t * t < .50f) {
       best = j;
@@ -322,9 +310,9 @@ static int victim(Player *p, float limitD) {
 }
 static void mine(Player *p, Hit h) {
   int j = victim(p, fminf(4, h.t));
-  if (j>=0 && s.crit[j].kind==TRADER) {
+  if (j>=0 && s.crit[j].kind>=TRADER) {
     p->mine=0;
-    msg(p,offer(p->belt[p->slot]));
+    msg(p,quote(s.crit[j].kind,p->belt[p->slot]).label);
     return;
   }
   if (j >= 0) {
@@ -351,7 +339,7 @@ static void mine(Player *p, Hit h) {
   int a = world[h.k];
   for (int i=0;i<M;i++) {
     Mob *m=&s.crit[i];
-    if (m->kind==TRADER && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
+    if (m->kind>=TRADER && idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==h.k) {
       msg(p,"TRADER STAND");
       return;
     }
@@ -383,7 +371,9 @@ static void mine(Player *p, Hit h) {
     p->score++;
     return;
   }
-  int drop = a == SHELF ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
+  if (oven(a) && a!=OVEN) { msg(p,"COLLECT THE PIES FIRST"); return; }
+  if (nc==LEN(changes)) return;
+  int drop = a==OVEN ? BRICK : a==BLOOM ? BEAN : a == SHELF ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
@@ -497,12 +487,17 @@ static void player(Player *p, Cmd c) {
       if (s.mode != 2)
         p->inv[a]--;
       p->food = min(10, p->food + (a == FOOD ? 8 : 4));
-      p->hp = min(10, p->hp + 2);
+      p->hp = min(10, p->hp + (a==FOOD ? 4 : 2));
       msg(p, "PACK SNACK");
     } else
       msg(p, "GATHER BERRY BUSHES");
   }
   if (s.mode == 0 || s.mode == 3) {
+    if (storm() && s.tick%300==0 && !p->inv[COAT] &&
+        outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
+      p->food=max(0,p->food-1);
+      msg(p,"COLD - FIND COVER OR WEAR A CLOAK");
+    }
     if (s.tick % 1050 == 0)
       p->food = max(0, p->food - 1);
     if (s.tick % 135 == 0) {
@@ -549,6 +544,7 @@ static void mobs(void) {
       continue;
     if (m->wait > 0)
       m->wait--;
+    if (m->kind>TRADER) { workday(m,i,p,d); continue; }
     if (m->kind==TRADER) {
       m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
       continue;
@@ -623,18 +619,6 @@ static void step(void) {
       in[j].yaw = in[j].pit = 0;
     }
   mobs();
-  int base = (s.tick % 720) * ((SZ + 719) / 720);
-  for (int k = base; k < min(SZ, base + (SZ + 719) / 720); k++)
-    if (nc < LEN(changes) && world[k] == SPROUT && (rnd()%3==0 || (showers() && outdoors(k)))) {
-      world[k] = FRUIT;
-      bool hit = false;
-      for (int j = 0; j < N; j++)
-        if (s.p[j].active && blocked(s.p[j].pos))
-          hit = true;
-      if (hit)
-        world[k] = SPROUT;
-      else
-        change(k, FRUIT);
-    }
+  tend_world();
   dirty = true;
 }

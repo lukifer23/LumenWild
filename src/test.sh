@@ -17,14 +17,15 @@ echo "Test data: $root"
 python3 check.py
 ./build/lumenwild --cabin "$root/cabin"
 ./build/lumenwild --lodge "$root/lodge"
+./build/lumenwild --village "$root/village"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 ./build/playtest "$root/session"
 ./build/lumenwild --verify "$root/dual"
 LW_SINGLE=1 ./build/lumenwild --verify "$root/single"
 set -- "$root/dual/"*.bmp
-test "$#" -eq 14
+test "$#" -eq 18
 for scene in "$@"; do cmp "$scene" "$root/single/${scene##*/}"; done
 for run in dual single; do
   test "$(wc -l < "$root/$run/route.csv")" -eq 11
 done
-echo "PASS 14 identical captures, both terrain thread modes, ten scene/range combinations"
+echo "PASS 18 identical captures, both terrain thread modes, ten scene/range combinations"

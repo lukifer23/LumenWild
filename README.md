@@ -9,6 +9,63 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Village harvest · 0.4
+
+On the development Tekko, open **Games → LumenWild → Local World**.
+Press left four times from slot 1 and resume **slot 6**. This Haven save
+faces the eastern village. You have two copper, one pie, one sunfruit and
+14 planks after a successful harvest, two batches of pies and a trade.
+
+![The eastern village, its crops and kitchen](measurements/villages.png)
+
+To create the same world on desktop, choose a fresh directory and run
+
+```sh
+./src/build/lumenwild --village "$PWD/village-demo"
+./src/build/lumenwild --play "$PWD/village-demo"
+```
+
+### From seed to supper
+
+1. Follow the stone road west to **43, 64** or east to **85, 64**. Select
+   opens the atlas. The teal squares on the road mark the villages.
+2. Find Moss in the green hat on the western farm lane. Hold berries and
+   use L2 for six seeds per berry. Plant on empty earth or meadow beside
+   the water channel. Each crop progresses from seedling through pink
+   bloom to gold sunfruit. L2 on a ripe crop returns three fruit and one seed.
+3. Use an idle oven with a plank and a sunfruit in your pack. The orange
+   opening turns gold when two pies are ready. Press L2 to collect them.
+   The oven belongs to the world, so another player can collect a batch.
+   A full pack leaves the pies in the oven. L2 also works on the cottage
+   ovens. For a home kitchen, select brick, then Start → Y until Oven → B.
+   Place it with L2. Mining an empty oven returns its brick.
+4. Equip the pies and visit Sol in the white hat on the eastern lane.
+   Three pies buy two copper. Sol also trades two stone for three bricks.
+   Moss buys two fruit for five planks. Y eats the best available snack,
+   starting with pies. Each pie restores eight food and four health.
+
+Moss tends crops on the western row. Sol helps bake at the outdoor eastern
+oven. They stop to trade and shelter under their cottage eaves after dark
+or in rain. The third page of the field guide lists the controls and trades.
+
+### Weather and survival
+
+A growth check comes every 12 seconds of running simulation. Water directly
+beside the soil or rain reaching the crop guarantees the next growth stage.
+Dry plants have a one-in-three chance. Ovens advance every six seconds,
+even when left unattended. Both crop and oven stages survive reloading.
+
+Morning and evening mist limits visibility. Rain drifts in the wind and
+turns to snow at high elevations. The middle of each shower is a storm.
+In Expedition and Dusk Rush, exposed players lose an extra food point
+on each ten-second storm check. Get under a solid roof or craft a cloak.
+Haven and Creative remain safe.
+
+Use 0.4 for the host and all guests. Existing islands keep their buildings
+and residents. Start a fresh world for the villages. Older saves can still
+use the new oven, crops and weather. Back up saves before upgrading because
+older versions cannot read the new world states.
+
 ## The Lodge update · 0.3
 
 ![Lodge, bookshelf and trader](measurements/lodge.png)
@@ -39,7 +96,7 @@ Two berries buy three sand. Combine those with one stone to craft six
 glass blocks for windows. Three stone buy one copper and two sunfruit
 buy one fleece. Rain helps uncovered crops mature on their next growth check.
 
-Use 0.3 on all peers. Existing 0.2 worlds keep their original residents.
+Existing 0.2 worlds keep their original residents.
 Back up old saves before upgrading. Older builds cannot load new trader
 or furniture data. The recordings below show the earlier 0.2 build.
 
@@ -98,7 +155,7 @@ for the build, USB helper and rollback.
 ### Building with patterns
 
 Press Start and tap Y to cycle through single, row (3), wall (3×2),
-floor (3×3), stairs, gable, door and bookshelf. Press B to resume. On desktop use Escape, Q and Escape.
+floor (3×3), stairs, gable, door, bookshelf and oven. Press B to resume. On desktop use Escape, Q and Escape.
 Aim at open ground about three blocks away, then press L2 or D-pad left.
 The outline turns pink if the whole shape cannot fit or you are short on
 materials. No materials are spent on a rejected shape. Ladders, lanterns,
@@ -123,13 +180,13 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 
 ## Local development
 
-See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The supplied HOME folder is the original release. Current Tekko builds go to `src/build/HOME/lumenwild`. Use the same revision on every peer.
+See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Current Tekko builds go to `src/build/HOME/lumenwild`. Use the same revision on every peer.
 
 The updated verifier also writes `route.csv` with presentation intervals, CPU paint times, peak process RSS and world generation time. It samples camp, water, mountain, cave and night views at two distances. A verification run never opens the game saves. Allow the full route to finish before launching another run.
 
 ## First run on a Mac
 
-Unzip and open Terminal in the extracted Lumenwild folder. The supplied ARM Linux binaries are only for the Tekko. Build locally on macOS with the Command Line Tools and SDL2 development files. Check for existing tools first. If needed, install Apple's command line tools with `xcode-select --install` and the missing packages with `brew install sdl2 pkgconf`.
+Unzip and open Terminal in the extracted Lumenwild folder. The ARM Linux target is for Tekko. Build locally on macOS with the Command Line Tools and SDL2 development files. Check for existing tools first. If needed, install Apple's command line tools with `xcode-select --install` and the missing packages with `brew install sdl2 pkgconf`.
 
 ```sh
 cd src
@@ -142,7 +199,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 ## Try one Tekko
 
 1. Save and exit any other game. Confirm the home screen is idle and the correct development unit is attached. Keep any existing MTP and serial sessions exclusive. Stop if another session is using the port. Check the OS, available space under /home/player and /tmp, and that /usr/local/bin/appctl and SDL2 are available. The 128 GB retail label tells us nothing about free space. Allow at least 10 MiB temporary space for each capture run and 64 MiB for saves and backups.
-2. Use your existing MTP client to copy just the supplied HOME/lumenwild directory into HOME. The result should be /home/player/lumenwild/lumenwild. Use a fresh directory. If it exists, preserve it and verify the backup before updating. Do not copy the source tree or write to Barrelwing's directories. Close the MTP transfer.
+2. Use your existing MTP client to copy the built src/build/HOME/lumenwild directory into HOME. The result should be /home/player/lumenwild/lumenwild. Use a fresh directory. If it exists, preserve it and verify the backup before updating. Do not copy the source tree or write to Barrelwing's directories. Close the MTP transfer.
 3. Use your normal authorized USB serial shell. Verify the path, checksums and permissions. These commands run on the console.
 
 ```sh

@@ -120,9 +120,20 @@ static void textures(void) {
             if (y < 3)
               col = WHITE;
             break;
-          case SPROUT:
-            if (x < 2 || x > 5)
-              b = 140;
+          case OVEN: case BAKING: case BROWNING: case READY:
+            col= y%3==0 || (x+(y/3)*4)%8==0 ? 0x592836 : 0xb84f36;
+            if (side!=1 && y>=2 && y<=6 && x>0 && x<7) {
+              col=0x2e1e30;
+              if (i==READY && y>2 && y<6 && x>1 && x<6)
+                col=(x+y)%3 ? GOLD : 0xd4772d;
+              if ((i==BAKING || i==BROWNING) && y>=4-(i==BROWNING) && x>1 && x<6)
+                col=r<42 ? GOLD : 0xff6027;
+            }
+            break;
+          case SPROUT: case BLOOM: case FRUIT:
+            col=r<28 ? 0x38813f : 0x65a542;
+            if (i!=SPROUT && ((x-2)*(x-2)+(y-2)*(y-2)<=1 ||
+                (x-5)*(x-5)+(y-5)*(y-5)<=2)) col=r<18 ? WHITE : tint[i];
             break;
           default:
             break;
@@ -232,9 +243,16 @@ static void terrain(Player *p, int part, int lanes) {
   int day = 256 * sun(), step = hd ? 1 : 2;
   bool wet = get(o) == SEA;
   int far = wet ? 10 : farclip;
-  if (showers()) day=day*3/4;
+  bool haze=mist();
+  bool gale=storm();
+  if (showers()) day=day*(gale ? 2 : 3)/4;
+  if (!wet && (haze || gale)) far=min(far,haze ? 21 : 26);
   D high = mix(0x24163d, 0x398fcb, day),
     horizon = wet ? 0x156583 : mix(0x4a3764, 0xffdeb3, day);
+  if (!wet && (haze || showers())) {
+    horizon=mix(horizon,haze ? 0xf2ceb9 : 0x8797ac,185);
+    high=mix(high,haze ? 0xdbaab4 : 0x495f7c,162);
+  }
   V lights[16];
   int count = 0;
   int ox = fl(o.x), oy = fl(o.y), oz = fl(o.z);
@@ -242,7 +260,7 @@ static void terrain(Player *p, int part, int lanes) {
     for (int z = max(0, oz - 6); z <= min(W - 1, oz + 6); z++)
       for (int x = max(0, ox - 6); x <= min(W - 1, ox + 6); x++) {
         int m = at(x, y, z);
-        if ((m == LAMP || m == BEAM) && count < 16)
+        if ((m == LAMP || m == BEAM || m==BAKING || m==BROWNING) && count < 16)
           lights[count++] = v(x + .5f, y + .5f, z + .5f);
       }
   for (int j = part * step; j < SH; j += step * lanes) {
@@ -272,12 +290,14 @@ static void terrain(Player *p, int part, int lanes) {
         if (m == SEA)
           tx = (tx + s.tick / 12) % 8;
         col = tex[m][a.side][tx + 8 * ty];
+        if ((m==BAKING || m==BROWNING) && ty>=3 && ty<=6 && tx>1 && tx<6 &&
+            (hash(s.tick/3+tx*19+ty)%4)==0) col=GOLD;
         int light = 64 + day * 3 / 4;
         if (pt.y < 14 && m != SEA)
           light = max(54, light - (int)((14 - pt.y) * 21));
         if (a.side == 1 && d.y > 0)
           light = light * 3 / 4;
-        if (m == RELIC || m == BEAM || m == LAMP || m == STAR)
+        if (m == RELIC || m == BEAM || m == LAMP || m == STAR || (oven(m) && m!=OVEN))
           light = 315;
         if (light < 220 && a.t < 11)
           for (int l = 0; l < count; l++) {
@@ -296,7 +316,7 @@ static void terrain(Player *p, int part, int lanes) {
           if (line && line*cost(p,m) <= p->mine*10)
             col = INK;
         }
-        int fog = (int)(a.t * a.t * 215 / (far * far));
+        int fog = haze && !wet ? (int)(a.t*248/far) : (int)(a.t*a.t*215/(far*far));
         col = mix(col, horizon, fog);
       }
       pixels[j][i] = col;
@@ -363,7 +383,7 @@ static void view(Player *p) {
       continue;
     V relative = add(m.pos,mul(o,-1));
     float z = dot(relative,f);
-    if (m.kind==TRADER) {
+    if (m.kind>=TRADER) {
       if (z>.35f && z<farclip) trader(p,m);
       continue;
     }
