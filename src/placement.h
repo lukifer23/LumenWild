@@ -3,8 +3,8 @@
 enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT };
 typedef struct {
-  int cells[25], n, item, shape;
-  U blocks[25];
+  int cells[PLAN_CELLS], n, item, shape;
+  U blocks[PLAN_CELLS];
   const char *error;
 } Plan;
 static bool construction(int item) {
@@ -42,7 +42,7 @@ static const char *occupied_by(int x,int y,int z) {
 typedef struct {
   int n;
   U cost[ITEMS];
-  struct { int x,y,z,block; } parts[25];
+  struct { int x,y,z,block; } parts[PLAN_CELLS];
 } Blueprint;
 static void component(Blueprint *b,int x,int y,int z,int block) {
   int i=b->n++;

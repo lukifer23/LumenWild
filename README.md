@@ -9,7 +9,12 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
-## Sky Sail · 1.6
+## Sky Sail · 1.6.1
+
+Update the host and guests together. This patch fixes a co-op issue where
+a shrine could award a seal without removing it when several players built
+large structures at once. Existing saves use the same format.
+[Read the simultaneous building tests](VALIDATION.md#sky-sail-161).
 
 Choose **Games → Lumenwild → Local World** on Tekko One. Press **R1**
 at slot 1 to reach slot 10. Pick an empty slot for the latest terrain.
@@ -31,9 +36,9 @@ track the beacon quest. The walkthrough below covers the whole route.
 or [review the test coverage](VALIDATION.md#sky-sail-16).
 The [native Tekko results](VALIDATION.md#native-16-launch-and-outcomes)
 include launcher play, save checks and both Dusk Rush outcomes.
-[Frame timings](measurements/tekko-1.6.csv) cover five scenes at two distances.
+[Frame timings](measurements/tekko-1.6.1.csv) cover five scenes at two distances.
 
-![Flight over the village with the sail open](measurements/flight-1.6.png)
+![Title, flight, timed defeat and a built vault](measurements/sky-sail-1.6.1.png)
 
 ## Hearthlight · 1.5
 
@@ -153,7 +158,7 @@ of world time for regrowth. The fourth Field Guide page covers the route.
 The grove and Fern appear on new islands. Existing 1.2 islands can build
 arbors and retain their original terrain and grazers. Back up saves
 before upgrading. Worlds containing grove or arbor blocks require 1.3 or later.
-Use 1.6 on all co-op peers and hosts.
+Use 1.6.1 on all co-op peers and hosts.
 
 ### Play the demo
 

@@ -59,21 +59,25 @@ static void deed(int i) {
       allmsg("ISLE KEEPERS - UP FOR FREE FLIGHT");
   }
 }
-static int changes[64], nc;
+// A tick can contain a two-cell door removal and a full plan per player.
+// Environmental changes run after players and use the remaining space.
+enum { PLAN_CELLS=25, TICK_EDITS=N*(PLAN_CELLS+2) };
+static int changes[TICK_EDITS], nc;
 
 #ifndef HEADLESS
 static void edit_effect(int k, int old, int material);
 #else
 #define edit_effect(k, old, material) ((void)0)
 #endif
-static void change(int k, int m) {
+static bool change(int k, int m) {
   if ((unsigned)k >= SZ || nc == LEN(changes))
-    return;
+    return false;
   edit_effect(k, world[k], m);
   world[k] = m;
   refresh_column(k);
   changes[nc++] = k;
   dirty = true;
+  return true;
 }
 static void give(Player *p, int a, int n) {
   if (a > 0 && a < ITEMS)
@@ -295,22 +299,22 @@ static void use_pattern(Player *p, Hit h, int pattern) {
       msg(p, "CRAFT A STAR CORE");
       return;
     }
+    if (!change(k, BEAM)) { msg(p,"BUSY - USE AGAIN"); return; }
     if (s.mode != 2)
       p->inv[CORE]--;
     s.won = 1;
     milestone=true;
     s.victoryTicks = 120;
-    change(k, BEAM);
     p->score += 500;
     allmsg("DAWN RESTORED - ISLES UNITED");
     deed(5);
     return;
   }
   if (m == RELIC) {
+    if (!change(k, LAMP)) { msg(p,"BUSY - USE AGAIN"); return; }
     s.seals++;
     milestone=true;
     p->score += 100;
-    change(k, LAMP);
     allmsg("SKY SEAL RECOVERED");
     deed(3);
     return;

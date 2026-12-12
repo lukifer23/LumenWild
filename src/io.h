@@ -7,6 +7,7 @@
 #define MAGIC 0x364e574cU
 #define PORT 36470
 #define WIRE_REV 21
+#define WIRE_EDITS 64
 #define CAP (SZ * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
@@ -412,7 +413,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     return false;
   int count = *a++;
   n--;
-  if (count > 64 || n < count * 5)
+  if (count > WIRE_EDITS || n < count * 5)
     return false;
   for (int i = 0; i < count; i++) {
     D k;
@@ -507,16 +508,23 @@ static void transmit(Cmd c) {
 static void broadcast(void) {
   if (listenfd < 0)
     return;
-  U *a = packet + 16;
-  *a++ = nc;
-  for (int j = 0; j < nc; j++) {
-    memcpy(a, changes + j, 4);
-    a += 4;
-    *a++ = world[changes[j]];
-  }
-  int n = pack(a, (U *)&s, sizeof s);
-  n = wrap(3, n + 1 + 5 * nc);
-  for (int i = 1; i < N; i++)
-    if (peers[i].id)
-      enqueue(peers + i, n);
+  // Keep revision 21's per-message limit. Each ordered batch carries the
+  // tick's final player state. Empty ticks still send movement and time.
+  int first=0;
+  do {
+    int count=min(WIRE_EDITS,nc-first);
+    U *a=packet+16;
+    *a++=count;
+    for (int j=first;j<first+count;j++) {
+      memcpy(a,changes+j,4);
+      a+=4;
+      *a++=world[changes[j]];
+    }
+    int n=pack(a,(U *)&s,sizeof s);
+    n=wrap(3,n+1+5*count);
+    for (int i=1;i<N;i++)
+      if (peers[i].id)
+        enqueue(peers+i,n);
+    first+=count;
+  } while (first<nc);
 }

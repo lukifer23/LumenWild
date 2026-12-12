@@ -1224,3 +1224,75 @@ cc -std=c11 -O2 -DHEADLESS savesummary.c -lm -o build/savesummary
 cc -std=c11 -O2 $(pkg-config --cflags sdl2) padcheck.c $(pkg-config --libs sdl2) -o build/padcheck
 ./build/padcheck
 ```
+
+## Sky Sail 1.6.1
+
+The installed game SHA-256 is
+`1b6d3a248ba6aa84be2d0a1293b0829ed810e6a6184cd2434db24c32671f583a`.
+The previous executables and manifest are in `pre-1.6.1`.
+
+### Simultaneous construction and quest actions
+
+On 1.6, three players could place an inn, greenhouse and pavilion in a
+single tick and consume all 64 available edits. A fourth player received
+a seal but the gold block stayed in place. The same ordering affected the
+beacon. Quest credit now depends on a successful terrain change. Each
+tick can fit four 25-cell plans and four two-cell removals. The sender
+splits updates into ordered messages of up to 64 edits for protocol 21.
+
+The regression uses generated Creative terrain, four player commands
+and the production simulation. The tests collected a seal and lit the
+beacon in separate 65-edit ticks. A third run placed four gables with
+100 edits. All three compared the receiver's state and terrain to the
+sender over a local stream and verified the terrain and quest on disk.
+The desktop run passed AddressSanitizer and UndefinedBehaviorSanitizer.
+The first ARM run stopped when the test listener could not bind to the
+inactive loopback interface. With loopback temporarily enabled, all
+three cases passed on the Tekko. Loopback was returned to its prior state.
+These cases use four players on one simulated island, not four devices.
+
+### Installed patch verification
+
+The three-game launcher opened the ordinary game in its default save
+directory. A fresh Expedition in empty slot 18 built at tick 1173, saved
+and left. On resume it mined that plank at tick 1220. The inventory went
+from 15 back to 16, and terrain changed from `e0472f8e` to `1307645a`.
+The title exited back to the launcher. This run used keyboard events.
+
+The supervisor also ran the installed `--play` executable with stock
+KMSDRM, OpenGL ES 2 and ALSA in a disposable directory. The process-local
+SDL button driver ran the nine-slot test, including all four modes,
+the final second of Dusk Rush, retry, using the core, saving, reopening
+and enabling flight. Independent save reads verified both outcomes.
+The continued victory reached day four at tick 32,487. The game reported
+516,446 gameplay score samples and 86,563 effects samples. Its accelerated
+lifecycle and campaign runs matched all 24 desktop BMPs.
+
+The first native USB connection timed out because the listener test had
+left a loopback address on the inactive interface. Removing the temporary
+address restored the original configuration. The native USB guest joined
+the desktop host, built a wall and retained ten planks in world `d25ca412`
+after host reload. A second run with the Tekko and two desktop guests
+retained world `778cd98b` and inventory digests `89d8dba8`, `cfdc63fc`
+and `e818110a` after a server restart. Loopback was down and unaddressed
+again after the tests.
+
+The 21 native renderer captures matched the desktop build. The 180-frame
+runs measured 18 ms median and 19 ms p95 at default detail, then 35 ms
+median and 40 ms p95 at high detail. See [the ten scene and distance
+measurements](measurements/tekko-1.6.1.csv). The separate native drill
+test recorded 12,800 powered samples, three strikes and three breaks.
+The drill and three copper survived the shoulder-camera walk and reload.
+
+The complete Linux suite passed, including the 18-slot soak, interrupted
+writes, inventory and vault checks, village projects, farming, fishing,
+creatures, construction, audio variation and both render thread counts.
+After cleanup the original Tekko save manifest matched exactly, and all
+seven package checksums passed. The previous game was relaunched and its
+new checkpoint was read. Its earlier checkpoints remained unchanged.
+
+These runs verify game behavior and driver activity through automated
+input. They cannot rate speaker fidelity or how the physical controls
+feel. The four-minute movement run above used 1.6. The longer 1.6.1
+soak used accelerated simulation. The tested multiplayer hardware was one
+Tekko and a Linux desktop.

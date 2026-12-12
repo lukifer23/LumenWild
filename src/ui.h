@@ -840,7 +840,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.6");
+         notice[0] ? notice : "A SELECT     B BACK     1.6.1");
     return;
   }
   dim(152);
