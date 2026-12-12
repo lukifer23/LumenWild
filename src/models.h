@@ -5,6 +5,7 @@ typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
 static float gait, walking, swing, lift, windup, equipDip;
 static D struck, placed;
+static float followThrough, strokeSide=1;
 static bool mining;
 static Lens lens(Player *p) {
   float a = p->yaw, b = p->pitch;
@@ -96,6 +97,10 @@ static void explorer(Player *cam,Player *p,int id) {
     cube(l,shin,0,-.17f,.04f,.24f,.05f,.32f,0xd38849);
     float reach=side>0 ? .15f+action*(1.36f+p->pitch*.45f) : action*.42f;
     if (side>0 && mine) reach-=windup*.34f;
+    if (mine) {
+      reach+=side>0 ? .22f*followThrough : .49f*windup;
+      if (mining) reach+=side*strokeSide*.16f*action;
+    }
     float elbow=.22f+(side>0 ? .38f*(1-action) : .05f);
     if (wet && !action) reach=.85f-side*.85f*kick;
     Joint upper=pivot(root,side*.37f,1.18f,0,reach-phase*.57f);
@@ -147,9 +152,16 @@ static void trader(Player *cam,Mob m) {
     Joint leg=pivot(root,i*.16f,.49f,0,step*i);
     cube(l,leg,0,-.21f,0,.24f,.46f,.30f,0x483347);
     float wave=m.wait && i==1 ? 1.7f+.4f*sinf(s.tick*.36f) : .43f;
+    bool selling=!m.wait && i==1 && (farmer || baker) && market_hours() &&
+                 fabsf(m.pos.z-64.5f)<.1f;
+    if (selling) wave=1.24f+.13f*sinf(s.tick*.12f+m.pos.x);
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,0xe58040);
     cube(l,arm,0,-.44f,0,.17f,.16f,.18f,0xb86b43);
+    if (selling) {
+      cube(l,arm,0,-.55f,.12f,.27f,.24f,.24f,tint[farmer ? WOOL : COPPER]);
+      cube(l,arm,0,-.55f,.12f,.055f,.25f,.25f,farmer ? TEAL : GOLD);
+    }
   }
   Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f));
   cube(l,head,0,0,0,.5f,.47f,.47f,0xab5b3b);

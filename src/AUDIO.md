@@ -1,9 +1,11 @@
 # Isles audio
 
-[Listen to the effects in isolation](../measurements/isles-foley.mp3). The first
+[Listen to the effects in isolation](../measurements/forge-foley.mp3). The first
 five sequences are footsteps on grass, planks, stone, snow and water. Starting
 at 10.3 seconds, each sequence plays three strikes, a break and a placement
-for cedar, stone, earth and glass.
+for cedar, stone, earth, glass, copper, sunstone, sand and brick.
+The metallic, crystal and ceramic hits layer a quieter delayed sample
+over the first impact. Break sounds also vary by material family.
 
 ## Credits and source
 
@@ -37,7 +39,7 @@ After running the test suite, render the listening sample with
 
 ```sh
 SDL_AUDIODRIVER=dummy build/foleytest build/foley.raw
-ffmpeg -f s16le -ar 22050 -ac 1 -i build/foley.raw -b:a 128k ../measurements/isles-foley.mp3
+ffmpeg -f s16le -ar 22050 -ac 1 -i build/foley.raw -b:a 96k ../measurements/forge-foley.mp3
 ```
 
 ## Market day arrangements
@@ -57,5 +59,6 @@ To reproduce the music reel from src after the tests, run
 
 ```sh
 build/scoretest build/regions.raw
-ffmpeg -f s16le -ar 22050 -ac 1 -i build/regions.raw -ss 153.6 -b:a 96k ../measurements/regions.mp3
+ffmpeg -f s16le -ar 22050 -ac 1 -i build/regions.raw -ss 76.8 -t 38.4 -af 'afade=t=out:st=37:d=1.4' -b:a 96k ../measurements/forge-music.mp3
+ffmpeg -f s16le -ar 22050 -ac 1 -i build/regions.raw -ss 307.2 -b:a 96k ../measurements/regions.mp3
 ```

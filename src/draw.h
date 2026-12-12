@@ -315,13 +315,15 @@ static void terrain(Player *p) {
     for (int j=start;j<start+6;j+=step) {
     V base = add(f, mul(up, (120 - j) / 195.f));
     RayRow row=ray_row(o,base.y);
+    // Horizontal offsets never change elevation. Shade the sky once per row.
+    D sky=mix(horizon,high,(int)limit(base.y*510,0,256));
     for (int i = 0; i < SW; i += step) {
       V d = add(base, mul(rt, (i - 160) / 195.f));
       Hit a = above_horizon(d)
                 ? (Hit){-1,-1,0,far} : trace_row(o,d,far,false,row);
       D col;
       if (a.k < 0) {
-        col = mix(horizon, high, (int)limit(d.y * 510, 0, 256));
+        col = sky;
         if (d.y > .08f && !wet) {
           float ax = d.x / d.y, az = d.z / d.y;
           if (day < 110 && noise(fl(ax * 60), fl(az * 60), 1) % 101 == 0)
@@ -329,7 +331,7 @@ static void terrain(Player *p) {
           if (noise(fl(ax * 1.3f + s.tick * .0004f), fl(az * 2.8f), 43) % 8 ==
               0)
             col = mix(col, WHITE, day / 2);
-          float sx = d.x / d.y - .85f, sz = d.z / d.y + 2.9f;
+          float sx = ax - .85f, sz = az + 2.9f;
           if (sx * sx + sz * sz < .14f)
             col = day < 80 ? TEAL : 0xffffcc;
         }

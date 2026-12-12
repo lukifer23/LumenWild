@@ -9,6 +9,29 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Forge Fair · 0.7
+
+[Watch the Tekko replay with sound](measurements/tekko-forge.mp4) · [Test results](VALIDATION.md#forge-fair-on-tekko-one)
+
+**Make a pair of boots in one market visit.** On an island with villages,
+take 3 cedar and 4 bricks to the road at either village. Open Select
+then left to check the market. Between 10:40 and about 12:27, look for
+the residents holding goods. Equip cedar and use L2 on Moss for 2 fleece.
+Equip bricks and use L2 on Sol for 2 copper. Craft Boots at the workbench
+for faster movement, higher jumps and protection from fall damage.
+
+**Use the oven as a kiln.** Stand within three blocks horizontally
+and two vertically of an idle oven. Scroll to the two OVEN entries
+at the end of the workbench. Each batch uses one plank for fuel.
+Four earth yield eight bricks, or three sand yield nine glass.
+An oven baking pies or waiting for collection stays unavailable.
+The original recipes still work anywhere.
+
+Mining strokes alternate sides and the wrist rolls back after each hit.
+[Hear the material effects](measurements/forge-foley.mp3) or
+[listen to the new musical passage](measurements/forge-music.mp3).
+The full music cycle now lasts 64 bars.
+
 ## Homestead · 0.6
 
 On the development Tekko, choose **Games → LumenWild → Local World**.

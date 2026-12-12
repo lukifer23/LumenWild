@@ -44,12 +44,19 @@ static void draw_hand(Player *p) {
   float bob = .012f*walking*cosf(gait*2) + breath;
   float recoil=mining && p->inv[PICK] ? .009f*swing*cosf(s.tick*2.45f) : 0;
   float push=swing*(mining ? .105f : .072f)-.03f*windup;
-  bob-=.17f*equipDip;
+  // Alternate the striking arc. Let the wrist drop and roll back after contact.
+  float arc=mining ? strokeSide : .55f;
+  push+=arc*(.026f*followThrough-.018f*windup);
+  bob+=.032f*windup-.027f*followThrough-.17f*equipDip;
   if (get(p->pos)==SEA) bob+=.032f*sinf(s.tick*.32f);
   Joint arm = {v(.235f + .015f*walking*sinf(gait) - push,
                  -.221f+bob+.073f*swing-.04f*lift,.275f+.068f*swing-.052f*windup+recoil),
                v(.936f,0,.352f),v(0,1,0),v(-.352f,0,.936f)};
   arm = pivot(arm,0,0,0,.23f+(mining ? .06f : .28f)*swing+.22f*windup);
+  float roll=arc*(.31f*windup-.28f*swing-.39f*followThrough);
+  V right=arm.right;
+  arm.right=add(mul(right,cosf(roll)),mul(arm.up,sinf(roll)));
+  arm.up=add(mul(arm.up,cosf(roll)),mul(right,-sinf(roll)));
   cube(l,arm,0,0,0,.13f,.135f,.16f,0x26b4ad);
   cube(l,arm,0,0,.086f,.14f,.146f,.04f,0x19364a);
   cube(l,arm,0,0,.113f,.144f,.15f,.018f,GOLD);

@@ -64,25 +64,38 @@ static void surface(int m, int action, float level) {
     {FXHard,FXChink,FXShatter,FXSetGlass},
     {FXSnow,FXSoft,FXSnow,FXSoft},
     {FXWater,FXWater,FXWater,FXWater},
-    {FXSoft,FXRustle,FXPack,FXSoft}
+    {FXSoft,FXRustle,FXPack,FXSoft},
+    {FXHard,FXForge,FXRockfall,FXLatch},
+    {FXHard,FXChink,FXShatter,FXForge},
+    {FXSoil,FXSoft,FXDig,FXSoil},
+    {FXHard,FXChip,FXSplit,FXSetGlass}
   };
   int family = 0;
   switch (m) {
   case MUSIC_BOX: case MUSIC_ON: case CLOCK_BLOCK: case SHELF: case DOOR: case DOOR_TOP: case OPEN_DOOR: case OPEN_TOP:
   case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
-  case DIRT: case SAND: family=2; break;
+  case COPPER: case CORE: family=8; break;
+  case STAR: case JADE: case BEAM: case RELIC: family=9; break;
+  case SAND: family=10; break;
+  case BRICK: case TILES: case OVEN: case BAKING: case BROWNING: case READY: family=11; break;
+  case DIRT: family=2; break;
   case LEAF: case GRASS: case ROSE: case SPROUT: case FRUIT: case BUSH: family=3; break;
-  case GLASS: case LAMP: case STAR: case ICE: case BEAM: family=4; break;
+  case GLASS: case LAMP: case ICE: family=4; break;
   case SNOW: family=5; break;
   case SEA: family=6; break;
   case BED: case WOOL: family=7; break;
   }
   float speed = m==LOG ? .78f : m==SAND ? 1.18f : m==ICE ? .76f : 1;
+  // A short aftersound identifies the material through rapid repeated hits.
+  static const enum Cue tail[]={FXChip,FXCreak,FXSoil,FXMeadow,FXChink,FXSoft,
+      FXWater,FXRustle,FXLatch,FXSetGlass,FXSoil,FXSetStone};
+  if (action==STRIKE && (family==8 || family==9 || family==11))
+    cue(tail[family],level*.38f,family==9 ? 1.42f : .73f,32+dice()%40);
   if (action == BREAK_UP) {
-    cue(family==1 ? FXCreak : family==0 ? FXChip : FXDig,level*.49f,.82f,45+dice()%78);
+    cue(tail[family],level*.49f,.82f,45+dice()%78);
     if (!family) speed = .62f;
   } else if (action == PUT_DOWN) {
-    cue(m==CHEST ? FXLatch : FXThud,level*.48f,.81f,27);
+    cue(m==CHEST ? FXLatch : family>=8 ? tail[family] : FXThud,level*.48f,.81f,27);
     speed *= .86f;
   }
   cue(sets[family][action],level,speed,0);

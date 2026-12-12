@@ -257,6 +257,30 @@ static void project_tests(const char *base) {
   assert(offer(s.crit+6,BUSH).count==9 && offer(s.crit+8,BUSH).count==6);
   assert(offer(s.crit+7,FOOD).count==3 && offer(s.crit+9,FOOD).count==2);
   assert(savegame() && openworld(base,6,0,1)==1 && s.trust[0]==3);
+  p->inv[DIRT]=8; p->inv[BOARD]=3; p->inv[SAND]=3;
+  command(p,CRAFT,KILN_BRICK);
+  assert(!p->inv[BRICK] && p->inv[DIRT]==8);
+  p->pos=v(47.5f,18,66.5f);
+  int ovenCell=idx(46,18,66);
+  assert(world[ovenCell]==OVEN);
+  world[ovenCell]=BAKING;
+  command(p,CRAFT,KILN_GLASS);
+  assert(!p->inv[GLASS] && p->inv[SAND]==3);
+  world[ovenCell]=OVEN;
+  command(p,CRAFT,KILN_GLASS);
+  command(p,CRAFT_FIVE,KILN_BRICK);
+  assert(p->inv[BRICK]==16 && p->inv[GLASS]==9 && !p->inv[DIRT] && !p->inv[BOARD]);
+  p->inv[LOG]=3;
+  exchange(p,s.crit+6,LOG);
+  exchange(p,s.crit+7,BRICK);
+  assert(!p->inv[LOG] && p->inv[BRICK]==12 && p->inv[WOOL]==2 && p->inv[COPPER]==2);
+  command(p,CRAFT,10);
+  assert(p->inv[BOOTS]==1 && !p->inv[WOOL] && !p->inv[COPPER]);
+  s.tick=2900;
+  exchange(p,s.crit+7,BRICK);
+  assert(!p->inv[COPPER] && p->inv[BRICK]==12);
+  assert(savegame() && openworld(base,6,0,1)==1 && self()->inv[BOOTS]==1);
+  puts("PASS idle oven recipes, batch quantities, road market to boots, closing time and reload");
   puts("PASS market, shared requests, capacity, duplicate delivery, local friendship rewards and reload");
 }
 

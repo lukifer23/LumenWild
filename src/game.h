@@ -442,7 +442,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 0.6 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 0.7 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -612,7 +612,8 @@ static int game(int argc, char **argv) {
       bool hit = page == PLAY && (c.bits & DIG);
       if (hit && (!digging || now-lastStrike >= 210)) {
         Hit target = aim(p);
-        if (target.k >= 0) {
+        strokeSide=-strokeSide;
+        if (target.k >= 0 && victim(p,fminf(4,target.t))<0) {
           int a = world[target.k];
           if (audio && sound) strikesPlayed++;
           chips(p,target);
@@ -719,13 +720,18 @@ static int game(int argc, char **argv) {
         static int priorItem=-1;
         int item=self()->belt[self()->slot];
         if (item!=priorItem) { equipDip=1; priorItem=item; }
-        else equipDip*=.67f;
+        static D lastPose;
+        float elapsed=limit((now-lastPose)*.001f,0,.12f);
+        lastPose=now;
+        if (equipDip>0) equipDip*=expf(-17.f*elapsed);
         windup=phase<.22f ? sinf(phase*PI/.22f) : 0;
+        float recovery=limit((phase-.48f)/.52f,0,1);
+        followThrough=4*recovery*(1-recovery);
         phase=fmaxf(0,(phase-.16f)/.84f);
         float contact = mining ? .29f : .38f;
         float t = phase < contact ? phase/contact : (1-phase)/(1-contact);
         swing = t*t*(3-2*t);
-        lift *= .76f;
+        lift *= expf(-13.f*elapsed);
       }
       paint();
 #ifdef LW_PAD_TEST

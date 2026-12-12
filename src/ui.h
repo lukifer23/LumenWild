@@ -627,8 +627,10 @@ static void atlas(void) {
       }
     }
     text(-1,165,GOLD,1,"X TRACK %s   EQUIP GOODS AND USE L2",tracking==1 ? "WEST" : tracking==2 ? "EAST" : "OFF");
-    text(-1,181,WHITE,1,"%s",market_hours() ? "MARKET OPEN ON THE ROAD" :
+    text(-1,181,WHITE,1,"%s",market_hours() ? "MOSS 3 CEDAR / SOL 4 BRICKS" :
         showers() || sun()<.36f ? "SHELTERING AT THE COTTAGES" : "WORKING IN THE FIELDS");
+    text(-1,194,TEAL,1,"%s",market_hours() ? "GET 2 FLEECE / 2 COPPER" :
+         "ROAD MARKET OPENS AT 10:40");
     return;
   }
   if (cur) {
@@ -714,7 +716,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     0.6");
+         notice[0] ? notice : "A SELECT     B BACK     0.7");
     return;
   }
   dim(152);
@@ -783,6 +785,7 @@ static void menuart(void) {
          client || listenfd >= 0 ? "ONLINE - TIME CONTINUES" : modes[s.mode]);
   }
   if (page == BAG || page == BOOK || page == VAULT) {
+    bool kilnReady=page==BOOK && (s.mode==2 || nearby(p,OVEN));
     int start = max(0, min(entries() - 9, cur - 4));
     for (int i = start; i < min(start + 9, entries()); i++) {
       int y = 47 + 14 * (i - start), t = i + 1;
@@ -795,7 +798,9 @@ static void menuart(void) {
         if (r.nb)
           snprintf(a + strlen(a), sizeof a - strlen(a), " %d %s", r.nb,
                    names[r.b]);
-        text(148, y, s.mode == 2 || (p->inv[r.a] >= r.na && p->inv[r.b] >= r.nb) ? TEAL : PINK,
+        if (i>=KILN_GLASS) text(113,y,kilnReady ? GOLD : DIM,1,"OVEN");
+        text(148, y, s.mode == 2 || ((i<KILN_GLASS || kilnReady) &&
+             p->inv[r.a] >= r.na && p->inv[r.b] >= r.nb) ? TEAL : PINK,
              1, "%s", a);
       } else {
         text(166, y, DIM, 1, "X%d", p->inv[t]);
@@ -807,7 +812,9 @@ static void menuart(void) {
     }
     if (page == BOOK) {
       Recipe r = recipes[cur];
-      text(-1, 180, TEAL, 1, "A +%d  OWN %d   MISSING %d / %d", r.num,
+      if (cur>=KILN_GLASS && !kilnReady)
+        text(-1,180,PINK,1,"STAND NEAR AN IDLE OVEN");
+      else text(-1, 180, TEAL, 1, "A +%d  OWN %d   MISSING %d / %d", r.num,
            p->inv[r.out], s.mode == 2 ? 0 : max(0, r.na - p->inv[r.a]),
            s.mode == 2 ? 0 : max(0, r.nb - p->inv[r.b]));
     } else

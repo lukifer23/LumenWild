@@ -32,9 +32,16 @@ static const Project *request(const Mob *m) {
   int stage=s.trust[town_id(m)];
   return stage<LEN(projects) && projects[stage].role==m->kind ? &projects[stage] : NULL;
 }
+static bool market_hours(void);
 static Trade offer(const Mob *m,int item) {
   const Project *job=request(m);
   if (job && item==job->deal.pay) return job->deal;
+  if (market_hours()) {
+    if (m->kind==FARMER && item==LOG)
+      return (Trade){LOG,3,WOOL,2,"MOSS  3 CEDAR FOR 2 FLEECE"};
+    if (m->kind==BAKER && item==BRICK)
+      return (Trade){BRICK,4,COPPER,2,"SOL  4 BRICKS FOR 2 COPPER"};
+  }
   Trade t=quote(m->kind,item);
   if (m->kind>TRADER && s.trust[town_id(m)]==LEN(projects)) {
     if (t.pay==BUSH) return (Trade){BUSH,1,BEAN,9,"FRIEND  1 BERRY FOR 9 SEEDS"};

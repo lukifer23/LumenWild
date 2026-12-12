@@ -3,7 +3,8 @@
 typedef struct {
   int out, num, a, na, b, nb;
 } Recipe;
-static Recipe recipes[] = {
+enum { KILN_GLASS=16, KILN_BRICK };
+static const Recipe recipes[] = {
     {BOARD, 5, LOG, 1, 0, 0},        {BLOCK, 4, ROCK, 3, 0, 0},
     {STEPS, 6, BOARD, 2, 0, 0},      {LAMP, 5, COPPER, 1, LOG, 1},
     {PICK, 1, COPPER, 3, BOARD, 4},  {GLASS, 6, SAND, 3, ROCK, 1},
@@ -11,7 +12,9 @@ static Recipe recipes[] = {
     {CHEST, 1, BOARD, 6, COPPER, 1}, {BED, 1, BOARD, 4, WOOL, 2},
     {BOOTS, 1, WOOL, 2, COPPER, 2},  {COAT, 1, WOOL, 4, BOARD, 2},
     {BEAN, 4, BUSH, 1, 0, 0},        {FOOD, 3, FRUIT, 2, BUSH, 1},
-    {JADE, 6, STAR, 1, BLOCK, 1},    {CORE, 1, STAR, 3, COPPER, 3}};
+    {JADE, 6, STAR, 1, BLOCK, 1},    {CORE, 1, STAR, 3, COPPER, 3},
+    [KILN_GLASS]={GLASS, 9, SAND, 3, BOARD, 1},
+    [KILN_BRICK]={BRICK, 8, DIRT, 4, BOARD, 1}};
 enum {
   JUMP = 1,
   DIG = 2,
@@ -103,6 +106,10 @@ static void command(Player *p, int op, int a) {
     return;
   }
   if ((op == CRAFT || op == CRAFT_FIVE) && (unsigned)a < LEN(recipes)) {
+    if (a>=KILN_GLASS && s.mode!=2 && !nearby(p,OVEN)) {
+      msg(p,"NEED AN IDLE OVEN NEARBY");
+      return;
+    }
     Recipe r = recipes[a];
     if (op == CRAFT_FIVE) {
       int batches = min(5, (999 - p->inv[r.out]) / r.num);

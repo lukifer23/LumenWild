@@ -569,3 +569,39 @@ feel and speaker quality still need human evaluation. The capture uses
 the game mixer at 22,050 Hz mono and 15 frames per second. Both music
 and effects produced nonzero samples, including two placement cues,
 one mining hit and one break cue. ALSA opened successfully.
+
+### Forge Fair on Tekko One
+
+The installed 0.7 game SHA-256 is
+`04883aacbfe0554bfdd17565c1a86c1b0c801210aaa2a1073b81a462e93f73e5`.
+All seven manifest entries verified. The previous executable, playtest
+and manifest remain in pre-forge on the development handheld.
+
+The ARM simulation suite ran against disposable saves. It rejected
+remote and busy ovens, crafted glass and a partial batch of bricks,
+traded cedar and bricks for gear materials, crafted boots, rejected a
+trade after closing and recovered the boots on reload. The test calls
+the simulation directly for trading and crafting. The separate
+[SDL replay](measurements/tekko-forge.mp4) exercised wall placement,
+mining, repair and camera switching through injected inputs. The full
+session passed inventory, vault, save recovery and world copy checks.
+The game mixer recorded music and effects, with a combined peak of
+25,727. The replay captures mixer output, so speaker quality remains
+a listening test. All existing saves matched their pre-test checksums.
+
+Two 180-frame sweeps per detail level ran on one handheld with two
+terrain threads. The first run included serial status queries. Frame
+times are close to 0.6, with a higher worst frame on the first run.
+
+| Run | Detail | Total (ms) | Median (ms) | p95 (ms) | Peak (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Low | 3283 | 18 | 19 | 28 |
+| 2 | Low | 3265 | 18 | 19 | 19 |
+| 1 | High | 6178 | 34 | 42 | 57 |
+| 2 | High | 6120 | 33 | 41 | 47 |
+
+The [scene timings](measurements/tekko-forge.csv) cover two distances
+per scene. All 21 reference images matched across both Tekko runs and
+the desktop suite. Desktop tests also passed three-peer restart and
+inventory checks, both terrain thread modes, the 64-bar day and night
+score, and a headless AddressSanitizer and UndefinedBehaviorSanitizer run.

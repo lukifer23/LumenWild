@@ -42,7 +42,14 @@ static void play_beat(int step) {
     {79,0,76,0,71,0,74,76},{79,0,0,74,71,0,69,0},
     {73,0,76,0,81,0,78,76},{74,0,0,0,0,0,69,0}
   };
-  bool reprise = step >= 128;
+  // A second strain answers the original tune after 32 bars.
+  static const int answer[8][8]={
+    {3,-1,1,2,-1,3,-1,2},{1,-1,-1,3,2,-1,-1,-1},
+    {-1,2,3,-1,1,-1,2,3},{2,-1,1,-1,-1,-1,3,-1},
+    {1,2,-1,3,-1,2,1,-1},{-1,-1,2,1,3,-1,-1,2},
+    {3,-1,2,-1,1,2,-1,3},{1,-1,-1,-1,-1,-1,-1,-1}
+  };
+  bool second=step>=256, reprise=(step&128)!=0;
   int bar = step / 8 % 16, beat = step % 8;
   // Regional phrases share the island pulse. Change harmony on bar lines,
   // letting sustained notes from the last bar decay through the same room.
@@ -59,7 +66,8 @@ static void play_beat(int step) {
     {1,-1,-1,-1,-1,2,-1,-1}, {2,-1,1,3,-1,-1,2,-1},
     {3,-1,-1,1,-1,3,-1,2}, {1,3,2,3,1,2,3,2}
   };
-  const int *c = chords[scene ? progress[scene][bar%8] : bar];
+  static const int bridge[16]={9,8,5,7,4,6,1,0,12,13,10,11,8,5,14,15};
+  const int *c = chords[second ? bridge[bar] : scene ? progress[scene][bar%8] : bar];
   if (!beat) {
     for (int i = 0; i < 3; i++)
       note(i,c[i+1],8*EIGHTH,3100,1520,0);
@@ -67,15 +75,20 @@ static void play_beat(int step) {
   if (!(beat % 4))
     note(3,c[0]+(beat ? 7 : 0),4*EIGHTH,380,2850,1);
   int key = reprise ? (beat==1 || beat==4 || beat==6 ? c[1+(bar+beat)%3]+12 : 0) : melody[bar][beat];
-  if (scene) {
+  if (second) {
+    int degree=answer[(bar+2*scene)%8][beat];
+    if (scene==CAVERN && (beat&1)) degree=-1;
+    if (degree>0 && reprise) degree=4-degree;
+    key=degree<0 ? 0 : c[degree]+(scene==CAVERN ? 0 : 12);
+  } else if (scene) {
     int degree=phrase[scene][beat];
     if (reprise && degree>0 && (bar&1)) degree=4-degree;
     key=degree<0 ? 0 : c[degree]+(scene==CAVERN ? 0 : 12);
     if (scene==CARILLON && beat%3==1) key+=12;
   }
   if (key)
-    note(4 + step%4,key - (afterDark ? 12 : 0),4*EIGHTH,scene==RIDGE ? 1700 : 185,scene==CARILLON ? 4200 : 5400,scene==CARILLON ? 5 : 2);
-  if (scene!=CAVERN && (reprise ? (beat%3==0) : (!afterDark || (beat&1)))) {
+    note(4 + step%4,key - (afterDark ? 12 : 0),4*EIGHTH,scene==RIDGE ? 1700 : 185,scene==CARILLON ? 4200 : 5400,scene==CARILLON ? 5 : second ? 6 : 2);
+  if (scene!=CAVERN && (second ? (beat==2 || beat==5 || beat==7) : reprise ? (beat%3==0) : (!afterDark || (beat&1)))) {
     int string = (int[]){1,2,3,2,1,3,2,3}[beat];
     note(8+step%3,c[string]+(afterDark ? 12 : 0),3*EIGHTH,60,2350,3);
   }
@@ -91,7 +104,7 @@ static int music_sample(void) {
     return 0;
   if (!cursor) {
     play_beat(step);
-    step = (step+1) % 256;
+    step = (step+1) % 512;
   }
   cursor = (cursor+1) % EIGHTH;
   float sum = 0;
@@ -110,6 +123,10 @@ static int music_sample(void) {
     case 1: amp *= tail; tone += .52f*second; break;
     case 2: amp *= tail*tail; tone += .25f*second + .12f*waveTable[(a*3)>>21]; break;
     case 3: amp *= tail*tail*tail; tone += .35f*waveTable[(a*3)>>21]; break;
+    case 6: // Soft reed with a breathy onset, less percussive than the pluck.
+      amp*=tail*fminf(1,age/1100.f);
+      tone+=.18f*waveTable[(a*3)>>21]+.065f*waveTable[(a*5)>>21];
+      break;
     case 5:
       amp*=tail*tail*tail;
       tone+=.34f*waveTable[(a*4)>>21]+.17f*waveTable[(a*7)>>21];

@@ -7,22 +7,25 @@ int main(int argc, char **argv) {
   assert(argc == 1 || file);
   tune();
   int16_t samples[EIGHTH];
-  D checksums[2] = {0};
+  D checksums[2][2] = {{0}};
   for (int night=0;night<=1;night++) {
     scoreLevel = 7;
     afterDark = night;
-    for (int beat=0;beat<256;beat++) {
+    for (int beat=0;beat<512;beat++) {
       mix_audio(NULL,(Uint8 *)samples,sizeof samples);
       int peak = 0;
       for (int i=0;i<EIGHTH;i++)
         peak = max(peak,abs(samples[i]));
       assert(peak > 600 && peak < 32767);
-      checksums[night] ^= digest((U *)samples,sizeof samples);
+      checksums[night][beat/256] ^= digest((U *)samples,sizeof samples);
       if (file)
         assert(fwrite(samples,1,sizeof samples,file)==sizeof samples);
     }
   }
-  assert(checksums[0] != checksums[1]);
+  for (int i=0;i<2;i++) {
+    assert(checksums[0][i]!=checksums[1][i]);
+    assert(checksums[i][0]!=checksums[i][1]);
+  }
   D tracks[REGIONS]={0};
   for (region=0;region<REGIONS;region++) {
     afterDark=0;
@@ -45,6 +48,6 @@ int main(int argc, char **argv) {
     assert(samples[i]==0);
   if (file)
     assert(!fclose(file));
-  puts("PASS 32 bars each of day and night music, no silent beats, mute fade");
+  puts("PASS 64 bars each of day and night music, no silent beats, mute fade");
   return 0;
 }

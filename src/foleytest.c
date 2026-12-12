@@ -39,7 +39,7 @@ int main(int argc,char **argv) {
       assert(clips[i].length!=clips[j].length ||
              memcmp(pcm,bankPCM+clips[j].start,clips[i].length*2));
   }
-  int material[]={GRASS,BOARD,ROCK,SNOW,SEA,LOG,ROCK,DIRT,GLASS};
+  int material[]={GRASS,BOARD,ROCK,SNOW,SEA,LOG,ROCK,DIRT,GLASS,COPPER,STAR,SAND,BRICK};
   for(int i=0;i<LEN(material);i++) {
     for(int j=0;j<5;j++) {
       surface(material[i],i<5 ? WALK_ON : j<3 ? STRIKE : j==3 ? BREAK_UP : PUT_DOWN,
