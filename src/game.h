@@ -26,6 +26,7 @@ static float axis(int n) {
 #include "controls.h"
 #include "wingview.h"
 #include "channelview.h"
+#include "charmfx.h"
 static void attach(void) {
   if (pad)
     SDL_GameControllerClose(pad);
@@ -81,6 +82,7 @@ static void paint(void) {
   if (page==PLAY) animate_crew();
   // These panels cover the whole screen. No terrain work while browsing.
   if (inventory_page()) { inventory_panel(); return; }
+  if (page==CHARMS) { charm_panel(liveEffects ? millis() : s.tick*33); return; }
   if (page==GEAR) { gear_panel(); return; }
   if (page==STYLE) { style_panel(); return; }
   if (page==TALK) { conversation(liveEffects ? millis()/33u : s.tick); return; }
@@ -114,6 +116,7 @@ static void paint(void) {
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
       }
+      if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
       draw_motes(&cam);
       if (!sky.active) preview(&cam);
       if (!sky.active && !external && !down(me)) {
@@ -297,7 +300,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==STYLE || page==TALK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -350,6 +353,11 @@ static void button(int b) {
   if (page==SKY_MAP && (b==9 || b==10)) { trial_map(selectedCourse+(b==9 ? -1 : 1)); return; }
   if (page==MAP && cur==3 && b==3 && keeper_available()) {
     fly_circuit(HOME_RUN);
+    return;
+  }
+  if ((page==GEAR || page==CHARMS) && (b==9 || b==10)) {
+    menu(0,b==9 ? -1 : 1,0,0,0);
+    cue(FXTurn,.48f,1,0);
     return;
   }
   if (page==GEAR && b==3) {
@@ -698,7 +706,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 3.0 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 3.1 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -710,6 +718,7 @@ static int game(int argc, char **argv) {
   }
   tune();
   foleySeed ^= (D)SDL_GetPerformanceCounter();
+  tune_samples();
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
     SDL_AudioSpec spec = {
         .freq = 22050, .format = AUDIO_S16SYS, .channels = 1, .samples = 512, .callback = mix_audio};
@@ -944,7 +953,7 @@ static int game(int argc, char **argv) {
       if (c.bits&USE) c.bits&=~DIG;
       bool hit = page == PLAY && (c.bits & DIG);
       Hit target=hit ? aim(p) : (Hit){.k=-1};
-      int creature=hit ? aimed_mob(p,target) : -1;
+      int creature=hit ? attack_target(p,target) : -1;
       bool farWisp=hit && creature<0 && distant_wisp(p,target);
       guide_strike(p,&c,creature,farWisp,trigger[1] || digHeld || btn(14));
       if ((c.bits&WISP_ONLY) && (creature<0 || s.crit[creature].kind!=2)) hit=false;

@@ -13,6 +13,33 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#sky-trails-20)
 
+## Starfall · 3.1
+
+### Learn a charm in the ring
+
+Press **X** at the title, then **L1 / R1** to try each charm before
+the first strike. **R2** starts the fight. Each choice keeps its own
+session best. The ring never changes an island or spends your materials.
+
+In a world, press **X → X → R1** for Charms. Pick one with the D-pad.
+**A** makes it and equips it. Later swaps are free. The meter next to
+the belt shows when you can use it again. Aim at a wisp and use **R2**.
+Aim at a block to mine as usual.
+
+| Charm | Cost | What it does |
+| --- | --- | --- |
+| Gale Bell | 3 planks, 1 fleece | Push back the wisps in front of you for 2 damage each. Cover stops the sweep. |
+| Star Rod | 2 glass, 1 copper | Cast a spark for 2 damage from up to 12 blocks away. A wall or friend can stop it in flight. |
+| Tide Ward | 2 coral, 1 fleece | Automatically block one wisp hit. The ward takes 7 seconds of play to recharge. |
+
+Choose Plain Glove to go back to normal strikes. A drill boosts the
+glove and ward's contact damage. Hunger, drowning and falls bypass the
+ward. Use the same guest number to keep your gear when rejoining.
+
+Older saves still open. The first checkpoint with a new charm writes
+format 9 and preserves the last format 7 or 8 save beside the island as
+a pre31 archive. Use the new build on every device.
+
 ## Far Shores · 3.0
 
 ### Start with four islands
@@ -54,7 +81,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.0 with wire revision 26. Use only a
+and waypoint. Keep all peers on 3.1 with wire revision 27. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -977,7 +1004,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.0-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.1-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -999,7 +1026,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.0 ZIP and the existing three-game launcher, follow the
+For the 3.1 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1031,6 +1058,7 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Place, use, harvest, open a vault | L2 or D-pad left | Right mouse or R |
 | Belt | L1 and R1 | Wheel or 1–8 |
 | Pack, workbench | X, D-pad down | E, C |
+| Charms | X → X → R1 | E → E → ] |
 | Gear, outfits | X → X, then Y | E → E, then Q |
 | Change tabs | Left or right in pack | Left or right |
 | Filter current inventory tab | Select | M |

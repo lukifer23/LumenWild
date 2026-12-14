@@ -8,7 +8,7 @@ typedef struct {
   bool paused;
 } Ring;
 static Ring arena;
-static int bestRing;
+static int bestRing,ringBests[FOCUS_COUNT],ringLoadout;
 static bool ring_over(void) {
   return arena.cleared>=6 || down(me) || arena.ticks>=RING_TIME;
 }
@@ -67,6 +67,8 @@ static void begin_ring(void) {
   p->inv[LAMP]=0;
   p->inv[BOARD]=12;
   p->inv[BUSH]=2;
+  if (ringLoadout) tune_charm(p,ringLoadout);
+  bestRing=ringBests[ringLoadout];
   ring_wave();
   openpage(PLAY);
   freeze=1;
@@ -82,12 +84,17 @@ static void ring_progress(void) {
   for (int j=0;j<n;j++) arena.cleared+=s.crit[FIRST_WISP+j].hp<=0;
   if (arena.cleared<n) return;
   if (n==6) {
-    if (!bestRing || arena.ticks<bestRing) bestRing=arena.ticks;
+    if (!bestRing || arena.ticks<bestRing) ringBests[ringLoadout]=bestRing=arena.ticks;
   } else arena.delay=90;
 }
 // B never exits while moving. Start pauses, so an accidental press is safe.
 static bool ring_button(int b) {
-  if (ring_over()) {
+  if (!arena.ticks && !arena.paused && (b==9 || b==10)) {
+    ringLoadout=(ringLoadout+(b==9 ? FOCUS_COUNT-1 : 1))%FOCUS_COUNT;
+    tune_charm(self(),ringLoadout);
+    self()->ttl=0;
+    bestRing=ringBests[ringLoadout];
+  } else if (ring_over()) {
     if (b==0) begin_ring();
     else if (b==1 || b==6) front();
   } else if (arena.paused) {
@@ -128,7 +135,7 @@ static void ring_hud(void) {
   if (!arena.ticks) {
     box(30,38,260,34,INK);
     text(-1,44,GOLD,1,"HOLD R2 OR D PAD RIGHT TO START");
-    text(-1,58,WHITE,1,"3 WAVES    90 SECONDS    NO SAVE");
+    text(-1,58,focusBook[ringLoadout].color,1,"L1 R1 CHARM   < %s >",focusBook[ringLoadout].name);
   } else if (arena.delay) {
     box(50,43,220,16,INK);
     text(-1,47,GOLD,1,"WAVE %d IN %d   Y EAT   L2 BUILD",arena.wave+1,(arena.delay+29)/30);

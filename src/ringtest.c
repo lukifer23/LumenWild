@@ -5,7 +5,10 @@
 #include "main.c"
 #undef main
 #include "testpad.h"
-static int stage=0;
+static int stage=0,trialCharm;
+static Uint64 frameFirst,frameLast;
+static int measured,longFrames;
+static double targetRate;
 static void turn(float yaw,float pitch) {
   float x=.42f*yaw/(.015f*sense),y=-.42f*pitch/(.012f*sense);
   float l=hypotf(x,y);
@@ -25,7 +28,16 @@ static void move(float y) {
   test_axis(SDL_CONTROLLER_AXIS_LEFTY,(int)(32767*y));
 }
 static void duel_frame(double hz) {
-  (void)hz;
+  if (stage==2 && arena.ticks && !ring_over()) {
+    Uint64 stamp=SDL_GetPerformanceCounter();
+    if (!frameFirst) frameFirst=stamp;
+    else {
+      measured++;
+      if ((stamp-frameLast)*hz>1.5*SDL_GetPerformanceFrequency()) longFrames++;
+    }
+    targetRate=hz;
+    frameLast=stamp;
+  }
   static D start,wait;
   static int before=-1,wave=0,cleared=0,snack=-80;
   D now=millis();
@@ -43,7 +55,12 @@ static void duel_frame(double hz) {
   }
   if(stage==1) {
     assert(page==PLAY && training && !arena.ticks);
+    if (trialCharm && ringLoadout<trialCharm) {
+      if (now-wait>145) { tap(10); wait=now; }
+      return;
+    }
     if(now-wait<1700) return;
+    assert(s.journey.charm[0].equipped==trialCharm);
     assert(victim(self(),4)==FIRST_WISP);
     fire(true);
     stage++;
@@ -94,7 +111,7 @@ static void duel_frame(double hz) {
     float pitch=atan2f(d.y,hypotf(d.x,d.z))-p->pitch;
     turn(yaw,pitch);
     move(fabsf(yaw)<.45f ? near<2.00f ? .57f : near>4.0f ? -.42f : 0 : 0);
-    fire(victim(p,4)==target || (fabsf(yaw)<.16f && near<3.8f));
+    fire(attack_target(p,aim(p))==target || (fabsf(yaw)<.16f && near<3.8f));
     return;
   }
   if(stage==3) {
@@ -112,6 +129,8 @@ static void duel_frame(double hz) {
 int main(int argc,char **argv) {
   setvbuf(stdout,NULL,_IONBF,0);
   assert(argc==2 && !mkdir(argv[1],0700));
+  if (getenv("LW_RING_FOCUS")) trialCharm=atoi(getenv("LW_RING_FOCUS"));
+  assert((unsigned)trialCharm<FOCUS_COUNT);
   test_pad_init();
   SDL_AtomicSet(&progress,3);
   if (getenv("LW_CAPTURE")) {
@@ -123,6 +142,12 @@ int main(int argc,char **argv) {
   assert(!lumenwild_entry(3,args));
   write_clip(argv[1]);
   printf("stage %d swing %u hit %u hurt %u record %d frames %d best %d\n",stage,swingCues,hitCues,hurtCues,recorded,frame_count,bestRing);
-  assert(stage==5 && bestRing>0 && hitCues==18 && fxPeak>2000);
-  puts("PASS Title X training, scripted sticks, all waves, 18 impacts, title B, no save");
+  assert(stage==5 && bestRing>0 && fxPeak>2000);
+  assert(frameLast>frameFirst && measured);
+  printf("Fight %.2f fps target %.2f, %d long intervals of %d\n",
+         measured*(double)SDL_GetPerformanceFrequency()/(frameLast-frameFirst),targetRate,longFrames,measured);
+  if (trialCharm==GALE_BELL || trialCharm==STAR_ROD)
+    assert(hitCues>=6 && hitCues<=12);
+  else assert(hitCues==18);
+  printf("PASS Title X training with %s, scripted sticks, all waves, %u impacts, title B, no save\n",focusBook[trialCharm].name,hitCues);
 }

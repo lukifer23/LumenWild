@@ -1,4 +1,4 @@
-# Lumenwild 3.0 for Tekko One
+# Lumenwild 3.1 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -37,13 +37,17 @@ just the drawing work. The default matches the panel refresh rate.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.0**.
+* Start **Games → Lumenwild**. The title should show **3.1**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
   wisp in the reticle. Its three health bars should disappear one hit at
   a time. **L2** places plank cover on a clear tile. **Y** eats a snack.
   Press **Start** then **B** to leave. Practice uses no save slot.
+  Before starting, use **L1 / R1** to try the Gale Bell, Star Rod or Tide
+  Ward. On an island, use **X → X → R1** for Charms. **A** makes and
+  equips a charm, or switches to one you own. The little meter beside
+  the belt shows how long until it is ready again.
 * **Y** at the title opens Sky Trails. Press **A** for Lantern Loop.
   **R2** boosts forward, **L2** brakes, **R1** climbs and **L1** dives.
   Steer with the right stick or press **X** to turn toward a gate.
@@ -118,7 +122,11 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.0 on the host and every guest. Shared checkpoints use wire revision 26. The game reads save formats 4–8. Compact maps stay on format 7. Expanded maps use format 8 and require 3.0.
+Use 3.1 on the host and every guest. Shared checkpoints use wire revision
+27. The game reads save formats 4–9. Islands without the new charms
+can still use compact format 7 or expanded format 8. The first save
+with a charm uses format 9. Keep the pre31 archive by the slot and
+use 3.1 or newer for the upgraded file.
 It keeps the original terrain and altars on existing islands. New
 home terrain, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the
@@ -128,7 +136,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.0 profile
+save. To roll back, close the game, archive the current 3.1 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.0.
+the backup. Keep the new profile for later use with 3.1.

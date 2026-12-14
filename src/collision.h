@@ -75,9 +75,8 @@ static bool mob_blocked(Mob *m,V q) {
 }
 // Intersect a forward ray with a box, clipped by the nearest terrain
 // face. This also covers vertical aim and a ray parallel to a wall.
-static float target_range(V eye,V f,Mob *m,float end) {
-  Body b=body(m);
-  V d=add(m->pos,mul(eye,-1));
+static float body_range(V eye,V f,V center,Body b,float end) {
+  V d=add(center,mul(eye,-1));
   float lo[]={d.x-b.radius,d.y+b.low,d.z-b.radius};
   float hi[]={d.x+b.radius,d.y+b.high,d.z+b.radius};
   float component[]={f.x,f.y,f.z};
@@ -94,6 +93,16 @@ static float target_range(V eye,V f,Mob *m,float end) {
     }
   }
   return start;
+}
+static float target_range(V eye,V f,Mob *m,float end) {
+  return body_range(eye,f,m->pos,body(m),end);
+}
+static float clip_friends(int owner,V o,V d,float extent) {
+  for(int j=0;j<N;j++) if (j!=owner && present_player(j)) {
+    float t=body_range(o,d,s.p[j].pos,traveler(j),extent);
+    if(t>=0) extent=t;
+  }
+  return extent;
 }
 static bool landing(Player *p,int x,int y,int z,V *out) {
   for (int r=0;r<=4;r++) for(int a=-r;a<=r;a++) for(int b=-r;b<=r;b++) {

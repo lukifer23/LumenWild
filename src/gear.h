@@ -57,3 +57,44 @@ static void make_gear(Player *p,int n) {
   }
   if (wearing(p,n)) milestone=true;
 }
+
+// Charms share a wrist mount. Once made they can be swapped at no
+// additional cost. The ward's recharge belongs to its owner.
+typedef struct {
+  const char *name,*action,*detail;
+  Recipe cost;
+  D color;
+} Focus;
+static const Focus focusBook[]={
+  {"PLAIN GLOVE","ONE HIT EVERY THIRD OF A SECOND","THE DRILL ALSO STRENGTHENS CONTACT",{0},0xf6bb70},
+  {"GALE BELL","R2 SWEEPS A GROUP OF WISPS","2 DAMAGE   KNOCKS THEM BACK",{0,1,BOARD,3,WOOL,1},0x6df5cf},
+  {"STAR ROD","R2 SENDS A SPARK UP TO 12 BLOCKS","2 DAMAGE   AIM AT A VISIBLE WISP",{0,1,GLASS,2,COPPER,1},0xffcf62},
+  {"TIDE WARD","CANCEL ONE WISP HIT EVERY 7 SECONDS","FALLS AND HUNGER STILL HURT",{0,1,ROSE,2,WOOL,1},0x8fbeff}
+};
+_Static_assert(LEN(focusBook)==FOCUS_COUNT,"all charms have recipes");
+static bool made_focus(const Charm *f,int choice) {
+  return !choice || !!(f->known&(1<<(choice-1)));
+}
+static void tune_charm(Player *p,int choice) {
+  if ((unsigned)choice>=FOCUS_COUNT) return;
+  Charm *f=&s.journey.charm[p-s.p];
+  if (choice==f->equipped) { msg(p,"ALREADY EQUIPPED"); return; }
+  if (f->flight) { msg(p,"WAIT FOR YOUR SPARK"); return; }
+  const Focus *item=focusBook+choice;
+  if (!made_focus(f,choice)) {
+    Recipe r=item->cost;
+    if (s.mode!=2 && !training) {
+      if (p->inv[r.a]<r.na || p->inv[r.b]<r.nb) { msg(p,"NEED BOTH MATERIALS"); return; }
+      p->inv[r.a]-=r.na;
+      p->inv[r.b]-=r.nb;
+      p->score+=10;
+    }
+    f->known|=1<<(choice-1);
+  }
+  f->equipped=choice;
+  f->flash=0;
+  char note[44];
+  snprintf(note,sizeof note,"%s EQUIPPED",item->name);
+  msg(p,note);
+  if (!training) milestone=true;
+}

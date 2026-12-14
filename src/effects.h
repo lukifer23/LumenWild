@@ -19,7 +19,7 @@ static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
   bool atCamp = page == PAUSED || page == BAG || page == BOOK ||
-                page == VAULT || page == GEAR || page == STYLE || page == TALK || page == MAP ||
+                page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
@@ -62,6 +62,7 @@ static int recorded;
 static bool capture;
 #endif
 #include "foley.h"
+#include "resonance.h"
 // Slow, filtered gusts. Use a private stream on the audio thread.
 static int wind_sample(void) {
   static D noiseState=12741, clock;
@@ -434,6 +435,7 @@ static void hurt_sound(bool water,bool defeat) {
 }
 static void combat_feedback(bool playing) {
   for(int i=0;i<N;i++) {
+    charm_audio(i,playing || page==CHARMS);
     Impact h=s.impact[i];
     if (playing && h.target && h.hitTick!=lastHit[i] && s.tick-h.hitTick<12) {
       Mob *m=&s.crit[h.target-1];

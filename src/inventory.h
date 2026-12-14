@@ -187,7 +187,7 @@ static void gear_panel(void) {
   Player *p=self();
   box(0,0,SW,SH,0x091423);
   text(13,11,GOLD,2,"GEAR");
-  text(171,15,TEAL,1,"EQUIPS AUTOMATICALLY");
+  text(174,15,TEAL,1,"L1 R1   WISP CHARMS >");
   for(int n=0;n<LEN(gear);n++) {
     int y=43+n*23;
     box(12,y-4,148,22,cur==n ? 0x28465f : INK);

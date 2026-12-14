@@ -119,7 +119,16 @@ static void draw_hand(Player *p) {
     cube(l,left,.059f,.015f,.125f,.034f,.046f,.068f,0xe39850);
   }
   int item = p->belt[p->slot];
-  if (mining && !punch && p->inv[PICK]) {
+  Charm *charm=&s.journey.charm[me];
+  int aimed=charm->equipped && !mining && !dive ? attack_target(p,aim(p)) : -1;
+  if (charm->equipped && (strike || charm->flash || (training && !arena.ticks) ||
+      (!mining && !dive && p->cool && s.impact[me].target) ||
+      (aimed>=0 && s.crit[aimed].kind==2))) {
+    float active=charm->flash/12.f;
+    Joint hold=pivot(arm,0,.035f,.248f,-.25f+.68f*active);
+    hold=bank(hold,.24f+.69f*active*strokeSide);
+    focus_model(l,hold,charm->equipped,.267f,s.tick*.23f,active);
+  } else if (mining && !punch && p->inv[PICK]) {
     cube(l,arm,0,.04f,.25f,.105f,.107f,.22f,0x39445c);
     cube(l,arm,0,.04f,.34f,.12f,.124f,.045f,0xd97441);
     cube(l,arm,0,.04f,.39f,.081f,.081f,.086f,TEAL);

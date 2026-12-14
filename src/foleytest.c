@@ -9,6 +9,27 @@ static void render(FILE *file,int ms) {
   mix_audio(NULL,(Uint8 *)samples,count*2);
   if(file) assert(fwrite(samples,2,count,file)==count);
 }
+static void charm_samples(void) {
+  tune_samples();
+  int16_t buffer[22050];
+  D hashes[CHIME_COUNT];
+  for (int i=0;i<CHIME_COUNT;i++) {
+    memset(voices,0,sizeof voices);
+    chime(i,.95f,1,0);
+    mix_audio(NULL,(Uint8 *)buffer,sizeof buffer);
+    int peak=0;
+    for(int j=0;j<LEN(buffer);j++) peak=max(peak,abs(buffer[j]));
+    assert(peak>=1900 && peak<31000);
+    hashes[i]=digest((const U *)buffer,sizeof buffer);
+    for(int j=0;j<i;j++) assert(hashes[i]!=hashes[j]);
+  }
+  unsigned before=voiceIndex;
+  sound=0;
+  chime(CHIME_FIT,1,1,0);
+  assert(before==voiceIndex);
+  sound=6;
+  printf("PASS %d distinct rendered charm sounds, peaks and mute\n",CHIME_COUNT);
+}
 static void combat_samples(void) {
   generate(1701,0);
   s.tick=7600;
@@ -96,6 +117,7 @@ int main(int argc,char **argv) {
   assert(voiceIndex==cues+13 && audibleSamples>samples+10000);
   puts("PASS three seal chords and seven-note dawn fanfare");
   combat_samples();
+  charm_samples();
   assert(audioPeak>8000 && audioPeak<32767);
   // Compare the settled dive filter with dry playback at the same input.
   submerged=1;

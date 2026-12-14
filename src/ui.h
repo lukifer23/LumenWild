@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -83,8 +83,8 @@ static void openpage(int i) {
     slotinfo();
   filtered=false;
   // A quick tab change or return to play must not discard a queued co-op action.
-  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==STYLE || page==TALK) &&
-                (i==PLAY || i==GEAR || i==STYLE || i==PLANS || (i>=BAG && i<=VAULT));
+  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK) &&
+                (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || (i>=BAG && i<=VAULT));
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
         i==BOOK ? bench_focus(self()) : 0;
@@ -114,7 +114,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES", "LINK LOST"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES", "LINK LOST", "CHARMS"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -126,6 +126,7 @@ static int entries(void) {
   case BAG:
   case VAULT:
     return ITEMS - 1;
+  case CHARMS: return FOCUS_COUNT;
   case GEAR: return LEN(gear);
   case STYLE: return LEN(outfits);
   case BOOK:
@@ -218,6 +219,7 @@ static void launch(void) {
 }
 static int nav(int delta) { return (cur + delta + entries()) % entries(); }
 #include "inventory.h"
+#include "focuspanel.h"
 static void sendop(int op, int item) {
   if (!client && listenfd < 0 && op != RECALL) {
     if (!s.loss) {
@@ -331,8 +333,15 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     else if (dy || dx) { cur=nav(dy ? dy : dx); self()->ttl=0; }
     return;
   }
+  if (page==CHARMS) {
+    if (back || dx) { openpage(GEAR); cur=focusRow; }
+    else if (dy) { cur=nav(dy); self()->ttl=0; }
+    else if (ok) sendop(TUNE,cur);
+    return;
+  }
   if (page==GEAR) {
-    if (back) { openpage(PLAY); freeze=1; }
+    if (dx) { focusRow=cur; openpage(CHARMS); cur=s.journey.charm[me].equipped; self()->ttl=0; }
+    else if (back) { openpage(PLAY); freeze=1; }
     else if (tab) openpage(BAG);
     else if (ok) sendop(FIT,cur);
     else if (dy) { cur=nav(dy); self()->ttl=0; }
@@ -695,7 +704,7 @@ static void hud(bool external) {
     box(143, 129, 34, 4, INK);
     box(144, 130, min(32, p->mine * 32 / cost(p, world[h.k])), 2, GOLD);
   }
-  int target = aimed_mob(p,h);
+  int target = attack_target(p,h);
   bool cast=target<0 && cast_cell(p,h)>=0;
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
@@ -719,6 +728,12 @@ static void hud(bool external) {
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
     char action[44];
+    if (target>=0 && s.crit[target].kind==2 && s.journey.charm[me].equipped) {
+      Charm f=s.journey.charm[me];
+      snprintf(action,sizeof action,"%s  %s  %dM",wisp_flare(target) ? "DODGE" : "R2",
+               focusBook[f.equipped].name,(int)ceilf(dist(s.crit[target].pos,p->pos)));
+      label=action;
+    }
     if (target>=0 && s.crit[target].kind>=TRADER && s.crit[target].kind!=MOTH) {
       Trade deal=offer(s.crit+target,p->belt[p->slot]);
       if (deal.pay && deal.pay==p->belt[p->slot])
@@ -785,7 +800,8 @@ static void hud(bool external) {
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
   else if (!p->ttl && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
     note="UP LAUNCH SKIFF   B DIVE";
-  if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
+  if (training && !arena.ticks) note=focusBook[ringLoadout].action;
+  else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   int nw = strlen(note) * 6 + 10;
   box(160 - nw / 2, 188, nw, 13, INK);
   text(-1, 191, p->ttl ? TEAL : WHITE, 1, "%s", note);
@@ -974,7 +990,7 @@ static void menuart(void) {
     if (notice[0]) text(-1,211,PINK,1,"%s",notice);
     else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
     else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
-    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.0");
+    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.1");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }

@@ -1903,3 +1903,50 @@ stayed on the title and requested a normal supervisor stop. The game
 exited with status zero and the launcher returned. The pre-install
 and post-exit profile checksums agreed. The temporary test files were
 removed from the device.
+
+## Starfall 3.1 · Charms and save upgrades
+
+An engineering build on the connected GA36-MB A23 Panel 2 used the
+normal appctl player, ALSA, KMSDRM and OpenGL ES presentation. The
+gamepad was open. Test inputs were supplied in SDL, inside this test
+process only. The test selected practice from the title and changed
+charms with the shoulders. It steered, placed and removed cover, cleared
+all six wisps and returned to the launcher. Each run checked the same 15
+profile files before and after. Temporary profiles were in RAM. The
+test build still printed 3.0 before the title version bump.
+
+| Charm | Wisp hits | Fight ticks | FPS during fight | Intervals over 1.5 refresh periods |
+| --- | ---: | ---: | ---: | ---: |
+| Gale Bell | 12 | 372 | 55.14 | 0 / 681 |
+| Star Rod | 12 | 361 | 55.05 | 4 / 660 |
+| Tide Ward | 18 | 376 | 55.13 | 2 / 688 |
+
+These measurements span successive game-loop callbacks immediately after
+presentation. They include the wave countdowns. They measure short play
+sessions on a panel reported at 55.13 Hz. They cannot count physical
+scanouts or test speaker sound by ear. The ward run avoided incoming
+hits. The separate simulation test verified the ward taking a strike,
+the next strike reaching the player, and the ward returning after 210 ticks.
+
+The desktop and ARM emulation produced identical files, including 14
+screenshots. A controlled 10-block spark test inserted glass or a
+traveller after launch, fired again from behind an open door, restored
+a network snapshot in flight and confirmed two hits and one reward.
+A sweep test placed a wall behind one target and a window in front of
+another. The front pair took damage, while a wisp behind glass and
+another behind the explorer remained untouched.
+
+The audio test rendered the six new synthesized cues through the game's
+mono mixer, checked distinct sample hashes and peak limits, and confirmed
+that mute queued no voices. The [Star Rod clip](measurements/star-rod-3.1.mp4)
+uses the same scripted controls in desktop SDL. Its audio comes from
+the game mixer. Video is sampled at 15 Hz and enlarged 2x.
+
+The menu test constructed a charm after an autosave, reopened the
+upgraded world and validated its pre31 archive against the previous
+checksum. A conflicting archive blocked an upgrade of a 256-wide file
+without replacing the primary. A second attempt with the obstruction
+removed succeeded. Separate tests covered a failed background write,
+a guest save request arriving during a write, joining while another
+player holds a slot, partial updates on disconnect, cancellation,
+rejoining, and keeping the final received world in a guest's local slot.

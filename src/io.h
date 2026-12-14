@@ -6,10 +6,12 @@
 #define GLOW_MAGIC 0x354e574cU
 #define ISLAND_MAGIC 0x364e574cU
 #define SKY_MAGIC 0x374e574cU
-#define MAGIC 0x384e574cU
+#define COAST_MAGIC 0x384e574cU
+#define MAGIC 0x394e574cU
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 26
+#define WIRE_REV 27
+_Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
 // never capture the first half of a build with the final inventory.
 #define WIRE_EDITS TICK_EDITS
@@ -57,10 +59,13 @@ static int wrap(int kind, int n) {
 static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
   // Keep compact saves byte-compatible with 2.0. The worker receives
   // its own state and never reads the current map's dimensions.
-  int bytes=state->far.layout ? sizeof *state : offsetof(State,far);
+  static const Journey empty;
+  bool extended=memcmp(&state->journey,&empty,sizeof empty)!=0;
+  D magic=extended ? MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  int bytes=extended ? sizeof *state : state->far.layout ? offsetof(State,journey) : offsetof(State,far);
   memcpy(out+16,state,bytes);
   int n=bytes+pack(out+16+bytes,blocks,volume_of(state));
-  Head h={state->far.layout ? MAGIC : SKY_MAGIC,n,digest(out+16,n),10};
+  Head h={magic,n,digest(out+16,n),10};
   memcpy(out,&h,16);
   return n+16;
 }
@@ -98,6 +103,14 @@ static bool valid(State *t) {
         t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
   if ((unsigned)t->lagoon>1) return false;
   for (int i=0;i<N;i++) {
+    const Charm *c=&t->journey.charm[i];
+    if (c->known>7 || c->equipped>=FOCUS_COUNT ||
+        (c->equipped && !(c->known&(1<<(c->equipped-1)))) ||
+        c->guard>WARD_TICKS || c->flight>SPARK_TICKS || c->target>M ||
+        c->flash>12 || c->ripple>15 || c->burst>12 ||
+        (c->flight && (!c->target || c->equipped!=STAR_ROD)) ||
+        (c->guard && !(c->known&4)) ||
+        !finiteV(c->spark,side) || !finiteV(c->tail,side)) return false;
     Impact hit=t->impact[i];
     if (hit.target>M || hit.cause>WISP || hit.pain>10 || hit.lost>30) return false;
     FallSite site=t->lastFall[i];
@@ -151,7 +164,8 @@ static bool decode(U *a, int n, State *preview, D magic) {
   int bytes=magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
             magic==GLOW_MAGIC ? offsetof(State,anglers) :
             magic==ISLAND_MAGIC ? offsetof(State,court) :
-            magic==SKY_MAGIC ? offsetof(State,far) : sizeof t;
+            magic==SKY_MAGIC ? offsetof(State,far) :
+            magic==COAST_MAGIC ? offsetof(State,journey) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -191,7 +205,11 @@ static bool movedOnLoad;
 // An old binary cannot read an upgraded save. Keep the exact validated
 // input until the first successful write, independent of .bak rotation.
 // Browsing or inspecting an old world must never create a new archive.
-static struct { U *data; int bytes; char path[680]; } original;
+typedef struct { U *data; int bytes; char path[680]; } Archive;
+static Archive original;
+// Only the current writer and the lock holder after it has joined may
+// access this header. It describes the last validated disk generation.
+static Head committedHeader;
 static void release_original(void) {
   free(original.data);
   original.data=NULL;
@@ -209,7 +227,7 @@ static bool sync_directory(void) {
   *strrchr(dir,'/')=0;
   return sync_folder(dir);
 }
-static bool keep_original(void) {
+static bool keep_original(Archive original) {
   if (!original.data) return true;
   FILE *old=fopen(original.path,"rb");
   if (old) {
@@ -240,7 +258,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -344,11 +362,13 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   }
   badmain=version==BACKUP;
   int r=version!=0;
+  committedHeader=(Head){0};
   if (!r) generate(seed,mode);
   else {
     Head h;
     memcpy(&h,packet,sizeof h);
-    if (h.magic!=MAGIC && h.magic!=SKY_MAGIC) {
+    committedHeader=h;
+    if (h.magic!=MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -373,9 +393,31 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
 static int openworld(const char *base, int slot, int mode, D seed) {
   return open_snapshot(base,slot,mode,seed,-1,0);
 }
+// An old island can still produce v7 or v8 saves for many sessions.
+// Archive the last *committed* file immediately before it first uses an
+// extended feature, even after a plain autosave earlier in this session.
+static bool archive_upgrade(const char *path) {
+  Head h=committedHeader;
+  if (h.magic!=SKY_MAGIC && h.magic!=COAST_MAGIC) return true;
+  FILE *f=fopen(path,"rb");
+  if (!f) return false;
+  Archive a={.bytes=(int)(sizeof h+h.len)};
+  a.data=malloc(a.bytes);
+  bool ok=a.data && fread(a.data,1,a.bytes,f)==(size_t)a.bytes &&
+          fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
+          digest(a.data+sizeof h,h.len)==h.sum;
+  fclose(f);
+  snprintf(a.path,sizeof a.path,"%s.pre31-%08x",savefile,h.sum);
+  ok=ok && keep_original(a);
+  free(a.data);
+  return ok;
+}
 // Paths and the slot lock stay stable until the single writer has joined.
 static int write_checkpoint(const U *data,int n,bool protectBackup) {
-  if (!keep_original()) return 0;
+  Head writing;
+  memcpy(&writing,data,sizeof writing);
+  if (!keep_original(original) || (writing.magic==MAGIC &&
+      !archive_upgrade(protectBackup ? prev : savefile))) return 0;
   char tmp[652];
   snprintf(tmp, sizeof tmp, "%s.new", savefile);
   FILE *f = fopen(tmp, "wb");
@@ -389,6 +431,7 @@ static int write_checkpoint(const U *data,int n,bool protectBackup) {
     return 0;
   if (rename(tmp, savefile))
     return 0;
+  committedHeader=writing;
   return sync_directory();
 }
 #ifndef HEADLESS

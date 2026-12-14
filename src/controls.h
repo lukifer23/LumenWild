@@ -49,8 +49,9 @@ static void guide_strike(Player *p,Cmd *c,int j,bool farWisp,bool padHeld) {
   float pitch=atan2f(d.y,side)-p->pitch;
   // No lock around a corner, through glass, behind another character,
   // or on a new target that the player has not aimed at.
-  if (m->kind!=2 || !visible_mob(m) || side<.25f || dot(d,d)>4.55f*4.55f ||
-      fabsf(yaw)>.34f || fabsf(pitch)>.75f || trace(eye,d,1,BODY_RAY).k>=0) {
+  float reach=s.journey.charm[me].equipped==STAR_ROD ? 12.4f : 4.55f;
+  if (m->kind!=2 || !visible_mob(m) || side<.25f || dot(d,d)>reach*reach ||
+      fabsf(yaw)>.34f || fabsf(pitch)>.75f || clip_friends(me,eye,d,1)<1 || trace(eye,d,1,BODY_RAY).k>=0) {
     stroke.target=0;
     return;
   }

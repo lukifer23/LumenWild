@@ -43,7 +43,7 @@ static void preview(Player *cam) {
   if (p->mine || s.loss || p->cool || stroke.intent)
     return;
   Hit h = build_hit(p,aim(p),pattern);
-  if (cast_cell(p,h)>=0 || aimed_mob(p,h)>=0 || (mining && punch)) return;
+  if (cast_cell(p,h)>=0 || attack_target(p,h)>=0 || (mining && punch)) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = facing_plan(p,h,pattern,buildTurns);
   if (!plan.n && h.k>=0 && world[h.k]==STEPS && plan.shape>=GARDEN) return;

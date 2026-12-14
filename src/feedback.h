@@ -24,7 +24,30 @@ static void respawn_card(Player *p) {
   text(-1,165,DIM,1,"%s",client ? "START LEAVE WORLD" : "START SAVE AND LEAVE");
   text(-1,182,TEAL,1,"%s",client || listenfd>=0 ? "CREW WORLD STILL RUNNING" : "WORLD PAUSED");
 }
+static void charm_meter(void) {
+  Charm f=s.journey.charm[me];
+  if (!f.equipped || (training && arena.paused)) return;
+  int choice=f.equipped;
+  D hue=focusBook[choice].color;
+  bool ward=choice==TIDE_WARD;
+  int total=ward ? WARD_TICKS : choice==STAR_ROD ? 15 : 13;
+  int wait=ward ? f.guard : self()->cool;
+  int x=5,y=204;
+  panel(x,y,24,31);
+  D rim=wait ? 0x536588 : hue;
+  for(int i=-6;i<=6;i++) {
+    int size=choice==STAR_ROD ? 7-abs(i) : ward ? 6-i*i/9 : 5+i/3;
+    if (choice==GALE_BELL && i>4) size=i>5 ? 1 : 7;
+    box(x+12-size,y+12+i,2*size+1,1,rim);
+    if (size>=4) box(x+14-size,y+12+i,2*size-3,1,lit(hue,92));
+  }
+  if (choice==STAR_ROD) box(x+11,y+9,3,7,WHITE);
+  else box(x+10,y+10,4,4,wait ? DIM : GOLD);
+  box(x+3,y+24,18,3,PURPLE);
+  box(x+3,y+24,18*(total-min(wait,total))/total,3,wait ? DIM : hue);
+}
 static void combat_hud(int target) {
+  charm_meter();
   Impact h=s.impact[me];
   D age=s.tick-h.hurtTick;
   // A charging wisp can be outside the narrow handheld field of view.
@@ -64,5 +87,9 @@ static void combat_hud(int target) {
   box(120,94,80,14,INK);
   text(124,97,hit ? GOLD : WHITE,1,"%s",m->hp<=0 ? "CLEAR" : hit ? "HIT" : stroke.following ? "AIM" : "R2");
   for(int j=0;j<3;j++) box(158+13*j,98,11,6,j<m->hp ? PINK : 0x443450);
-  if (p->cool>0 && m->hp>0) box(121,106,78*(10-min(10,p->cool))/10,2,TEAL);
+  if (p->cool>0 && m->hp>0) {
+    int focus=s.journey.charm[me].equipped;
+    int ticks=focus==GALE_BELL ? 13 : focus==STAR_ROD ? 15 : 10;
+    box(121,106,78*(ticks-min(ticks,p->cool))/ticks,2,TEAL);
+  }
 }

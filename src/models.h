@@ -118,6 +118,7 @@ static Joint bank(Joint j,float a) {
 }
 // Cinder is a travelling light, never another collision body or an attack
 // target. Leave the shoulder empty in a narrow tunnel or beside a wall.
+#include "focusmodel.h"
 static void cinder(Lens l,V from,V pos,float yaw,int id,bool portrait) {
   if (!portrait && (terrain_overlap(pos,(Body){.17f,-.13f,.17f}) ||
       get(pos)==SEA || trace(from,add(pos,mul(from,-1)),1,BODY_RAY).k>=0)) return;
@@ -277,6 +278,13 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
     if (mine && racing) continue;
+    Charm *charm=s.journey.charm+id;
+    if (side<0 && charm->equipped) {
+      float active=charm->flash/12.f;
+      Joint hold=pivot(arm,0,-.56f,.21f,-.58f+active*.55f);
+      focus_model(l,hold,charm->equipped,.93f,s.tick*.18f,active);
+      continue;
+    }
     if (side>0 && (mine ? mining : p->mine)) {
       if (p->inv[PICK] && !(mine && punch)) {
         cube(l,arm,0,-.67f,.05f,.19f,.34f,.2f,0x39445c);

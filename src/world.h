@@ -235,6 +235,18 @@ typedef struct {
   U sailing[N], boosts[N], wake[N], moored[N], gate[N];
   D best[N], time[N];
 } Voyage;
+// Equipment belongs to the player, independent of the shared geography.
+// A spark travels on the same 30 Hz clock as the rest of the world.
+enum { PLAIN, GALE_BELL, STAR_ROD, TIDE_WARD, FOCUS_COUNT };
+enum { WARD_TICKS=210, SPARK_TICKS=18, SPARK_RANGE=12 };
+typedef struct {
+  U known,equipped,guard,flight;
+  U target,flash,ripple,burst;
+  V spark,tail;
+} Charm;
+typedef struct {
+  Charm charm[N];
+} Journey;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -254,6 +266,7 @@ typedef struct {
   D parcel[4];
   FallSite lastFall[N];
   Voyage far;
+  Journey journey;
 } State;
 static State s;
 static int side_of(const State *t) { return t->far.layout ? WIDE_SIDE : HOME_SIDE; }
@@ -330,6 +343,8 @@ static void spawn(Player *p) {
   p->cool=0;
   s.impact[p-s.p]=(Impact){0};
   s.jump[p-s.p]=(JumpWindow){0};
+  Charm *f=&s.journey.charm[p-s.p];
+  f->flight=f->flash=f->ripple=f->burst=f->target=0;
   p->pitch = -.15f;
   p->yaw = 0;
   p->mine = 0;

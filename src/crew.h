@@ -20,6 +20,7 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(far.gate);
   TRADE_SEATS(far.best);
   TRADE_SEATS(far.time);
+  TRADE_SEATS(journey.charm);
   TRADE_SEATS(outfit);
   TRADE_SEATS(jump);
   TRADE_SEATS(lastFall);

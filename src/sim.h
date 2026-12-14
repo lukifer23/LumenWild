@@ -36,7 +36,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -132,6 +132,7 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "gear.h"
 static void barter(Player *p,int code);
 static void command(Player *p, int op, int a) {
+  if (op==TUNE) { tune_charm(p,a); return; }
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
@@ -509,8 +510,9 @@ static const char *dig_limit(Player *p,int k) {
   }
   return NULL;
 }
+#include "charms.h"
 static void dig_action(Player *p, Hit h, int intent) {
-  int j = aimed_mob(p,h);
+  int j=attack_target(p,h);
   if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
   if ((intent&GRAZER_ONLY) && (j<0 || s.crit[j].kind!=1)) { p->mine=0; return; }
   if (fern(j)) { p->mine=0; msg(p,fern_prompt()); return; }
@@ -521,35 +523,7 @@ static void dig_action(Player *p, Hit h, int intent) {
   }
   if (j >= 0) {
     p->mine=0;
-    if (!p->cool) {
-      Mob *m = &s.crit[j];
-      p->cool = 10;
-      Impact *hit=&s.impact[p-s.p];
-      hit->target=j+1;
-      hit->hitTick=s.tick;
-      m->hp=max(0,m->hp-(p->inv[PICK] ? 3 : 1));
-      m->a = p->yaw;
-      m->wait = 8;
-      for (int push=0;push<4;push++) {
-        V q=add(m->pos,v(.105f*sinf(p->yaw),0,-.105f*cosf(p->yaw)));
-        if (mob_blocked(m,q) || get(q)==SEA) break;
-        m->pos=q;
-      }
-      if (m->hp <= 0) {
-        int drop=m->kind==1 ? WOOL : STAR;
-        int old=p->inv[drop],berries=p->inv[BUSH];
-        give(p,drop,2);
-        give(p, BUSH, 1);
-        p->score += 20;
-        m->wait = 1300;
-        char reward[44];
-        int n=p->inv[drop]-old;
-        bool fruit=p->inv[BUSH]>berries;
-        if (n) snprintf(reward,sizeof reward,"+20 SCORE   +%d %s%s",n,names[drop],fruit ? "   +1 BERRY" : "");
-        else snprintf(reward,sizeof reward,"+20 SCORE   %s",fruit ? "+1 BERRY" : "PACK FULL");
-        msg(p,reward);
-      }
-    }
+    if (!p->cool) spirit_strike(p,j);
     return;
   }
   // Keep the rest of a swing from accidentally mining the surface
@@ -605,6 +579,7 @@ static void dig_action(Player *p, Hit h, int intent) {
 static void mine(Player *p,Hit h) { dig_action(p,h,0); }
 static void damage(Player *p, int n,int cause) {
   if (s.mode == 2 || s.mode == 1 || p->hurt || !p->hp) return;
+  if (cause==WISP && repel(p)) return;
   Impact *hit=&s.impact[p-s.p];
   hit->cause=cause;
   hit->hurtTick=s.tick;
@@ -613,6 +588,7 @@ static void damage(Player *p, int n,int cause) {
   p->hp-=hit->pain;
   if (!p->hp) {
     p->deaths++;
+    s.journey.charm[p-s.p].flight=0;
     disembark(p-s.p);
     s.lastFall[p-s.p]=(FallSite){fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),cause};
     hit->lost=min(30,p->score);
@@ -721,6 +697,7 @@ static void player(Player *p, Cmd c) {
     }
     return;
   }
+  charm_tick(p);
   p->hurt = max(0, p->hurt - 1);
   p->ttl = max(0, p->ttl - 1);
   p->cool = max(0, p->cool - 1);
