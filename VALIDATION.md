@@ -1807,3 +1807,99 @@ All four walking residents navigated around a grazer. With side paths
 blocked, each stopped at a closed door, crossed after it opened and
 stayed back when a floor block was removed. The test checked collisions
 and step length on every move.
+
+### Release checks on Tekko One
+
+On the GA36-MB A23 Panel 2, the [final timing run](measurements/pacing-2.0.csv)
+used the five turning views above, with 180 native frames and 90
+half-rate frames per view. The panel reported 898 one-scan and two
+two-scan frames at Native Sync. Half Sync stayed at two scans for
+all 450 frames. These results cover short scripted runs.
+
+| View | Native fps | One scan | Half fps | Two scans |
+| --- | ---: | ---: | ---: | ---: |
+| Camp | 54.83 | 179/180 | 27.56 | 90/90 |
+| Storm | 54.83 | 179/180 | 27.57 | 90/90 |
+| Ridge | 55.13 | 180/180 | 27.56 | 90/90 |
+| Flight | 55.13 | 180/180 | 27.62 | 90/90 |
+| Moving pass | 55.13 | 180/180 | 27.56 | 90/90 |
+
+The packaged game completed [16 scene and distance combinations](measurements/tekko-2.0.csv).
+At range 36 the 95th percentile draw time was 14.60 ms in the village and
+15.88 ms in a storm. Peak process RSS was 18,216 KiB. The separate detail
+check took 3.264 seconds at standard detail and 6.209 seconds at high
+detail for 180 frames each. All 21 images from the game matched desktop
+and ARM emulation. The village and workshop tests on hardware also
+matched all 14 and 11 desktop images respectively.
+
+The following checks used in-process SDL inputs with the stock supervisor,
+KMSDRM, GLES2, GA36-MB Gamepad and ALSA. The mixer measured sound output.
+Physical trigger travel, speaker balance, extended battery life and a
+second physical unit remain hands-on checks.
+
+* Holding R2 removed one HP at ticks 7431, 7441 and 7451. In a separate
+  run each quick squeeze ended before the next poll. R2, D-pad Right
+  and R2 still dealt three hits. Both runs awarded two sunstone and
+  20 score, took two incoming hits, showed the defeat screen, respawned
+  on A and reopened a vault with L2. The encounters ran at 54.90 and
+  55.07 fps. Practice completed three waves with 18 hits and no save.
+* The previous solo controller test expected a crew rally after R3.
+  The failed test's snapshot reopened with all six wall blocks and the
+  correct inventory. The revised test changed to dirt, matched planks
+  with R3, mined the center of the wall, rebuilt it and verified the
+  saved belt, stock and wall. A separate check verified the online
+  rally's location and countdown. The drill test captured three hits,
+  three breaks, 12,800 motor samples and all three copper after reload.
+* A fresh Lantern Loop run took 594 frames in 10.802 seconds. The replay
+  took 617 frames in 11.192 seconds. The 325-tick best survived, with
+  every island slot still free.
+* The ARM game's life cycle check tested the three untimed modes, the
+  timed loss and retry, a victory and a new day after reopening. All
+  27 resulting images, island files, backups and preferences matched
+  Cortex-A7 emulation byte for byte.
+
+The seven managed files, checksum list, field guide and desktop game
+were rebuilt from the Git tree at `2347384` with the same local SDK and
+build tools. Their contents matched the release. The ZIP timestamp
+metadata can differ between builds.
+
+* ZIP SHA-256 `4e0b734580b3a7ae54db668c9631732de863764bcbe89d28cd01cdf1ea15346e`
+* ARM game SHA-256 `680ff70485e9e176e267f72ca43136cd79d184f54ffa179257d971bebf6f54e5`
+* Managed manifest SHA-256 `9b36abfc0a5e76e6b33291527987af04918b1e5c440fd1e833204772614e2b96`
+
+### Desktop, save compatibility and installation
+
+The final desktop run produced 220 PASS lines. All steps of
+`src/test.sh` ran in order in five segments on the same checksummed
+source snapshot with one disposable test directory. Both terrain
+thread modes matched the 21 Tekko captures. The test opened all 90
+slots, checked 2,238 durable checkpoints, handled a failed write and
+recovered from damaged files. The simulated dark panel paused within
+one tick. The idle pause arrived after 1,347 ticks. Three guests,
+including two simulated serial connections, agreed on world edits and
+retained their inventories. A separate SDL host and guest built together.
+
+AddressSanitizer and UndefinedBehaviorSanitizer checks passed for
+flight, plans, village trades and paths, bookmarks, mining, simultaneous
+edits, movement, controller building and live drill audio.
+
+On private copies of both the earlier and updated profiles, all nine
+islands and two fallback saves per profile passed the load and rewrite
+checks. Legacy files retained exact migration copies. The current
+format reopened without a second migration. Start and A resumed the
+most recent island. R1 previewed a free slot without writing a file.
+
+The Tekko installation preserved the 1.9 files under `pre-2.0`. Only
+`lumenwild`, `playtest` and `SHA256SUMS` changed in the live game folder.
+The installer verified all seven managed files in both versions. A
+separate trial on a local copy forced a failure after the first rename
+and restored the complete old set. It also rejected a corrupt update,
+an unexpected old manifest entry and a simulated active application.
+
+The installed game started through `launch.sh play` from the idle
+launcher, using the regular player profile. It reported version 2.0,
+GA36-MB Gamepad, an open ALSA device and 55.13 Hz Native Sync. The test
+stayed on the title and requested a normal supervisor stop. The game
+exited with status zero and the launcher returned. The pre-install
+and post-exit profile checksums agreed. The temporary test files were
+removed from the device.

@@ -9,6 +9,10 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+[Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
+[Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
+[Console measurements](VALIDATION.md#sky-trails-20)
+
 ## Sky Trails · 2.0
 
 **At the title, press Start, then A to resume.** The first press opens a
@@ -101,7 +105,7 @@ and **A** on the offer to trade. Follow the marker to Kio for the next
 job. Each village has four projects. Finish the last one and return on
 a dry night for the market.
 
-![Pip, Moss and Sol at their stalls, Ivy's request, the marker beside Kio and the next project](measurements/residents-2.0.png)
+![Pip, Moss and Sol in conversation, Ivy's request, the marker beside Kio and the next project](measurements/residents-2.0.png)
 
 [See the Tekko timing comparison](VALIDATION.md#sky-trails-20).
 
@@ -943,6 +947,9 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Filter current inventory tab | Select | M |
 | Belt slot in pack, store / take one in vault | L1 / R1 | [ / ] |
 | Talk to a resident or eat a snack | Y | Q |
+| Track a request, see tips in a conversation | X, Y | E, Q |
+| Show the recipe in Tips, return to the offer | A, B | Enter, Escape |
+| Accept the selected offer in the trade list | A | Enter |
 | Atlas and journal | Select then right | M then right |
 | Match a block in solo play | Right stick click | Middle mouse |
 | Crew rally | Right stick click | P or middle mouse |

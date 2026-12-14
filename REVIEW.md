@@ -118,8 +118,11 @@ also lists keyboard and mouse controls.
 5. **Explore the side roads.** Four parcels hide supplies. Find all four
    and Cinder follows you, halving normal surface hunger. Pip outfits
    explorers at camp. Moss and Sol tend the west village. Ivy and Kio
-   offer different exchanges in the east. Finish requests for new plans,
-   kiln recipes and the night market. A trade checks the current offer,
+   offer different exchanges in the east. In a conversation, X tracks
+   the next request and Y opens supply tips. The diamond next to the
+   resident changes from gold to teal when you have enough. Finish
+   requests for new plans, kiln recipes and the night market.
+   A trade checks the current offer,
    range and inventory again when it reaches the host.
 
 For a quick comparison try seeds 1701–1704 in empty slots. The valleys,
@@ -137,7 +140,9 @@ it extensively. There is no chunk streaming or flowing-water simulation.
   B slows a grounded player at a drop while allowing entry into water.
   A blocked cot or saved position uses a search for safe ground.
 * Grazers avoid unfinished trials, react to berries and make room on
-  paths. Villagers have work areas. Moths rise above passers-by. Wisps
+  paths. Villagers walk around occupied tiles between work and home.
+  They wait at closed doors and avoid broken floors.
+  Moths rise above passers-by. Wisps
   steer around simple obstacles. These are local movement rules. A maze
   or a one-block chokepoint can still stall an NPC.
 * The construction preview and simulation share the placement checks.
@@ -161,17 +166,20 @@ it extensively. There is no chunk streaming or flowing-water simulation.
 
 ## Console constraints
 
-The installed 1.9 build uses Native Sync. Measured rates were 54.83
-fps in camp, 54.52 in a storm and 52.23 on a ridge. Half Sync targets
-27.56 fps. The [device report](VALIDATION.md#tekko-one-and-native-sync-19)
-covers the FAT repair, backup checks, scripted combat and launch test.
-See the [raw display samples](measurements/pacing-1.9.csv) and
-[terrain route](measurements/tekko-1.8.csv).
+Keep **Native Sync, standard detail, range 36** on this Tekko. The
+[2.0 display run](measurements/pacing-2.0.csv) averaged 55.01 fps
+in five short views. The panel displayed 898 of 900 frames on the
+next scan. Half Sync averaged 27.57 fps and used two scans for all
+450 frames. Try range 24 if a dense build slows down. The
+[scene survey](measurements/tekko-2.0.csv) includes both ranges.
+See [2.0 validation](VALIDATION.md#sky-trails-20) for the gameplay
+tests and [the storage report](VALIDATION.md#tekko-one-and-native-sync-19)
+for the FAT repair and backup checks.
 
 | Observed hardware or budget | Consequence for the game |
 | --- | --- |
 | GA36-MB A23 Panel 2, ARMv7 Linux, Cortex-A7 build, SDL 2.32.10 | Keep the native SDL2 runtime. The unit reported goodluckOS 0.0.1 with a supervisor matching 0.1.0. |
-| About 512 MiB RAM, 506,092 KiB reported | Keep terrain resident in 768 KiB. The 1.8 route peaked at 17,960 KiB for the process. |
+| About 512 MiB RAM, 506,092 KiB reported | Keep terrain resident in 768 KiB. The 2.0 route peaked at 18,216 KiB for the process. |
 | 640 × 480 at about 55.13 Hz | About 18.14 ms per refresh or 36.28 ms at half rate. The simulation stays at 30 ticks per second. |
 | CPU terrain renderer, two workers including the main thread | Use 160 × 120 terrain and 320 × 240 UI. High detail casts four times as many rays. Keep range 36 initially, then try 24. |
 | 14 logical buttons, six axes, triggers mapped to buttons 6 and 7 | Verify the printed labels, analog travel and speaker on the physical unit. |
