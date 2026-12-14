@@ -36,7 +36,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -125,11 +125,15 @@ static int craft_batches(Player *p,int i,bool kiln) {
   }
   return n;
 }
+#include "voyage.h"
+#include "skiff.h"
 #include "placement.h"
 #include "bells.h"
 #include "gear.h"
 static void barter(Player *p,int code);
 static void command(Player *p, int op, int a) {
+  if (op==REGATTA) { start_channel(p); return; }
+  if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
     if (!outfit_ready(a)) { msg(p,"TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
@@ -146,13 +150,14 @@ static void command(Player *p, int op, int a) {
     return;
   }
   if (op==MARK && (unsigned)a<=W*W) {
-    s.waypoint[p-s.p]=a;
+    set_pin(&s,p-s.p,a);
     msg(p,a ? "WAYPOINT SAVED" : "WAYPOINT CLEARED");
     milestone=true;
     return;
   }
   if (op==WAYFARE) { wayfare(p,a); return; }
   if (op == RECALL) {
+    disembark(p-s.p);
     int hx=p->homeX, hy=p->homeY, hz=p->homeZ;
     p->homeX = 64;
     p->homeY = 18;
@@ -321,6 +326,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     }
     return;
   }
+  if (landmark(m) && m!=QUAY) { use_landmark(p,k); return; }
   if (rune(m)) { ring_bell(p,k); return; }
   if (m==PARCEL) { open_parcel(p,k); return; }
   if (oven(m)) { bake(p,k); return; }
@@ -347,9 +353,9 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   }
   if (m==CLOCK_BLOCK) {
     char report[44];
-    D now=s.tick%DAY, start=rain_start(), minutes=(now*1440/DAY+360)%1440;
+    D now=solar_tick()%DAY, start=rain_start(), minutes=(now*1440/DAY+360)%1440;
     snprintf(report,sizeof report,"%02u:%02u  %s  %s",minutes/60,minutes%60,
-             now<start ? "RAIN AHEAD" : showers() ? "RAIN NOW" : "CLEAR",
+             (s.far.rules&FAIR_SKIES) ? "FAIR" : now<start ? "RAIN AHEAD" : showers() ? "RAIN NOW" : "CLEAR",
              market_hours() ? "MARKET OPEN" : now<2100 ? "MARKET AT 10:40" : "MARKET CLOSED");
     msg(p,report);
     return;
@@ -488,6 +494,7 @@ static int victim(Player *p, float limitD) {
 static const char *dig_limit(Player *p,int k) {
   int a=world[k];
   if (training && a!=BOARD) return "RING FLOOR - L2 PLACE PLANKS";
+  if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
   if (rune(a)) return "L2 RING THE BELL";
   if (a==PARCEL) return "L2 OPEN LOST PARCEL";
   if (a==ROOT) return "BEDROCK";
@@ -577,7 +584,7 @@ static void dig_action(Player *p, Hit h, int intent) {
     return;
   }
   if (nc==LEN(changes)) return;
-  int drop = bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
+  int drop = a==VEIN ? GLASS : bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
@@ -606,6 +613,7 @@ static void damage(Player *p, int n,int cause) {
   p->hp-=hit->pain;
   if (!p->hp) {
     p->deaths++;
+    disembark(p-s.p);
     s.lastFall[p-s.p]=(FallSite){fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),cause};
     hit->lost=min(30,p->score);
     p->score-=hit->lost;
@@ -616,35 +624,9 @@ static void damage(Player *p, int n,int cause) {
     milestone=true;
   }
 }
-static void player(Player *p, Cmd c) {
-  if (down(p-s.p)) {
-    if (c.op==RESPAWN) {
-      spawn(p);
-      s.anglers[p-s.p].airUsed=0;
-      milestone=true;
-      msg(p,"PACK KEPT   SELECT MAP FOR LAST FALL");
-    }
-    return;
-  }
-  p->hurt = max(0, p->hurt - 1);
-  p->ttl = max(0, p->ttl - 1);
-  p->cool = max(0, p->cool - 1);
-  p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
-  p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
-  if ((unsigned)c.slot < 8)
-    p->slot = c.slot;
-  command(p, c.op, c.item);
-  if (c.bits & PING) {
-    s.pinX = fl(p->pos.x);
-    s.pinZ = fl(p->pos.z);
-    s.pinTime = 900;
-    char note[44];
-    snprintf(note, sizeof note, "P%d RALLY - ATLAS %d %d", (int)(p - s.p),
-             s.pinX, s.pinZ);
-    allmsg(note);
-  }
+static void walk_or_swim(Player *p,Cmd c) {
   if (c.bits&FLY) {
-    if (s.mode==2 || badges()==6) {
+    if (free_flight()) {
       p->fly=!p->fly;
       msg(p,p->fly ? "FLIGHT - A UP   B DOWN" : "FLIGHT OFF");
     } else msg(p,"COMPLETE SIX JOURNAL DEEDS TO FLY");
@@ -682,7 +664,7 @@ static void player(Player *p, Cmd c) {
       jump->press=jump->grace=0;
     }
     p->vy = fmaxf(p->vy - .022f, -.63f);
-    if (jumping && p->vy < -.075f && badges() >= 3) {
+    if (jumping && p->vy < -.075f && can_glide()) {
       p->vy = -.075f;
       dx *= 1.4f;
       dz *= 1.4f;
@@ -728,7 +710,37 @@ static void player(Player *p, Cmd c) {
     }
     p->vy = 0;
   }
+}
+static void player(Player *p, Cmd c) {
+  if (down(p-s.p)) {
+    if (c.op==RESPAWN) {
+      spawn(p);
+      s.anglers[p-s.p].airUsed=0;
+      milestone=true;
+      msg(p,"PACK KEPT   SELECT MAP FOR LAST FALL");
+    }
+    return;
+  }
+  p->hurt = max(0, p->hurt - 1);
+  p->ttl = max(0, p->ttl - 1);
+  p->cool = max(0, p->cool - 1);
+  p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
+  p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
+  if ((unsigned)c.slot < 8)
+    p->slot = c.slot;
+  command(p, c.op, c.item);
+  if (c.bits & PING) {
+    s.pinX = fl(p->pos.x);
+    s.pinZ = fl(p->pos.z);
+    s.pinTime = 900;
+    char note[44];
+    snprintf(note, sizeof note, "P%d RALLY - ATLAS %d %d", (int)(p - s.p),
+             s.pinX, s.pinZ);
+    allmsg(note);
+  }
+  if (!s.far.layout || !drive_skiff(p,&c)) walk_or_swim(p,c);
   if (!p->hp) return;
+  if (s.far.layout) discover_shore(p);
   line_tick(p);
   Hit h = aim(p);
   // A deliberate use edge wins over a held trigger. Resolve only one
@@ -825,7 +837,7 @@ static void mobs(void) {
       continue;
     if (m->kind<=2 && !fern(i) &&
         (terrain_overlap(m->pos,body(m)) || get(m->pos)==SEA ||
-         (bad && s.tick%DAY>DAY/2 && actor_collision(m->pos,body(m),NULL,m)))) {
+         (bad && solar_tick()%DAY>DAY/2 && actor_collision(m->pos,body(m),NULL,m)))) {
       if (!relocate(m,fl(m->pos.x),fl(m->pos.z))) { m->hp=0; m->wait=60; }
       continue;
     }
@@ -882,7 +894,7 @@ static void mobs(void) {
     V drop=add(m->pos,v(0,-.08f,0));
     if (!mob_blocked(m,drop) && get(drop)!=SEA) m->pos=drop;
     V q = add(m->pos, v(sinf(m->a) * sp, 0, -cosf(m->a) * sp));
-    if (q.x < 1 || q.z < 1 || q.x >= 127 || q.z >= 127) {
+    if (q.x < 1 || q.z < 1 || q.x >= W-1 || q.z >= W-1) {
       m->a += PI;
       continue;
     }
@@ -920,7 +932,7 @@ static void step(void) {
     s.pinTime--;
   if (s.victoryTicks > 0)
     s.victoryTicks--;
-  if (s.tick % DAY == 0) {
+  if (s.tick % (DAY*day_scale()) == 0) {
     s.days++;
     if (s.mode == 3 && !s.won && s.days >= 3) {
       s.loss = 1;

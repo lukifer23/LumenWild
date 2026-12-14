@@ -32,7 +32,7 @@ static bool shoulder_view(Player *camera, const Player *player) {
   }
   for (; reach > 1.55f; reach -= .25f) {
     V eye = add(origin, mul(ray, reach));
-    if (!finiteV(eye) || solid(get(eye)))
+    if (!finiteV(eye,W) || solid(get(eye)))
       continue;
     V to = add(target, mul(eye,-1));
     float distance = sqrtf(dot(to,to));

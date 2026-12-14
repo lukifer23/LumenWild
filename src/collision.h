@@ -2,7 +2,8 @@
 // Actor positions are feet, except the small hovering moth whose body
 // sits one unit above its orbit. Touching a face is not penetration.
 typedef struct { float radius,low,high; } Body;
-static const Body person={.28f,0,1.74f};
+static const Body person={.28f,0,1.74f},boardBody={.47f,-.13f,1.77f};
+static Body traveler(int id) { return s.far.sailing[id] ? boardBody : person; }
 static Body body(const Mob *m) {
   if (m->kind==MOTH) return (Body){.29f,.76f,1.24f};
   if (m->kind==1) return (Body){.40f,0,1.12f};
@@ -34,7 +35,7 @@ static bool terrain_overlap(V a,Body b) {
 }
 static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
   for(int j=0;j<N;j++) if (s.p+j!=p && present_player(j) &&
-      overlaps(q,b,s.p[j].pos,person)) return true;
+      overlaps(q,b,s.p[j].pos,traveler(j))) return true;
   for(int j=0;j<M;j++) {
     Mob *other=s.crit+j;
     if (other==m || fabsf(other->pos.x-q.x)>1 || fabsf(other->pos.z-q.z)>1) continue;
@@ -46,8 +47,8 @@ static bool player_contact(Player *p,V q) {
   // Allow overlapping players from a legacy save to separate.
   for(int j=0;j<N;j++) {
     Player *o=&s.p[j];
-    if (o!=p && present_player(j) && overlaps(q,person,o->pos,person) &&
-        !overlaps(p->pos,person,o->pos,person)) return true;
+    if (o!=p && present_player(j) && overlaps(q,person,o->pos,traveler(j)) &&
+        !overlaps(p->pos,person,o->pos,traveler(j))) return true;
   }
   for(int j=0;j<M;j++) {
     Mob *m=s.crit+j;

@@ -5,7 +5,7 @@ typedef struct {
   bool loaded;
   int version;
   State state;
-  D map[W][W];
+  D map[HOME_SIDE][HOME_SIDE];
 } IslandCard;
 static IslandCard cards[ISLAND_ROWS];
 static const char *saved_area(const State *state);
@@ -53,13 +53,15 @@ static void read_card(int row) {
   c->loaded=true;
   if (c->version<=0) return;
   // read_slot leaves the validated, unpacked terrain in work.
-  int north[W]={0};
-  for (int z=0;z<W;z++) {
+  // Browsing a different size must not switch the live world's stride.
+  int side=side_of(&c->state),scale=side/HOME_SIDE;
+  int north[HOME_SIDE]={0};
+  for (int z=0;z<HOME_SIDE;z++) {
     int west=0;
-    for (int x=0;x<W;x++) {
-      int y=H-1;
-      while (y>0 && !work[idx(x,y,z)]) y--;
-      int block=work[idx(x,y,z)];
+    for (int x=0;x<HOME_SIDE;x++) {
+      int y=H-1,base=(x+z*side)*scale;
+      while (y>0 && !work[base+y*side*side]) y--;
+      int block=work[base+y*side*side];
       int slope=(z ? y-north[x] : 0)+(x ? y-west : 0);
       int shade=block==SEA ? 210 : 212+min(42,max(-64,slope*18))+min(y,24);
       c->map[z][x]=lit(terrain_tint(terrain_style(&c->state),block),shade);
@@ -101,14 +103,15 @@ static void island_library(void) {
   panel(173,32,138,138);
   if (c->version>0) {
     State *t=&c->state;
-    for (int z=0;z<W;z++) memcpy(&pixels[z+37][178],c->map[z],sizeof c->map[z]);
+    for (int z=0;z<HOME_SIDE;z++) memcpy(&pixels[z+37][178],c->map[z],sizeof c->map[z]);
     V q=t->p[0].pos;
-    int x=178+fl(q.x),y=37+fl(q.z);
+    int scale=side_of(t)/HOME_SIDE;
+    int x=178+fl(q.x)/scale,y=37+fl(q.z)/scale;
     box(x-3,y-3,7,7,INK);
     box(x-2,y-2,5,5,WHITE);
     box(x-1,y-1,3,3,PINK);
     text(175,176,GOLD,1,"DAY %d   SEALS %d/4",min(99999,t->days)+1,t->seals);
-    text(175,189,WHITE,1,"SEED %06u",t->seed);
+    text(175,189,WHITE,1,"%s  %06u",t->far.layout ? "WIDE" : "SEED",t->seed);
     text(175,202,TEAL,1,"%s   X%d Z%d",saved_area(t),fl(q.x),fl(q.z));
   } else {
     bool bad=c->version<0;

@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -45,7 +45,7 @@ static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
 static char basepath[600], notice[44];
 static D seed = 1701;
 static Cmd next;
-static int occupied, destination;
+static int occupied, destination, newLayout, newRules, copyLayout;
 static D preview_sum;
 static State info;
 static void slotinfo(void) {
@@ -75,6 +75,7 @@ static void openpage(int i) {
   if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
   if (i == TITLE) {
     pattern = tracking = buildTurns = 0;
+    newLayout=newRules=copyLayout=0;
     pinnedRecipe=-1;
     lastShownDeath=-1;
   }
@@ -113,7 +114,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -158,11 +159,13 @@ static void front(void) {
 }
 #include "arena.h"
 #include "islands.h"
+#include "mapsetup.h"
 // A retry preserves the result and opens a new slot for the same seed.
 // Hosting is restarted only after the player confirms in world select.
 static void finish_rush(bool retry) {
   if (!client && dirty && !savegame()) { openpage(FAILSAVE); return; }
   D original=s.seed;
+  int layout=s.far.layout,rules=s.far.rules;
   bool local=!client;
   front();
   if (!retry || !local) return;
@@ -171,6 +174,8 @@ static void finish_rush(bool retry) {
     slot=id;
     mode=3;
     seed=original;
+    newLayout=layout;
+    newRules=rules;
     openpage(CREATE);
     cur=3;
     warn("RETRY SAME SEED - RESULT KEPT");
@@ -197,7 +202,7 @@ static void launch(void) {
     } else warn(r == -2 ? "SAVE SLOT ALREADY OPEN" : "CANNOT OPEN - CHECK SAVES");
     return;
   }
-  if (!r && !savegame()) {
+  if (!r && ((newLayout && !expand_world(newLayout,world_rules(mode,newRules))) || !savegame())) {
     closeworld();
     netreset();
     warn("CANNOT SAVE - CHECK SPACE");
@@ -206,6 +211,7 @@ static void launch(void) {
   restore_route(!r);
   if (!movedOnLoad) msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
+              : s.far.layout ? "SELECT ATLAS   START R1 CREW SAVES"
                       : "SELECT MAP   DOWN CRAFT   X PACK");
   openpage(PLAY);
   freeze = 1;
@@ -225,6 +231,7 @@ static void sendop(int op, int item) {
 }
 #include "beacon.h"
 #include "chart.h"
+#include "crossings.h"
 #include "notebook.h"
 #include "airtrail.h"
 #include "crew.h"
@@ -406,7 +413,9 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      const char *error = copy_slot(basepath, slot, destination, occupied, preview_sum);
+      const char *error = copyLayout ?
+        copy_slot_as(basepath,slot,destination,occupied,preview_sum,copyLayout) :
+        copy_slot(basepath,slot,destination,occupied,preview_sum);
       if (error)
         warn(error);
       else {
@@ -421,7 +430,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { openpage(COPY_SLOT); return; }
+      if (destination) { copyLayout=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -563,6 +572,7 @@ static void row(int i, int y, const char *label, const char *value) {
   text(266 - 6 * strlen(value), y, cur == i ? TEAL : DIM, 1, "%s", value);
 }
 static void trail(Player *p) {
+  if (s.far.layout && coast_bearing(p)) return;
   int i=court_at(fl(p->pos.x),fl(p->pos.z));
   if (i>=0 && !boon(i) && !s.loss) {
     box(38,50,244,14,INK);
@@ -615,6 +625,7 @@ static void hud(bool external) {
   Player *p = self();
   if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
   if (down(me) && !s.loss) { respawn_card(p); return; }
+  if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
   trail(p);
   if (!s.loss && !training && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
@@ -653,7 +664,7 @@ static void hud(bool external) {
        showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
   text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : s.seals==4 ? "ALL 4 SEALS" : "SEALS %d/3", s.seals);
   if (s.mode==3 && !s.won && !s.loss) {
-    int seconds=(3*DAY-s.tick+29)/30;
+    int seconds=(3*DAY*day_scale()-s.tick+29)/30;
     box(96,5,104,13,INK);
     text(118,8,seconds<=60 ? PINK : GOLD,1,"DUSK %02d:%02d",seconds/60,seconds%60);
   }
@@ -733,6 +744,12 @@ static void hud(bool external) {
       if (a==STEPS) label="A CLIMB   B DOWN   R2 MINE";
       if (a==BED) label="L2 SET RESPAWN";
       if (a==PARCEL) label="L2 OPEN LOST PARCEL";
+      if (a==LENS) label="L2 COLLECT SUN LENS";
+      if (a==SOCKET) label="LENS TAKEN";
+      if (a==LIGHTHOUSE) label="L2 RESTORE LIGHTHOUSE";
+      if (a==SUNLIT) label="LIGHTHOUSE RESTORED";
+      if (a==VEIN) label="R2 BREAK SALT FOR GLASS";
+      if (a==PRISM || a==GLEAM) label="L2 FLIP WITH NEIGHBORS";
       if (a==CHEST) label="L2 OPEN VAULT   B AND L2 BUILD";
       if (a==FRUIT) label="L2 HARVEST SUNFRUIT";
       if (a==STAR && !p->inv[PICK]) label="SUNSTONE - NEED A DRILL";
@@ -764,6 +781,10 @@ static void hud(bool external) {
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
   if (intro) note="R2 ATTACK / MINE    L2 USE / PLACE";
+  if (!p->ttl && s.far.layout && s.far.sailing[me])
+    note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
+  else if (!p->ttl && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
+    note="UP LAUNCH SKIFF   B DIVE";
   if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   int nw = strlen(note) * 6 + 10;
   box(160 - nw / 2, 188, nw, 13, INK);
@@ -910,6 +931,8 @@ static void atlas(void) {
 }
 static const char *saved_area(const State *state) {
   V q=state->p[0].pos;
+  int i=shore_id(fl(q.x),fl(q.z));
+  if (state->far.layout && i>=0) return coasts[coast_kind(state->far.layout,i)].name;
   if (state->lagoon && q.z>=73 && q.z<104 && fabsf(q.x-64)<20) return "LAGOON";
   if (q.y<13) return "CAVES";
   if (state->crit[FERN].kind==1 && state->crit[FERN].hp>=WAITING_FERN &&
@@ -969,7 +992,10 @@ static void menuart(void) {
     row(0, 104, "COPY TO SLOT", a);
     int free_slot = empty_slot(basepath, destination);
     text(-1, 137, free_slot ? TEAL : PINK, 1, "%s", free_slot ? "EMPTY SLOT" : "PROTECTED - CHOOSE AN EMPTY SLOT");
-    text(-1, 169, DIM, 1, "INCLUDES CREW PACKS AND VAULT");
+    if (info.far.layout) text(-1,157,TEAL,1,"256 X 256   %s",isles[info.far.layout-1]);
+    else text(-1,157,GOLD,1,copyLayout ? "EXPAND TO 256   %s   X EDIT" : "128 X 128   X EXPAND THIS COPY",
+              copyLayout ? isles[copyLayout-1] : "");
+    text(-1, 171, DIM, 1, "INCLUDES CREW PACKS AND VAULT");
     text(-1, 183, DIM, 1, "ORIGINAL WILL STAY IN PLACE");
   }
   if (page == CREATE) {
@@ -997,15 +1023,17 @@ static void menuart(void) {
       text(-1, 166, occupied > PRIMARY ? PINK : DIM, 1, "%s  HP %d  PLANKS %d",
            slot_state(), info.p[0].hp, info.p[0].inv[BOARD]);
     else if (!occupied) {
-      text(-1,166,GOLD,1,"NEW WORLD   %s",island_name(seed));
-      text(-1,181,DIM,1,"EMPTY SLOT   CHANGE SEED TO EXPLORE");
-      text(-1,195,TEAL,1,cur==2 ? "LEFT RIGHT CHANGE LANDSCAPE" :
-        "FIND LOST PARCELS ON THE SIDE ROADS");
+      text(-1,166,GOLD,1,"%s   %s",newLayout ? "256 X 256" : "128 X 128",island_name(seed));
+      if (newLayout) text(-1,181,DIM,1,"%s   THREE OUTER ISLANDS",isles[newLayout-1]);
+      else text(-1,181,DIM,1,"COMPACT WORLD   ONE ISLAND");
+      text(-1,195,TEAL,1,"X WORLD SIZE AND RULES");
     }
     if (occupied>0) {
       V q=info.p[0].pos;
       text(-1,181,TEAL,1,"%s    X%d Y%d Z%d",saved_area(&info),fl(q.x),fl(q.y),fl(q.z));
-      if (info.court[0])
+      if (info.far.layout)
+        text(-1,194,DIM,1,"256 X 256    %s    SCORE %d",isles[info.far.layout-1],info.p[0].score);
+      else if (info.court[0])
         text(-1,194,DIM,1,"FISH %d    MOTHS %d/2    SCORE %d",info.anglers[0].fish,
              bonded(&info.crit[WEST_MOTH])+bonded(&info.crit[EAST_MOTH]),info.p[0].score);
       else text(-1,194,DIM,1,"CLASSIC   TITLE R1 FOR COURTS AND PARCELS");

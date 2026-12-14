@@ -60,7 +60,7 @@ static const char *publish_copy(const char *base,int to,Head h) {
   }
   return error;
 }
-static const char *copy_slot(const char *base, int from, int to, int version, D sum) {
+static const char *copy_slot_as(const char *base, int from, int to, int version, D sum, int layout) {
   if (from == to || from < 1 || from > SLOTS || to < 1 || to > SLOTS ||
       (version < PRIMARY || version > PENDING) || !*base || strlen(base) > 590)
     return "INVALID SAVE SLOT";
@@ -84,10 +84,20 @@ static const char *copy_slot(const char *base, int from, int to, int version, D 
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
+  if (layout) {
+    error="CANNOT EXPAND THIS WORLD";
+    if (!expand_terrain(&preview,work,layout,0) || !valid(&preview)) goto end;
+    if (!checkpoint_bytes(packet,&preview,work)) goto end;
+    memcpy(&h,packet,sizeof h);
+  }
   error=publish_copy(base,to,h);
 end:
   if (dst >= 0)
     close(dst);
   close(src);
   return error;
+}
+
+static const char *copy_slot(const char *base,int from,int to,int version,D sum) {
+  return copy_slot_as(base,from,to,version,sum,0);
 }

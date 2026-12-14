@@ -34,7 +34,7 @@ static void sky_chart(void) {
   text(202,13,TEAL,1,"<   COURSE %d/4   >",id+1);
   panel(10,35,138,138);
   int style=terrain_style(&s);
-  for(int z=0;z<W;z++) for(int x=0;x<W;x++) {
+  for(int z=0;z<HOME_SIDE;z++) for(int x=0;x<HOME_SIDE;x++) {
     int i=x+z*W,h=skyline[i],west=x ? skyline[i-1] : h,north=z ? skyline[i-W] : h;
     D c=h ? terrain_tint(style,world[i+(h-1)*W*W]) : INK;
     pixels[40+z][15+x]=lit(c,173+min(64,max(-72,18*(2*h-west-north))));
@@ -77,10 +77,11 @@ static void sky_chart(void) {
 // The chase camera stays centred so a ring is aligned with the pilot.
 // Sweep the camera from the head and shorten its boom at a roof or wall.
 static bool flight_view(Player *cam,Player *pose) {
-  float yaw=pose->yaw,tilt=pose->pitch;
+  bool skiff=s.far.sailing[me] && !sky.active;
+  float yaw=pose->yaw,tilt=skiff ? limit(pose->pitch,-.46f,.16f) : pose->pitch;
   V o=eyes(pose),back=v(-sinf(yaw),0,cosf(yaw));
   V ray=add(mul(back,cosf(tilt-.28f)),v(0,-sinf(tilt-.28f),0));
-  float reach=4.65f+pilotBoost*.6f;
+  float reach=skiff ? 5.55f : 4.65f+pilotBoost*.6f;
   for (int i=-1;i<=1;i++) {
     V edge=add(o,v(i*.19f*back.z,0,-i*.19f*back.x));
     Hit h=trace(edge,ray,reach,BODY_RAY);
@@ -91,7 +92,7 @@ static bool flight_view(Player *cam,Player *pose) {
   if (solid(get(q)) || !inside(fl(q.x),fl(q.y),fl(q.z))) return false;
   *cam=*pose;
   cam->pos=add(q,v(0,-1.57f,0));
-  cam->pitch=tilt-.12f;
+  cam->pitch=tilt-(skiff ? .23f : .12f);
   return true;
 }
 static void gate_model(Lens l,int index) {

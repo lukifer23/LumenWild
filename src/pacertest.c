@@ -34,7 +34,16 @@ int main(int argc,char **argv) {
   audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
   assert(audio);
   SDL_PauseAudioDevice(audio,0);
-  generate(1701,0);
+  bool large=getenv("LW_FAR_TEST")!=NULL;
+  if (large) {
+    D start=millis();
+    assert(openworld(argv[1],1,0,1701)==0 && expand_world(1,0));
+    D generated=millis();
+    assert(savegame());
+    D saved=millis();
+    assert(openworld(argv[1],1,0,0)==1 && W==256);
+    printf("Far Shores ms create %u save %u open %u\n",generated-start,saved-generated,millis()-saved);
+  } else generate(1701,0);
   textures();
   openpage(PLAY);
   attach();
@@ -50,6 +59,10 @@ int main(int argc,char **argv) {
   printf("Target %.4f Hz, driver %s, double buffer %d\n",hz,SDL_GetCurrentVideoDriver(),
          SDL_GetHintBoolean(SDL_HINT_VIDEO_DOUBLE_BUFFER,SDL_FALSE));
   const char *test[]={"camp","storm","ridge","flight","pass"};
+  if (large) {
+    test[0]="crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
+    liveEffects=true;
+  }
   const char *target[]={"native","half"};
   int nframes=90;
   for(int scene=0;scene<LEN(test);scene++) {
@@ -59,11 +72,27 @@ int main(int argc,char **argv) {
     p->pitch=scene==2 ? -.45f : scene>=3 ? -.21f : -.14f;
     p->fly=scene>=3;
     third=scene==1 || scene>=3;
+    if (large) {
+      disembark(me);
+      p->pos=(V[]){{187.5f,20.05f,64.5f},{192.5f,20.05f,186.5f},{66.5f,37.05f,184.5f},
+                   {132.5f,15.02f,82.5f},{212.5f,37.05f,192.5f}}[scene];
+      p->fly=scene==2 || scene==4;
+      if (scene==3) { embark(p,p->pos); s.far.time[0]=100; }
+      for (int i=1;i<N;i++) {
+        Player *friend=s.p+i;
+        friend->active=scene==0;
+        friend->pos=v(189.5f,20.05f,62.5f+i);
+        friend->yaw=-PI*.5f;
+      }
+      assert(!blocked(p->pos));
+    }
     for(frameRate=0;frameRate<FPS_COUNT;frameRate++) {
       if (getenv("LW_NATIVE_ONLY") && frameRate!=FPS_NATIVE) continue;
       Cadence c={0};
       int n=0;
       Uint64 start=SDL_GetPerformanceCounter();
+      D epoch=scene==1 ? rain_start()+350 : 1800;
+      if (large) s.tick=epoch;
       for(;;) {
         SDL_Event e;
         while(SDL_PollEvent(&e))
@@ -76,10 +105,20 @@ int main(int argc,char **argv) {
         double turn=(n-warm)*(2*PI/total);
         p->yaw=(float)turn;
         if (scene==4) {
-          p->pos=v(64.5f+20*cosf(turn),37.05f+1.5f*sinf(turn*2),64.5f+20*sinf(turn));
+          float center=large ? 192.5f : 64.5f;
+          p->pos=v(center+20*cosf(turn),37.05f+1.5f*sinf(turn*2),center+20*sinf(turn));
           p->yaw+=PI;
         }
-        s.tick=(scene==1 ? rain_start()+350 : 1800)+(D)((now-start)*30/freq);
+        D targetTick=epoch+(D)((now-start)*30/freq);
+        if (large) {
+          while (s.tick<targetTick) step();
+          if (scene==3) {
+            p->pos.z=82.5f+6*sinf(turn);
+            s.far.wake[0]=SKIFF_RAMP;
+          }
+          if (n==warm+24) assert(begin_autosave());
+          assert(finish_write(false)>=0);
+        } else s.tick=targetTick;
         soundtrack();
         paint();
         Uint64 painted=SDL_GetPerformanceCounter();
@@ -88,6 +127,7 @@ int main(int argc,char **argv) {
         samples[n++]=(Sample){now,painted,end,sequence(),s.tick};
         if(n>warm+total) break;
       }
+      assert(finish_write(true)>=0);
       int gaps[5]={0}; double sum=0;
       for(int j=9;j<n;j++) {
         Sample f=samples[j],prev=samples[j-1];
@@ -106,6 +146,7 @@ int main(int argc,char **argv) {
     }
   }
 leave:
+  if (large) { finish_write(true); closeworld(); }
   fclose(out);
   close(probeFd);
   SDL_CloseAudioDevice(audio);

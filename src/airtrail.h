@@ -130,7 +130,7 @@ static void record_lap(void) {
 }
 static V pilot_center(Player *p) { return add(p->pos,v(0,.94f,0)); }
 static bool keeper_available(void) {
-  return !client && listenfd<0 && (s.mode==2 || badges()==6) && !down(me) && !s.loss;
+  return !client && listenfd<0 && free_flight() && !down(me) && !s.loss;
 }
 // Lift a gate above roofs and custom buildings. Reject a course if even
 // its centre would be above the build limit. Never excavate a launch pad.

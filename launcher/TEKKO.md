@@ -101,16 +101,31 @@ slot and confirm with **A**. You keep your character and become host
 of the copy. Further changes on either console stay separate. To host
 a saved world later, choose **Host Co-op** and its original slot.
 
+## Far Shores
+
+At the title, **R1** offers a new four-island map. Press **X** on an
+empty slot to preview the six sets, adjust the rules or choose Compact.
+For an existing compact world, **X** opens Copy. Choose an empty slot,
+press **X** again to pick the extra islands, apply with **X** and
+confirm with **A**. This leaves the original slot unchanged.
+
+Press **Select → L3** for the ferry and shared trials. **R3** zooms the
+atlas. At camp, an outer dock or a tower, choose your destination and
+press **X** to take the ferry. Use **A** to track on foot. Restore all
+three towers for flight. At the water surface press **Up** to sail,
+**A** to dash and **B** to hop off. Choose **Home → Y** on the ferry
+page to race through 14 gates.
+
 ## Save compatibility and rollback
 
-Use 3.0 on the host and every guest. Shared checkpoints use wire revision 25. The game reads save formats 4–7.
+Use 3.0 on the host and every guest. Shared checkpoints use wire revision 26. The game reads save formats 4–8. Compact maps stay on format 7. Expanded maps use format 8 and require 3.0.
 It keeps the original terrain and altars on existing islands. New
-landscapes, bell trials and lost parcels need a fresh slot.
+home terrain, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the
 last slot, guide preferences, flight times and replays separately from
 island saves. A missing record leaves the islands playable.
 
-On the first write to an older island, the game archives the original as
+On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
 save. To roll back, close the game, archive the current 3.0 profile

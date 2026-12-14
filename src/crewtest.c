@@ -4,6 +4,8 @@
 #include "main.c"
 #undef main
 #include <sys/wait.h>
+static bool wide;
+static int remaining(void) { return wide ? 4 : 10; }
 
 static void failure_and_retry(void) {
   assert(openworld(basepath,2,1,1703)==0 && savegame());
@@ -41,7 +43,11 @@ static void advance_link(void) {
 }
 #define SPIN(condition) do { int n=0; while (!(condition) && ++n<3200) advance_link(); assert(condition); } while (0)
 static void assert_wall(void) {
-  assert(s.deeds[0]==6);
+  assert(s.deeds[0]==(wide ? 12 : 6));
+  if (wide) {
+    assert(W==256 && s.far.visits==2);
+    for(int x=191;x<=193;x++) for(int y=16;y<=17;y++) assert(at(x,y,143)==BOARD);
+  }
   for(int x=63;x<=65;x++) for(int y=18;y<=19;y++) assert(at(x,y,69)==BOARD);
 }
 static void friend_process(const char *out) {
@@ -49,11 +55,22 @@ static void friend_process(const char *out) {
   closeworld();
   snprintf(basepath,sizeof basepath,"%s/friend",out);
   assert(!mkdir(basepath,0700));
+  generate(7101,1);
+  assert(W==128);
   assert(join("127.0.0.1",PORT,2));
   SPIN(joined && s.p[2].active);
   assert(me==2 && self()->inv[BOARD]==16);
   transmit((Cmd){.slot=-1,.bits=USE|plan_bits(WALL,0)});
   SPIN(self()->inv[BOARD]==10);
+  if (wide) {
+    assert(W==256 && s.far.layout==6);
+    transmit((Cmd){.slot=-1,.op=FERRY,.item=2});
+    SPIN(coast_at(self()->pos)==1 && near_port(self()->pos));
+    transmit((Cmd){.slot=-1,.op=MARK,.item=65536});
+    SPIN(pin_column(&s,me)==65536);
+    transmit((Cmd){.slot=-1,.pit=-.49f,.bits=USE|plan_bits(WALL,0)});
+    SPIN(self()->inv[BOARD]==remaining());
+  }
   assert_wall();
   openpage(PLAY);
   button(6); button(10);
@@ -74,16 +91,21 @@ static void friend_process(const char *out) {
   show_room("copied");
   netreset();
   assert(openworld(basepath,1,0,0)==1 && !badmain && me==0);
-  assert(self()->inv[BOARD]==10 && self()->inv[COPPER]==13 && s.p[2].inv[BOARD]==16);
+  assert(self()->inv[BOARD]==remaining() && self()->inv[COPPER]==13 && s.p[2].inv[BOARD]==16);
   assert(s.fitted[0]==FINS && s.outfit[0]==2 && s.anglers[0].fish==3 &&
-         s.lastFall[0].cause==FALL && s.waypoint[0] && !s.waypoint[2]);
+         s.lastFall[0].cause==FALL && pin_column(&s,0)==(wide ? 65536 : 42) && !pin_column(&s,2));
   assert(s.vault[WOOL]==17 && s.p[0].active && !s.p[2].active);
   assert_wall();
   closeworld();
   // Rejoin the original seat before leaving without another save request.
   assert(join("127.0.0.1",PORT,2));
   SPIN(joined);
-  assert(me==2 && s.fitted[2]==FINS && self()->inv[BOARD]==10);
+  assert(me==2 && s.fitted[2]==FINS && self()->inv[BOARD]==remaining());
+  if (wide) {
+    assert(coast_at(self()->pos)==1 && pin_column(&s,2)==65536);
+    transmit((Cmd){.op=REGATTA,.slot=-1});
+    SPIN(s.far.sailing[me] && s.far.time[me]);
+  }
   transmit((Cmd){.slot=-1,.op=MARK,.item=1+54+55*W});
   SPIN(s.waypoint[2]==1+54+55*W);
   netreset();
@@ -93,6 +115,7 @@ static void host_process(const char *out) {
   crewCheck=1;
   slot=1;
   assert(openworld(basepath,1,1,1701)==0);
+  if (wide) assert(expand_world(6,LONG_DAYS));
   self()->pos.x=61.5f;
   Player *friend=s.p+2;
   friend->yaw=PI;
@@ -116,7 +139,7 @@ static void host_process(const char *out) {
   button(2);
   assert(listenfd>=0 && strstr(notice,"LEAVE FIRST"));
   show_room("crew");
-  SPIN(s.p[2].inv[BOARD]==10);
+  SPIN(s.p[2].inv[BOARD]==remaining());
   assert_wall();
   SPIN(requested[2]);
   assert(milestone && !stamp.ack[2]);
@@ -124,7 +147,7 @@ static void host_process(const char *out) {
   assert(!stamp.ack[2] && stamp.flags==WRITE_BUSY);
   assert(finish_write(true)==1 && stamp.ack[2]==requested[2]);
   State saved;
-  assert(loadfile(savefile,&saved)==1 && saved.p[2].inv[BOARD]==10 && saved.deeds[0]==6);
+  assert(loadfile(savefile,&saved)==1 && saved.p[2].inv[BOARD]==remaining() && saved.deeds[0]==(wide ? 12 : 6));
   SPIN(s.waypoint[2]==1+54+55*W);
   SPIN(!s.p[2].active);
   int status=0;
@@ -133,9 +156,13 @@ static void host_process(const char *out) {
   button(2);
   assert(listenfd<0 && !dirty);
   closeworld();
-  assert(openworld(basepath,1,0,1)==1 && s.p[2].inv[BOARD]==10 && !s.p[2].active);
+  assert(openworld(basepath,1,0,1)==1 && s.p[2].inv[BOARD]==remaining() && !s.p[2].active);
   assert(s.waypoint[2]==1+54+55*W && self()->inv[BOARD]==16 && s.vault[WOOL]==17);
   assert_wall();
+  if (wide) {
+    assert(s.far.sailing[2] && s.far.time[2] && !s.far.sailing[0] && !s.far.time[0]);
+    puts("PASS remote pier wall, shared voyage, pin 65536, guest copy, rejoin and skiff retained");
+  }
   closeworld();
   puts("PASS saved solo, hosted in place, guest built, host confirmed disk write, guest rejoined, host closed and reopened");
   puts("PASS guest kept independent host copy with both packs, outfit, gear, fish, vault, waypoint, fall site and wall");
@@ -146,4 +173,8 @@ int main(int argc,char **argv) {
   textures(); front();
   host_process(argv[1]);
   failure_and_retry();
+  char group[600];
+  snprintf(group,sizeof group,"%s/large",argv[1]);
+  wide=true;
+  host_process(group);
 }

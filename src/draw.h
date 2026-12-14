@@ -109,6 +109,31 @@ static void textures(void) {
             if (r > 80 || ((x + y * 3) % 9 == 0 && y % 2))
               b = 320;
             break;
+          case QUAY: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=!u || !v ? 0x263948 : u+v==2 ? 0xceb27b : side==1 ? 0x60869b : 0x577992;
+            if (y==6 && x>1 && x<6) col=0x8eb6ba;
+            break;
+          }
+          case VEIN:
+            col=(x+y*3)%7<2 || abs(x-y)==1 ? 0xdbf8f5 : r<34 ? 0x69b9bf : 0x438198;
+            if (x==4 && y==3) col=WHITE;
+            break;
+          case LIGHTHOUSE: case SUNLIT: case LENS: case SOCKET: case PRISM: case GLEAM: {
+            int u=min(x,7-x),v=min(y,7-y);
+            bool on=i==GLEAM || i==SUNLIT || i==LENS;
+            D rim=i==PRISM ? 0xc796fe : i==SOCKET ? 0x629591 : tint[i];
+            col=!u || !v ? (u+v<2 ? GOLD : 0x29334f) : 0x232b44;
+            if (i==LIGHTHOUSE || i==SUNLIT) {
+              if (u>=2 && (y<4 || y==6)) col=rim;
+              if (v==2 && (u==1 || y==2)) col=on ? WHITE : GOLD;
+              if (v==3) col=u==3 ? WHITE : rim;
+            } else if (u+v>=4) {
+              col=u+v==4 ? rim : on ? WHITE : i==PRISM ? 0x662e99 : INK;
+            }
+            if (i==LENS && u+v==3) col=0xff8628;
+            break;
+          }
           case PARCEL: {
             int u=min(x,7-x),v=min(y,7-y);
             col=!u || !v ? 0x643733 : u==3 && v==3 ? GOLD :
@@ -360,7 +385,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
   if (!wet && (haze || gale)) far=min(far,haze ? 21 : 26);
   D high = mix(0x181737, 0x348bd1, day),
     horizon = wet ? 0x156583 : mix(0x4a3764, 0xb5e4f5, day);
-  float orbit=(s.tick%DAY)*2*PI/DAY;
+  float orbit=(solar_tick()%DAY)*2*PI/DAY;
   float rise=sinf(orbit);
   bool moon=rise<0;
   V disk=v(moon ? -cosf(orbit) : cosf(orbit),fabsf(rise)*.6f,-fabsf(rise)*.8f);
@@ -457,8 +482,16 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           if (a.side==1 && d.y<0 && (beam<3 || ripple<3)) light+=day/3;
           col=mix(col,0x24bcbe,40);
         } else if (m==SEA && a.side==1) {
-          int glint=(tx+ty*3+(int)(s.tick/6)+a.k)&31;
-          if (glint<2) col=mix(col,horizon,116);
+          // Broad wind ripples stay legible while the camera moves.
+          // Fade out the small highlights before they alias at distance.
+          int x=(int)(pt.x*3),z=(int)(pt.z*6),t=(s.tick/4)&255;
+          int wave=(z+t+abs(((x+t/2)&31)-16)/4)&15;
+          int cross=((x*3-z/2-t)&31);
+          D blue=terrain_tint(textureStyle,SEA);
+          col=lit(blue,213+abs(wave-8)*5);
+          if (wave==0 && cross<12 && a.t<18) col=mix(col,0xb5f8f6,112-5*(int)a.t);
+          else if (wave<3) col=mix(col,horizon,32);
+          if (a.t>6) col=mix(col,horizon,min(74,(int)a.t*4-24));
         }
         col = lit(col, light);
         if (a.k == p->aim && p->mine > 0) {

@@ -56,7 +56,7 @@ static void run(const char *base,int id) {
     build_site(2,PAVILION);
     in[3]=(Cmd){.slot=-1,.bits=USE};
   }
-  static U before[SZ];
+  static U before[MAX_CELLS];
   memcpy(before,world,SZ);
   State initial=s;
   step();

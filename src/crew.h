@@ -11,7 +11,15 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(anglers);
   TRADE_SEATS(fitted);
   TRADE_SEATS(impact);
-  TRADE_SEATS(waypoint);
+  int owner=pin_column(t,0),guestPin=pin_column(t,id);
+  set_pin(t,id,owner); set_pin(t,0,guestPin);
+  TRADE_SEATS(far.sailing);
+  TRADE_SEATS(far.boosts);
+  TRADE_SEATS(far.wake);
+  TRADE_SEATS(far.moored);
+  TRADE_SEATS(far.gate);
+  TRADE_SEATS(far.best);
+  TRADE_SEATS(far.time);
   TRADE_SEATS(outfit);
   TRADE_SEATS(jump);
   TRADE_SEATS(lastFall);

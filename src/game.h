@@ -25,6 +25,7 @@ static float axis(int n) {
 }
 #include "controls.h"
 #include "wingview.h"
+#include "channelview.h"
 static void attach(void) {
   if (pad)
     SDL_GameControllerClose(pad);
@@ -69,6 +70,8 @@ static void rain(Player *cam) {
 }
 static void paint(void) {
   bool external=false;
+  if (page==CROSSINGS) { crossing_panel(); return; }
+  if (page==MAP_SETUP) { setup_panel(); return; }
   if (page==CREW) { crew_panel(); return; }
   if (page==SKY_MAP) { sky_chart(); return; }
   if (page==PLANS) { plans_panel(); return; }
@@ -97,7 +100,7 @@ static void paint(void) {
   } else {
     Player pose=page==PLAY && liveEffects ? smooth_view(self(),millis(),renderFraction) : *self();
     Player cam = pose;
-    external = sky.active ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
+    external = (sky.active || (third && s.far.time[me])) ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
@@ -106,6 +109,7 @@ static void paint(void) {
       beacon_light(&cam);
       if (sky.active) flight_scene(&cam);
       else if (!training && !s.loss && !down(me)) {
+        if (s.far.layout) voyage_scene(&cam);
         village_marker(&cam);
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
@@ -115,7 +119,8 @@ static void paint(void) {
       if (!sky.active && !external && !down(me)) {
         cinder_view(&cam);
         handStep=hd ? 1 : 2;
-        draw_hand(self());
+        if (s.far.sailing[me] && !mining && swing<.01f) tiller_view();
+        else draw_hand(self());
         handStep=0;
       }
     }
@@ -321,6 +326,17 @@ static void sleep_controls(bool sleeping) {
 }
 static void button(int b) {
   if (trial_button(b)) return;
+  if (page==CROSSINGS) { crossing_button(b); return; }
+  if (page==MAP && !cur && s.far.layout && !marking && !mineMap &&
+      (b==7 || (b==3 && (selectedPlace==CAMP || selectedPlace>=OUTLAND)))) {
+    crossing_open();
+    return;
+  }
+  if (page==MAP_SETUP) { setup_button(b); return; }
+  if (b==2 && ((page==CREATE && !occupied) || (page==COPY_SLOT && !info.far.layout))) {
+    start_setup();
+    return;
+  }
   if (page==CREW) { crew_button(b); return; }
   if (page==PAUSED && b==10) { crew_open(); return; }
   if (page==TITLE && b==3) { trial_map(selectedCourse); return; }
@@ -364,7 +380,7 @@ static void button(int b) {
     else if (b==0) { next=(Cmd){.slot=-1,.op=RESPAWN}; freeze=1; }
     return;
   }
-  if (page==MAP && cur==0 && (b==9 || b==10 || b==3)) {
+  if (page==MAP && cur==0 && (b==9 || b==10 || b==3 || b==8)) {
     chart_special(b);
     cue(FXTurn,.42f,1,0);
     return;
@@ -541,6 +557,7 @@ static void key(SDL_Scancode k) {
   switch (k) {
   case SDL_SCANCODE_TAB:
     if (page==TITLE) button(6);
+    else if (page==MAP) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
   case SDL_SCANCODE_RIGHTBRACKET:
@@ -585,6 +602,7 @@ static void key(SDL_Scancode k) {
     button(4);
     break;
   case SDL_SCANCODE_F:
+    if (page==MAP) button(7);
     if (page == PLAY)
       next.bits |= FLY;
     break;

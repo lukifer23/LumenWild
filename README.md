@@ -15,6 +15,24 @@ sh src/build.sh desktop
 
 ## Far Shores · 3.0
 
+### Start with four islands
+
+**R1 at the title** chooses an empty slot and offers a 256 × 256 map.
+**X** opens the preview. Left and right cycle between Compact and six
+archipelagos. The seed also changes the terrain. Use the directional pad
+to change weather, day length, starting gear and the strength of night
+wisps. **X** applies the draft and **B** cancels. Choose **Play / Resume**
+to create the first save. **Local World** and **Host Co-op** can start
+an empty slot at either size. On the desktop, use **]** for R1, **E**
+for X, **Q** for Y and **Enter** for A.
+
+**Expand a favorite save** in World Select. Choose its slot and press
+**X** to copy. Choose an empty destination, press **X** again to preview
+the extra islands, pick a set and apply with **X**. Check the size and
+destination, then confirm the copy with **A**. Your original stays in
+place. Home occupies the northwest quarter with every block, cot and
+waypoint at the same coordinates. A plain copy also works for large maps.
+
 ### Save and build with friends
 
 Pick **Local World** to start a build, or **Host Co-op** to invite
@@ -36,8 +54,45 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.0 with wire revision 25. Use only a
+and waypoint. Keep all peers on 3.0 with wire revision 26. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
+
+### Find the light
+
+Press **Select → L3** for Far Shores. At Camp on the atlas, **Y** also
+opens it. On desktop press **M → F**. **R3** or **Tab** zooms the atlas.
+Choose an island with left or right and a trial with up or down. **A**
+tracks the trail on foot. **X** takes the ferry from camp, an outer dock
+or a lighthouse. Select Home for a return trip. Your cot stays put.
+
+* **Spiral Steps** follows the blue tiles up to a gold lens. Turn at
+  each corner. Press **L2** on the lens, then walk back down.
+* **Prism Court** has three switches. **L2** flips the selected prism
+  and its neighbors. Light all three. Choose this trial in Far Shores
+  and press **Y** for a hint based on the current switches.
+* **Salt Mine** starts down a ramp. Break the crust with **R2** to get
+  glass, then collect the lens with **L2**.
+
+Use **L2** on the orange lighthouse lamp when your crew has all three
+lenses. One tower speeds up every skiff. Two unlock gliding with **A**.
+Three unlock flight with **Up**. The home beacon adventure stays open.
+
+**Up** while swimming at the surface launches a skiff. Steer with both
+sticks, press **A** to dash and **B** to hop off. Choose **Home → Y**
+on the Far Shores page at any ferry stop to enter the 14-gate Channel
+Run. Each gate restores the dash. Your best time and any in-progress
+run are saved with your seat. The timer stops in solo menus. It keeps
+running in online play while you are connected.
+
+For a fresh dedicated server, optional arguments after the bind address
+select the layout (0–6) and rules (sum 1 clear, 2 long days, 4 builder
+kit, 8 fierce wisps). Layout 0 uses the original rules. Existing files
+always supply their own settings. For example, this starts a local
+Dawntide Haven with the builder kit.
+
+```sh
+./src/build/islesd --server "$PWD/crew-save" 1701 1 127.0.0.1 1 4
+```
 
 ## Sky Trails · 2.0
 
@@ -234,10 +289,10 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads save formats 4–7. A first write to an older slot keeps
+The game reads save formats 4–8. Compact maps use format 7 and expanded maps use format 8. A first write to a pre-7 slot keeps
 an exact `.pre18-<checksum>` copy. Older games cannot read the updated
 format. Existing islands keep their terrain, buildings and original
-open altars. Use a fresh slot for the new landscapes, courts and parcels.
+open altars. Use a fresh slot for home courts and parcels. You can also expand a copy of an old island.
 Earlier release notes below describe their own versions.
 
 ## Islands · 1.7

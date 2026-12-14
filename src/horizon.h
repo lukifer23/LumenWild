@@ -21,9 +21,12 @@ static void sky_bounds(V o) {
   int x0=fl(o.x),z0=fl(o.z),y0=fl(16*o.y);
   if (oldX!=x0 || oldZ!=z0 || revision!=skyRevision) {
     oldX=x0; oldZ=z0; oldY=-10000; revision=skyRevision;
-    U high[8][W]={{0}};
+    U high[8][WIDE_SIDE]={{0}};
     x0=max(0,min(x0,W-1)); z0=max(0,min(z0,W-1));
-    for (int z=0;z<W;z++) for (int x=0;x<W;x++) {
+    // A ray at the maximum view distance travels fewer than 81 cells
+    // horizontally. Bound the survey independently of map size.
+    int east=min(W-1,x0+83),south=min(W-1,z0+83);
+    for (int z=max(0,z0-83);z<=south;z++) for (int x=max(0,x0-83);x<=east;x++) {
       int dx=abs(x-x0),dz=abs(z-z0),r=max(dx,dz);
       int h=skyline[x+z*W];
       // Both cells have width one, so overlap octants at the diagonal
@@ -38,7 +41,7 @@ static void sky_bounds(V o) {
       Horizon *a=horizonMap+i;
       a->count=0;
       int roof=0;
-      for (int r=0;r<W;r++) if (high[i][r]>roof) {
+      for (int r=0;r<=83;r++) if (high[i][r]>roof) {
         roof=high[i][r];
         a->rises[a->count++]=(Ridge){r-1.01f,roof+.01f};
       }

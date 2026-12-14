@@ -123,14 +123,14 @@ static int tests(const char *base) {
   return 0;
 }
 static int serve(const char *base, int slot, int mode, D seed, const char *ip,
-                 int port) {
+                 int port,int layout,int rules) {
   listenfd = listener(port, ip);
   if (listenfd < 0) {
     perror("listen");
     return 3;
   }
   int opened = openworld(base, slot, mode, seed);
-  if (opened < 0 || (!opened && !savegame())) {
+  if (opened < 0 || (!opened && layout && !expand_world(layout,rules)) || (!opened && !savegame())) {
     fprintf(stderr, "%s\n", opened == -2 ? "Save slot already open" : "Cannot open or save world");
     return 2;
   }
@@ -375,10 +375,12 @@ int main(int argc, char **argv) {
     return tests(argv[2]);
   if (argc >= 3 && !strcmp(argv[1], "--server")) {
     int m = argc > 4 ? atoi(argv[4]) : 0;
-    if ((unsigned)m > 3)
+    int layout=argc>6 ? atoi(argv[6]) : 0, rules=argc>7 ? atoi(argv[7]) : 0;
+    if ((unsigned)m > 3 || (unsigned)layout>GEOLOGIES || (rules&~WORLD_RULES) ||
+        (!layout && rules) || ((rules&TOUGH_NIGHTS) && (m==1 || m==2)))
       return 2;
     return serve(argv[2], 1, m, argc > 3 ? strtoul(argv[3], NULL, 10) : 1701,
-                 argc > 5 ? argv[5] : "127.0.0.1", PORT);
+                 argc > 5 ? argv[5] : "127.0.0.1", PORT,layout,rules);
   }
   if (argc >= 4 && (!strcmp(argv[1], "--probe") || !strcmp(argv[1], "--inspect"))) {
     int rc=probe(argv[2], argc > 4 ? atoi(argv[4]) : PORT, atoi(argv[3]),
@@ -389,7 +391,7 @@ int main(int argc, char **argv) {
 #ifndef HEADLESS
   return game(argc, argv);
 #else
-  puts("Usage: --server NEW_SAVE_DIR [seed] [mode 0-3] [bind IPv4] or --test "
+  puts("Usage: --server NEW_SAVE_DIR [seed] [mode 0-3] [bind IPv4] [layout 0-6] [rules 0-15] or --test "
        "NEW_DIR");
   return 1;
 #endif

@@ -154,6 +154,19 @@ static void sky_sail(Lens l, Joint root,float spread,D cloth,bool prism,float gl
     cube(l,spar,side*span,0,0,.1f,.1f,.13f,prism ? WHITE : TEAL);
   }
 }
+static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
+  // Cut-back bow, copper skids and a sunstone power band.
+  cube(l,hull,0,-.066f,0,.79f,.19f,.86f,0x69352b);
+  cube(l,hull,0,.023f,0,.76f,.084f,.83f,0xda9248);
+  cube(l,hull,0,.02f,.435f,.59f,.18f,.095f,coat);
+  cube(l,hull,0,.132f,.429f,.21f,.064f,.117f,boost ? WHITE : GOLD);
+  for(int side=-1;side<=1;side+=2) {
+    cube(l,hull,.407f*side,0,0,.115f,.24f,.83f,coat);
+    cube(l,hull,.407f*side,.12f,0,.118f,.037f,.76f,0xffba4d);
+    cube(l,hull,.275f*side,.01f,-.415f,.22f,.16f,.124f,0x2e364b);
+    cube(l,hull,.275f*side,.03f,-.482f,.148f,.12f,.027f,boost ? GOLD : TEAL);
+  }
+}
 static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   Lens l = lens(cam);
   V offset = add(p->pos,mul(l.eye,-1));
@@ -168,7 +181,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   Impact impact=portrait ? (Impact){0} : s.impact[id];
   if (!mine && impact.target && s.tick-impact.hitTick<9)
     action=1-(s.tick-impact.hitTick)/9.f;
-  bool wet=!portrait && get(p->pos)==SEA;
+  bool boating=!portrait && s.far.sailing[id];
+  bool wet=!portrait && !boating && get(p->pos)==SEA;
   bool diving=wet && get(eyes(p))==SEA;
   float stroke=s.tick*.21f;
   float kick=wet ? sinf(stroke) : 0;
@@ -179,6 +193,13 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   D coat=jacket(outfit,id),scarfColor=outfits[outfit].scarf;
   float twist=action*.24f+(mine ? -.14f*windup : 0);
   Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw+twist);
+  if (boating) {
+    Joint hull=upright(add(p->pos,v(0,.026f*sinf(s.tick*.23f),0)),p->yaw);
+    hull=bank(hull,.044f*sinf(s.tick*.15f));
+    sunskiff(l,hull,coat,s.far.boosts[id]>DASH_RECHARGE-DASH_LEN);
+    root.pos=local_point(hull,0,.112f,0);
+    root=pivot(root,0,0,0,-.10f);
+  }
   if (impact.cause && s.tick-impact.hurtTick<8)
     root=bank(root,.12f*(1-(s.tick-impact.hurtTick)/8.f));
   if (m.wing>0 && !wet) {
@@ -201,9 +222,9 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   for (int side=-1;side<=1;side+=2) {
     float phase = stride * side;
     float raise=fmaxf(0,side*cosf(m.phase))*m.speed;
-    float bend=wet ? .38f+.23f*side*cosf(stroke) : p->ground ? .12f+.71f*raise+.7f*crouch :
+    float bend=boating ? .44f : wet ? .38f+.23f*side*cosf(stroke) : p->ground ? .12f+.71f*raise+.7f*crouch :
                m.wing>.1f ? .38f : .62f+side*.22f;
-    float thigh=wet ? .28f+side*.45f*kick : p->ground ? phase*.66f :
+    float thigh=boating ? .15f*side : wet ? .28f+side*.45f*kick : p->ground ? phase*.66f :
                 m.wing>.1f ? -.24f+.10f*side*sinf(s.tick*.17f) : side*.43f;
     Joint leg=pivot(root,side*.132f,.64f,0,thigh+bend*.5f);
     if (!wet) leg=bank(leg,side*(.06f+m.wing*.13f+sinf(m.phase)*m.side*.45f));

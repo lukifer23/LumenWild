@@ -1,10 +1,17 @@
 #pragma once
 // All selection and bearings stay local. Only a committed pin or a journey
 // is sent to the host. Keep map controls independent of the journal tabs.
-enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, PLACES };
+enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, PLACES=LANDMARK_ROUTE+SHORES*TASKS };
 typedef struct { int x,z; D color; const char *name; } Place;
 static int selectedPlace, markX, markZ;
-static bool marking, mineMap;
+static bool marking, mineMap, chartZoom;
+static int chartX,chartZ,chartScale=1;
+static bool chart_visible(int x,int z) {
+  int span=chartScale*HOME_SIDE;
+  return (unsigned)(x-chartX)<(unsigned)span && (unsigned)(z-chartZ)<(unsigned)span;
+}
+static int chart_x(int x) { return (x-chartX)/chartScale; }
+static int chart_z(int z) { return (z-chartZ)/chartScale; }
 #include "minechart.h"
 static int next_parcel(void) {
   float best=1e6f;
@@ -17,7 +24,19 @@ static int next_parcel(void) {
   }
   return id;
 }
+static Place shore_place(int i,int task) {
+  int u=task==CLIMB ? 28 : task==PRISMS ? 100 : 64;
+  int d=task==SALT ? 100 : task<0 ? 12 : 64;
+  Coast coast=coasts[coast_kind(s.far.layout,i)];
+  return (Place){shore_x(i,u,d),shore_z(i,u,d),coast.color,
+                 task<0 ? coast.name : taskName[task]};
+}
 static Place place(int n) {
+  if (s.far.layout && n>=OUTLAND && n<PLACES) {
+    if (n<LANDMARK_ROUTE) return shore_place(n-OUTLAND,-1);
+    int k=n-LANDMARK_ROUTE;
+    return shore_place(k/TASKS,k%TASKS);
+  }
   if ((unsigned)n<4) return (Place){px[n],pz[n],sealed(n) ? GOLD : TEAL,
       s.court[n] ? courts[n] : "SKY SHRINE"};
   switch(n) {
@@ -36,7 +55,7 @@ static Place place(int n) {
         return (Place){village_x(n==WEST_TOWN ? 6 : 8),64,TEAL,n==WEST_TOWN ? "WEST VILLAGE" : "EAST VILLAGE"};
       break;
     case MY_PIN: {
-      int c=s.waypoint[me]-1;
+      int c=pin_column(&s,me)-1;
       if (c>=0) return (Place){c%W,c/W,0xff94ea,"MY WAYPOINT"};
       break;
     }
@@ -50,11 +69,12 @@ static Place place(int n) {
   return (Place){0};
 }
 static void change_place(int dir) {
-  do selectedPlace=(selectedPlace+dir+PLACES)%PLACES;
+  if (selectedPlace>=LANDMARK_ROUTE) selectedPlace=OUTLAND+(selectedPlace-LANDMARK_ROUTE)/TASKS;
+  do selectedPlace=(selectedPlace+dir+LANDMARK_ROUTE)%LANDMARK_ROUTE;
   while (!place(selectedPlace).name);
 }
 static void open_chart(void) {
-  marking=false;
+  marking=chartZoom=false;
   mineMap=mine_here(self())>=0;
   selectedPlace=tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
   // Offer the return trip once. Leave the current route untouched until X.
@@ -99,6 +119,7 @@ static void chart_special(int b) {
     return;
   }
   if (mineMap) return;
+  if (b==8) { if (s.far.layout) chartZoom=!chartZoom; return; }
   if (b==9 || b==10) {
     if (marking) markX=max(0,min(W-1,markX+(b==9 ? -8 : 8)));
     else change_place(b==9 ? -1 : 1);
@@ -119,6 +140,8 @@ static void chart_special(int b) {
   }
 }
 static void map_dot(int x,int z,D color) {
+  if (!chart_visible(x,z)) return;
+  x=chart_x(x); z=chart_z(z);
   box(14+x,37+z,7,3,INK);
   box(16+x,35+z,3,7,INK);
   box(15+x,38+z,5,1,color);
@@ -137,13 +160,26 @@ static void chart(void) {
   text(98,14,DIM,1,"%s  %06u",s.court[0] ? island_name(s.seed) : "CLASSIC",s.seed);
   text(252,14,TEAL,1,"SEALS %d/4",s.seals);
   panel(12,33,138,138);
-  for(int j=0;j<W;j++) for(int i=0;i<W;i++) {
-    int k=i+j*W,h=skyline[k];
-    int west=i ? skyline[k-1] : h,north=j ? skyline[k-W] : h;
-    int shade=216+min(39,max(-70,17*(2*h-north-west)));
-    pixels[38+j][17+i]=h ? lit(terrain_tint(terrain_style(&s),world[k+(h-1)*W*W]),shade) : INK;
+  chartScale=chartZoom ? 1 : W/HOME_SIDE;
+  int excess=W-HOME_SIDE*chartScale;
+  chartX=max(0,min(excess,x-64));
+  chartZ=max(0,min(excess,z-64));
+  // Static relief is shared across frames while the dots can move.
+  static D relief[HOME_SIDE][HOME_SIDE],version;
+  static int oldX,oldZ,oldScale;
+  if (oldScale!=chartScale || oldX!=chartX || oldZ!=chartZ || version!=terrainRevision) {
+    oldScale=chartScale; oldX=chartX; oldZ=chartZ; version=terrainRevision;
+    for(int j=0;j<HOME_SIDE;j++) for(int i=0;i<HOME_SIDE;i++) {
+      int x0=chartX+i*chartScale, z0=chartZ+j*chartScale;
+      int k=x0+z0*W,h=skyline[k];
+      int west=x0 ? skyline[k-1] : h,north=z0 ? skyline[k-W] : h;
+      int shade=216+min(39,max(-70,17*(2*h-north-west)));
+      relief[j][i]=h ? lit(terrain_tint(terrain_style(&s),world[k+(h-1)*W*W]),shade) : INK;
+    }
   }
+  for(int j=0;j<HOME_SIDE;j++) memcpy(&pixels[38+j][17],relief[j],sizeof relief[j]);
   for(int i=0;i<PLACES;i++) {
+    if (i>=LANDMARK_ROUTE && i!=selectedPlace && !chartZoom) continue;
     Place t=place(i);
     if(t.name) map_dot(t.x,t.z,t.color);
   }
@@ -152,9 +188,9 @@ static void chart(void) {
     map_dot(fl(pos.x),fl(pos.z),j==me ? WHITE : TEAL);
   }
   FallSite fall=s.lastFall[me];
-  if (fall.cause) {
+  if (fall.cause && chart_visible(fall.x,fall.z)) {
     // The orange cross stays distinguishable beside the camp and crew.
-    int u=17+fall.x,w=38+fall.z;
+    int u=17+chart_x(fall.x),w=38+chart_z(fall.z);
     for (int j=-2;j<=2;j++) {
       box(u+j-1,w+j-1,3,3,INK);
       box(u+j-1,w-j-1,3,3,INK);
@@ -164,9 +200,10 @@ static void chart(void) {
       box(u+j,w-j,1,1,0xff764c);
     }
   }
-  box(16+p->pos.x+5*sinf(p->yaw),37+p->pos.z-5*cosf(p->yaw),2,2,WHITE);
+  if (chart_visible(fl(p->pos.x),fl(p->pos.z)))
+    box(16+chart_x(fl(p->pos.x))+5*sinf(p->yaw),37+chart_z(fl(p->pos.z))-5*cosf(p->yaw),2,2,WHITE);
   for(int a=-1;a<=1;a+=2) for(int b=-1;b<=1;b+=2) {
-    int u=17+x+a*5,w=38+z+b*5;
+    int u=17+chart_x(x)+a*5,w=38+chart_z(z)+b*5;
     box(u-(a>0 ? 2 : 0),w,3,1,WHITE);
     box(u,w-(b>0 ? 2 : 0),1,3,WHITE);
   }
@@ -174,7 +211,15 @@ static void chart(void) {
   text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
-  if (!marking && selectedPlace==LAST_FALL) {
+  if (!marking && s.far.layout && (selectedPlace==CAMP || selectedPlace>=OUTLAND)) {
+    int i=selectedPlace<OUTLAND ? -1 : selectedPlace<LANDMARK_ROUTE ?
+          selectedPlace-OUTLAND : (selectedPlace-LANDMARK_ROUTE)/TASKS;
+    text(161,89,GOLD,1,"%s",i<0 ? isles[s.far.layout-1] : coasts[coast_kind(s.far.layout,i)].name);
+    if (i<0) text(161,102,WHITE,1,"LIGHTHOUSES  %d/3",three_count(s.far.lights));
+    else text(161,102,WHITE,1,"LENSES %d/3   %s",three_count(s.far.trials[i]),
+         s.far.lights&(1<<i) ? "LIT" : "UNLIT");
+    text(161,119,TEAL,1,"Y FERRIES AND TRIALS");
+  } else if (!marking && selectedPlace==LAST_FALL) {
     text(161,89,GOLD,1,"%s   AT Y%d",cause_name[fall.cause],fall.y);
     text(161,102,WHITE,1,"PACK KEPT");
     text(161,119,TEAL,1,"Y CLEAR FALL MARKER");
@@ -197,17 +242,19 @@ static void chart(void) {
        !s.court[0] ? "X TRACK DESTINATION" : s.won && s.seals==4 ? "Y TRAVEL AT COURTS" : "DAWN + 4 TO TRAVEL");
   }
   text(161,142,DIM,1,"YOU  X%d Y%d Z%d",fl(p->pos.x),fl(p->pos.y),fl(p->pos.z));
-  text(161,155,DIM,1,"DEATHS %d",p->deaths);
+  if (s.far.layout) text(161,155,DIM,1,"R3 %s   DEATHS %d",chartZoom ? "ALL" : "ZOOM",p->deaths);
+  else text(161,155,DIM,1,"DEATHS %d",p->deaths);
   box(12,179,296,15,0x21354d);
   if (marking) {
     text(-1,183,PINK,1,"ARROWS MOVE   L1 R1 SKIP 8   X CENTER ON ME");
     text(-1,201,WHITE,1,"A SAVE WAYPOINT AND TRACK    B CANCEL");
-    text(-1,218,DIM,1,"ONE PERSONAL WAYPOINT PER ISLAND");
+    text(-1,218,DIM,1,s.far.layout ? "R3 ZOOM   ONE PERSONAL WAYPOINT PER WORLD" :
+      "ONE PERSONAL WAYPOINT PER ISLAND");
   } else {
     text(-1,183,TEAL,1,"X %s    A PLACE WAYPOINT    B BACK",
          tracking==TRACK_PLACE+selectedPlace ? "UNTRACK" : "TRACK");
     text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    UP DOWN PICK");
-    text(-1,218,DIM,1,"%s",fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
+    text(-1,218,DIM,1,"%s",s.far.layout ? "L3 FAR SHORES   FERRIES AND LIGHTHOUSES" : fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
          "GOLD SEALS    PINK CAMP    WHITE YOU");
   }
 }

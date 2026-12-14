@@ -70,7 +70,7 @@ static Trade offer(const Mob *m,int item) {
   return t;
 }
 static bool market_hours(void) {
-  D time=s.tick%DAY;
+  D time=solar_tick()%DAY;
   return time>=2100 && time<2900 && !showers();
 }
 static void exchange(Player *p,Mob *m,int item) {

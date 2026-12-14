@@ -195,6 +195,24 @@ static void edit_effect(int k, int old, int material) {
   V center = v(k % W + .5f, k / (W * W) + .5f, k / W % W + .5f);
   if (dist(center, self()->pos) > 12)
     return;
+  if (old==PRISM || old==GLEAM || old==LENS || old==LIGHTHOUSE) {
+    bool lamp=old==LIGHTHOUSE,torch=old==LENS || lamp;
+    float pitch=material==PRISM ? .69f : 1.16f;
+    cue(FXSetGlass,torch ? .62f : .32f,pitch,0);
+    if (torch) {
+      for(int n=0;n<(lamp ? 6 : 3);n++)
+        cue(FXChink,.51f,(float[]){.72f,.91f,1.08f,1.44f,1.62f,1.81f}[n],65+n*128);
+      if (lamp) cue(FXCreak,.43f,.72f,0);
+    }
+    for(int n=0;n<(lamp ? 52 : torch ? 25 : 6);n++) {
+      float a=n*2.4f, speed=.03f+.014f*(n%6);
+      V radial=v(cosf(a),0,sinf(a));
+      V start=add(center,add(mul(radial,.64f),v(0,.31f,0)));
+      V velocity=add(mul(radial,speed),v(0,.051f+(n%9)*(lamp ? .024f : .012f),0));
+      motes[emitted++%LEN(motes)]=(Mote){start,velocity,s.tick,n%3 ? tint[material] : WHITE,true};
+    }
+    return;
+  }
   if (old==PARCEL && material==LAMP) {
     cue(FXLatch,.54f,1.13f,0);
     cue(FXPack,.58f,.95f,72);
@@ -325,7 +343,34 @@ static void seal_chord(int count,bool dawn) {
   }
 }
 
+static void skiff_audio(void) {
+  static int dash,gate,beat;
+  static D last,seed;
+  static bool riding,running;
+  Voyage *f=&s.far;
+  int tick=f->time[me],count=tick && tick<=COUNTDOWN ? 1+(COUNTDOWN-tick)/30 : 0;
+  if (seed!=s.seed || s.tick-last>8) { riding=running=false; beat=-1; dash=gate=0; }
+  if (f->sailing[me]) {
+    if (!riding) cue(FXWater,.60f,.93f,0);
+    if (f->boosts[me]>dash) {
+      cue(FXRustle,.58f,1.42f,0);
+      cue(FXWater,.62f,1.73f,32);
+    } else if (f->wake[me] && s.tick/17!=last/17) cue(FXWater,.22f,.91f+s.tick%7*.05f,0);
+    if (tick && count!=beat && (count || beat>0))
+      cue(FXChink,.63f,count ? .79f : 1.54f,0);
+    if (tick && f->gate[me]>gate) {
+      cue(FXChink,.52f,1+f->gate[me]*.033f,0);
+      cue(FXPack,.38f,1.6f,74);
+    }
+    if (!tick && running && gate==LEN(channel)-1)
+      for(int i=0;i<5;i++) cue(FXChink,.66f,.76f+.24f*i,130*i);
+  } else if (riding) cue(FXWater,.65f,.73f,18);
+  riding=f->sailing[me]; running=tick!=0;
+  beat=count; gate=f->gate[me]; dash=f->boosts[me];
+  last=s.tick; seed=s.seed;
+}
 static void animate_crew(void) {
+  if (liveEffects && s.far.layout) skiff_audio();
   static D lastWarning;
   if (liveEffects && sun()<.36f && !s.loss && !hearth_shelter(self()->pos) &&
       s.tick-lastWarning>=24) {

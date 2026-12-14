@@ -29,8 +29,9 @@ static bool intersects_player(V pos, int x, int y, int z) {
   return in_cell(pos,person,x,y,z);
 }
 static const char *occupied_by(int x,int y,int z) {
+  if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
   for (int j=0;j<N;j++)
-    if (present_player(j) && intersects_player(s.p[j].pos,x,y,z))
+    if (present_player(j) && in_cell(s.p[j].pos,traveler(j),x,y,z))
       return "PLAYER IN THE WAY";
   for (int j=0;j<M;j++) {
     Mob *m=&s.crit[j];
@@ -216,7 +217,7 @@ static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if (rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
+  if ((landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.

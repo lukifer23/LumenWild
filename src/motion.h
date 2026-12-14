@@ -11,7 +11,7 @@ static Motion motion[N];
 enum { STEP_SOUND=1, LAND_SOUND=2, SPLASH_SOUND=4, SAIL_SOUND=8, JUMP_SOUND=16 };
 static bool sailing(Player *p) {
   return get(p->pos)!=SEA && (p->fly ||
-    (!p->ground && p->vy==-.075f && badges()>=3));
+    (!p->ground && p->vy==-.075f && can_glide()));
 }
 static int observe(Motion *m, Player *p) {
   if (!p->active) { m->valid=false; return 0; }
@@ -20,7 +20,7 @@ static int observe(Motion *m, Player *p) {
   D dt=s.tick-m->tick;
   bool wet=get(p->pos)==SEA, wing=sailing(p);
   bool rising=!wet && !p->fly && p->vy>.18f;
-  if (!m->valid || dt>8 || travel>(p->fly ? .56f : .36f)*dt+.02f || fabsf(d.y)>1.1f*dt+.02f) {
+  if (!m->valid || dt>8 || travel>(s.far.sailing[p-s.p] ? .71f : p->fly ? .56f : .36f)*dt+.02f || fabsf(d.y)>1.1f*dt+.02f) {
     *m=(Motion){.valid=true,.tick=s.tick,.pos=p->pos,.grounded=p->ground,
                 .wet=wet,.wing=wing,.rising=rising};
     return 0;

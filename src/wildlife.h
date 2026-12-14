@@ -2,7 +2,7 @@
 // Clamp respawns to the centre of a real dry tile. A roof at the build
 // ceiling is not a legal spawn. Try other columns before giving up.
 static bool settle_mob(Mob *m,int x,int z) {
-  if ((unsigned)x>=W || (unsigned)z>=W) return false;
+  if ((unsigned)x>=(unsigned)W || (unsigned)z>=(unsigned)W) return false;
   V q=v(x+.5f,top(x,z)+.001f,z+.5f);
   if (get(q)!=AIR || mob_blocked(m,q) || hearth_shelter(q)) return false;
   m->pos=q;
@@ -35,7 +35,7 @@ static bool can_reach(Mob *m,Player *p) {
 static void haunt(Mob *m,int i,Player *p,float d) {
   int beat=wisp_beat(i);
   if (d<1.27f && beat==0 && !m->wait && can_reach(m,p)) {
-    if (!nearby(p,LAMP)) damage(p,2,WISP);
+    if (!nearby(p,LAMP)) damage(p,s.far.rules&TOUGH_NIGHTS ? 3 : 2,WISP);
     m->wait=32;
   }
   // Amber wisps accelerate after a pause. Violet wisps weave, then

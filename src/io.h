@@ -5,18 +5,20 @@
 #define PREVIOUS_MAGIC 0x344e574cU
 #define GLOW_MAGIC 0x354e574cU
 #define ISLAND_MAGIC 0x364e574cU
-#define MAGIC 0x374e574cU
+#define SKY_MAGIC 0x374e574cU
+#define MAGIC 0x384e574cU
+_Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 25
+#define WIRE_REV 26
 // A host sends a tick as one message so a guest who takes a copy can
 // never capture the first half of a build with the final inventory.
 #define WIRE_EDITS TICK_EDITS
 _Static_assert(WIRE_EDITS<=255,"edit count byte");
-#define CAP (SZ * 2 + 16384)
+#define CAP (MAX_CELLS * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
 } Head;
-static U packet[CAP], work[CAP];
+static U packet[CAP], work[MAX_CELLS];
 static D digest(const U *p, int n) {
   D a = 2166136261u;
   while (n--)
@@ -53,9 +55,12 @@ static int wrap(int kind, int n) {
   return n + 16;
 }
 static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
-  memcpy(out+16,state,sizeof *state);
-  int n=sizeof *state+pack(out+16+sizeof *state,blocks,SZ);
-  Head h={MAGIC,n,digest(out+16,n),10};
+  // Keep compact saves byte-compatible with 2.0. The worker receives
+  // its own state and never reads the current map's dimensions.
+  int bytes=state->far.layout ? sizeof *state : offsetof(State,far);
+  memcpy(out+16,state,bytes);
+  int n=bytes+pack(out+16+bytes,blocks,volume_of(state));
+  Head h={state->far.layout ? MAGIC : SKY_MAGIC,n,digest(out+16,n),10};
   memcpy(out,&h,16);
   return n+16;
 }
@@ -64,28 +69,46 @@ static int snapshot(int slot) {
   memcpy(a, &s, sizeof s);
   return wrap(10 + slot, sizeof s + pack(a + sizeof s, world, SZ));
 }
-static bool finiteV(V p) {
-  return p.x >= 0 && p.x < W && p.z >= 0 && p.z < W && p.y >= 0 && p.y < H;
+static bool finiteV(V p,int width) {
+  return p.x >= 0 && p.x < width && p.z >= 0 && p.z < width && p.y >= 0 && p.y < H;
 }
 static bool valid(State *t) {
-  for (int i=0;i<4;i++)
-    if (t->parcel[i]>=SZ || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
+  const Voyage *f=&t->far;
+  unsigned side=side_of(t), volume=volume_of(t);
+  if (f->layout>GEOLOGIES || f->rules>WORLD_RULES || f->corner>15 ||
+      f->visits>7 || f->lights>7 || f->restored>1) return false;
+  if (!f->layout && memcmp(f,&(Voyage){0},sizeof *f)) return false;
+  for (int i=0;i<SHORES;i++)
+    if (f->trials[i]>7 || f->drums[i]>7 ||
+        (f->trials[i] && !(f->visits&(1<<i))) ||
+        ((f->lights&(1<<i)) && f->trials[i]!=7) ||
+        ((f->drums[i]==7)!=!!(f->trials[i]&(1<<PRISMS)))) return false;
+  if (f->restored!=(f->lights==7)) return false;
   for (int i=0;i<N;i++)
-    if (t->fitted[i]>3 || t->waypoint[i]>W*W || t->outfit[i]>=LEN(outfits) ||
+    if ((t->waypoint[i] && (f->corner&(1<<i))) ||
+        f->sailing[i]>1 || f->moored[i]>SHORES || f->gate[i]>=LEN(channel) ||
+        f->wake[i]>SKIFF_RAMP || f->boosts[i]>DASH_RECHARGE ||
+        (!f->sailing[i] && (f->boosts[i] || f->wake[i] || f->time[i])) ||
+        (!f->time[i] && f->gate[i]) || f->time[i]>COUNTDOWN+RACE_CUTOFF ||
+        f->best[i]>RACE_CUTOFF) return false;
+  for (int i=0;i<4;i++)
+    if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
+  for (int i=0;i<N;i++)
+    if (t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
         t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
   if ((unsigned)t->lagoon>1) return false;
   for (int i=0;i<N;i++) {
     Impact hit=t->impact[i];
     if (hit.target>M || hit.cause>WISP || hit.pain>10 || hit.lost>30) return false;
     FallSite site=t->lastFall[i];
-    if (site.cause>WISP || !inside(site.x,site.y,site.z)) return false;
+    if (site.cause>WISP || site.x>=side || site.z>=side || site.y>=H) return false;
     Angler a=t->anglers[i];
-    if ((unsigned)a.cell>=SZ || (unsigned)a.timer>REEL_TICKS+120 ||
+    if ((unsigned)a.cell>=volume || (unsigned)a.timer>REEL_TICKS+120 ||
         (unsigned)a.fish>99 || (unsigned)a.airUsed>AIR_TICKS) return false;
   }
   for (int i=0;i<2;i++)
     if ((unsigned)t->trust[i]>LEN(projects)) return false;
-  if ((unsigned)t->pinX >= W || (unsigned)t->pinZ >= W ||
+  if ((unsigned)t->pinX >= side || (unsigned)t->pinZ >= side ||
       (unsigned)t->pinTime > 900)
     return false;
   for (int i = 0; i < 6; i++)
@@ -95,7 +118,8 @@ static bool valid(State *t) {
     return false;
   for (int j = 0; j < N; j++) {
     Player *p = t->p + j;
-    if (!finiteV(p->pos) || !inside(p->homeX, p->homeY, p->homeZ) ||
+    if (!finiteV(p->pos,side) || (unsigned)p->homeX>=side ||
+        (unsigned)p->homeZ>=side || (unsigned)p->homeY>=H ||
         !isfinite(p->yaw) || !isfinite(p->pitch) || !isfinite(p->vy) ||
         p->pitch > 1.6 || p->pitch < -1.6 || p->note[43] ||
         (unsigned)p->slot >= 8 || (unsigned)p->hp > 10 ||
@@ -109,7 +133,7 @@ static bool valid(State *t) {
         return false;
   }
   for (int j = 0; j < M; j++)
-    if (!finiteV(t->crit[j].pos) || !isfinite(t->crit[j].a) ||
+    if (!finiteV(t->crit[j].pos,side) || !isfinite(t->crit[j].a) ||
         (t->crit[j].kind<1 || t->crit[j].kind>MOTH ||
          (t->crit[j].kind==MOTH ? ((j!=WEST_MOTH && j!=EAST_MOTH) ||
           (t->crit[j].hp!=3 && t->crit[j].hp!=4)) :
@@ -126,13 +150,15 @@ static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
   int bytes=magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
             magic==GLOW_MAGIC ? offsetof(State,anglers) :
-            magic==ISLAND_MAGIC ? offsetof(State,court) : sizeof t;
+            magic==ISLAND_MAGIC ? offsetof(State,court) :
+            magic==SKY_MAGIC ? offsetof(State,far) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
-  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, SZ))
+  int cells=volume_of(&t);
+  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells))
     return false;
-  for (int i = 0; i < SZ; i++)
+  for (int i = 0; i < cells; i++)
     if (!valid_block(work[i]))
       return false;
   if (preview) {
@@ -140,7 +166,8 @@ static bool decode(U *a, int n, State *preview, D magic) {
     return true;
   }
   s = t;
-  memcpy(world, work, SZ);
+  W=side_of(&s);
+  memcpy(world, work, cells);
   refresh_sky();
   return true;
 }
@@ -213,7 +240,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -246,6 +273,7 @@ static int lockfd = -1;
 #include <SDL.h>
 static int finish_write(bool wait);
 static bool diskFault;
+static void stage_world(void);
 #endif
 static void closeworld(void) {
 #ifndef HEADLESS
@@ -320,7 +348,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   else {
     Head h;
     memcpy(&h,packet,sizeof h);
-    if (h.magic!=MAGIC) {
+    if (h.magic!=MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -337,6 +365,9 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   stamp=(SaveStamp){.tick=r ? s.tick : 0};
   memset(requested,0,sizeof requested);
   awaiting=0;
+#ifndef HEADLESS
+  if (r) stage_world();
+#endif
   return r;
 }
 static int openworld(const char *base, int slot, int mode, D seed) {
@@ -365,14 +396,33 @@ static int write_checkpoint(const U *data,int n,bool protectBackup) {
 // never touches the simulation, SDL renderer or network scratch buffers.
 static struct {
   State state;
-  U blocks[SZ], bytes[CAP];
+  U blocks[MAX_CELLS], bytes[CAP];
   bool protectBackup;
+  int stagedBytes;
   D tokens[N];
   SDL_Thread *thread;
   SDL_atomic_t finished;
 } writer;
+// Coalesce adjacent dirty pages. Full loads and the first manual save
+// prime this buffer off the gameplay path. Clearing a mark after copying
+// is safe on failure too, because retry uses the same complete image.
+static void stage_world(void) {
+  int pages=SZ/SAVE_PAGE;
+  writer.stagedBytes=0;
+  for (int i=0;i<pages;) {
+    if (!unstaged[i]) { i++; continue; }
+    int start=i;
+    do unstaged[i++]=0; while (i<pages && unstaged[i]);
+    int offset=start*SAVE_PAGE,bytes=(i-start)*SAVE_PAGE;
+    memcpy(writer.blocks+offset,world+offset,bytes);
+    writer.stagedBytes+=bytes;
+  }
+}
 static int run_write(void *unused) {
   (void)unused;
+#ifdef TEKKO
+  SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+#endif
   int n=checkpoint_bytes(writer.bytes,&writer.state,writer.blocks);
   int ok=write_checkpoint(writer.bytes,n,writer.protectBackup);
   SDL_AtomicSet(&writer.finished,1);
@@ -398,6 +448,9 @@ static int savegame(void) {
 #ifndef HEADLESS
   if (finish_write(true)>0 && !dirty && !memcmp(stamp.ack,requested,sizeof requested)) return 1;
 #endif
+#ifndef HEADLESS
+  stage_world();
+#endif
   int n=checkpoint_bytes(packet,&s,world);
   int ok=write_checkpoint(packet,n,badmain);
   checkpoint_result(ok,s.tick,requested);
@@ -419,7 +472,7 @@ static int begin_autosave(void) {
   memcpy(writer.tokens,requested,sizeof requested);
   stamp.flags=WRITE_BUSY;
   writer.protectBackup=badmain;
-  memcpy(writer.blocks,world,SZ);
+  stage_world();
   SDL_AtomicSet(&writer.finished,0);
   milestone=false;
   writer.thread=SDL_CreateThread(run_write,"checkpoint",NULL);
@@ -637,13 +690,13 @@ static bool handle(Peer *p, int kind, U *a, int n) {
   SaveStamp status;
   memcpy(&status,a+count*5,sizeof status);
   if (status.flags>WRITE_FAULT ||
-      !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t)) return false;
+      !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t) || side_of(&t)!=W) return false;
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
   D indexes[WIRE_EDITS];
   for (int i=0;i<count;i++) {
     memcpy(indexes+i,a+5*i,4);
-    if (indexes[i]>=SZ || !valid_block(a[5*i+4])) return false;
+    if (indexes[i]>=(D)SZ || !valid_block(a[5*i+4])) return false;
   }
   for (int i=0;i<count;i++) {
     int k=indexes[i];

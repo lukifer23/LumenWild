@@ -97,7 +97,7 @@ static void quick_world(bool recent) {
   if (!id) { warn(recent ? "NO RECENT ISLAND   R1 NEW" : "NO EMPTY SLOTS"); return; }
   slot=id;
   hosting=0;
-  if (!recent) mode=0;
+  if (!recent) { mode=0; newLayout=1+seed%GEOLOGIES; newRules=0; }
   openpage(CREATE);
   if ((recent && occupied<=0) || (!recent && occupied)) {
     warn("SLOT CHANGED   CHECK BEFORE PLAY");

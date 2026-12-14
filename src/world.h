@@ -16,9 +16,14 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#define W 128
+// A compact save retains its original contiguous 128-wide layout.
+// Expanding a map doubles each horizontal axis without changing height.
+// Load and generation switch the active stride only between frames.
+enum { HOME_SIDE=128, WIDE_SIDE=256, SEA_LINE=15 };
+static int W=HOME_SIDE;
 #define H 48
 #define SZ (W * W * H)
+#define MAX_CELLS (WIDE_SIDE * WIDE_SIDE * H)
 #define DAY 10800
 #define N 4
 #define M 22
@@ -67,7 +72,8 @@ enum {
   CORE,
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
-  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, RUNE, CHORD1, CHORD2, CHORD3, AWAKENED, PARCEL, MATERIALS
+  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, RUNE, CHORD1, CHORD2, CHORD3, AWAKENED, PARCEL,
+  QUAY, LENS, SOCKET, PRISM, GLEAM, LIGHTHOUSE, SUNLIT, VEIN, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -77,15 +83,17 @@ static const char *names[] = {
     "BEDROCK", "LADDER",    "COT",      "VAULT",     "BASALT",   "BEACON",
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
-    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS", "STAR BELL", "ONE", "TWO", "THREE", "LIT BELL", "PARCEL"};
+    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS", "STAR BELL", "ONE", "TWO", "THREE", "LIT BELL", "PARCEL",
+    "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
+static bool landmark(int m) { return m>=QUAY && m<=SUNLIT; }
 static bool rune(int m) { return m>=RUNE && m<=AWAKENED; }
 static bool oven(int m) { return m>=OVEN && m<=READY; }
 static bool door(int m) { return m>=DOOR && m<=OPEN_TOP; }
@@ -113,17 +121,24 @@ static int fl(float x) {
   return n - (x < n);
 }
 static int inside(int x, int y, int z) {
-  return (unsigned)x < W && (unsigned)y < H && (unsigned)z < W;
+  return (unsigned)x < (unsigned)W && (unsigned)y < H && (unsigned)z < (unsigned)W;
 }
 static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
-static U world[SZ];
+static U world[MAX_CELLS];
+// The game thread alone maintains this map of unsnapshotted edits. A
+// writer holds a private, immutable image until its join, including when
+// another user is walking, building or disconnecting in the meantime.
+enum { SAVE_PAGE=4096 };
+_Static_assert(MAX_CELLS%SAVE_PAGE==0 && HOME_SIDE*HOME_SIDE*H%SAVE_PAGE==0,"whole save pages");
+static U unstaged[MAX_CELLS/SAVE_PAGE];
 // Upper bound for sky culling. Includes non-solid blocks like blossoms.
-static U skyline[W*W];
+static U skyline[WIDE_SIDE*WIDE_SIDE];
 static D skyRevision;
 // A roof can hide a tunnel edit from the skyline. Invalidate local path
 // hints on every edit, including replicated changes and bulk loads.
 static D terrainRevision;
 static void refresh_column(int k) {
+  unstaged[k/SAVE_PAGE]=1;
   terrainRevision++;
   int c=k%(W*W), h=H;
   while (h && !world[c+(h-1)*W*W]) h--;
@@ -131,6 +146,7 @@ static void refresh_column(int k) {
   skyline[c]=h;
 }
 static void refresh_sky(void) {
+  memset(unstaged,1,sizeof unstaged);
   terrainRevision++;
   // Walk contiguous layers for bulk rebuilds. A per-column scan strides
   // 16 KiB on every read, thrashing the handheld's cache.
@@ -151,7 +167,9 @@ static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
   {
     terrainRevision++;
-    world[idx(x, y, z)] = a;
+    int k=idx(x,y,z);
+    world[k]=a;
+    unstaged[k/SAVE_PAGE]=1;
     if (a && y>=skyline[x+z*W]) {
       skyline[x+z*W]=y+1;
       skyRevision++;
@@ -207,6 +225,16 @@ typedef struct { U press,grace,held; } JumpWindow;
 // A fall site is separate from the hand-placed waypoint and the crew pin.
 // The cause also marks whether a site exists, including at X0 Z0.
 typedef struct { U x,y,z,cause; } FallSite;
+enum { SHORES=3, THEMES=6, GEOLOGIES=6 };
+enum { FAIR_SKIES=1, LONG_DAYS=2, SUPPLIES=4, TOUGH_NIGHTS=8, WORLD_RULES=15 };
+typedef struct {
+  U layout, rules; // 0 is an unmodified compact island.
+  U corner, visits; // extra bit for a one-based 256 x 256 waypoint
+  U trials[SHORES], lights;
+  U drums[SHORES], restored;
+  U sailing[N], boosts[N], wake[N], moored[N], gate[N];
+  D best[N], time[N];
+} Voyage;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -225,18 +253,34 @@ typedef struct {
   JumpWindow jump[N];
   D parcel[4];
   FallSite lastFall[N];
+  Voyage far;
 } State;
 static State s;
+static int side_of(const State *t) { return t->far.layout ? WIDE_SIDE : HOME_SIDE; }
+static int volume_of(const State *t) { int w=side_of(t); return w*w*H; }
+static int pin_column(const State *t,int i) {
+  return (t->far.corner & (1<<i)) ? WIDE_SIDE*WIDE_SIDE : t->waypoint[i];
+}
+static void set_pin(State *t,int i,int mark) {
+  t->waypoint[i]=(uint16_t)mark;
+  t->far.corner=(t->far.corner & ~(1<<i)) | ((mark==WIDE_SIDE*WIDE_SIDE)<<i);
+}
 enum { TRADER=3, FARMER, BAKER, MOTH };
-static D rain_start(void) { return 3000+hash(s.seed+s.tick/DAY)%1800; }
+// Keep simulation, crops, network deltas and animation on the 30 Hz
+// clock. Only the sun, the weather and daily schedules slow down.
+static D day_scale(void) { return s.far.rules&LONG_DAYS ? 2 : 1; }
+static D solar_tick(void) { return s.tick/day_scale(); }
+static D rain_start(void) { return 3000+hash(s.seed+solar_tick()/DAY)%1800; }
 static bool mist(void) {
-  D t=s.tick%DAY;
+  if (s.far.rules&FAIR_SKIES) return false;
+  D t=solar_tick()%DAY;
   return t<800 || t>DAY-450 || t-rain_start()-1050<480;
 }
-static bool storm(void) { return s.tick%DAY-rain_start()-300<450; }
+static bool storm(void) { return !(s.far.rules&FAIR_SKIES) && solar_tick()%DAY-rain_start()-300<450; }
 static bool showers(void) {
+  if (s.far.rules&FAIR_SKIES) return false;
   D start=rain_start();
-  return s.tick%DAY-start<1050;
+  return solar_tick()%DAY-start<1050;
 }
 static bool outdoors(int k) {
   for (k+=W*W;k<SZ;k+=W*W)
@@ -257,7 +301,7 @@ static int top(int x, int z) {
     y--;
   return y + 1;
 }
-static int ground[W * W];
+static int ground[WIDE_SIDE*WIDE_SIDE];
 static void settle(int x, int z, int a) {
   int h = ground[x + z * W];
   for (int i = x - 3; i <= x + 3; i++)
@@ -318,8 +362,9 @@ static void first(Player *p) {
 #include "landforms.h"
 static void settle_wildlife(void);
 static void generate(D seed, int mode) {
+  W=HOME_SIDE;
   memset(&s, 0, sizeof s);
-  memset(world, 0, sizeof world);
+  memset(world, 0, SZ);
   memset(skyline, 0, sizeof skyline);
   s.mode = mode;
   s.rng = s.seed = seed;
@@ -339,7 +384,7 @@ static void generate(D seed, int mode) {
                     : h <= 15          ? SAND
                     : x > 82 && z > 72 ? ROSE
                                        : GRASS;
-      for (int y = 0; y < max(h, 15); y++) {
+      for (int y = 0; y < max(h, SEA_LINE); y++) {
         D r = noise(x, z, seed + y * 1117);
         int m = !y                       ? ROOT
                 : y >= h                 ? SEA
@@ -371,7 +416,7 @@ static void generate(D seed, int mode) {
       y = limit(y + (int)(rnd() % 9) * .1f - .49f, 4, 23);
     }
   }
-  U sapling[W*W]={0};
+  U sapling[HOME_SIDE*HOME_SIDE]={0};
   for (int z = 3; z < W - 3; z++)
     for (int x = 3; x < W - 3; x++) {
       int h = ground[x + z * W], m = at(x, h - 1, z);
@@ -471,6 +516,8 @@ enum { CUTOUT=1, FULLBRIGHT=2, LIGHT_SOURCE=4 };
 static const U optics[MATERIALS]={
   [GLASS]=CUTOUT,[STEPS]=CUTOUT,[SPROUT]=CUTOUT,[BLOOM]=CUTOUT,
   [OPEN_DOOR]=CUTOUT,[OPEN_TOP]=CUTOUT,
+  [LENS]=FULLBRIGHT|LIGHT_SOURCE,[GLEAM]=FULLBRIGHT|LIGHT_SOURCE,
+  [LIGHTHOUSE]=FULLBRIGHT,[SUNLIT]=FULLBRIGHT|LIGHT_SOURCE,
   [RELIC]=FULLBRIGHT,[STAR]=FULLBRIGHT,[RUNE]=FULLBRIGHT,[PARCEL]=FULLBRIGHT,
   [CHORD1]=FULLBRIGHT,[CHORD2]=FULLBRIGHT,[CHORD3]=FULLBRIGHT,
   [LAMP]=FULLBRIGHT|LIGHT_SOURCE,[BEAM]=FULLBRIGHT|LIGHT_SOURCE,
@@ -519,7 +566,7 @@ static inline __attribute__((always_inline)) Hit trace_row(V o,V d,float range,i
     last = k;
     if (u < w && u < r) {
       x += sx;
-      if ((unsigned)x>=W) break;
+      if ((unsigned)x>=(unsigned)W) break;
       k += sx;
       side = 0;
       t = u;
@@ -533,7 +580,7 @@ static inline __attribute__((always_inline)) Hit trace_row(V o,V d,float range,i
       w += b;
     } else {
       z += sz;
-      if ((unsigned)z>=W) break;
+      if ((unsigned)z>=(unsigned)W) break;
       k += sz * W;
       side = 2;
       t = r;
@@ -552,7 +599,7 @@ static V dir(Player *p) {
 }
 static Hit aim(Player *p) { return trace(eyes(p), dir(p), 6, USE_RAY); }
 static float sun(void) {
-  return limit(.43f + .85f * sinf((s.tick % DAY) * 2 * PI / DAY), .06f, 1);
+  return limit(.43f + .85f * sinf((solar_tick() % DAY) * 2 * PI / DAY), .06f, 1);
 }
 static void msg(Player *p, const char *t) {
   snprintf(p->note, sizeof p->note, "%s", t);
@@ -563,6 +610,7 @@ static void allmsg(const char *t) {
     msg(&s.p[i], t);
 }
 
+#include "shoregen.h"
 static bool blocked(V a);
 #include "collision.h"
 static bool blocked(V a) {
