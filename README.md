@@ -60,6 +60,22 @@ Clear at least one dry exit with a floor at threshold height or one
 block lower. If someone blocks or dismantles the destination, you stay
 where you are. A waygate never changes your respawn point.
 
+### Camp overnight
+
+![Rest prompt, first light and morning over the cabin](measurements/sunrise-3.2.png)
+
+Make a cot with four planks and two fleece. Use **L2** to set it as
+your respawn point. At night use **L2** on your own cot again to see
+the cost and confirm with **A**. **B** keeps you awake. Rest brings
+you to 06:30 in the same spot with up to four health restored. Press
+**A** to skip the sunrise. Crops, ovens and berry canes advance while
+you sleep, including in a world with longer days.
+
+In Expedition, keep at least two food before bed. You spend one.
+Haven and Creative have no food cost. A nearby wisp with a clear
+view keeps you awake outside the hearth unless you place a lantern.
+Dusk Rush and co-op still let you set a cot, with time passing normally.
+
 ## Starfall · 3.1
 
 ### Learn a charm in the ring

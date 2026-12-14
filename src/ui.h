@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=10 };
+enum { GUIDE_PAGES=11 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -247,6 +247,7 @@ static void sendop(int op, int item) {
 #include "workshop.h"
 #include "palette.h"
 #include "gatemap.h"
+#include "bedtime.h"
 #include "talk.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static void prefs(bool save) {
@@ -295,6 +296,7 @@ static void prefs(bool save) {
 static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
     return;
+  if (page==REST) { rest_action(ok,back,millis()); return; }
   if (page==WAYGATES) { gate_action(dy,dx,ok,back,tab); return; }
   if (page==PALETTE) { palette_action(dy,dx,ok,back,tab); return; }
   if (page==SKY_MAP) { choose_circuit(dy,dx,ok,back,tab); return; }
@@ -778,7 +780,8 @@ static void hud(bool external) {
       if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
           a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
       if (a==STEPS) label="A CLIMB   B DOWN   R2 MINE";
-      if (a==BED) label="L2 SET RESPAWN";
+      if (a==BED) label=!own_cot(p,h.k) ? "L2 SET RESPAWN" :
+        sleep_hour() ? "L2 REST UNTIL DAWN" : client || listenfd>=0 || s.mode==3 ? "COT SET" : "COT SET   REST AT NIGHT";
       if (a==PARCEL) label="L2 OPEN LOST PARCEL";
       if (a==LENS) label="L2 COLLECT SUN LENS";
       if (a==SOCKET) label="LENS TAKEN";
@@ -910,7 +913,13 @@ static void guide(void) {
        "R3 MATCH   LEFT UNDO   RIGHT REDO","X BLOCKS   SELECT RETURN TO NORMAL",
        "UNDO ONLY WORKS UNTIL A BUILD CHANGES","MEADOW   CRAFT WITH EARTH AND SEEDS",
        "BUILD TWO WAYGATES ON LEVEL GROUND","L2 ON A GATE   PICK A ROUTE   A TRAVEL",
-       "KEEP THE OPENING AND ONE EXIT CLEAR"}};
+       "KEEP THE OPENING AND ONE EXIT CLEAR"},
+      {"MAKE A COT   4 PLANKS AND 2 FLEECE","L2 ON COT   SET YOUR RESPAWN POINT",
+       "L2 AGAIN AT NIGHT   REST UNTIL 06:30","A CONFIRM   B CANCEL   STAY IN PLACE",
+       "EXPEDITION   NEED 2 FOOD   SPEND 1","REST RECOVERS UP TO FOUR HEALTH",
+       "CROPS GROW AND OVENS FINISH AS YOU SLEEP","KEEP TWO DRY BLOCKS ABOVE THE COT",
+       "PLACE A LANTERN TO WARD OFF WISPS","NO REST IN CO-OP OR DUSK RUSH",
+       "TRY A NIGHT MARKET BEFORE YOU REST"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)

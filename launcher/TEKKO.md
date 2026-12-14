@@ -101,6 +101,9 @@ the map. **A** travels and **X** marks the destination for later.
   when the screen turns off. **A** resumes play. Co-op stays live.
   The power button only blanks the panel. Save and leave the world,
   exit the game, and use the system shutdown option before removing power.
+* **L2** sets a cot. Use **L2** again at night and confirm with **A**
+  to rest until dawn. Expedition needs two food and spends one. Rest
+  restores up to four HP. Dusk Rush and shared worlds keep running.
 * At zero HP, check the cause of death and press **A** to respawn with
   your pack. Press **Select**, then **X** on Last Fall to find the way
   back. The orange cross is separate from your own waypoint.

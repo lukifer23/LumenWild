@@ -1989,3 +1989,12 @@ file digests matched before and after each test.
 
 This measures just the drawing call with a prepared depth buffer.
 Whole-frame performance also depends on terrain, actors and display sync.
+
+### Overnight camp
+
+`resttest` used a crafted cot, an obstructed bed, a nearby wisp, lantern
+protection and a 176-crop plot. It checked the shared and timed exclusions,
+cancellation, exact food and health, prevented a solid crop inside an NPC,
+waited for an autosave and reopened it. The extended-day case crossed
+millisecond wrap in a wide Haven world. All four stills matched between
+desktop and QEMU ARM after sampling the animation at the same clock time.

@@ -28,6 +28,7 @@ static float axis(int n) {
 #include "channelview.h"
 #include "charmfx.h"
 #include "gatefx.h"
+#include "dawn.h"
 static void attach(void) {
   if (pad)
     SDL_GameControllerClose(pad);
@@ -72,6 +73,7 @@ static void rain(Player *cam) {
 }
 static void paint(void) {
   bool external=false;
+  if (page==REST) { rest_panel(millis()); return; }
   if (page==WAYGATES) { gate_panel(); return; }
   if (page==PALETTE) { palette_panel(); return; }
   if (page==CROSSINGS) { crossing_panel(); return; }
@@ -503,9 +505,11 @@ static void button(int b) {
       return;
     }
     int from = page;
+    bool wasDozing=dozing;
     menu((b == 12) - (b == 11), (b == 14) - (b == 13), b == 0,
          b == 1 || b == 6 || b == 4, b == 2);
-    if (b==0 && (from==BOOK || from==GEAR))
+    if (from==REST && page==REST && dozing && !wasDozing) dawn_song();
+    else if (b==0 && (from==BOOK || from==GEAR))
       cue(FXForge,.52f,1,0);
     else if (b==2 && from==BOOK)
       cue(FXTurn,.5f,pinnedRecipe<0 ? .8f : 1.15f,0);
@@ -892,6 +896,7 @@ static int game(int argc, char **argv) {
         navy = (axis(1) > .6f) - (axis(1) < -.6f);
     int move = (navx + navy * 3);
     D now = millis();
+    if (page==REST && dozing) rest_action(0,0,now);
     if (page != PLAY && page!=PAD && !freeze && move &&
         (move != prior || now - repeat > (page==MAP && !cur && marking ? 50u : 190u))) {
       menu(navy, navy ? 0 : navx, 0, 0, 0);
@@ -997,7 +1002,9 @@ static int game(int argc, char **argv) {
       if (page == PLAY && (c.bits & USE)) {
         Hit focus=build_hit(p,aim(p),pattern);
         int npc=aimed_mob(p,focus);
-        if (gate_use(p,focus,&c,npc)) {
+        if (rest_use(p,focus,&c,npc)) {
+          if (page==REST) cue(FXRustle,.41f,.72f,0);
+        } else if (gate_use(p,focus,&c,npc)) {
           if (page==WAYGATES) cue(FXSetGlass,.53f,1.2f,0);
         } else if (npc<0 && focus.k>=0 && world[focus.k]==CHEST && !(c.bits&DOWN) &&
             !s.anglers[me].timer && cast_cell(p,focus)<0) {
