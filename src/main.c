@@ -198,8 +198,9 @@ static int probe(const char *ip, int port, int id, bool inspect) {
         }
         firsttick = s.tick;
       }
-      // Distinct snack counts reveal guest inventories swapped on restart.
-      bool snack = frames >= 20 && frames < 20 + id * 6 && (frames - 20) % 6 == 0;
+      // Make a different number of seed batches per guest. A full player
+      // cannot eat berries, so snacks cannot distinguish fresh inventories.
+      bool seeds = frames >= 20 && frames < 20 + id * 6 && (frames - 20) % 6 == 0;
       // Aim at distinct floor tiles from the actual arrival positions.
       // The host may move a late joiner sideways to clear another player.
       Player *p=self();
@@ -211,13 +212,15 @@ static int probe(const char *ip, int port, int id, bool inspect) {
           .yaw=frames<=12 && frames%3==0 ? limit(turn,-1,1) : 0,
           .pit=frames<=12 && frames%3==0 ? limit(tilt,-1,1) : 0,
           .dx=frames>24 ? (id-2)*.6f : 0,
-          .bits = frames == 18 ? USE | ((id == 2 ? WALL : id == 1 ? CHIMES : SINGLE) << SHAPE_SHIFT) : snack ? ACT : 0});
+          .op=seeds ? CRAFT : 0, .item=12,
+          .bits = frames == 18 ? USE | ((id == 2 ? WALL : id == 1 ? CHIMES : SINGLE) << SHAPE_SHIFT) : 0});
       if (++frames == 90) {
         printf(
             "peer %d saw %d guests, world %08x -> %08x, boards %d, initial boards %d, tick %u inventory %08x\n",
             me, seen, init, digest(world, SZ), self()->inv[BOARD], boards, s.tick,
             digest((U *)self()->inv, sizeof self()->inv));
         if (at(62,18,70)!=MUSIC_BOX || at(66,18,70)!=BOARD) return 5;
+        if (self()->inv[BUSH]!=4-id || self()->inv[BEAN]!=2+4*id) return 5;
         for(int x=63;x<=65;x++) for(int y=18;y<=19;y++)
           if(at(x,y,70)!=BOARD) return 5;
         return s.tick > firsttick + 30 && digest(world, SZ) != init ? 0 : 4;
@@ -234,7 +237,7 @@ static void grove_panels(const char *base) {
   assert(!strcmp(saved_area(&s),"GROVE"));
   openpage(HELP);
   button(13);
-  assert(cur==3);
+  assert(cur==GUIDE_PAGES-1);
   paint(); grab(base,"grove-guide");
   button(14);
   assert(cur==0);
@@ -377,9 +380,12 @@ int main(int argc, char **argv) {
     return serve(argv[2], 1, m, argc > 3 ? strtoul(argv[3], NULL, 10) : 1701,
                  argc > 5 ? argv[5] : "127.0.0.1", PORT);
   }
-  if (argc >= 4 && (!strcmp(argv[1], "--probe") || !strcmp(argv[1], "--inspect")))
-    return probe(argv[2], argc > 4 ? atoi(argv[4]) : PORT, atoi(argv[3]),
+  if (argc >= 4 && (!strcmp(argv[1], "--probe") || !strcmp(argv[1], "--inspect"))) {
+    int rc=probe(argv[2], argc > 4 ? atoi(argv[4]) : PORT, atoi(argv[3]),
                  !strcmp(argv[1], "--inspect"));
+    netreset();
+    return rc;
+  }
 #ifndef HEADLESS
   return game(argc, argv);
 #else

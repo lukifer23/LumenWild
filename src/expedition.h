@@ -48,7 +48,7 @@ static void recall_camp(void) {
 }
 static void complete_island(const char *base) {
   Player *p=self();
-  button(4); button(13); button(2);
+  button(4); button(13); if (tracking!=3) button(2);
   assert(page==MAP && cur==3 && tracking==3);
   paint(); grab(base,"guide"); button(1);
   approach_cave();

@@ -14,19 +14,29 @@ static bool shoulder_view(Player *camera, const Player *player) {
                v(0,.16f,0), v(0,-.16f,0)};
   for (int i = 0; i < LEN(edges); i++) {
     V from = add(origin, edges[i]);
-    Hit obstacle = trace(from, ray, length, true);
+    Hit obstacle = trace(from, ray, length, BODY_RAY);
     if (obstacle.k >= 0)
       reach = fminf(reach, obstacle.t - .22f);
   }
   Hit aimAt = aim(&p);
   V target = add(origin, mul(forward, aimAt.t));
+  // Use the foreground actor, rather than letting the offset shoulder
+  // camera converge on a distant wall behind the actual target.
+  int id=aimed_mob(&p,aimAt);
+  if (id>=0) {
+    Mob *m=s.crit+id;
+    Body b=body(m);
+    V center=add(m->pos,v(0,(b.low+b.high)*.5f,0));
+    float range=target_range(origin,forward,m,4);
+    target=range<0 ? center : add(origin,mul(forward,range));
+  }
   for (; reach > 1.55f; reach -= .25f) {
     V eye = add(origin, mul(ray, reach));
     if (!finiteV(eye) || solid(get(eye)))
       continue;
     V to = add(target, mul(eye,-1));
     float distance = sqrtf(dot(to,to));
-    Hit sight = trace(eye, mul(to,1/distance), distance, true);
+    Hit sight = trace(eye, mul(to,1/distance), distance, BODY_RAY);
     if (sight.k >= 0 && sight.t < distance - .04f)
       continue;
     camera->pos = add(eye, v(0,-1.57f,0));
@@ -42,11 +52,15 @@ static void draw_hand(Player *p) {
   Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1)};
   Motion m=motion[me];
   float walking=m.speed,gait=m.phase,lift=m.landing;
+  bool strike=mining && punch;
   float breath = .0035f*sinf(s.tick*.082f);
   float bob = .012f*walking*cosf(gait*2) + breath;
-  float recoil=mining && p->inv[PICK] ? .009f*swing*cosf(s.tick*2.45f) : 0;
+  float recoil=mining && !punch && p->inv[PICK] ? .009f*swing*cosf(s.tick*2.45f) : 0;
   bob-=m.wing*.041f;
-  float push=swing*(mining ? .105f : .072f)-.03f*windup;
+  if (strike) bob+=.031f*swing-.015f*windup;
+  D since=s.tick-s.impact[me].hurtTick;
+  if (s.impact[me].cause && since<8) bob-=.034f*(1-since/8.f);
+  float push=swing*(strike ? .115f : mining ? .105f : .072f)-.03f*windup;
   // Alternate the striking arc. Let the wrist drop and roll back after contact.
   float arc=mining ? strokeSide : .55f;
   push+=arc*(.026f*followThrough-.018f*windup);
@@ -72,23 +86,40 @@ static void draw_hand(Player *p) {
   V right=arm.right;
   arm.right=add(mul(right,cosf(roll)),mul(arm.up,sinf(roll)));
   arm.up=add(mul(arm.up,cosf(roll)),mul(right,-sinf(roll)));
-  cube(l,arm,0,0,0,.13f,.135f,.16f,0x26b4ad);
+  // Layered canvas sleeve and fingerless climbing glove. The bronze
+  // wrist compass echoes the diamond on the court bells.
+  D fabric=lit(jacket(s.outfit[me],me),213);
+  cube(l,arm,0,0,-.008f,.124f,.125f,.17f,fabric);
+  cube(l,arm,0,.062f,.019f,.045f,.009f,.116f,lit(fabric,326));
+  cube(l,arm,-.062f,.008f,.025f,.007f,.036f,.114f,lit(fabric,161));
+  cube(l,arm,0,0,.052f,.132f,.132f,.014f,outfits[s.outfit[me]].scarf);
   cube(l,arm,0,0,.086f,.14f,.146f,.04f,0x19364a);
-  cube(l,arm,0,0,.113f,.144f,.15f,.018f,GOLD);
-  cube(l,arm,0,0,.17f,.118f,.116f,.11f,0x985132);
+  cube(l,arm,0,0,.113f,.144f,.15f,.012f,0xda953e);
+  Joint dial=pivot(arm,-.013f,.076f,.076f,0);
+  cube(l,dial,0,0,0,.077f,.021f,.076f,0x643742);
+  cube(l,dial,0,.013f,0,.065f,.012f,.065f,GOLD);
+  cube(l,dial,0,.021f,0,.048f,.006f,.048f,INK);
+  cube(l,dial,0,.026f,0,.016f,.005f,.035f,TEAL);
+  cube(l,dial,0,.026f,0,.036f,.005f,.014f,WHITE);
+  cube(l,arm,0,0,.17f,.118f,.116f,.11f,0x713b31);
+  cube(l,arm,0,.059f,.16f,.09f,.012f,.054f,0xba6936);
+  for(int n=-1;n<=1;n++) {
+    cube(l,arm,n*.039f,.027f,.211f,.034f,.069f,.044f,0xe79961);
+    cube(l,arm,n*.039f,.06f,.202f,.03f,.012f,.018f,0xffc083);
+  }
   cube(l,arm,-.055f,.04f,.175f,.043f,.068f,.065f,0xe39850);
   if (dive && !mining) {
     float sweep=sinf(stroke);
     Joint left={v(-.198f-.046f*sweep,-.18f-.035f*cosf(stroke),.36f-.09f*sweep),
                 v(.96f,0,-.28f),v(0,1,0),v(.28f,0,.96f)};
     left=pivot(left,0,0,0,.18f-.15f*cosf(stroke));
-    cube(l,left,0,0,-.075f,.12f,.12f,.24f,0x26b4ad);
+    cube(l,left,0,0,-.075f,.12f,.12f,.24f,fabric);
     cube(l,left,0,0,.054f,.126f,.125f,.028f,GOLD);
     cube(l,left,0,0,.125f,.119f,.082f,.124f,0x985132);
     cube(l,left,.059f,.015f,.125f,.034f,.046f,.068f,0xe39850);
   }
   int item = p->belt[p->slot];
-  if (mining && p->inv[PICK]) {
+  if (mining && !punch && p->inv[PICK]) {
     cube(l,arm,0,.04f,.25f,.105f,.107f,.22f,0x39445c);
     cube(l,arm,0,.04f,.34f,.12f,.124f,.045f,0xd97441);
     cube(l,arm,0,.04f,.39f,.081f,.081f,.086f,TEAL);
@@ -120,3 +151,40 @@ static void draw_hand(Player *p) {
     }
   }
 }
+
+// The world advances at 30 Hz. Blend only the local view, never the
+// position used for collision, interaction, saving or replication.
+typedef struct {
+  Player from,to;
+  D tick,observed;
+  bool ready;
+} CameraTrack;
+static CameraTrack cameraTrack;
+static Player smooth_view(Player *p,D now,float fraction) {
+  CameraTrack *t=&cameraTrack;
+  if (!t->ready || s.tick-t->tick>3 || dist(p->pos,t->to.pos)>1.6f) {
+    *t=(CameraTrack){*p,*p,s.tick,now,true};
+  } else if (s.tick!=t->tick) {
+    t->from=t->to;
+    t->to=*p;
+    t->tick=s.tick;
+    t->observed=now;
+  }
+  if (rawCamera || p->mine || s.loss) return *p;
+  float f=limit(client ? (now-t->observed)*.03f : fraction,0,1);
+  Player out=*p;
+  V delta=add(t->from.pos,mul(p->pos,-1));
+  out.pos=add(p->pos,mul(delta,1-f));
+  out.yaw+=remainderf(t->from.yaw-p->yaw,2*PI)*(1-f);
+  out.pitch+=(t->from.pitch-p->pitch)*(1-f);
+  // A step is an L-shaped move. The interpolated capsule may cut a
+  // corner. Raise to the higher floor or snap back in a low doorway.
+  if (blocked(out.pos)) out.pos.y=fmaxf(p->pos.y,t->from.pos.y);
+  if (blocked(out.pos) || get(eyes(&out))!=get(eyes(p))) out.pos=p->pos;
+  // Keep the reticle over the exact face or creature that USE will hit.
+  Hit a=aim(p),b=aim(&out);
+  if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&out,b))
+    return *p;
+  return out;
+}
+static float renderFraction;

@@ -62,7 +62,7 @@ static void read_card(int row) {
       int block=work[idx(x,y,z)];
       int slope=(z ? y-north[x] : 0)+(x ? y-west : 0);
       int shade=block==SEA ? 210 : 212+min(42,max(-64,slope*18))+min(y,24);
-      c->map[z][x]=lit(tint[block],shade);
+      c->map[z][x]=lit(terrain_tint(terrain_style(&c->state),block),shade);
       north[x]=west=y;
     }
   }

@@ -4,9 +4,10 @@
 #include <stddef.h>
 #define PREVIOUS_MAGIC 0x344e574cU
 #define GLOW_MAGIC 0x354e574cU
-#define MAGIC 0x364e574cU
+#define ISLAND_MAGIC 0x364e574cU
+#define MAGIC 0x374e574cU
 #define PORT 36470
-#define WIRE_REV 21
+#define WIRE_REV 23
 #define WIRE_EDITS 64
 #define CAP (SZ * 2 + 16384)
 typedef struct {
@@ -57,8 +58,17 @@ static bool finiteV(V p) {
   return p.x >= 0 && p.x < W && p.z >= 0 && p.z < W && p.y >= 0 && p.y < H;
 }
 static bool valid(State *t) {
+  for (int i=0;i<4;i++)
+    if (t->parcel[i]>=SZ || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
+  for (int i=0;i<N;i++)
+    if (t->fitted[i]>3 || t->waypoint[i]>W*W || t->outfit[i]>=LEN(outfits) ||
+        t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
   if ((unsigned)t->lagoon>1) return false;
   for (int i=0;i<N;i++) {
+    Impact hit=t->impact[i];
+    if (hit.target>M || hit.cause>WISP || hit.pain>10 || hit.lost>30) return false;
+    FallSite site=t->lastFall[i];
+    if (site.cause>WISP || !inside(site.x,site.y,site.z)) return false;
     Angler a=t->anglers[i];
     if ((unsigned)a.cell>=SZ || (unsigned)a.timer>REEL_TICKS+120 ||
         (unsigned)a.fish>99 || (unsigned)a.airUsed>AIR_TICKS) return false;
@@ -105,7 +115,8 @@ static bool valid(State *t) {
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
   int bytes=magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
-            magic==GLOW_MAGIC ? offsetof(State,anglers) : sizeof t;
+            magic==GLOW_MAGIC ? offsetof(State,anglers) :
+            magic==ISLAND_MAGIC ? offsetof(State,court) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -125,12 +136,60 @@ static bool decode(U *a, int n, State *preview, D magic) {
 }
 static char savefile[640], prev[648];
 static int badmain;
+static bool movedOnLoad;
+// An old binary cannot read an upgraded save. Keep the exact validated
+// input until the first successful write, independent of .bak rotation.
+// Browsing or inspecting an old world must never create a new archive.
+static struct { U *data; int bytes; char path[680]; } original;
+static void release_original(void) {
+  free(original.data);
+  original.data=NULL;
+}
+static bool sync_folder(const char *dir) {
+  int fd=open(dir,O_RDONLY);
+  if (fd<0) return false;
+  bool ok=!fsync(fd) || errno==EINVAL;
+  close(fd);
+  return ok;
+}
+static bool sync_directory(void) {
+  char dir[sizeof savefile];
+  strcpy(dir,savefile);
+  *strrchr(dir,'/')=0;
+  return sync_folder(dir);
+}
+static bool keep_original(void) {
+  if (!original.data) return true;
+  FILE *old=fopen(original.path,"rb");
+  if (old) {
+    U buf[4096];
+    bool same=true;
+    for (int i=0;i<original.bytes && same;i+=sizeof buf) {
+      size_t len=min((int)sizeof buf,original.bytes-i);
+      same=fread(buf,1,len,old)==len && !memcmp(buf,original.data+i,len);
+    }
+    same=same && fgetc(old)==EOF && !ferror(old);
+    fclose(old);
+    return same && sync_directory();
+  }
+  if (errno!=ENOENT) return false;
+  char tmp[700];
+  snprintf(tmp,sizeof tmp,"%s.XXXXXX",original.path);
+  int fd=mkstemp(tmp);
+  if (fd<0) return false;
+  bool ok=write(fd,original.data,original.bytes)==original.bytes && !fsync(fd);
+  if (close(fd) || !ok || rename(tmp,original.path)) {
+    unlink(tmp);
+    return false;
+  }
+  return sync_directory();
+}
 static int loadfile(const char *name, State *preview) {
   FILE *f = fopen(name, "rb");
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -159,13 +218,40 @@ static int read_slot(const char *path,State *preview) {
 }
 // Keep the lock on a stable inode across primary/backup renames.
 static int lockfd = -1;
+#ifndef HEADLESS
+#include <SDL.h>
+static int finish_write(bool wait);
+static bool diskFault;
+#endif
 static void closeworld(void) {
+#ifndef HEADLESS
+  finish_write(true);
+  diskFault=false;
+#endif
+  release_original();
   if (lockfd >= 0)
     close(lockfd);
   lockfd = -1;
   savefile[0] = 0;
   dirty = false;
   milestone=false;
+}
+// A crew member may have built on an absent player's last position.
+// Prefer the surrounding floor without healing, changing the cot or
+// forgetting why an already defeated player is waiting to respawn.
+static bool clear_arrival(int id) {
+  Player *p=s.p+id;
+  if (down(id) || !blocked(p->pos)) return false;
+  V safe;
+  if (!landing(p,fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),&safe))
+    safe=spawn_position(p);
+  p->pos=safe;
+  p->vy=0;
+  p->mine=p->ground=0;
+  s.anglers[id].timer=s.anglers[id].airUsed=0;
+  s.jump[id]=(JumpWindow){0};
+  msg(p,"SPOT BLOCKED - MOVED TO SAFE GROUND");
+  return true;
 }
 static int open_snapshot(const char *base, int slot, int mode, D seed,
                          int expected, D checksum) {
@@ -207,50 +293,111 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   badmain=version==BACKUP;
   int r=version!=0;
   if (!r) generate(seed,mode);
+  else {
+    Head h;
+    memcpy(&h,packet,sizeof h);
+    if (h.magic!=MAGIC) {
+      original.bytes=sizeof h+h.len;
+      original.data=malloc(original.bytes);
+      if (!original.data) { closeworld(); return -1; }
+      memcpy(original.data,packet,original.bytes);
+      snprintf(original.path,sizeof original.path,"%s.pre18-%08x",savefile,h.sum);
+    }
+  }
   for (int j = 0; j < N; j++) {
     s.p[j].active = !j;
     in[j] = (Cmd){.slot = -1};
   }
-  dirty = !r || badmain || blocked(s.p[0].pos);
-  if (blocked(s.p[0].pos))
-    spawn(s.p);
+  movedOnLoad=clear_arrival(0);
+  dirty = !r || badmain || movedOnLoad;
   return r;
 }
 static int openworld(const char *base, int slot, int mode, D seed) {
   return open_snapshot(base,slot,mode,seed,-1,0);
 }
-static int savegame(void) {
-  if (lockfd < 0 || !savefile[0])
-    return 0;
+// Paths and the slot lock stay stable until the single writer has joined.
+static int write_checkpoint(const U *data,int n,bool protectBackup) {
+  if (!keep_original()) return 0;
   char tmp[652];
   snprintf(tmp, sizeof tmp, "%s.new", savefile);
-  int n = snapshot(0);
   FILE *f = fopen(tmp, "wb");
   if (!f)
     return 0;
   int ok =
-      fwrite(packet, 1, n, f) == (size_t)n && !fflush(f) && !fsync(fileno(f));
+      fwrite(data, 1, n, f) == (size_t)n && !fflush(f) && !fsync(fileno(f));
   if (fclose(f) || !ok)
     return 0;
-  if (!badmain && rename(savefile, prev) && errno != ENOENT)
+  if (!protectBackup && rename(savefile, prev) && errno != ENOENT)
     return 0;
   if (rename(tmp, savefile))
     return 0;
-  char dir[640];
-  strcpy(dir, savefile);
-  *strrchr(dir, '/') = 0;
-  int fd = open(dir, O_RDONLY);
-  if (fd < 0)
-    return 0;
-  ok = !fsync(fd) || errno == EINVAL;
-  close(fd);
+  return sync_directory();
+}
+#ifndef HEADLESS
+// Autosaves take one fixed-size copy on the main thread. The worker
+// never touches the simulation, SDL renderer or network scratch buffers.
+static struct {
+  State state;
+  U blocks[SZ], bytes[CAP];
+  bool protectBackup;
+  SDL_Thread *thread;
+  SDL_atomic_t finished;
+} writer;
+static int run_write(void *unused) {
+  (void)unused;
+  U *payload=writer.bytes+sizeof(Head);
+  memcpy(payload,&writer.state,sizeof(State));
+  int n=sizeof(State)+pack(payload+sizeof(State),writer.blocks,SZ);
+  Head h={MAGIC,n,digest(payload,n),10};
+  memcpy(writer.bytes,&h,sizeof h);
+  int ok=write_checkpoint(writer.bytes,n+sizeof h,writer.protectBackup);
+  SDL_AtomicSet(&writer.finished,1);
+  return ok ? 0 : 1;
+}
+static int finish_write(bool wait) {
+  if (!writer.thread || (!wait && !SDL_AtomicGet(&writer.finished))) return 0;
+  int failed=1;
+  SDL_WaitThread(writer.thread,&failed);
+  writer.thread=NULL;
+  diskFault=failed!=0;
+  if (failed) { dirty=true; return -1; }
+  release_original();
+  badmain=0;
+  // Any intervening simulation tick or paused inventory edit stays dirty.
+  if (!memcmp(&s,&writer.state,sizeof s) && !memcmp(world,writer.blocks,SZ)) dirty=false;
+  return 1;
+}
+#endif
+static int savegame(void) {
+  if (lockfd < 0 || !savefile[0]) return 0;
+#ifndef HEADLESS
+  if (finish_write(true)>0 && !dirty) return 1;
+#endif
+  int n=snapshot(0);
+  int ok=write_checkpoint(packet,n,badmain);
+#ifndef HEADLESS
+  diskFault=!ok;
+#endif
   if (ok) {
+    release_original();
     badmain = 0;
     dirty = 0;
     milestone=false;
   }
   return ok;
 }
+#ifndef HEADLESS
+static int begin_autosave(void) {
+  if (writer.thread || lockfd<0 || !savefile[0]) return 0;
+  writer.state=s;
+  writer.protectBackup=badmain;
+  memcpy(writer.blocks,world,SZ);
+  SDL_AtomicSet(&writer.finished,0);
+  milestone=false;
+  writer.thread=SDL_CreateThread(run_write,"checkpoint",NULL);
+  return writer.thread ? 1 : savegame();
+}
+#endif
 // Trusted local play: one authoritative simulation, snapshot on admission,
 // per-tick changes and a bounded nonblocking queue for each player.
 typedef struct {
@@ -301,6 +448,20 @@ static void netreset(void) {
   if (listenfd >= 0)
     close(listenfd);
   listenfd = -1;
+  // A voluntary departure can race the host's next state. Tell the
+  // loopback relay we're finished, then discard any final incoming
+  // frames. A close with unread bytes would reset the relay mid-session.
+  // Only wait on an established guest, and bound even a continuous stream.
+  int fd=peers[0].fd;
+  if (client && joined && fd>=0 && !shutdown(fd,SHUT_WR)) {
+    D start=millis();
+    for (;;) {
+      D elapsed=millis()-start;
+      struct pollfd input={fd,POLLIN,0};
+      if (elapsed>=180 || poll(&input,1,180-elapsed)<=0) break;
+      if (recv(fd,peers[0].rx,sizeof peers[0].rx,0)<=0) break;
+    }
+  }
   for (int i = 0; i < N; i++)
     if (peers[i].fd >= 0)
       release(peers + i);
@@ -357,6 +518,12 @@ static bool join(const char *ip, int port, int id) {
 }
 static void merge(Cmd *d, Cmd c) {
   int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING);
+  // A press and release can arrive together over the cable. Keep the
+  // press for one tick, independently of the most recent held state.
+  edges |= d->bits & TAP_MASK;
+  edges |= (c.bits & (DIG|JUMP)) << TAP_SHIFT;
+  if (!(c.bits&DIG) && (d->bits & (DIG<<TAP_SHIFT)))
+    edges|=d->bits&CONTACT_MASK;
   if (!(c.bits & USE))
     c.bits = (c.bits & ~SHAPE_MASK) | (d->bits & SHAPE_MASK);
   if (c.slot == -1)
@@ -372,25 +539,19 @@ static void merge(Cmd *d, Cmd c) {
 }
 // A joining player can share the saved spawn with the host. Keep the
 // original position unless another explorer actually occupies it.
-static bool shared_space(int id,V q) {
-  for(int j=0;j<N;j++) if (j!=id && s.p[j].active) {
-    V d=add(q,mul(s.p[j].pos,-1));
-    if (fabsf(d.x)<.56f && fabsf(d.z)<.56f && fabsf(d.y)<1.74f) return true;
-  }
-  return false;
-}
 static void space_arrival(int id) {
   Player *p=s.p+id;
-  if (!shared_space(id,p->pos)) return;
+  if (down(id) || !actor_collision(p->pos,person,p,NULL)) return;
   const int steps[][2]={{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}};
   for(int i=0;i<LEN(steps);i++) {
     V q=add(p->pos,v(steps[i][0],0,steps[i][1]));
-    if (!blocked(q) && !shared_space(id,q) && solid(get(add(q,v(0,-.1f,0)))) &&
-        get(q)!=SEA && !occupied_by(fl(q.x),fl(q.y),fl(q.z))) {
+    if (!blocked(q) && !actor_collision(q,person,p,NULL) && solid(get(add(q,v(0,-.1f,0)))) &&
+        get(q)!=SEA && get(add(q,v(0,1,0)))!=SEA) {
       p->pos=q;
       return;
     }
   }
+  p->pos=spawn_position(p);
 }
 static bool handle(Peer *p, int kind, U *a, int n) {
   if (!client) {
@@ -399,8 +560,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
         return false;
       p->id = *a;
       s.p[p->id].active = 1;
-      if (blocked(s.p[p->id].pos))
-        spawn(s.p + p->id);
+      if (clear_arrival(p->id)) dirty=true;
       space_arrival(p->id);
       enqueue(p, snapshot(p->id));
       return true;
@@ -462,7 +622,8 @@ static void pump(void) {
     Peer *p = peers + i;
     if (p->fd < 0)
       continue;
-    if (millis() - p->last > 15000) {
+    D silent=millis()-p->last;
+    if (silent>15000) {
       release(p);
       continue;
     }
@@ -471,7 +632,7 @@ static void pump(void) {
       if (poll(&f, 1, 0) < 1)
         continue;
       packet[16] = p->waiting;
-      packet[17]=WIRE_REV; // Copperleaf Grove and bramble stages.
+      packet[17]=WIRE_REV;
       enqueue(p, wrap(1, 2));
       p->waiting = 0;
     }
@@ -479,8 +640,12 @@ static void pump(void) {
     if (p->fd < 0)
       continue;
     int n = recv(p->fd, p->rx + p->used, CAP - p->used, 0);
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+      // Do not let a stalled cable keep a traveller running or digging
+      // for the full disconnect timeout.
+      if (!client && p->id && silent>250) in[p->id]=(Cmd){.slot=-1};
       continue;
+    }
     if (n <= 0) {
       release(p);
       continue;

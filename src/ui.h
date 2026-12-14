@@ -1,6 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
+enum { GUIDE_PAGES=7 };
 enum {
   TITLE,
   CREATE,
@@ -18,11 +19,19 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS
+  ISLANDS, GEAR, TALK, PAD, STYLE
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR"};
-static int pattern, tracking, crewCheck;
-static bool filtered;
+static int pattern, tracking, crewCheck, lastShownDeath=-1;
+static int pinnedRecipe=-1;
+static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE"};
+enum { FPS_NATIVE, FPS_HALF, FPS_COUNT };
+static int frameRate=FPS_NATIVE;
+static bool filtered, invertLook, rawCamera, manualAim, toggleSprint;
+static bool sprintOn, idleTracking, keepRunning;
+static D lastInput;
+typedef struct { int intent, target; bool following; } Stroke;
+static Stroke stroke;
 static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
 static char basepath[600], notice[44];
@@ -47,18 +56,27 @@ static void slotinfo(void) {
 static const char *slot_state(void) {
   return occupied==PENDING ? "PENDING" : occupied==BACKUP ? "BACKUP" : "SAVED";
 }
+static void open_chart(void);
 static void openpage(int i) {
-  if (i == TITLE)
+  stroke=(Stroke){0};
+  sprintOn=false;
+  idleTracking=false;
+  if (i==MAP) open_chart();
+  if (i == TITLE) {
     pattern = tracking = 0;
+    pinnedRecipe=-1;
+    lastShownDeath=-1;
+  }
   if (i == CREATE)
     slotinfo();
   filtered=false;
   // A quick tab change or return to play must not discard a queued co-op action.
-  bool preserve=(client || listenfd>=0) && page>=BAG && page<=VAULT &&
-                (i==PLAY || (i>=BAG && i<=VAULT));
+  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==STYLE || page==TALK) &&
+                (i==PLAY || i==GEAR || i==STYLE || (i>=BAG && i<=VAULT));
   page = i;
-  cur = i==BAG ? max(0,self()->belt[self()->slot]-1) : 0;
-  if (i>=BAG && i<=VAULT) self()->ttl=0;
+  cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
+        i==BOOK && pinnedRecipe>=0 ? pinnedRecipe : 0;
+  if ((i>=BAG && i<=VAULT) || i==GEAR) self()->ttl=0;
   if (preserve) { notice[0]=0; return; }
   memset(&next, 0, sizeof next);
   next.slot = -1;
@@ -84,7 +102,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -96,12 +114,14 @@ static int entries(void) {
   case BAG:
   case VAULT:
     return ITEMS - 1;
+  case GEAR: return LEN(gear);
+  case STYLE: return LEN(outfits);
   case BOOK:
     return LEN(recipes);
   case CONNECT:
     return 7;
   case OPTIONS:
-    return 8;
+    return 14;
   case CONFIRM:
   case FAILSAVE:
     return 2;
@@ -111,6 +131,7 @@ static int entries(void) {
 }
 static void warn(const char *w) { snprintf(notice, sizeof notice, "%s", w); }
 static void front(void) {
+  training=false;
   memset(motion,0,sizeof motion);
   swing=windup=followThrough=equipDip=offering=0;
   struck=placed=0;
@@ -121,6 +142,7 @@ static void front(void) {
   openpage(TITLE);
   freeze = 0;
 }
+#include "arena.h"
 #include "islands.h"
 // A retry preserves the result and opens a new slot for the same seed.
 // Hosting is restarted only after the player confirms in world select.
@@ -167,9 +189,10 @@ static void launch(void) {
     warn("CANNOT SAVE - CHECK SPACE");
     return;
   }
-  msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
+  if (!r && (s.mode==0 || s.mode==3)) tracking=3;
+  if (!movedOnLoad) msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
-                      : "SELECT THEN LEFT FOR BEACON GUIDE");
+                      : "SELECT MAP   DOWN CRAFT   X PACK");
   openpage(PLAY);
   freeze = 1;
 }
@@ -186,18 +209,31 @@ static void sendop(int op, int item) {
   next.op = op;
   next.item = item;
 }
+#include "beacon.h"
+#include "chart.h"
+#include "talk.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static void prefs(bool save) {
   char filename[650];
   optionspath(filename);
   if (save)
     mkdir(basepath, 0700);
-  FILE *f = fopen(filename, save ? "w" : "r");
-  if (!f)
+  if (save) {
+    // A power interruption must leave either the old or new settings readable.
+    char temp[680];
+    snprintf(temp,sizeof temp,"%s.XXXXXX",filename);
+    int fd=mkstemp(temp);
+    if (fd<0) { warn("SETTINGS NOT SAVED"); return; }
+    bool ok=dprintf(fd,"%d %d %d %d %d %d %d %d %d %d %d %d %d\n", hd, farclip, sense, sound,
+        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning)>0 && !fsync(fd);
+    if (close(fd) || !ok || rename(temp,filename)) {
+      unlink(temp);
+      warn("SETTINGS NOT SAVED");
+    } else if (!sync_folder(basepath)) warn("CHECK SETTINGS AFTER RESTART");
     return;
-  if (save)
-    fprintf(f, "%d %d %d %d %d %d %d\n", hd, farclip, sense, sound, showfps, third, music);
-  else {
+  }
+  FILE *f = fopen(filename,"r");
+  if (f) {
     int a, b, c, d, e;
     if (fscanf(f, "%d %d %d %d %d", &a, &b, &c, &d, &e) == 5) {
       hd = !!a;
@@ -209,9 +245,16 @@ static void prefs(bool save) {
       third = fscanf(f, "%d", &cameraMode) == 1 && cameraMode != 0;
       int volume;
       music = fscanf(f, "%d", &volume) == 1 ? limit(volume, 0, 10) : (sound ? 7 : 0);
+      int flag;
+      frameRate=fscanf(f,"%d",&flag)==1 && (unsigned)flag<FPS_COUNT ? flag : FPS_NATIVE;
+      invertLook=fscanf(f,"%d",&flag)==1 && flag!=0;
+      rawCamera=fscanf(f,"%d",&flag)==1 && flag!=0;
+      manualAim=fscanf(f,"%d",&flag)==1 && flag!=0;
+      toggleSprint=fscanf(f,"%d",&flag)==1 && flag!=0;
+      keepRunning=fscanf(f,"%d",&flag)==1 && flag!=0;
     }
+    fclose(f);
   }
-  fclose(f);
 }
 static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
@@ -240,20 +283,49 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     }
     return;
   }
-  if (page==MAP && cur==3 && tab && !s.won) {
+  if (page==MAP && !cur && (marking || ok || dy || tab)) {
+    chart_input(dy,dx,ok,back,tab); return;
+  }
+  if (page==MAP && cur==1 && tab && next_parcel()>=0) {
+    tracking=tracking==TRACK_PLACE+PARCELS ? 0 : TRACK_PLACE+PARCELS;
+    return;
+  }
+  if (page==MAP && cur==3 && tab && (!s.won || (s.court[0] && s.seals<4))) {
     tracking=tracking==3 ? 0 : 3;
     return;
   }
   if (page == MAP && cur==2 && tab && s.crit[6].kind==FARMER) {
-    tracking=tracking==3 ? 1 : (tracking+1)%3;
+    tracking=tracking>=3 ? 1 : (tracking+1)%3;
     return;
   }
   if (page == HELP || page == MAP) {
-    int pages=4;
+    int pages=page==HELP ? GUIDE_PAGES : 4;
     if (dx || dy || tab)
       cur = (cur + (dx<0 || dy<0 ? pages-1 : 1)) % pages;
     if (ok || back)
       openpage(returnto);
+    return;
+  }
+  if (page==TALK) { talk_menu(dy,ok,back); return; }
+  if (page==STYLE) {
+    if (back) { openpage(GEAR); cur=gearRow; }
+    else if (ok) sendop(DRESS,cur);
+    else if (dy || dx) { cur=nav(dy ? dy : dx); self()->ttl=0; }
+    return;
+  }
+  if (page==GEAR) {
+    if (back) { openpage(PLAY); freeze=1; }
+    else if (tab) openpage(BAG);
+    else if (ok) sendop(FIT,cur);
+    else if (dy) { cur=nav(dy); self()->ttl=0; }
+    return;
+  }
+  if (page==BAG && tab) { openpage(GEAR); return; }
+  if (page==BOOK && tab) {
+    if (inventory_move(0)) {
+      pinnedRecipe=pinnedRecipe==cur ? -1 : cur;
+      self()->ttl=0;
+    }
     return;
   }
   if (page == BAG || page == BOOK || page == VAULT) {
@@ -360,8 +432,8 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PAUSED) {
     if (tab) {
       third = !third;
-      prefs(true);
       openpage(PLAY);
+      prefs(true);
       freeze = 1;
       return;
     }
@@ -400,9 +472,9 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     return;
   }
   if (page == OPTIONS) {
-    if (back || (ok && cur == 7)) {
-      prefs(true);
+    if (back || (ok && cur == entries()-1)) {
       openpage(returnto);
+      prefs(true);
       return;
     }
     if (!dx && !ok)
@@ -431,6 +503,12 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     case 6:
       music = limit(music + dx, 0, 10);
       break;
+    case 7: frameRate=(frameRate+FPS_COUNT+dx)%FPS_COUNT; break;
+    case 8: invertLook=!invertLook; break;
+    case 9: rawCamera=!rawCamera; break;
+    case 10: manualAim=!manualAim; break;
+    case 11: toggleSprint=!toggleSprint; break;
+    case 12: keepRunning=!keepRunning; break;
     }
     return;
   }
@@ -510,10 +588,25 @@ static void plans_panel(void) {
     text(146,178,DIM,1,"LEFT RIGHT SKIP 4");
   }
 }
-#include "beacon.h"
 static void trail(Player *p) {
+  int i=court_at(fl(p->pos.x),fl(p->pos.z));
+  if (i>=0 && !boon(i) && !s.loss) {
+    box(38,50,244,14,INK);
+    if (locked_court(i)) {
+      if (i==ECHO) text(-1,53,GOLD,1,"ECHO HALL   L2 RING %d OF 3",bells_lit(i)+1);
+      else if (i==WEIR) text(-1,53,GOLD,1,"CEDAR WEIR   PLANK BLUE TILES %d/3",deck_count());
+      else text(-1,53,GOLD,1,"%s   %s",courts[i],trials[i]);
+    } else text(-1,53,TEAL,1,"%s   L2 TAKE GOLD SEAL",courts[i]);
+    return;
+  }
+  if (tracking>=TRACK_PLACE) {
+    Place t=place(tracking-TRACK_PLACE);
+    if (t.name) bearing(p,t);
+    else tracking=0;
+    return;
+  }
   if (tracking==3) {
-    if (!s.won && !s.loss) {
+    if (!s.loss && (!s.won || (s.court[0] && s.seals<4))) {
       box(43,50,234,14,INK);
       beacon_course(p);
     }
@@ -536,11 +629,19 @@ static void trail(Player *p) {
   }
   Trade t=job->deal;
   text(-1,53,p->inv[t.pay]>=t.cost ? TEAL : GOLD,1,"%s %s %d   %s %d/%d",
-       job->role==FARMER ? "MOSS" : "SOL",turn,distance,names[t.pay],p->inv[t.pay],t.cost);
+       resident(id+(job->role==BAKER)),turn,distance,names[t.pay],p->inv[t.pay],t.cost);
 }
-static void hud(void) {
+#include "feedback.h"
+static void hud(bool external) {
   Player *p = self();
+  if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
+  if (down(me) && !s.loss) { respawn_card(p); return; }
   trail(p);
+  if (!s.loss && !training && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
+  if (diskFault || writer.thread) {
+    box(5,32,67,13,INK);
+    text(9,35,diskFault ? PINK : GOLD,1,"%s",diskFault ? "SAVE ERROR" : "SAVING...");
+  }
   Angler a=s.anglers[me];
   if (a.airUsed) {
     box(110,33,100,13,INK);
@@ -552,6 +653,10 @@ static void hud(void) {
     if (a.timer) text(-1,36,a.timer<=REEL_TICKS ? GOLD : TEAL,1,"%s",
          a.timer<=REEL_TICKS ? "BITE - L2 REEL NOW" : "WAIT FOR THE BITE");
     else text(-1,36,TEAL,1,"SUNFIN %d   SEEDS FOR BAIT",a.fish);
+  } else if (p->food<=2 && !s.loss && (s.mode==0 || s.mode==3)) {
+    box(77,33,166,13,0x501f3c);
+    text(-1,36,WHITE,1,"%s",p->inv[BUSH] || p->inv[FOOD] || p->inv[FRUIT] ?
+         "LOW FOOD   Y EAT" : "LOW FOOD   GATHER BERRIES");
   }
   panel(5, 5, 87, 24);
   text(10, 10, PINK, 1, "HP");
@@ -559,6 +664,10 @@ static void hud(void) {
   for (int i = 0; i < 10; i++) {
     box(25 + i * 6, 10, 5, 6, i < p->hp ? PINK : PURPLE);
     box(25 + i * 6, 20, 5, 5, i < p->food ? GOLD : PURPLE);
+  }
+  if (sprintOn && !training) {
+    box(96,19,21,9,INK);
+    text(97,20,TEAL,1,"RUN");
   }
   panel(204, 5, 110, 24);
   text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
@@ -575,9 +684,9 @@ static void hud(void) {
     int n = 0;
     for (int j = 0; j < N; j++)
       n += s.p[j].active;
-    text(103, 19, WHITE, 1, "CREW %d  P%d", n, me);
+    text(123, 19, WHITE, 1, "CREW %d  P%d", n, me);
   }
-  for (int i = 0; i < 8; i++) {
+  if (!training) for (int i = 0; i < 8; i++) {
     int x = 43 + i * 29, m = p->belt[i], a = p->inv[m];
     box(x, 204, 28, 32, i == p->slot ? GOLD : 0x4d5675);
     box(x + 2, 206, 24, 28, INK);
@@ -596,23 +705,55 @@ static void hud(void) {
     box(143, 129, 34, 4, INK);
     box(144, 130, min(32, p->mine * 32 / cost(p, world[h.k])), 2, GOLD);
   }
-  int target = victim(p, fminf(4, h.t));
+  int target = aimed_mob(p,h);
   bool cast=target<0 && cast_cell(p,h)>=0;
-  if (!a.timer && cast) {
-    box(96,139,128,12,INK);
-    text(-1,141,TEAL,1,"%s",s.mode==2 ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST - 1 SEED" : "OUT OF BAIT");
-  } else if (!a.timer && (target >= 0 || h.k >= 0)) {
+  // In shoulder view the hat and head are just below the crosshair.
+  // Keep the action above them. During a strike's recovery do not
+  // advertise mining the wall that the defeated wisp just revealed.
+  int actionY=external ? 81 : 139;
+  bool showAction=!a.timer && (target>=0 || !p->cool || !s.impact[me].target);
+  if (showAction && target<0 && distant_wisp(p,h)) {
+    box(67,actionY,186,12,INK);
+    text(-1,actionY+2,GOLD,1,"WISP   MOVE CLOSER TO STRIKE");
+  } else if (stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
+    box(71,actionY,178,12,INK);
+    text(-1,actionY+2,TEAL,1,"RELEASE R2 THEN HOLD TO MINE");
+  } else if (showAction && cast) {
+    box(96,actionY,128,12,INK);
+    text(-1,actionY+2,TEAL,1,"%s",s.mode==2 ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST - 1 SEED" : "OUT OF BAIT");
+  } else if (showAction && (target >= 0 || h.k >= 0)) {
     const char *label = target < 0 ? names[world[h.k]]
         : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
-        : s.crit[target].kind >= TRADER ? offer(&s.crit[target],p->belt[p->slot]).label
-        : s.crit[target].kind == 2 ? "DUSK WISP"
+        : s.crit[target].kind >= TRADER ? "Y TALK AND TRADE"
+        : s.crit[target].kind == 2 ? (wisp_flare(target) ? "DODGE - R2 ATTACK" : target%2 ? "VIOLET WISP - R2 ATTACK" : "EMBER WISP - R2 ATTACK")
         : s.crit[target].wait ? "GRAZER - RESTING"
-        : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "GRAZER - OFFER BERRIES";
+        : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
+    char action[44];
+    if (target>=0 && s.crit[target].kind>=TRADER && s.crit[target].kind!=MOTH) {
+      Trade deal=offer(s.crit+target,p->belt[p->slot]);
+      if (deal.pay && deal.pay==p->belt[p->slot])
+        snprintf(action,sizeof action,"%s  Y TALK   L2 %d %s FOR %d %s",resident(target),
+          deal.cost,names[deal.pay],deal.count,names[deal.product]);
+      else snprintf(action,sizeof action,"%s   Y TALK AND TRADE",resident(target));
+      label=action;
+    }
+    if (target<0 && h.k>=0 && !dig_limit(p,h.k)) {
+      snprintf(action,sizeof action,"R2 MINE %s",names[world[h.k]]);
+      label=action;
+    }
     if (target<0 && door(world[h.k]))
       label=open_door(world[h.k]) ? "L2 CLOSE DOOR" : "L2 OPEN DOOR";
     if (target<0 && h.k>=0) {
       int a=world[h.k];
-      if (a==RELIC) label="L2 TAKE SKY SEAL";
+      if (training && a!=BOARD) label="L2 PLACE PLANK";
+      if (a==RELIC) label=locked_court(court_at(h.k%W,h.k/W%W)) ? "LOCKED - RING THE PINK BELL" : "L2 TAKE SKY SEAL";
+      if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
+          a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
+      if (a==BED) label="L2 SET RESPAWN";
+      if (a==PARCEL) label="L2 OPEN LOST PARCEL";
+      if (a==CHEST) label="L2 OPEN VAULT   B AND L2 BUILD";
+      if (a==FRUIT) label="L2 HARVEST SUNFRUIT";
+      if (a==STAR && !p->inv[PICK]) label="SUNSTONE - NEED A DRILL";
       if (a==HEART) label=s.seals<3 ? "FIND 3 SEALS - SELECT THEN LEFT" :
         p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
       if (a==BEAM) label="DAWN RESTORED";
@@ -633,11 +774,15 @@ static void hud(void) {
       label = timer;
     }
     int w = strlen(label) * 6 + 10;
-    int y=fern(target) ? 164 : 139;
+    bool hurt=s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
+    int y=fern(target) && !hurt && !external ? 164 : actionY;
     box(160 - w / 2, y, w, 12, INK);
     text(-1, y+2, fern(target) ? GOLD : DIM, 1, "%s", label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
+  bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
+  if (intro) note="R2 ATTACK / MINE    L2 USE / PLACE";
+  if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   int nw = strlen(note) * 6 + 10;
   box(160 - nw / 2, 188, nw, 13, INK);
   text(-1, 191, p->ttl ? TEAL : WHITE, 1, "%s", note);
@@ -645,10 +790,8 @@ static void hud(void) {
     box(94,168,132,13,INK);
     text(-1,171,TEAL,1,"HEARTH WARDS WISPS");
   }
-  if (p->hurt > 28) {
-    box(0, 0, 320, 2, PINK);
-    box(0, 238, 320, 2, PINK);
-  }
+  if (!s.loss) combat_hud(target);
+  if (training) { ring_hud(); return; }
   if (s.won && s.victoryTicks > 0) {
     panel(36, 65, 248, 63);
     text(-1, 75, GOLD, 2, "DAWN RESTORED");
@@ -667,29 +810,48 @@ static void hud(void) {
 static void guide(void) {
   static const char *lines[][11] = {
       {"MOVE   LEFT STICK / WASD", "LOOK   RIGHT STICK / ARROWS",
-       "R2     DIG / REPEL    HOLD", "L2     PLACE / USE SHRINE",
+       "R2     HOLD TO ATTACK OR MINE", "L2     USE / PLACE / HARVEST",
        "L1 R1  CHANGE BELT SLOT", "A      JUMP / SWIM UP",
-       "B      DESCEND / BACK", "X      PACK     Y  EAT",
-       "SELECT ATLAS    START PAUSE", "CREATIVE   UP TO FLY",
+       "B      LEDGE GUARD / DIVE / BACK", "X PACK   X AGAIN GEAR   Y TALK / EAT",
+       "SELECT ATLAS    START PAUSE", "DOWN CRAFT   UP FLY   L3 SPRINT",
        "START THEN X   CHANGE CAMERA"},
       {"RESTORE THE FALLEN DAWN", "FIND 3 GOLD SEALS ON YOUR MAP",
-       "USE THE GOLD CUBE AT EACH", "DIG COPPER AND GATHER WOOD",
+       "RING THE BELL THEN L2 THE GOLD CUBE", "DIG COPPER AND GATHER WOOD",
        "MAKE A DRILL IN WORKBENCH", "DIG SUNSTONE BELOW Y 13",
        "CRAFT A CORE - USE CAMP ALTAR", "LANTERNS WARD OFF NIGHT WISPS",
        "USE A COT TO SET RESPAWN", "PLANT SEEDS ON MEADOW OR DIRT",
-       "PACK LEFT/RIGHT CHANGES TABS"},
+       "DOWN CRAFT   X PIN RECIPE TO HUD"},
       {"VILLAGES ON THE CAMP ROAD", "WEST 43 64     EAST 85 64",
        "MOSS TRADES BERRIES FOR SEEDS", "PLANT BESIDE WATER FOR FAST GROWTH",
        "L2 HARVEST GOLD SUNFRUIT", "MOSS BUYS FRUIT FOR PLANKS",
        "OVEN L2   1 FRUIT AND 1 PLANK", "TAKE TWO PIES WHEN GOLD",
        "SOL BUYS PIES FOR COPPER", "SOL TRADES STONE FOR BRICKS",
        "STORMS   WEAR CLOAK OR SHELTER"},
+      {"NIGHT WISPS   EXPEDITION AND RUSH","R2 OR RIGHT ON D PAD   HOLD TO HIT",
+       "STAY WITHIN FOUR BLOCKS AND AIM","HANDS DEAL 1   DRILL DEALS 3",
+       "BRIGHT WINGS WARN OF A STRIKE","PLACE LANTERNS OR RETURN TO CAMP",
+       "Y EATS PIES THEN FRUIT OR BERRIES","AT ZERO HP PRESS A TO RESPAWN",
+       "KEEP YOUR PACK   LOSE UP TO 30 SCORE","TITLE X   PRACTICE IN THE RING",
+       "SETTINGS Y   TEST PAD AND SOUND"},
+      {"STARRY COURTS   NEW ISLANDS","SELECT ATLAS   L1 R1 PICK A PLACE",
+       "X TRACK   A MARK A CUSTOM WAYPOINT","FROST   CLIMB THE BLUE STEPS",
+       "ECHO    L2 RING ONE THEN TWO THEN THREE","PEARL   HOLD B TO DIVE   A TO RISE",
+       "WEIR    PLACE PLANKS ON BLUE TILES","L2 RING THE BELL THEN TAKE THE SEAL",
+       "SEALS GIVE CREW GIFTS AND OUTFITS","X PACK   X GEAR   Y OUTFITS",
+       "DAWN AND FOUR SEALS   Y TO TRAVEL"},
       {"COPPERLEAF GROVE   NEW ISLANDS", "FOLLOW THE CAMP ROAD WEST TO X54",
        "TURN NORTH AT THE LANTERN TRAIL", "FERN WAITS AT 54 40",
        "L2 OFFER A BERRY FOR FLEECE", "WALK BESIDE HER TO THE DIG",
        "HOLD R2 TO MINE THE COPPER", "L2 PICK RED BERRIES FROM CANES",
        "CANES BLOOM AND FRUIT AGAIN", "PAUSE THEN L1 FOR BERRY ARBOR",
-       "16 PLANKS   2 BERRIES   1 LANTERN"}};
+       "16 PLANKS   2 BERRIES   1 LANTERN"},
+      {"SIDE ROADS   NEW ISLANDS","FOLLOW THE SHRINE ROADS FROM CAMP",
+       "EACH HAS A TURN TO A LITTLE SHELTER","SELECT THEN RIGHT FOR THE JOURNAL",
+       "X TRACK THE NEAREST LOST PARCEL","L2 OPEN THE BOX FOR SUPPLIES",
+       "ALL FOUR BRING CINDER TO YOUR CREW","SHE SLOWS HUNGER ABOVE GROUND",
+       "BACK AT WORLD SELECT","CHANGE THE SEED TO TRY FOUR LANDS",
+       "YOUR OLD ISLANDS KEEP THEIR TERRAIN"}};
+  _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
     text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
@@ -709,16 +871,17 @@ static void atlas(void) {
       if (stage<LEN(projects)) {
         const Project *job=projects+stage;
         text(52,y+13,WHITE,1,"%s",job->name);
-        text(52,y+26,GOLD,1,"%s",job->deal.label);
+        Trade d=job->deal;
+        text(52,y+26,GOLD,1,"%s %d %s FOR %d %s",resident(6+i*2+(job->role==BAKER)),d.cost,names[d.pay],d.count,names[d.product]);
       } else {
         text(52,y+13,WHITE,1,"NIGHT MARKET  %s",night_market(i) ? "OPEN" : "AFTER DARK");
-        text(52,y+26,GOLD,1,"MOSS 2 MOSAIC   SOL 1 GLASS");
+        text(52,y+26,GOLD,1,"%s 2 MOSAIC   %s 1 GLASS",resident(6+i*2),resident(7+i*2));
       }
     }
     text(-1,165,GOLD,1,"X TRACK %s   EQUIP GOODS AND USE L2",tracking==1 ? "WEST" : tracking==2 ? "EAST" : "OFF");
     if (night_market(0) || night_market(1)) {
-      text(-1,181,WHITE,1,"MOSS GIVES 2 FLEECE");
-      text(-1,194,TEAL,1,"SOL GIVES 2 LANTERNS");
+      text(-1,181,WHITE,1,"GROWERS GIVE 2 FLEECE");
+      text(-1,194,TEAL,1,"BAKERS GIVE 2 LANTERNS");
       return;
     }
     if (s.trust[0]==FRIENDS || s.trust[1]==FRIENDS) {
@@ -726,7 +889,7 @@ static void atlas(void) {
       text(-1,194,TEAL,1,"4 CUT STONE AND 2 GLASS");
       return;
     }
-    text(-1,181,WHITE,1,"%s",market_hours() ? "MOSS 3 CEDAR / SOL 4 BRICKS" :
+    text(-1,181,WHITE,1,"%s",market_hours() ? "GROWER 3 CEDAR / BAKER 4 BRICKS" :
         showers() || sun()<.36f ? "SHELTERING AT THE COTTAGES" : "WORKING IN THE FIELDS");
     text(-1,194,TEAL,1,"%s",market_hours() ? "GET 2 FLEECE / 2 COPPER" :
          "ROAD MARKET OPENS AT 10:40");
@@ -743,62 +906,13 @@ static void atlas(void) {
     }
     text(-1, 160, badges() >= 3 ? TEAL : DIM, 1, "3   HOLD JUMP TO GLIDE");
     text(-1, 173, badges() >= 6 ? TEAL : DIM, 1, "6   UP TO TOGGLE FLIGHT");
-    text(-1, 188, WHITE, 1, "RIGHT   VILLAGE REQUESTS");
+    if (!s.parcel[0]) text(-1,188,WHITE,1,"RIGHT   VILLAGE REQUESTS");
+    else if (parcel_count()==4) text(-1,188,GOLD,1,"CINDER   HALF HUNGER ABOVE GROUND");
+    else text(-1,188,GOLD,1,"LOST PARCELS %d/4   X %s",parcel_count(),
+      tracking==TRACK_PLACE+PARCELS ? "UNTRACK" : "TRACK NEAREST");
     return;
   }
-  Player *p = self();
-  for (int x = 0; x < W; x++)
-    for (int z = 0; z < W; z++) {
-      int h = top(x, z);
-      pixels[z + 44][x + 55] =
-          h < 15 ? tint[SEA] : lit(tint[at(x, h - 1, z)], min(300, h * 12));
-    }
-  for (int i = 0; i < 4; i++) {
-    int x = px[i], z = pz[i];
-    bool live=sealed(i);
-    box(53 + x, 42 + z, 5, 5, live ? GOLD : INK);
-  }
-  if (s.crit[6].kind==FARMER) {
-    for(int i=6;i<=8;i+=2) box(53+village_x(i),106,5,5,TEAL);
-    text(190,105,TEAL,1,"VILLAGES");
-  }
-  if (glowdeep()) {
-    box(53+MOUTH,42+58,5,5,0xb78cff);
-    for (int id=WEST_MOTH;id<=EAST_MOTH;id++)
-      box(53+roost_x(id),42+FORK_Z,5,5,bonded(s.crit+id) ? GOLD : 0xb78cff);
-    text(190,169,0xd8bfff,1,"MOTHS %d/2",glow_rank());
-    text(-1,199,WHITE,1,"%s",glow_rank()==2 ? "LIGHT + HALF HUNGER / PIP BUYS ORE" :
-      "CAVE 68 58 - FEED BOTH MOTHS BERRIES");
-  }
-  if (fern(FERN)) {
-    box(53+GROVE_X,42+fl(s.crit[FERN].pos.z),5,5,0xff9254);
-    text(204,25,0xff9254,1,"FERN 54 %d",fl(s.crit[FERN].pos.z));
-  }
-  if (s.lagoon) {
-    box(53+64,42+82,5,5,0x58bfff);
-    text(190,37,0x58bfff,1,"PIER 64 82");
-  }
-  box(117, 106, 5, 5, PINK);
-  for (int j = 0; j < N; j++)
-    if (s.p[j].active) {
-      V q = s.p[j].pos;
-      box(54 + q.x, 43 + q.z, 3, 3, j == me ? WHITE : TEAL);
-    }
-  box(54 + p->pos.x + 4 * sinf(p->yaw), 43 + p->pos.z - 4 * cosf(p->yaw), 2, 2,
-      INK);
-  if (s.pinTime) {
-    box(52 + s.pinX, 41 + s.pinZ, 7, 7, 0xff5af3);
-    text(190, 180, 0xff5af3, 1, "PING %d %d", s.pinX, s.pinZ);
-  }
-  text(-1, 188, GOLD, 1, "LEFT BEACON    RIGHT JOURNAL");
-  text(190, 49, WHITE, 1, "YOU %d %d", (int)p->pos.x, (int)p->pos.z);
-  text(190, 63, TEAL, 1, "HEIGHT %d", (int)p->pos.y);
-  text(190, 79, GOLD, 1, "GOLD SEALS");
-  text(190, 93, PINK, 1, "CAMP 64 64");
-  text(190, 117, DIM, 1, "SCORE %d", p->score);
-  text(190, 129, DIM, 1, "DEATHS %d", p->deaths);
-  text(190, 145, TEAL, 1, "SEED");
-  text(190, 157, WHITE, 1, "%u", s.seed);
+  chart();
 }
 static const char *saved_area(const State *state) {
   V q=state->p[0].pos;
@@ -841,9 +955,10 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT     B BACK     1.7");
+         notice[0] ? notice : "A SELECT    X TRAINING RING    B BACK    1.9");
     return;
   }
+  if (page==MAP && cur==0) { chart(); return; }
   dim(152);
   panel(37, 12, 246, 215);
   text(-1, 22, GOLD, 2, "%s", labels[page]);
@@ -886,8 +1001,12 @@ static void menuart(void) {
     if (occupied > 0)
       text(-1, 166, occupied > PRIMARY ? PINK : DIM, 1, "%s  HP %d  PLANKS %d",
            slot_state(), info.p[0].hp, info.p[0].inv[BOARD]);
-    else if (!occupied)
-      text(-1, 166, DIM, 1, "NEW WORLD - EMPTY SLOT");
+    else if (!occupied) {
+      text(-1,166,GOLD,1,"NEW WORLD   %s",island_name(seed));
+      text(-1,181,DIM,1,"EMPTY SLOT   CHANGE SEED TO EXPLORE");
+      text(-1,195,TEAL,1,cur==2 ? "LEFT RIGHT CHANGE LANDSCAPE" :
+        "FIND LOST PARCELS ON THE SIDE ROADS");
+    }
     if (occupied>0) {
       V q=info.p[0].pos;
       text(-1,181,TEAL,1,"%s    X%d Y%d Z%d",saved_area(&info),fl(q.x),fl(q.y),fl(q.z));
@@ -925,17 +1044,32 @@ static void menuart(void) {
   if (page == WAITING)
     text(-1, 92, TEAL, 1, "WAITING FOR WORLD...");
   if (page == OPTIONS) {
-    for (int i = 0; i < 8; i++) {
-      snprintf(a, sizeof a, "%d",
-               (int[]){hd, farclip, sense, sound, showfps, third, music, 0}[i]);
-      row(i, 46 + i * 20,
+    int first=min(entries()-10,max(cur-5,0));
+    for (int i = first; i < first+10; i++) {
+      snprintf(a, sizeof a, "%d",i==1 ? farclip : i==2 ? sense : i==3 ? sound : music);
+      row(i, 44 + (i-first)*15,
           ((const char *[]){"DETAIL", "VIEW BLOCKS", "LOOK SPEED", "SFX",
-                            "SHOW FPS", "CAMERA", "MUSIC", "RETURN"})[i],
+                            "SHOW FPS", "CAMERA", "MUSIC", "FRAME RATE", "INVERT LOOK", "MOTION",
+                            "WISP AIM", "L3 SPRINT", "IDLE PAUSE", "RETURN"})[i],
           i == 0   ? (hd ? "320X240" : "160X120")
+          : i == 4 ? (showfps ? "ON" : "OFF")
           : i == 5 ? (third ? "THIRD PERSON" : "FIRST PERSON")
-          : i == 7 ? ""
+          : i == 7 ? (frameRate==FPS_HALF ? "HALF SYNC" : "NATIVE SYNC")
+          : i == 8 ? (invertLook ? "ON" : "OFF")
+          : i == 9 ? (rawCamera ? "DIRECT" : "SMOOTH")
+          : i == 10 ? (manualAim ? "MANUAL" : "FOLLOW ON R2")
+          : i == 11 ? (toggleSprint ? "TOGGLE" : "HOLD")
+          : i == 12 ? (keepRunning ? "OFF" : "45 SECONDS")
+          : i == 13 ? ""
                    : a);
     }
+    box(276,40,2,150,0x263953);
+    box(276,40+first*150/entries(),2,1500/entries(),TEAL);
+    text(-1,195,TEAL,1,"%s",cur==10 ? "STICK OVERRIDES FOLLOW" :
+      cur==11 ? "STOP WALKING TO END A TOGGLED RUN" :
+      cur==12 ? "SOLO WORLDS ONLY   CO-OP STAYS LIVE" :
+      cur==7 ? (frameRate==FPS_HALF ? "ONE FRAME EVERY TWO DISPLAY SCANS" : "MATCH THE DISPLAY   FASTEST RESPONSE") :
+      "UP DOWN FOR MORE");
   }
   if (page == CONFIRM || page == FAILSAVE) {
     row(0, 86, "BACK TO MENU", "");
@@ -947,7 +1081,8 @@ static void menuart(void) {
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
        : page == CREATE ? (occupied>0 ? "Y ISLANDS   X COPY   A SELECT   B BACK" : "Y ISLANDS   A SELECT   B BACK")
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
-       : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST"
+       : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
+       : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"
        : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"
                       : "LEFT RIGHT CHANGE    B BACK");
 }

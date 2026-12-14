@@ -26,7 +26,10 @@ static void cottage(int x,int wall,int roof) {
 static void villages(void) {
   for(int x=35;x<=93;x++) for(int z=56;z<=72;z++) {
     int d=min(abs(x-43),abs(x-85));
-    if (d>8 && (z!=64 || abs(x-64)<=3)) continue;
+    // Keep a walkable verge on both sides, even over a deep valley.
+    // A one-block bridge leaves no room to pass a grazing animal.
+    // The level camp clearing already has room. Keep its cedar and ore.
+    if (d>8 && (abs(x-64)<=3 || abs(z-64)>(abs(x-64)>6 ? 1 : 0))) continue;
     ground[x+z*W]=18;
     for(int y=14;y<H;y++)
       put(x,y,z,y<17 ? ROCK : y>17 ? AIR :

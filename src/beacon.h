@@ -15,7 +15,12 @@ static void beacon_journal(void) {
     text(-1,113,GOLD,1,"DAY %d   SCORE %d   DEATHS %d",s.days+1,p->score,p->deaths);
     text(-1,128,WHITE,1,"DEEDS %d/6   SEALS %d/4",badges(),s.seals);
     text(-1,153,TEAL,1,"%s",badges()==6 ? "ISLE KEEPER   UP TO FLY" : "FINISH THE JOURNAL TO FLY");
-    text(-1,181,DIM,1,"B RETURN TO YOUR ISLAND");
+    if (!s.court[0]) text(-1,181,DIM,1,"B RETURN TO YOUR ISLAND");
+    else if (s.seals==4) text(-1,181,TEAL,1,"ATLAS   L1 R1 PICK A COURT   Y TRAVEL");
+    else {
+      text(-1,175,WHITE,1,"FOUR SEALS UNLOCK FAST TRAVEL");
+      text(-1,190,GOLD,1,"X GUIDE TO LAST SEAL   %s",tracking==3 ? "ON" : "OFF");
+    }
     return;
   }
   text(-1,44,GOLD,1,"RESTORE THE CAMP BEACON");
@@ -24,19 +29,20 @@ static void beacon_journal(void) {
   text(-1,86,p->inv[PICK] || core ? TEAL : WHITE,1,"DRILL   3 COPPER + 4 PLANKS");
   text(-1,99,core ? TEAL : WHITE,1,"CORE    3 COPPER + 3 SUNSTONE");
   text(-1,112,DIM,1,"PACK   %d COPPER   %d SUNSTONE",p->inv[COPPER],p->inv[STAR]);
-  text(-1,131,GOLD,1,"L2 TAKE ANY THREE GOLD SEALS");
+  text(-1,131,GOLD,1,"%s",s.court[0] && s.mode!=2 ? "L2 RING BELLS   TAKE ANY THREE SEALS" : "L2 TAKE ANY THREE GOLD SEALS");
   for(int i=0;i<4;i++) {
     bool live=sealed(i);
-    text(56+108*(i%2),145+13*(i/2),live ? WHITE : TEAL,1,"%3d %3d  %s",px[i],pz[i],live ? "OPEN" : "TAKEN");
+    text(56+108*(i%2),145+13*(i/2),live ? WHITE : TEAL,1,"%3d %3d  %s",px[i],pz[i],
+         !live ? "TAKEN" : locked_court(i) ? "BELL" : "OPEN");
   }
   text(-1,175,s.seals>=3 && core ? TEAL : WHITE,1,"L2 USE CORE AT CAMP 64 64");
   text(-1,193,GOLD,1,"X ROUTE GUIDE   %s",tracking==3 ? "ON" : "OFF");
 }
 static void beacon_course(Player *p) {
-  if (s.won || s.loss) return;
+  if (s.loss || (s.won && (!s.court[0] || s.seals==4))) return;
   int x=64,z=64;
   const char *goal="CAMP ALTAR";
-  if (!p->inv[CORE]) {
+  if (!s.won && !p->inv[CORE]) {
     bool drill=p->inv[PICK];
     if (p->inv[COPPER]>=3 && (drill ? p->inv[STAR]>=3 : p->inv[BOARD]>=4)) {
       text(-1,53,TEAL,1,"DOWN   CRAFT %s",drill ? "STAR CORE" : "DRILL");
@@ -51,13 +57,13 @@ static void beacon_course(Player *p) {
       return;
     }
     goal="CAVE"; x=MOUTH; z=58;
-  } else if (s.seals<3) {
+  } else if (s.seals<3 || s.won) {
     float nearest=1000;
+    goal="SEAL";
     for(int i=0;i<4;i++) if (sealed(i)) {
       float d=hypotf(px[i]+.5f-p->pos.x,pz[i]+.5f-p->pos.z);
-      if(d<nearest) { nearest=d; x=px[i]; z=pz[i]; }
+      if(d<nearest) { nearest=d; x=px[i]; z=pz[i]; if(s.court[i]) goal=courts[i]; }
     }
-    goal="SEAL";
   }
   float dx=x+.5f-p->pos.x,dz=z+.5f-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);

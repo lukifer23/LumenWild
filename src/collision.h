@@ -1,0 +1,175 @@
+#pragma once
+// Actor positions are feet, except the small hovering moth whose body
+// sits one unit above its orbit. Touching a face is not penetration.
+typedef struct { float radius,low,high; } Body;
+static const Body person={.28f,0,1.74f};
+static Body body(const Mob *m) {
+  if (m->kind==MOTH) return (Body){.29f,.76f,1.24f};
+  if (m->kind==1) return (Body){.40f,0,1.12f};
+  if (m->kind==2) return (Body){.32f,0,1.16f};
+  return (Body){.32f,0,1.82f};
+}
+static bool visible_mob(const Mob *m) {
+  return m->hp>0 && (m->kind!=2 || (!s.won && s.mode!=1 && s.mode!=2 && sun()<.36f));
+}
+static bool present_player(int j) { return s.p[j].active && !down(j); }
+static bool overlaps(V a,Body one,V b,Body two) {
+  float r=one.radius+two.radius;
+  return fabsf(a.x-b.x)<r && fabsf(a.z-b.z)<r &&
+         a.y+one.high>b.y+two.low && a.y+one.low<b.y+two.high;
+}
+static bool in_cell(V a,Body b,int x,int y,int z) {
+  return a.x+b.radius>=x && a.x-b.radius<x+1 && a.z+b.radius>=z &&
+         a.z-b.radius<z+1 && a.y+b.high>=y && a.y+b.low<y+1;
+}
+static bool terrain_overlap(V a,Body b) {
+  if (a.x<b.radius || a.z<b.radius || a.x>=W-b.radius ||
+      a.z>=W-b.radius || a.y+b.low<0 || a.y+b.high>=H) return true;
+  int x0=fl(a.x-b.radius),x1=fl(a.x+b.radius);
+  int z0=fl(a.z-b.radius),z1=fl(a.z+b.radius);
+  for(int y=fl(a.y+b.low);y<=fl(a.y+b.high);y++)
+    for(int z=z0;z<=z1;z++) for(int x=x0;x<=x1;x++)
+      if(solid(at(x,y,z))) return true;
+  return false;
+}
+static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
+  for(int j=0;j<N;j++) if (s.p+j!=p && present_player(j) &&
+      overlaps(q,b,s.p[j].pos,person)) return true;
+  for(int j=0;j<M;j++) {
+    Mob *other=s.crit+j;
+    if (other==m || fabsf(other->pos.x-q.x)>1 || fabsf(other->pos.z-q.z)>1) continue;
+    if (visible_mob(other) && overlaps(q,b,other->pos,body(other))) return true;
+  }
+  return false;
+}
+static bool player_contact(Player *p,V q) {
+  // Allow overlapping players from a legacy save to separate.
+  for(int j=0;j<N;j++) {
+    Player *o=&s.p[j];
+    if (o!=p && present_player(j) && overlaps(q,person,o->pos,person) &&
+        !overlaps(p->pos,person,o->pos,person)) return true;
+  }
+  for(int j=0;j<M;j++) {
+    Mob *m=s.crit+j;
+    if (fabsf(m->pos.x-q.x)>1 || fabsf(m->pos.z-q.z)>1 || !visible_mob(m)) continue;
+    Body b=body(m);
+    if (overlaps(q,person,m->pos,b) && !overlaps(p->pos,person,m->pos,b)) return true;
+  }
+  return false;
+}
+static bool mob_blocked(Mob *m,V q) {
+  Body b=body(m);
+  // Wild grazers milling around the roads should leave active puzzles
+  // free. After collection the platform can be used as pasture or a home.
+  if (m->kind==1 && !fern(m-s.crit)) {
+    int x=fl(q.x),z=fl(q.z);
+    for (int i=0;i<4;i++) {
+      if (s.court[i] && abs(x-px[i])<=4 && abs(z-pz[i])<=12 &&
+          (z-pz[i])*outward(i)>=-3 && !boon(i)) return true;
+      int k=s.parcel[i];
+      if (k && abs(x-k%W)<=2 && abs(z-k/W%W)<=2 && world[k]==PARCEL) return true;
+    }
+  }
+  return terrain_overlap(q,b) || actor_collision(q,b,NULL,m);
+}
+// Intersect a forward ray with a box, clipped by the nearest terrain
+// face. This also covers vertical aim and a ray parallel to a wall.
+static float target_range(V eye,V f,Mob *m,float end) {
+  Body b=body(m);
+  V d=add(m->pos,mul(eye,-1));
+  float lo[]={d.x-b.radius,d.y+b.low,d.z-b.radius};
+  float hi[]={d.x+b.radius,d.y+b.high,d.z+b.radius};
+  float component[]={f.x,f.y,f.z};
+  float start=0;
+  for(int j=0;j<3;j++) {
+    float c=component[j];
+    if (fabsf(c)<1e-6f) {
+      if (lo[j]>0 || hi[j]<0) return -1;
+    } else {
+      float a=lo[j]/c,b=hi[j]/c;
+      start=fmaxf(start,fminf(a,b));
+      end=fminf(end,fmaxf(a,b));
+      if (start>=end) return -1;
+    }
+  }
+  return start;
+}
+static bool landing(Player *p,int x,int y,int z,V *out) {
+  for (int r=0;r<=4;r++) for(int a=-r;a<=r;a++) for(int b=-r;b<=r;b++) {
+    if (max(abs(a),abs(b))!=r) continue;
+    for(int dy=0;dy<=3;dy++) {
+      V q=v(x+a+.5f,y+dy+.05f,z+b+.5f);
+      if (!blocked(q) && solid(get(add(q,v(0,-.1f,0)))) && get(q)!=SEA &&
+          get(add(q,v(0,1,0)))!=SEA && !actor_collision(q,person,p,NULL)) {
+        *out=q;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+// Search a small dry landing near the requested bed first. A removed
+// floor, a flooded cot or a sealed tower must not trap a returning player.
+static V spawn_position(Player *p) {
+  for (int pass=0;pass<2;pass++) {
+    int x=pass ? 64 : p->homeX, y=pass ? 18 : p->homeY, z=pass ? 66 : p->homeZ;
+    if (!pass && (x!=64 || y!=18 || z!=66) && at(x,y-1,z)!=BED) continue;
+    V dest;
+    if (landing(p,x,y,z,&dest)) return dest;
+  }
+  for(int r=0;r<64;r++) for(int x=64-r;x<=64+r;x++) for(int side=-1;side<=1;side+=2) {
+    int z=64+r*side;
+    V q=v(x+.5f,top(x,z)+.05f,z+.5f);
+    if (!blocked(q) && get(q)!=SEA && !actor_collision(q,person,p,NULL)) return q;
+  }
+  return v(64.5f,H-1.9f,66.5f);
+}
+
+// When a traveller actually walks towards a resident, clear a narrow
+// lane across their path. Never shove a villager through a wall or into
+// water, another actor, a trench or an unwalkable part of the gardens.
+static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
+  float sn=sinf(p->yaw),cs=cosf(p->yaw);
+  float vx=cs*dx+sn*dz,vz=sn*dx-cs*dz;
+  float x=m->pos.x-p->pos.x,z=m->pos.z-p->pos.z;
+  if (fabsf(vx)+fabsf(vz)<.05f || x*vx+z*vz<-.01f) return false;
+  bool across=fabsf(vz)>fabsf(vx);
+  float d=across ? x : z;
+  if (fabsf(d)>.79f) return false;
+  float step=d>0 ? .085f : -.085f;
+  for (int pass=0;pass<2;pass++,step=-step) {
+    V q=m->pos;
+    // Check the whole sidestep so a crop beside the lane cannot make
+    // the resident reverse direction every other tick.
+    bool clear=true;
+    for (int n=1;n<=21;n++) {
+      q=m->pos;
+      if (across) q.x+=step*n;
+      else q.z+=step*n;
+      if (mob_blocked(m,q) || get(q)!=AIR || !solid(get(add(q,v(0,-.1f,0))))) { clear=false; break; }
+      if (fabsf(d+step*n)>.79f) break;
+    }
+    if (!clear) continue;
+    q=m->pos;
+    if (across) q.x+=step;
+    else q.z+=step;
+    if (m->kind>=TRADER && (fabsf(q.x-lane_x(id)-.5f)>2 || q.z<62.5f || q.z>71.5f)) continue;
+    if (mob_blocked(m,q) || get(q)!=AIR || !solid(get(add(q,v(0,-.1f,0))))) continue;
+    m->a=atan2f(-x,z);
+    m->pos=q;
+    return true;
+  }
+  // Single-width bridges still exist in older islands and player builds.
+  // Walk to the next passing place without going over an edge.
+  if (m->kind==1 && !fern(id)) {
+    V q=m->pos;
+    if (across) q.z+=copysignf(.096f,vz);
+    else q.x+=copysignf(.096f,vx);
+    if (!mob_blocked(m,q) && get(q)==AIR && solid(get(add(q,v(0,-.1f,0))))) {
+      m->a=atan2f(q.x-m->pos.x,m->pos.z-q.z);
+      m->pos=q;
+      return true;
+    }
+  }
+  return false;
+}

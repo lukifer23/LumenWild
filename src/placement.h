@@ -18,22 +18,17 @@ static bool construction(int item) {
   }
 }
 static bool intersects_player(V pos, int x, int y, int z) {
-  return pos.x + .28f >= x && pos.x - .28f < x + 1 &&
-         pos.z + .28f >= z && pos.z - .28f < z + 1 &&
-         pos.y + 1.74f >= y && pos.y < y + 1;
+  return in_cell(pos,person,x,y,z);
 }
 static const char *occupied_by(int x,int y,int z) {
   for (int j=0;j<N;j++)
-    if (s.p[j].active && intersects_player(s.p[j].pos,x,y,z))
+    if (present_player(j) && intersects_player(s.p[j].pos,x,y,z))
       return "PLAYER IN THE WAY";
   for (int j=0;j<M;j++) {
     Mob *m=&s.crit[j];
-    if (m->kind>=TRADER && m->hp>0 && intersects_player(m->pos,x,y,z))
-      return m->kind==MOTH ? "MOTH IN THE WAY" : "TRADER IN THE WAY";
-    if (fern(j) && intersects_player(m->pos,x,y,z)) return "FERN IN THE WAY";
-    if (m->kind==1 && m->hp>0 && get(m->pos)!=SEA &&
-        fl(m->pos.x)==x && fl(m->pos.y)==y && fl(m->pos.z)==z)
-      return "GRAZER IN THE WAY";
+    if (!visible_mob(m) || !in_cell(m->pos,body(m),x,y,z)) continue;
+    return m->kind==MOTH ? "MOTH IN THE WAY" : fern(j) ? "FERN IN THE WAY" :
+           m->kind==1 ? "GRAZER IN THE WAY" : m->kind==2 ? "WISP IN THE WAY" : "TRADER IN THE WAY";
   }
   return NULL;
 }
@@ -140,7 +135,7 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if ((face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
+  if (rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.
@@ -172,8 +167,14 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
           plan.error = "OUTSIDE BUILD AREA";
           continue;
         }
+        if (training && y>RING_Y+2) { plan.error="COVER LIMIT 3 HIGH"; continue; }
         int k = idx(x,y,z);
         plan.cells[plan.n++] = k;
+        // Water is static. Filling this well before its dive would make
+        // it impossible to ring the bell, even after mining the fill.
+        if (world[k]==SEA && abs(x-px[PEARL])<=2 && abs(z-pz[PEARL]-6)<=2 &&
+            y>=s.court[PEARL]-6 && y<s.court[PEARL] && locked_court(PEARL))
+          plan.error="RING THE DIVE BELL FIRST";
         if (world[k] != AIR && world[k] != SEA)
           plan.error = "SPACE OCCUPIED";
         if (!solid(plan.item))

@@ -67,7 +67,7 @@ enum {
   CORE,
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
-  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, MATERIALS
+  DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, RUNE, CHORD1, CHORD2, CHORD3, AWAKENED, PARCEL, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -77,14 +77,16 @@ static const char *names[] = {
     "BEDROCK", "LADDER",    "COT",      "VAULT",     "BASALT",   "BEACON",
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
-    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS"};
+    "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS", "STAR BELL", "ONE", "TWO", "THREE", "LIT BELL", "PARCEL"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a};
+_Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
+static bool rune(int m) { return m>=RUNE && m<=AWAKENED; }
 static bool oven(int m) { return m>=OVEN && m<=READY; }
 static bool door(int m) { return m>=DOOR && m<=OPEN_TOP; }
 static bool open_door(int m) { return m==OPEN_DOOR || m==OPEN_TOP; }
@@ -190,6 +192,15 @@ enum { AIR_TICKS=360, REEL_TICKS=45 };
 typedef struct {
   int cell, timer, fish, airUsed;
 } Angler;
+enum { UNHURT, FALL, DROWN, HUNGER, WISP };
+typedef struct {
+  D hitTick,hurtTick;
+  U target,cause,pain,lost;
+} Impact;
+typedef struct { U press,grace,held; } JumpWindow;
+// A fall site is separate from the hand-placed waypoint and the crew pin.
+// The cause also marks whether a site exists, including at X0 Z0.
+typedef struct { U x,y,z,cause; } FallSite;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -200,6 +211,14 @@ typedef struct {
   int trust[2]; // Shared village projects completed, west then east.
   Angler anglers[N];
   int lagoon;
+  U court[4]; // Altar heights. Zero preserves the original open shrines.
+  U fitted[N];
+  Impact impact[N];
+  uint16_t waypoint[N]; // One plus the marked column, or zero for none.
+  U outfit[N];
+  JumpWindow jump[N];
+  D parcel[4];
+  FallSite lastFall[N];
 } State;
 static State s;
 enum { TRADER=3, FARMER, BAKER, MOTH };
@@ -219,6 +238,7 @@ static bool outdoors(int k) {
   return true;
 }
 static int me;
+static bool down(int id) { return s.p[id].hp<=0 && s.impact[id].cause; }
 static Player *self(void) { return &s.p[me]; }
 static int px[] = {22, 101, 97, 26}, pz[] = {16, 27, 107, 96};
 static D rnd(void) {
@@ -250,15 +270,16 @@ static void settle(int x, int z, int a) {
     }
   put(x, h, z, a);
 }
+static V spawn_position(Player *p);
 static void spawn(Player *p) {
-  p->pos = v(p->homeX + .5f, p->homeY + .05f, p->homeZ + .5f);
-  while (p->pos.y < H - 2 &&
-         (solid(get(p->pos)) || solid(get(add(p->pos, v(0, 1, 0))))))
-    p->pos.y += 1;
+  p->pos=spawn_position(p);
   p->vy = 0;
   p->hp = p->food = 10;
   p->ground = 0;
   p->hurt = 45;
+  p->cool=0;
+  s.impact[p-s.p]=(Impact){0};
+  s.jump[p-s.p]=(JumpWindow){0};
   p->pitch = -.15f;
   p->yaw = 0;
   p->mine = 0;
@@ -278,6 +299,7 @@ static void first(Player *p) {
     for (int i = 1; i < ITEMS; i++)
       p->inv[i] = 99;
     p->fly = 1;
+    s.fitted[p-s.p]=3;
   }
 }
 #include "villages.h"
@@ -285,6 +307,10 @@ static void first(Player *p) {
 #include "lagoon.h"
 #include "grove.h"
 #include "trails.h"
+#include "courts.h"
+#include "parcels.h"
+#include "landforms.h"
+static void settle_wildlife(void);
 static void generate(D seed, int mode) {
   memset(&s, 0, sizeof s);
   memset(world, 0, sizeof world);
@@ -292,13 +318,12 @@ static void generate(D seed, int mode) {
   s.mode = mode;
   s.rng = s.seed = seed;
   s.tick = 1100;
+  int style=landform(seed);
   for (int z = 0; z < W; z++)
     for (int x = 0; x < W; x++) {
       int d = min(min(x, z), min(W - 1 - x, W - 1 - z));
       float a = field(x, z, 18, seed), b = field(x, z, 7, seed + 52);
-      int h = (int)limit(9 + 12 * a + 5 * b + max(0, 37 - z) * .24f -
-                             max(0, 11 - d) * 1.36f,
-                         5, 33);
+      int h=elevation(style,x,z,d,a,b);
       if (abs(x - 64) < 11 && abs(z - 64) < 11)
         h = 18 + max(0, max(abs(x - 64), abs(z - 64)) - 6) * (h - 18) / 5;
       if (abs(x - 64) <= 4 && abs(z - 64) <= 4)
@@ -340,6 +365,7 @@ static void generate(D seed, int mode) {
       y = limit(y + (int)(rnd() % 9) * .1f - .49f, 4, 23);
     }
   }
+  U sapling[W*W]={0};
   for (int z = 3; z < W - 3; z++)
     for (int x = 3; x < W - 3; x++) {
       int h = ground[x + z * W], m = at(x, h - 1, z);
@@ -347,18 +373,18 @@ static void generate(D seed, int mode) {
           (m != GRASS && m != SNOW && m != ROSE))
         continue;
       D hsh = noise(x, z, seed + 19);
-      if (hsh % 39 == 0) {
-        int k = 4 + hsh % 3;
-        for (int a = -2; a <= 2; a++)
-          for (int b = -2; b <= 2; b++)
-            for (int t = -1; t <= 1; t++)
-              if (abs(a) + abs(b) + abs(t) <= 3)
-                put(x + a, h + k + t, z + b, t == 1 && m == SNOW ? SNOW : LEAF);
-        for (int j = 0; j < k; j++)
-          put(x, h + j, z, LOG);
+      // Keep low, easily harvested starter cedars on the camp terrace.
+      bool camp=max(abs(x-64),abs(z-64))<=10;
+      int spacing=camp ? 39 : style==WOOD ? 25 : style==PINES ? 32 : 39;
+      if (hsh % spacing == 0) {
+        if (camp) cedar(VALE,x,h,z,m,0);
+        else sapling[x+z*W]=m;
       } else if (hsh % 46 == 0)
         put(x, h, z, BUSH);
     }
+  // During this pass skyline records only columns used by landmarks.
+  // The completed terrain gets its full height map below.
+  memset(skyline,0,sizeof skyline);
   for (int i = 0; i < 4; i++) {
     ground[px[i] + pz[i] * W] = max(17, ground[px[i] + pz[i] * W]);
     settle(px[i], pz[i], RELIC);
@@ -368,7 +394,20 @@ static void generate(D seed, int mode) {
   lagoon();
   grove();
   seal_roads();
+  for (int i=0;i<4;i++) build_court(i);
+  for (int i=0;i<4;i++) waystation(i);
   carve_roosts();
+  // Grow the canopy only if the whole crown fits. Cutting a road
+  // through a finished forest would leave unsupported leaves in the air.
+  for(int c=0;c<W*W;c++) if (sapling[c]) {
+    for(int a=-2;a<=2;a++) for(int b=-2;b<=2;b++)
+      if (skyline[c+a+b*W]) sapling[c]=0;
+  }
+  for(int c=0;c<W*W;c++) if (sapling[c]) {
+    int x=c%W,z=c/W;
+    cedar(style,x,ground[c],z,sapling[c],noise(x,z,seed+19));
+  }
+  refresh_sky();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);
   s.p[0].active = 1;
@@ -401,6 +440,7 @@ static void generate(D seed, int mode) {
       m->a=PI;
     }
   }
+  settle_wildlife();
 }
 typedef struct {
   int k, prev, side;
@@ -419,7 +459,31 @@ static inline RayRow ray_row(V o,float dy) {
   return (RayRow){x,y,z,k,sy,b,(sy<0 ? o.y-y : y+1-o.y)*b,
                   inside(x,y,z) && world[k]==SEA};
 }
-static inline Hit trace_row(V o,V d,float range,bool look,RayRow row) {
+// Common surfaces take one lookup. Defer cutout geometry to the few rays
+// crossing a glass pane, open door, ladder or plant.
+enum { CUTOUT=1, FULLBRIGHT=2, LIGHT_SOURCE=4 };
+static const U optics[MATERIALS]={
+  [GLASS]=CUTOUT,[STEPS]=CUTOUT,[SPROUT]=CUTOUT,[BLOOM]=CUTOUT,
+  [OPEN_DOOR]=CUTOUT,[OPEN_TOP]=CUTOUT,
+  [RELIC]=FULLBRIGHT,[STAR]=FULLBRIGHT,[RUNE]=FULLBRIGHT,[PARCEL]=FULLBRIGHT,
+  [CHORD1]=FULLBRIGHT,[CHORD2]=FULLBRIGHT,[CHORD3]=FULLBRIGHT,
+  [LAMP]=FULLBRIGHT|LIGHT_SOURCE,[BEAM]=FULLBRIGHT|LIGHT_SOURCE,
+  [AWAKENED]=FULLBRIGHT|LIGHT_SOURCE,[BAKING]=FULLBRIGHT|LIGHT_SOURCE,
+  [BROWNING]=FULLBRIGHT|LIGHT_SOURCE,[READY]=FULLBRIGHT
+};
+static bool opaque_texel(int h,int side,V point) {
+  int u=(int)((side==0 ? point.z : point.x)*8)&7;
+  int v=(int)((side==1 ? point.z : point.y)*8)&7;
+  if (h==GLASS) return !u || !v || u==7 || v==7;
+  if (open_door(h)) return !u || u==7;
+  int y=7-v;
+  if (h==STEPS) return side!=1 && (u==1 || u==6 || y%3==0);
+  if (side==1) return u>=2 && u<=5 && v>=2 && v<=5;
+  if (u==3 || u==4) return y>=(h==SPROUT ? 4 : 1);
+  return u>=1 && u<=6 && y==(h==SPROUT ? 5 : 3);
+}
+enum { VISUAL_RAY, USE_RAY, BODY_RAY };
+static inline Hit trace_row(V o,V d,float range,int look,RayRow row) {
   int x=row.x,y=row.y,z=row.z,sy=row.sy,k=row.k,wet=row.wet;
   int sx=d.x<0 ? -1 : 1,sz=d.z<0 ? -1 : 1;
   float a=1/(fabsf(d.x)+1e-8f),c=1/(fabsf(d.z)+1e-8f);
@@ -429,16 +493,12 @@ static inline Hit trace_row(V o,V d,float range,bool look,RayRow row) {
   if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
   while (t < range) {
     int h = world[k];
-    if (h && !(h == SEA && (look || wet))) {
-      // Window frames occlude sprites. Open texels continue the same ray,
-      // while interaction rays always stop on the solid pane.
-      if ((h != GLASS && !open_door(h)) || (look && (!open_door(h) || t>0)))
-        return (Hit){k, last, side, t};
-      V point = add(o, mul(d, t));
-      int u8 = (int)((side == 0 ? point.z : point.x) * 8) & 7;
-      int v8 = (int)((side == 1 ? point.z : point.y) * 8) & 7;
-      if (open_door(h) ? (t>0 && (!u8 || u8==7)) : (!u8 || !v8 || u8==7 || v8==7))
-        return (Hit){k, last, side, t};
+    if (h && !(h == SEA && (look || wet)) && (look!=BODY_RAY || solid(h))) {
+      // USE stops at a targetable cell, including a clear window. Ignore
+      // a ladder or an open door already occupied by the camera.
+      if (!(optics[h]&CUTOUT) || ((t>0 || h==GLASS) &&
+          (look || opaque_texel(h,side,add(o,mul(d,t))))))
+        return (Hit){k,last,side,t};
     }
     last = k;
     if (u < w && u < r) {
@@ -466,7 +526,7 @@ static inline Hit trace_row(V o,V d,float range,bool look,RayRow row) {
   }
   return (Hit){-1, -1, 0, range};
 }
-static inline Hit trace(V o,V d,float range,bool look) {
+static inline Hit trace(V o,V d,float range,int look) {
   return trace_row(o,d,range,look,ray_row(o,d.y));
 }
 static V eyes(Player *p) { return add(p->pos, v(0, 1.57f, 0)); }
@@ -474,18 +534,7 @@ static V dir(Player *p) {
   float f = cosf(p->pitch);
   return v(sinf(p->yaw) * f, sinf(p->pitch), -cosf(p->yaw) * f);
 }
-static Hit aim(Player *p) { return trace(eyes(p), dir(p), 6, true); }
-static bool blocked(V a) {
-  if (a.x < .3f || a.x > W - .3f || a.z < .3f || a.z > W - .3f || a.y < 0 ||
-      a.y > H - 1.85f)
-    return true;
-  for (int i = 0; i < 4; i++)
-    for (int j = 0; j < 3; j++)
-      if (solid(at(fl(a.x + (i & 1 ? .28f : -.28f)), fl(a.y + .87f * j),
-                   fl(a.z + (i & 2 ? .28f : -.28f)))))
-        return true;
-  return false;
-}
+static Hit aim(Player *p) { return trace(eyes(p), dir(p), 6, USE_RAY); }
 static float sun(void) {
   return limit(.43f + .85f * sinf((s.tick % DAY) * 2 * PI / DAY), .06f, 1);
 }
@@ -496,4 +545,13 @@ static void msg(Player *p, const char *t) {
 static void allmsg(const char *t) {
   for (int i = 0; i < N; i++)
     msg(&s.p[i], t);
+}
+
+static bool blocked(V a);
+#include "collision.h"
+static bool blocked(V a) {
+  if (a.x < .3f || a.x > W - .3f || a.z < .3f || a.z > W - .3f || a.y < 0 ||
+      a.y > H - 1.85f)
+    return true;
+  return terrain_overlap(a,person);
 }

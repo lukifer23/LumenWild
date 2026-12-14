@@ -34,9 +34,9 @@ static void guide_step(Mob *m,Player *p,float distance) {
     if (m->wait) { m->wait--; return; }
     m->a=0;
     float z=fmaxf(dig_stop,m->pos.z-.04f);
-    if (!trail_clear(z)) return;
+    if (!trail_clear(z) || mob_blocked(m,v(m->pos.x,m->pos.y,z))) return;
     for (int i=0;i<N;i++)
-      if (s.p[i].active && dist(s.p[i].pos,v(m->pos.x,m->pos.y,z))<.78f) return;
+      if (present_player(i) && dist(s.p[i].pos,v(m->pos.x,m->pos.y,z))<.78f) return;
     m->pos.z=z;
     if (z==dig_stop) m->wait=60;
     return;

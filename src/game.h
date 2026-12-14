@@ -7,17 +7,31 @@
 #include "record.h"
 static SDL_atomic_t input_ready;
 #endif
+#ifdef LW_DUEL_TEST
+static void duel_frame(double hz);
+#endif
 static SDL_GameController *pad;
 static int btn(int b) { return pad && SDL_GameControllerGetButton(pad, b); }
+#ifdef LW_EVENT_PAD
+static Sint16 eventPadAxes[6];
+#endif
 static float axis(int n) {
+#ifdef LW_EVENT_PAD
+  return eventPadAxes[n] / 32768.f;
+#else
   float a = pad ? SDL_GameControllerGetAxis(pad, n) / 32768.f : 0;
-  return fabsf(a) < .2f ? 0 : a;
+  return a;
+#endif
 }
+#include "controls.h"
 static void attach(void) {
   if (pad)
     SDL_GameControllerClose(pad);
   pad = NULL;
   for (int j = 0; !pad && j < SDL_NumJoysticks(); j++)
+#if defined(LW_DUEL_TEST) && !defined(LW_EVENT_PAD)
+    if (SDL_JoystickIsVirtual(j))
+#endif
     if (SDL_IsGameController(j))
       pad = SDL_GameControllerOpen(j);
   freeze = 1;
@@ -53,10 +67,16 @@ static void rain(Player *cam) {
   }
 }
 static void paint(void) {
+  bool external=false;
+  if (page==PAD) { pad_panel(); return; }
   if (page==ISLANDS) { island_library(); return; }
+  if (page==MAP && !cur) { chart(); return; }
   if (page==PLAY) animate_crew();
   // These panels cover the whole screen. No terrain work while browsing.
   if (inventory_page()) { inventory_panel(); return; }
+  if (page==GEAR) { gear_panel(); return; }
+  if (page==STYLE) { style_panel(); return; }
+  if (page==TALK) { conversation(); return; }
   if (page == TITLE || page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
@@ -71,22 +91,27 @@ static void paint(void) {
     } else
       memcpy(pixels, panorama, sizeof pixels);
   } else {
-    Player cam = *self();
-    bool external = third && shoulder_view(&cam, self());
+    Player pose=page==PLAY && liveEffects ? smooth_view(self(),millis(),renderFraction) : *self();
+    Player cam = pose;
+    external = third && shoulder_view(&cam, &pose);
     view(&cam);
     if (external)
-      explorer(&cam,self(),me);
+      explorer(&cam,&pose,me);
     if (page == PLAY) {
       rain(&cam);
       beacon_light(&cam);
       draw_motes(&cam);
       preview(&cam);
-      if (!external)
+      if (!external && !down(me)) {
+        cinder_view(&cam);
+        handStep=hd ? 1 : 2;
         draw_hand(self());
+        handStep=0;
+      }
     }
   }
   if (page == PLAY) {
-    hud();
+    hud(external);
   }
   else
     menuart();
@@ -243,13 +268,77 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   return done ? 2 : 0;
 }
 static void escapePlay(void) {
+  if (training) {
+    if (!ring_over()) arena.paused=true;
+    next=(Cmd){.slot=-1};
+    return;
+  }
+  if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP)
+      page == MAP || page==GEAR || page==STYLE || page==TALK)
     openpage(PAUSED);
 }
+// On the GA36 the power key toggles the panel backlight. It does not
+// suspend the process or generate SDL_WINDOWEVENT_FOCUS_LOST.
+static bool panel_asleep(const char *path) {
+  FILE *f=fopen(path,"r");
+  if (!f) return false;
+  int level=-1;
+  bool off=fscanf(f,"%d",&level)==1 && level==0;
+  fclose(f);
+  return off;
+}
+static void sleep_controls(bool sleeping) {
+  if (sleeping) {
+    bool playing=page==PLAY;
+    escapePlay();
+    next=(Cmd){.slot=-1};
+    sprintOn=false;
+    stroke=(Stroke){0};
+    if (playing && page==PAUSED)
+      warn(client || listenfd>=0 ? "CREW STILL PLAYING   A RESUME" : "PAUSED WHEN SCREEN WENT OFF   A RESUME");
+    if (!client && savefile[0] && dirty) milestone=true;
+  }
+  freeze=1;
+  if (audio) SDL_PauseAudioDevice(audio,sleeping);
+}
 static void button(int b) {
+  if (page==GEAR && b==3) {
+    gearRow=cur;
+    outfitTurn=0;
+    openpage(STYLE);
+    cur=s.outfit[me];
+    self()->ttl=0;
+    return;
+  }
+  if (page==STYLE && (b==9 || b==10)) {
+    outfitTurn=(outfitTurn+(b==9 ? 7 : 1))%8;
+    return;
+  }
+  if (page==OPTIONS && b==3) {
+    padReturn=cur;
+    openpage(PAD);
+    return;
+  }
+  if (page==PAD) {
+    if (b==6 || b==1) { openpage(OPTIONS); cur=padReturn; freeze=1; }
+    if (b==0) hurt_sound(false,false);
+    return;
+  }
+  if (page==TITLE && b==2) { begin_ring(); return; }
+  if (training && ring_button(b)) return;
   if (page==PLAY && s.loss) {
     if (b==6 || (b==2 && !client)) finish_rush(b==2);
+    return;
+  }
+  if (page==PLAY && down(me)) {
+    if (b==6) finish_rush(false);
+    else if (b==0) { next=(Cmd){.slot=-1,.op=RESPAWN}; freeze=1; }
+    return;
+  }
+  if (page==MAP && cur==0 && (b==9 || b==10 || b==3)) {
+    chart_special(b);
+    cue(FXTurn,.42f,1,0);
     return;
   }
   if (page==CREATE && b==3) { browse_islands(); return; }
@@ -324,8 +413,10 @@ static void button(int b) {
     int from = page;
     menu((b == 12) - (b == 11), (b == 14) - (b == 13), b == 0,
          b == 1 || b == 6 || b == 4, b == 2);
-    if (b==0 && from==BOOK)
+    if (b==0 && (from==BOOK || from==GEAR))
       cue(FXForge,.52f,1,0);
+    else if (b==2 && from==BOOK)
+      cue(FXTurn,.5f,pinnedRecipe<0 ? .8f : 1.15f,0);
     else if (b==0 && from==VAULT)
       cue(FXLatch,.5f,1,0);
     else
@@ -345,9 +436,20 @@ static void button(int b) {
     break;
   case 2:
     openpage(BAG);
+    filtered=true;
+    inventory_move(0);
     break;
   case 3:
-    next.bits |= ACT;
+    speaker=talk_target();
+    if (speaker>=0) {
+      openpage(TALK);
+      self()->ttl=0;
+      list_deals();
+      cue(FXTurn,.51f,1.18f,0);
+    } else next.bits |= ACT;
+    break;
+  case 7:
+    if (toggleSprint) { sprintOn=!sprintOn; sprintMoved=false; }
     break;
   case 8:
     next.bits |= PING;
@@ -356,7 +458,7 @@ static void button(int b) {
     next.bits |= USE;
     break;
   case 14:
-    next.bits |= DIG;
+    start_dig();
     break;
   case 9:
   case 10:
@@ -372,6 +474,13 @@ static void button(int b) {
   }
 }
 static void key(SDL_Scancode k) {
+  if (training && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
+      (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) return;
+  if (page==PLAY && down(me) && !s.loss) {
+    if (k==SDL_SCANCODE_ESCAPE) button(6);
+    if (k==SDL_SCANCODE_SPACE || k==SDL_SCANCODE_RETURN) button(0);
+    return;
+  }
   switch (k) {
   case SDL_SCANCODE_LEFTBRACKET:
   case SDL_SCANCODE_RIGHTBRACKET:
@@ -422,6 +531,9 @@ static void key(SDL_Scancode k) {
   case SDL_SCANCODE_R:
     if (page == PLAY)
       next.bits |= USE;
+    break;
+  case SDL_SCANCODE_T:
+    if (page==PLAY && !freeze) start_dig();
     break;
   case SDL_SCANCODE_C:
     if (page == PLAY && !s.loss)
@@ -475,6 +587,9 @@ static int game(int argc, char **argv) {
   }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
 #ifdef TEKKO
+  // KMSDRM can queue the next scene while this one scans out. Waiting
+  // for the flip a second time halves throughput in storms on the A23.
+  SDL_SetHint(SDL_HINT_VIDEO_DOUBLE_BUFFER,"0");
   int flags = SDL_WINDOW_FULLSCREEN_DESKTOP;
 #else
   int flags = SDL_WINDOW_RESIZABLE;
@@ -496,7 +611,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.7 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 1.9 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -538,13 +653,56 @@ static int game(int argc, char **argv) {
   int priorSeals=-1, priorWon=-1;
   int priorGlow=-1, priorLine=-1, priorFish=-1;
   unsigned phase = 0;
-  D last = millis(), counter = last, shown = 0, autosave = last, repeat = 0;
-  int frames = 0, prior = 0, trigger = 0, pausedctl = 0, rel = 0;
+  D last = millis(), counter = last, autosave = last, repeat = 0;
+  int frames = 0, prior = 0, rel = 0;
+  bool trigger[2]={false,false};
+  bool sleeping=false;
+#if defined(TEKKO) || defined(LW_PANEL_TEST)
+  D checkedPanel=last-250u;
+#ifdef LW_PANEL_TEST
+  char brightness[650];
+  snprintf(brightness,sizeof brightness,"%s/brightness",basepath);
+#else
+  const char *brightness="/sys/class/backlight/backlight/brightness";
+#endif
+#else
+  (void)panel_asleep;
+  (void)sleep_controls;
+#endif
+  const bool synced=(ri.flags & SDL_RENDERER_PRESENTVSYNC)!=0;
+  const double hz=display_hz(win);
+  const Uint64 freq=SDL_GetPerformanceFrequency();
+  Cadence cadence={0};
+  printf("Display %.2f Hz sync %d mode %s\n",hz,synced,frameRate==FPS_HALF ? "half" : "native");
+  fflush(stdout);
   while (!done) {
+#if defined(TEKKO) || defined(LW_PANEL_TEST)
+    if (millis()-checkedPanel>=250u) {
+      checkedPanel=millis();
+      bool off=panel_asleep(brightness);
+      if (off!=sleeping) {
+        sleeping=off;
+        sleep_controls(off);
+        trigger[0]=trigger[1]=digging=false;
+        cadence=(Cadence){0};
+      }
+    }
+#endif
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
-      if (e.type == SDL_QUIT)
+      if (e.type == SDL_QUIT) {
         attemptExit();
+        if (done) break;
+      }
+      if (sleeping && e.type!=SDL_CONTROLLERDEVICEREMOVED &&
+          e.type!=SDL_CONTROLLERDEVICEADDED) continue;
+      if (e.type==SDL_CONTROLLERAXISMOTION && e.caxis.axis>=4 && e.caxis.axis<=5 &&
+          pad && e.caxis.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
+        int t=e.caxis.axis-4;
+        if (latch_trigger(&trigger[t],e.caxis.value/32768.f) && page==PLAY && !freeze) {
+          if (t) start_dig(); else next.bits|=USE;
+        }
+      }
       if (e.type == SDL_WINDOWEVENT &&
           e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
         escapePlay();
@@ -558,6 +716,11 @@ static int game(int argc, char **argv) {
       }
       if (e.type == SDL_CONTROLLERDEVICEADDED && !pad)
         attach();
+#ifndef LW_PAD_TEST
+      // Ignore a disconnected or secondary gamepad, just as for triggers.
+      if ((e.type==SDL_CONTROLLERBUTTONUP || e.type==SDL_CONTROLLERBUTTONDOWN) &&
+          (pad && e.cbutton.which!=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)))) continue;
+#endif
       if (e.type == SDL_CONTROLLERBUTTONUP && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = false;
       if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze &&
@@ -577,24 +740,27 @@ static int game(int argc, char **argv) {
       }
       if (e.type == SDL_MOUSEMOTION && page == PLAY) {
         next.yaw += e.motion.xrel * .003f;
-        next.pit -= e.motion.yrel * .003f;
+        next.pit += e.motion.yrel * (invertLook ? .003f : -.003f);
       }
       if (e.type == SDL_MOUSEBUTTONDOWN && page == PLAY) {
         if (e.button.button == SDL_BUTTON_RIGHT)
           next.bits |= USE;
-        else
-          next.bits |= DIG;
+        else if (e.button.button==SDL_BUTTON_LEFT)
+          start_dig();
       }
       if (e.type == SDL_MOUSEWHEEL && page == PLAY)
         button(e.wheel.y < 0 ? 10 : 9);
     }
-    if (page != PLAY || freeze)
+    if (done) break;
+    if (page != PLAY || freeze) {
+      cameraTrack.ready=false;
       digHeld = strafeLeft = strafeRight = false;
+    }
     if (rel != (page == PLAY)) {
       rel = page == PLAY;
       SDL_SetRelativeMouseMode(rel);
     }
-    if (freeze && !btn(0) && !btn(1) && !btn(2) && !btn(6) && axis(4) < .2f &&
+    if (freeze && !sleeping && !btn(0) && !btn(1) && !btn(2) && !btn(6) && axis(4) < .2f &&
         axis(5) < .2f)
       freeze = 0;
 #ifdef LW_PAD_TEST
@@ -606,18 +772,16 @@ static int game(int argc, char **argv) {
         navy = (axis(1) > .6f) - (axis(1) < -.6f);
     int move = (navx + navy * 3);
     D now = millis();
-    if (page != PLAY && !freeze && move &&
-        (move != prior || now - repeat > 190)) {
+    if (page != PLAY && page!=PAD && !freeze && move &&
+        (move != prior || now - repeat > (page==MAP && !cur && marking ? 50u : 190u))) {
       menu(navy, navy ? 0 : navx, 0, 0, 0);
       repeat = now;
     }
     prior = move;
-    if (axis(4) > .4f) {
-      if (!trigger && page == PLAY && !freeze)
-        next.bits |= USE;
-      trigger = 1;
-    } else
-      trigger = 0;
+    for (int t=0;t<2;t++)
+      if (latch_trigger(&trigger[t],axis(4+t)) && page==PLAY && !freeze) {
+        if (t) start_dig(); else next.bits|=USE;
+      }
     pump();
     if (neterr) {
       front();
@@ -632,58 +796,86 @@ static int game(int argc, char **argv) {
     while (now - last >= 33 + phase / 2) {
       last += 33 + phase / 2;
       phase = (phase + 1) % 3;
-      if (!client && listenfd < 0 && page != PLAY)
+      if (training && (ring_over() || arena.paused)) {
+        next=(Cmd){.slot=-1};
         continue;
+      }
+      if (!client && listenfd < 0 && (page != PLAY ||
+          (down(me) && next.op!=RESPAWN && !s.loss))) continue;
       Cmd c = next;
       next = (Cmd){.slot = -1};
       Player *p = self();
-      if (page == PLAY && !freeze) {
-        c.dx = limit(axis(0) + (strafeRight || k[SDL_SCANCODE_D]) - (strafeLeft || k[SDL_SCANCODE_A]), -1, 1);
-        c.dz = limit(-axis(1) + k[SDL_SCANCODE_W] - k[SDL_SCANCODE_S], -1, 1);
+      if (down(me) && !s.loss) c=(Cmd){.slot=-1,.op=c.op==RESPAWN ? RESPAWN : 0};
+      if (page == PLAY && !freeze && !down(me) && !s.loss) {
+        Stick walk=read_stick(0),look=read_stick(2);
+        c.dx = limit(walk.x + (strafeRight || k[SDL_SCANCODE_D]) - (strafeLeft || k[SDL_SCANCODE_A]), -1, 1);
+        c.dz = limit(-walk.y + k[SDL_SCANCODE_W] - k[SDL_SCANCODE_S], -1, 1);
         float l = sqrtf(c.dx * c.dx + c.dz * c.dz);
         if (l > 1) {
           c.dx /= l;
           c.dz /= l;
         }
         c.yaw = limit(
-            c.yaw + (axis(2) + k[SDL_SCANCODE_RIGHT] - k[SDL_SCANCODE_LEFT]) *
+            c.yaw + (look.x + k[SDL_SCANCODE_RIGHT] - k[SDL_SCANCODE_LEFT]) *
                         .015f * sense,
             -1, 1);
         c.pit = limit(
-            c.pit + (-axis(3) + k[SDL_SCANCODE_UP] - k[SDL_SCANCODE_DOWN]) *
+            c.pit + ((invertLook ? look.y : -look.y) + k[SDL_SCANCODE_UP] - k[SDL_SCANCODE_DOWN]) *
                         .012f * sense,
             -1, 1);
         if (btn(0) || k[SDL_SCANCODE_SPACE])
           c.bits |= JUMP;
         if (btn(1) || k[SDL_SCANCODE_LCTRL])
           c.bits |= DOWN;
-        if (btn(7) || k[SDL_SCANCODE_LSHIFT])
+        if (sprinting(walk) || k[SDL_SCANCODE_LSHIFT])
           c.bits |= SPRINT;
-        if (digHeld || btn(14) || axis(5) > .4f || k[SDL_SCANCODE_T] ||
+        if (digHeld || btn(14) || trigger[1] || k[SDL_SCANCODE_T] ||
             (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK))
           c.bits |= DIG;
       }
+      if (idle_pause(now,c)) continue;
+      if (training && !arena.ticks && !(c.bits&DIG)) continue;
+      if (c.bits&USE) c.bits&=~DIG;
       bool hit = page == PLAY && (c.bits & DIG);
-      if (hit && (!digging || now-lastStrike >= 210)) {
-        Hit target = aim(p);
+      Hit target=hit ? aim(p) : (Hit){.k=-1};
+      int creature=hit ? aimed_mob(p,target) : -1;
+      bool farWisp=hit && creature<0 && distant_wisp(p,target);
+      guide_strike(p,&c,creature,farWisp,trigger[1] || digHeld || btn(14));
+      if ((c.bits&WISP_ONLY) && (creature<0 || s.crit[creature].kind!=2)) hit=false;
+      if ((c.bits&GRAZER_ONLY) && (creature<0 || s.crit[creature].kind!=1)) hit=false;
+      bool attacking=hit && (fight_target(creature) || (creature<0 &&
+                          (target.k<0 || (training && world[target.k]!=BOARD) || farWisp)));
+      if (hit && p->cool<=1 && (fight_target(creature) || !digging || now-lastStrike>=230)) {
         strokeSide=-strokeSide;
-        if (target.k >= 0 && victim(p,fminf(4,target.t))<0 && !dig_limit(p,target.k)) {
+        if (attacking) swing_sound();
+        if (!attacking && target.k>=0 && creature<0 && !dig_limit(p,target.k)) {
           int a = world[target.k];
           if (audio && sound) strikesPlayed++;
           chips(p,target);
           surface(a,STRIKE,p->inv[PICK] ? .38f : .62f);
         }
+        punch=attacking;
         struck = lastStrike = now;
       }
       digging = hit;
       if (page == PLAY && (c.bits & USE)) {
-        placed = now;
         Hit focus=aim(p);
-        int npc=victim(p,fminf(4,focus.t));
-        if (npc>=0 && s.crit[npc].kind>=TRADER)
+        int npc=aimed_mob(p,focus);
+        if (npc<0 && focus.k>=0 && world[focus.k]==CHEST && !(c.bits&DOWN) &&
+            !s.anglers[me].timer && cast_cell(p,focus)<0) {
+          c.bits&=~USE;
+          if (nearby(p,CHEST)) {
+            openpage(VAULT);
+            filtered=true;
+            inventory_move(0);
+            freeze=1;
+            cue(FXLatch,.6f,1,0);
+          } else msg(p,"STAND BESIDE THE VAULT");
+        } else if (npc>=0 && s.crit[npc].kind>=TRADER)
           cue(FXPack,.55f,1,0);
         else if (focus.k>=0 && world[focus.k]==SHELF)
           cue(FXTurn,.5f,1,0);
+        if (c.bits&USE) placed=now;
       }
       if (page == PLAY && lastPage == PLAY) {
         bool wet=get(p->pos)==SEA;
@@ -700,13 +892,9 @@ static int game(int argc, char **argv) {
       }
       lastPage = page;
 
-      if ((c.bits & JUMP) && p->ground)
-        cue(FXRustle,.34f,1.2f,0);
-      if ((c.bits & ACT) && (p->inv[FOOD] || p->inv[FRUIT] || p->inv[BUSH]))
+      if ((c.bits & ACT) && (p->food<10 || p->hp<10) && (p->inv[FOOD] || p->inv[FRUIT] || p->inv[BUSH]))
         cue(FXRustle,.45f,1.32f,0);
-      if (p->hurt > pausedctl)
-        cue(FXBruise,.93f,.89f,0);
-      pausedctl = p->hurt;
+
 
       if (c.bits & USE)
         c.bits |= pattern << SHAPE_SHIFT;
@@ -715,12 +903,17 @@ static int game(int argc, char **argv) {
       else {
         in[0] = c;
         step();
+        if (training) ring_progress();
 #ifdef LW_PAD_TEST
         check_edit();
 #endif
         broadcast();
       }
     }
+    if (savefile[0] || joined) {
+      if ((down(me) || s.loss) && page!=PLAY && page!=FAILSAVE && page!=CONFIRM) openpage(PLAY);
+    }
+    combat_feedback(page==PLAY || client || listenfd>=0);
     soundtrack();
     if (page==PLAY && priorSeals>=0 && (s.seals>priorSeals || s.won>priorWon))
       seal_chord(s.seals,s.won>priorWon);
@@ -784,9 +977,10 @@ static int game(int argc, char **argv) {
       }
       priorTrust[town]=page==PLAY ? rank : -1;
     }
-    if (savefile[0] && !client && dirty && (milestone || now - autosave >= 35000)) {
-      milestone=false;
-      if (!savegame())
+    if (finish_write(false)<0) msg(self(),"SAVE FAILED - CHECK FREE SPACE");
+    if (savefile[0] && !client && dirty && !writer.thread &&
+        (milestone || now - autosave >= 35000)) {
+      if (!begin_autosave())
         msg(self(), "SAVE FAILED - CHECK FREE SPACE");
       autosave = now;
     }
@@ -797,10 +991,12 @@ static int game(int argc, char **argv) {
       frames = 0;
       counter = now;
     }
-    // Vsync already paces the accelerated renderer. Bound software fallback.
-    D interval = page != PLAY ? 50 : (ri.flags & SDL_RENDERER_PRESENTVSYNC) ? 0 : 16;
-    if (now - shown >= interval) {
-      shown = now;
+    if (sleeping) {
+      // Keep networking, checkpoint completion and supervisor exit alive.
+      SDL_Delay(client || listenfd>=0 ? 10 : 32);
+      continue;
+    }
+    if (frame_due(&cadence,SDL_GetPerformanceCounter(),freq,hz,synced)) {
       if (page == PLAY) {
         mining = digging || (struck && now-struck < 210 && now-struck < now-placed);
         D start = mining ? struck : placed;
@@ -815,7 +1011,7 @@ static int game(int argc, char **argv) {
         bool feed=false;
         if (item==BUSH && self()->inv[BUSH] && !mining) {
           Hit h=aim(self());
-          int id=victim(self(),fminf(4,h.t));
+          int id=aimed_mob(self(),h);
           feed=id>=0 && s.crit[id].kind==1;
         }
         offering+=((float)feed-offering)*(1-expf(-10.f*elapsed));
@@ -827,20 +1023,25 @@ static int game(int argc, char **argv) {
         float contact = mining ? .29f : .38f;
         float t = phase < contact ? phase/contact : (1-phase)/(1-contact);
         swing = t*t*(3-2*t);
-        if (mining && self()->inv[PICK] && self()->mine) {
+        if (mining && !punch && self()->inv[PICK] && self()->mine) {
           windup=followThrough=0;
           swing=.76f+.04f*sinf(now*.079f);
         }
       }
+      renderFraction=(now-last)*.03f;
+      if (page!=PLAY) cameraTrack.ready=false;
       paint();
 #ifdef LW_PAD_TEST
       capture_view();
 #endif
       display(r, tex0);
       if (crewCheck) crew_check_frame();
+#ifdef LW_DUEL_TEST
+      duel_frame(hz);
+#endif
       frames++;
     } else
-      SDL_Delay(1);
+      SDL_Delay(page==PLAY || client || listenfd>=0 ? 1 : 5);
   }
   int rc = crewCheck && !crew_pass ? 3 : 0;
   if (!client && savefile[0] && dirty && !savegame()) {

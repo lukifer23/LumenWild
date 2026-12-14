@@ -28,9 +28,15 @@ enum {
   ACT = 16,
   FLY = 32,
   SPRINT = 64,
-  PING = 128
+  PING = 128,
+  TAP_SHIFT = 13, // 8..12 are the building shape
+  TAP_MASK = (JUMP | DIG) << TAP_SHIFT,
+  // A held attack must not turn into an instruction to excavate the
+  // wall behind the victim if the host has already moved that victim.
+  WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
+  CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -38,6 +44,8 @@ typedef struct {
 static Cmd in[N];
 static bool dirty;
 static bool milestone;
+static bool training;
+enum { RING_Y=18 };
 static const int goals[] = {12, 3, 1, 3, 1, 1};
 static const char *quests[] = {"PLACE 12 BLOCKS", "HARVEST 3 SUNFRUIT CROPS",
                                "MAKE A DRILL",    "FIND 3 SKY SEALS",
@@ -93,7 +101,8 @@ static int cost(Player *p, int m) {
   int c = m == ROCK || m == COPPER || m == STAR || m == CHAR || m == BLOCK ? 21
           : m == LOG                                                       ? 14
                                                                            : 7;
-  return p->inv[PICK] ? max(3, c / 3) : c;
+  if (p->inv[PICK]) c=max(3,c/3);
+  return boon(ECHO) ? max(2,2*c/3) : c;
 }
 static int nearby(Player *p, int a) {
   for (int x = -3; x <= 3; x++)
@@ -116,13 +125,41 @@ static int craft_batches(Player *p,int i,bool kiln) {
   }
   return n;
 }
+#include "placement.h"
+#include "bells.h"
+#include "gear.h"
+static void barter(Player *p,int code);
 static void command(Player *p, int op, int a) {
+  if (op==DRESS) {
+    if (!outfit_ready(a)) { msg(p,"TAKE THE MATCHING SEAL"); return; }
+    s.outfit[p-s.p]=a;
+    msg(p,"OUTFIT EQUIPPED");
+    milestone=true;
+    return;
+  }
+  if (op==BARTER) { barter(p,a); return; }
+  if (op==FIT) { make_gear(p,a); return; }
+  if (op==CLEAR_FALL) {
+    s.lastFall[p-s.p]=(FallSite){0};
+    msg(p,"FALL MARKER CLEARED");
+    milestone=true;
+    return;
+  }
+  if (op==MARK && (unsigned)a<=W*W) {
+    s.waypoint[p-s.p]=a;
+    msg(p,a ? "WAYPOINT SAVED" : "WAYPOINT CLEARED");
+    milestone=true;
+    return;
+  }
+  if (op==WAYFARE) { wayfare(p,a); return; }
   if (op == RECALL) {
+    int hx=p->homeX, hy=p->homeY, hz=p->homeZ;
     p->homeX = 64;
     p->homeY = 18;
     p->homeZ = 66;
     int f = p->food, h = p->hp;
     spawn(p);
+    p->homeX=hx; p->homeY=hy; p->homeZ=hz;
     s.anglers[p-s.p].airUsed=0;
     s.anglers[p-s.p].timer=0;
     p->hp = h;
@@ -200,14 +237,56 @@ static void command(Player *p, int op, int a) {
     }
   }
 }
-#include "placement.h"
+
 static int victim(Player *p, float limitD);
+// Leave doors and ladders targetable. A creature behind a closed door
+// or glass is protected, one in an open doorway is within reach.
+static int in_sight(Player *p,Hit h,float range) {
+  if (h.k>=0 && h.t<range && !solid(world[h.k]))
+    h=trace(eyes(p),dir(p),range,BODY_RAY);
+  return victim(p,fminf(range,h.t));
+}
+static int aimed_mob(Player *p,Hit h) {
+  return in_sight(p,h,4);
+}
+// A wisp between attack reach (4) and mining reach (6) must not make
+// a swing dig out the player's own wall behind it.
+static bool distant_wisp(Player *p,Hit h) {
+  if (s.won || s.mode==1 || s.mode==2 || sun()>=.36f ||
+      (h.k>=0 && h.t<=4 && solid(world[h.k]))) return false;
+  int j=in_sight(p,h,6);
+  return j>=0 && s.crit[j].kind==2;
+}
 #include "harvest.h"
 #include "fishing.h"
 #include "foraging.h"
+static void open_parcel(Player *p,int k) {
+  for(int i=0;i<4;i++) if ((int)s.parcel[i]==k && world[k]==PARCEL) {
+    Parcel gift=supplies[i];
+    if (s.mode!=2 && (p->inv[gift.item]>999-gift.amount ||
+        p->inv[gift.extra]>999-gift.quantity)) {
+      msg(p,"MAKE ROOM FOR BOTH ITEMS");
+      return;
+    }
+    if (!change(k,LAMP)) return;
+    if (s.mode!=2) {
+      give(p,gift.item,gift.amount);
+      give(p,gift.extra,gift.quantity);
+    }
+    p->score+=50;
+    milestone=true;
+    int n=parcel_count();
+    char note[44];
+    snprintf(note,sizeof note,"PARCEL %d/4  +%d %s  +%d %s",n,gift.amount,names[gift.item],
+             gift.quantity,names[gift.extra]);
+    if (n==4) allmsg("CINDER JOINED - HALF SURFACE HUNGER");
+    else msg(p,note);
+    return;
+  }
+}
 static void use_pattern(Player *p, Hit h, int pattern) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
-  int target=victim(p,fminf(4,h.t));
+  int target=aimed_mob(p,h);
   if ((target<0 || s.anglers[p-s.p].timer) && fish_action(p,h)) return;
   if (fern(target)) { feed_fern(p,a); return; }
   if (target<0 && bramble(m)) { pick_berries(p,k); return; }
@@ -227,6 +306,22 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     exchange(p,&s.crit[target],a);
     return;
   }
+  if (target>=0) {
+    Mob *grazer=s.crit+target;
+    if (grazer->kind==2) msg(p,"R2 ATTACK OR PLACE A LANTERN");
+    else if (a!=BUSH) msg(p,"OFFER BERRIES FOR FLEECE");
+    else if (grazer->wait) msg(p,"GRAZER IS RESTING");
+    else if (!p->inv[BUSH] || p->inv[WOOL]==999) msg(p,"NEED BERRIES AND FLEECE SPACE");
+    else {
+      if (s.mode!=2) p->inv[BUSH]--;
+      give(p,WOOL,1);
+      grazer->wait=900;
+      msg(p,"GRAZER GIFT - FLEECE");
+    }
+    return;
+  }
+  if (rune(m)) { ring_bell(p,k); return; }
+  if (m==PARCEL) { open_parcel(p,k); return; }
   if (oven(m)) { bake(p,k); return; }
   if (door(m)) {
     int base=k-((m-DOOR)&1)*W*W;
@@ -265,28 +360,16 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     msg(p,tips[(s.tick/75)%LEN(tips)]);
     return;
   }
-  if (a == BUSH) {
-    int j = target;
-    if (j >= 0 && s.crit[j].kind == 1) {
-      Mob *grazer = s.crit + j;
-      if (grazer->wait)
-        msg(p, "GRAZER IS RESTING");
-      else if (!p->inv[BUSH] || p->inv[WOOL] == 999)
-        msg(p, "NEED BERRIES AND FLEECE SPACE");
-      else {
-        if (s.mode != 2)
-          p->inv[BUSH]--;
-        give(p, WOOL, 1);
-        grazer->wait = 900;
-        msg(p, "GRAZER GIFT - FLEECE");
-      }
+  if (m == BED) {
+    V spot=v(k%W+.5f,k/(W*W)+1.05f,k/W%W+.5f);
+    if (blocked(spot) || get(spot)==SEA || get(add(spot,v(0,1,0)))==SEA) {
+      msg(p,"CLEAR TWO DRY BLOCKS ABOVE THE COT");
       return;
     }
-  }
-  if (m == BED) {
     p->homeX = k % W;
     p->homeY = k / (W * W) + 1;
     p->homeZ = k / W % W;
+    milestone=true;
     msg(p, "NEW RESPAWN POINT");
     return;
   }
@@ -311,22 +394,26 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     return;
   }
   if (m == RELIC) {
+    int i=court_at(k%W,k/W%W);
+    if (locked_court(i)) { msg(p,trials[i]); return; }
     if (!change(k, LAMP)) { msg(p,"BUSY - USE AGAIN"); return; }
     s.seals++;
     milestone=true;
     p->score += 100;
-    allmsg("SKY SEAL RECOVERED");
     deed(3);
+    char reward[44];
+    snprintf(reward,sizeof reward,"SEAL %d/4   %s",s.seals,i<0 ? "RECOVERED" : boons[i]);
+    allmsg(reward);
     return;
   }
   if (m == FRUIT) {
     if (nc==LEN(changes)) return;
-    if (s.mode != 2 && (p->inv[FRUIT] > 996 || p->inv[BEAN] == 999)) {
+    if (s.mode != 2 && (p->inv[FRUIT] > 996-boon(WEIR) || p->inv[BEAN] == 999)) {
       msg(p, "MAKE ROOM FOR FRUIT AND SEED");
       return;
     }
     change(k, AIR);
-    give(p, FRUIT, 3);
+    give(p, FRUIT, 3+boon(WEIR));
     give(p, BEAN, 1);
     msg(p, "SUNFRUIT HARVEST");
     deed(1);
@@ -337,6 +424,7 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     return;
   }
   if (a == FOOD || a == FRUIT || a == BUSH) {
+    if (p->hp==10 && p->food==10) { msg(p,"ALREADY FULL"); return; }
     p->food = min(10, p->food + (a == FOOD ? 8 : 3));
     p->hp = min(10, p->hp + (a == FOOD ? 4 : 1));
   } else {
@@ -372,12 +460,18 @@ static int victim(Player *p, float limitD) {
   int best = -1;
   for (int j = 0; j < M; j++) {
     Mob *m = s.crit + j;
-    if (m->hp <= 0 || (m->kind == 2 &&
-                       (s.mode == 1 || s.mode == 2 || s.won || sun() >= .36f)))
-      continue;
-    V d = add(add(m->pos, v(0, m->kind>=TRADER ? 1.f : .55f, 0)), mul(o, -1));
-    float t = dot(d, f);
-    if (t > 0 && t < limitD && dot(d, d) - t * t < .50f) {
+    if (fabsf(m->pos.x-o.x)>limitD+1 || fabsf(m->pos.z-o.z)>limitD+1 || !visible_mob(m)) continue;
+    float t=target_range(o,f,m,limitD);
+    // At arm's length a level reticle skims over the small hovering
+    // body. Allow a narrow vertical margin only on a visible wisp.
+    if (t<0 && m->kind==2 && f.y<.15f && f.y>-.85f) {
+      V d=add(add(m->pos,v(0,.7f,0)),mul(o,-1));
+      float across=f.x*d.z-f.z*d.x,forward=d.x*f.x+d.z*f.z;
+      if (forward>0 && forward<limitD && fabsf(across)<.42f &&
+          fabsf(d.y)<1.23f && dot(d,d)<5 &&
+          trace(o,d,1,BODY_RAY).k<0) t=forward;
+    }
+    if(t>=0) {
       best = j;
       limitD = t;
     }
@@ -388,6 +482,9 @@ static int victim(Player *p, float limitD) {
 // protected foundations, occupied stands and tool requirements.
 static const char *dig_limit(Player *p,int k) {
   int a=world[k];
+  if (training && a!=BOARD) return "RING FLOOR - L2 PLACE PLANKS";
+  if (rune(a)) return "L2 RING THE BELL";
+  if (a==PARCEL) return "L2 OPEN LOST PARCEL";
   if (a==ROOT) return "BEDROCK";
   if (a==HEART || a==BEAM || a==RELIC) return "USE THE SHRINE";
   if (a==STAR && !p->inv[PICK]) return "MAKE A DRILL FOR SUNSTONE";
@@ -400,12 +497,14 @@ static const char *dig_limit(Player *p,int k) {
   }
   return NULL;
 }
-static void mine(Player *p, Hit h) {
-  int j = victim(p, fminf(4, h.t));
+static void dig_action(Player *p, Hit h, int intent) {
+  int j = aimed_mob(p,h);
+  if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
+  if ((intent&GRAZER_ONLY) && (j<0 || s.crit[j].kind!=1)) { p->mine=0; return; }
   if (fern(j)) { p->mine=0; msg(p,fern_prompt()); return; }
   if (j>=0 && s.crit[j].kind>=TRADER) {
     p->mine=0;
-    msg(p,s.crit[j].kind==MOTH ? "GLOWMOTH - USE L2" : offer(&s.crit[j],p->belt[p->slot]).label);
+    msg(p,s.crit[j].kind==MOTH ? "GLOWMOTH - USE L2" : "Y TALK   L2 QUICK TRADE");
     return;
   }
   if (j >= 0) {
@@ -413,20 +512,37 @@ static void mine(Player *p, Hit h) {
     if (!p->cool) {
       Mob *m = &s.crit[j];
       p->cool = 10;
-      m->hp -= p->inv[PICK] ? 3 : 1;
+      Impact *hit=&s.impact[p-s.p];
+      hit->target=j+1;
+      hit->hitTick=s.tick;
+      m->hp=max(0,m->hp-(p->inv[PICK] ? 3 : 1));
       m->a = p->yaw;
       m->wait = 8;
+      for (int push=0;push<4;push++) {
+        V q=add(m->pos,v(.105f*sinf(p->yaw),0,-.105f*cosf(p->yaw)));
+        if (mob_blocked(m,q) || get(q)==SEA) break;
+        m->pos=q;
+      }
       if (m->hp <= 0) {
-        give(p, m->kind == 1 ? WOOL : STAR, 2);
+        int drop=m->kind==1 ? WOOL : STAR;
+        int old=p->inv[drop],berries=p->inv[BUSH];
+        give(p,drop,2);
         give(p, BUSH, 1);
         p->score += 20;
         m->wait = 1300;
-        msg(p, m->kind == 1 ? "FLEECE AND BERRIES" : "DUSK WISP CLEARED");
+        char reward[44];
+        int n=p->inv[drop]-old;
+        bool fruit=p->inv[BUSH]>berries;
+        if (n) snprintf(reward,sizeof reward,"+20 SCORE   +%d %s%s",n,names[drop],fruit ? "   +1 BERRY" : "");
+        else snprintf(reward,sizeof reward,"+20 SCORE   %s",fruit ? "+1 BERRY" : "PACK FULL");
+        msg(p,reward);
       }
     }
     return;
   }
-  if (h.k < 0) {
+  // Keep the rest of a swing from accidentally mining the surface
+  // revealed when the target drops or is knocked out of reach.
+  if (p->cool || h.k < 0 || distant_wisp(p,h)) {
     p->mine = 0;
     return;
   }
@@ -466,26 +582,45 @@ static void mine(Player *p, Hit h) {
   p->score++;
   if (s.mode != 2) {
     give(p, drop, amount);
+    char pickup[44];
+    snprintf(pickup,sizeof pickup,"+%d %s   PACK %d",amount,names[drop],p->inv[drop]);
+    msg(p,pickup);
+    p->ttl=36;
     if (a == LEAF && rnd() % 3 == 0)
       give(p, BUSH, 1);
   }
 }
-static void damage(Player *p, int n) {
-  if (s.mode == 2 || s.mode == 1 || p->hurt)
-    return;
-  p->hurt = 34;
-  p->hp -= max(1, n - (p->inv[COAT] > 0));
-  if (p->hp <= 0) {
+static void mine(Player *p,Hit h) { dig_action(p,h,0); }
+static void damage(Player *p, int n,int cause) {
+  if (s.mode == 2 || s.mode == 1 || p->hurt || !p->hp) return;
+  Impact *hit=&s.impact[p-s.p];
+  hit->cause=cause;
+  hit->hurtTick=s.tick;
+  hit->pain=min(p->hp,max(1,n-(p->inv[COAT]>0)));
+  p->hurt=34;
+  p->hp-=hit->pain;
+  if (!p->hp) {
     p->deaths++;
-    p->score = max(0, p->score - 30);
-    spawn(p);
-    s.anglers[p-s.p].airUsed=0;
+    s.lastFall[p-s.p]=(FallSite){fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),cause};
+    hit->lost=min(30,p->score);
+    p->score-=hit->lost;
+    p->mine=0;
+    p->vy=0;
+    p->fly=0;
     s.anglers[p-s.p].timer=0;
-    msg(p, p->homeY==18 && p->homeX==64 && p->homeZ==66 ?
-          "BACK AT CAMP - PACK KEPT" : "BACK AT COT - PACK KEPT");
+    milestone=true;
   }
 }
 static void player(Player *p, Cmd c) {
+  if (down(p-s.p)) {
+    if (c.op==RESPAWN) {
+      spawn(p);
+      s.anglers[p-s.p].airUsed=0;
+      milestone=true;
+      msg(p,"PACK KEPT   SELECT MAP FOR LAST FALL");
+    }
+    return;
+  }
   p->hurt = max(0, p->hurt - 1);
   p->ttl = max(0, p->ttl - 1);
   p->cool = max(0, p->cool - 1);
@@ -503,24 +638,46 @@ static void player(Player *p, Cmd c) {
              s.pinX, s.pinZ);
     allmsg(note);
   }
-  if ((c.bits & FLY) && (s.mode == 2 || badges() == 6))
-    p->fly = !p->fly;
+  if (c.bits&FLY) {
+    if (s.mode==2 || badges()==6) {
+      p->fly=!p->fly;
+      msg(p,p->fly ? "FLIGHT - A UP   B DOWN" : "FLIGHT OFF");
+    } else msg(p,"COMPLETE SIX JOURNAL DEEDS TO FLY");
+  }
   float speed =
       (p->inv[BOOTS] ? .166f : .131f) * ((c.bits & SPRINT) ? 1.5f : 1);
+  bool careful=(c.bits&DOWN) && !(c.bits&JUMP) && !p->fly &&
+               p->ground && get(p->pos)!=SEA && get(p->pos)!=STEPS;
+  float magnitude=sqrtf(c.dx*c.dx+c.dz*c.dz);
+  if (magnitude>1) speed/=magnitude;
+  if (careful) speed*=.38f;
   float f = cosf(p->yaw) * speed, r = sinf(p->yaw) * speed;
   float dx = f * c.dx + r * c.dz, dz = r * c.dx - f * c.dz;
   int water = get(p->pos) == SEA, stair = get(p->pos) == STEPS;
+  bool fins=water && (s.fitted[p-s.p]&FINS) && !p->fly && !stair;
+  if (fins) { dx*=1.4f; dz*=1.4f; }
+  // Four 30 Hz ticks including the current one. A short tap just before
+  // landing or after leaving a ledge still jumps. Consume the grace period
+  // on takeoff so holding A cannot add a second jump in mid-air.
+  JumpWindow *jump=s.jump+(p-s.p);
+  bool jumping=(c.bits&JUMP)!=0;
+  jump->press=jumping && !jump->held ? 4 : max(0,jump->press-1);
+  jump->grace=p->ground ? 4 : max(0,jump->grace-1);
+  jump->held=jumping;
+  if (p->fly || stair || water) jump->grace=jump->press=0;
   if (p->fly || stair) {
     p->vy = ((!!(c.bits & JUMP)) - (!!(c.bits & DOWN))) * .16f;
-    if (stair && c.dz > .25f)
+    if (stair && c.dz > .25f && !(c.bits&DOWN))
       p->vy = .14f;
   } else if (water)
-    p->vy = c.bits & JUMP ? .16f : c.bits & DOWN ? -.14f : -.024f;
+    p->vy = c.bits & JUMP ? (fins ? .22f : .16f) : c.bits & DOWN ? (fins ? -.20f : -.14f) : -.024f;
   else {
-    if (p->ground && (c.bits & JUMP))
+    if (jump->grace && (jumping || jump->press)) {
       p->vy = p->inv[BOOTS] ? .318f : .265f;
+      jump->press=jump->grace=0;
+    }
     p->vy = fmaxf(p->vy - .022f, -.63f);
-    if ((c.bits & JUMP) && p->vy < -.075f && badges() >= 3) {
+    if (jumping && p->vy < -.075f && badges() >= 3) {
       p->vy = -.075f;
       dx *= 1.4f;
       dz *= 1.4f;
@@ -532,45 +689,55 @@ static void player(Player *p, Cmd c) {
       a.z += dz;
     else
       a.x += dx;
-    if (!blocked(a))
-      p->pos = a;
+    if (careful) {
+      int below=get(add(a,v(0,-.13f,0)));
+      if (!solid(below) && below!=SEA && below!=STEPS) continue;
+    }
+    if (!blocked(a)) {
+      if (!player_contact(p,a)) p->pos=a;
+    }
     else if (p->ground || water) {
       a.y = fl(a.y + .12f) + 1.001f;
-      if (!blocked(a) && !blocked(v(p->pos.x, a.y, p->pos.z)))
+      if (!blocked(a) && !blocked(v(p->pos.x, a.y, p->pos.z)) &&
+          !player_contact(p,a) && !player_contact(p,v(p->pos.x,a.y,p->pos.z)))
         p->pos = a;
     }
   }
   V q = p->pos;
   q.y += p->vy;
   p->ground = 0;
-  if (!blocked(q))
+  if (!blocked(q) && !player_contact(p,q))
     p->pos = q;
   else {
     if (p->vy < 0) {
-      if (p->vy < -.55f && !water && !p->inv[BOOTS])
-        damage(p, 2);
+      if (p->vy < -.55f && !water && !p->inv[BOOTS] && !boon(FROST))
+        damage(p,2,FALL);
       p->ground = 1;
     }
     for (int j = 0; j < 8; j++) {
       q = p->pos;
       q.y += p->vy / 8;
-      if (blocked(q))
+      if (blocked(q) || player_contact(p,q))
         break;
       p->pos = q;
     }
     p->vy = 0;
   }
+  if (!p->hp) return;
   line_tick(p);
   Hit h = aim(p);
-  if (c.bits & DIG)
-    mine(p, h);
+  // A deliberate use edge wins over a held trigger. Resolve only one
+  // interaction against this ray, including on the co-op host.
+  if ((c.bits & DIG) && !(c.bits & USE))
+    dig_action(p,h,c.bits);
   else
     p->mine = 0;
   if (c.bits & USE)
     use_pattern(p, h, (c.bits & SHAPE_MASK) >> SHAPE_SHIFT);
   if (c.bits & ACT) {
     int a = p->inv[FOOD] ? FOOD : p->inv[FRUIT] ? FRUIT : BUSH;
-    if (p->inv[a]) {
+    if (p->hp==10 && p->food==10) msg(p,"ALREADY FULL");
+    else if (p->inv[a]) {
       if (s.mode != 2)
         p->inv[a]--;
       p->food = min(10, p->food + (a == FOOD ? 8 : 4));
@@ -582,22 +749,24 @@ static void player(Player *p, Cmd c) {
   Angler *angler=s.anglers+(p-s.p);
   if (get(eyes(p))!=SEA) angler->airUsed=0;
   else if (s.mode==0 || s.mode==3) {
-    if (angler->airUsed<AIR_TICKS) angler->airUsed++;
-    else if (s.tick%60==0) damage(p,1);
+    if (angler->airUsed<AIR_TICKS) { if (!boon(PEARL) || s.tick%2) angler->airUsed++; }
+    else if (s.tick%60==0) damage(p,1,DROWN);
   }
+  if (!p->hp) return;
   if (s.mode == 0 || s.mode == 3) {
     if (storm() && s.tick%300==0 && !p->inv[COAT] &&
         outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
       p->food=max(0,p->food-1);
       msg(p,"COLD - FIND COVER OR WEAR A CLOAK");
     }
-    if (s.tick % (p->pos.y<13 && glow_rank()==2 ? 2100 : 1050) == 0)
+    if (s.tick%1050==0 && (s.tick%2100==0 ||
+        !(p->pos.y<13 ? glow_rank()==2 : parcel_count()==4)))
       p->food = max(0, p->food - 1);
     if (s.tick % 135 == 0) {
-      if (p->food >= 7 && angler->airUsed<AIR_TICKS)
+      if (p->food >= 7 && !p->hurt && angler->airUsed<AIR_TICKS)
         p->hp = min(10, p->hp + 1);
       if (!p->food)
-        damage(p, 1);
+        damage(p,1,HUNGER);
     }
 
   }
@@ -606,6 +775,7 @@ static bool hearth_shelter(V pos) {
   return fabsf(pos.x-64.5f)<3.5f && fabsf(pos.z-64.5f)<3.5f &&
          fabsf(pos.y-18)<3 && at(64,18,64)==HEART;
 }
+#include "wildlife.h"
 static void mobs(void) {
   bool night = sun() < .36f;
   for (int i = 0; i < M; i++) {
@@ -615,10 +785,21 @@ static void mobs(void) {
       float t=s.tick*.041f+i;
       V q=v(roost_x(i)+.5f+.65f*sinf(t),FLOOR_Y+.3f+.18f*cosf(t*2),
             FORK_Z+.5f+.48f*cosf(t));
-      if (!blocked(q)) m->pos=q;
+      // Rise over a passing explorer, settling again when they leave.
+      for(int j=0;j<N;j++) if (present_player(j) && dist(s.p[j].pos,m->pos)<1.65f &&
+          (bonded(m) || s.p[j].belt[s.p[j].slot]!=BUSH ||
+           fabsf(in[j].dx)+fabsf(in[j].dz)>.12f)) q.y=FLOOR_Y+1.48f;
+      q.x=m->pos.x+limit(q.x-m->pos.x,-.08f,.08f);
+      q.y=m->pos.y+limit(q.y-m->pos.y,-.08f,.08f);
+      q.z=m->pos.z+limit(q.z-m->pos.z,-.08f,.08f);
+      // When the horizontal path is blocked the moth can still rise.
+      V lift=v(m->pos.x,q.y,m->pos.z);
+      if (!mob_blocked(m,lift)) m->pos=lift;
+      q.y=m->pos.y;
+      if (!mob_blocked(m,q)) m->pos=q;
       float nearest=25;
       m->a=t;
-      for (int j=0;j<N;j++) if (s.p[j].active) {
+      for (int j=0;j<N;j++) if (present_player(j)) {
         V d=add(s.p[j].pos,mul(m->pos,-1));
         float distance=dot(d,d);
         if (distance<nearest) { nearest=distance; m->a=atan2f(d.x,-d.z); }
@@ -627,20 +808,26 @@ static void mobs(void) {
     }
     int bad = m->kind == 2;
     if (m->hp <= 0) {
+      if (training) continue; // A cleared gate stays cleared until retry.
       if (--m->wait <= 0) {
-        m->hp = 3;
-        m->pos.x = 5 + rnd() % 117;
-        m->pos.z = 5 + rnd() % 117;
-        m->pos.y = top(fl(m->pos.x), fl(m->pos.z));
+        int x=5+rnd()%117,z=5+rnd()%117;
+        if (relocate(m,x,z)) m->hp=3;
+        else m->wait=60;
       }
       continue;
     }
     if (bad && (!night || s.mode == 1 || s.mode == 2 || s.won))
       continue;
+    if (m->kind<=2 && !fern(i) &&
+        (terrain_overlap(m->pos,body(m)) || get(m->pos)==SEA ||
+         (bad && s.tick%DAY>DAY/2 && actor_collision(m->pos,body(m),NULL,m)))) {
+      if (!relocate(m,fl(m->pos.x),fl(m->pos.z))) { m->hp=0; m->wait=60; }
+      continue;
+    }
     Player *p = NULL;
     float d = 1000;
     for (int j = 0; j < N; j++)
-      if (s.p[j].active) {
+      if (present_player(j)) {
         // Protected players cannot lure wisps onto the camp spawn or
         // divert them from an exposed teammate.
         if (bad && hearth_shelter(s.p[j].pos)) continue;
@@ -656,7 +843,9 @@ static void mobs(void) {
       }
     if (bad && hearth_shelter(m->pos)) {
       // Drift back out, including wisps already inside a legacy save.
-      m->pos.x+=m->pos.x<64.5f ? -.08f : .08f;
+      V escape=m->pos;
+      escape.x+=m->pos.x<64.5f ? -.08f : .08f;
+      if (!mob_blocked(m,escape)) m->pos=escape;
       continue;
     }
     if (!p)
@@ -664,6 +853,7 @@ static void mobs(void) {
     if (fern(i)) { guide_step(m,p,d); continue; }
     if (m->wait > 0)
       m->wait--;
+    if (!bad && m->kind!=TRADER && d<1.55f && yield_path(m,i,p,in[p-s.p].dx,in[p-s.p].dz)) continue;
     if (m->kind>TRADER) { workday(m,i,p,d); continue; }
     if (m->kind==TRADER) {
       m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
@@ -671,9 +861,7 @@ static void mobs(void) {
     }
     if (bad && s.tick % 300 == (D)i * 5 && d > 28) {
       float a = (rnd() % 628) * .01f;
-      m->pos.x = limit(p->pos.x + cosf(a) * 15, 1, 126);
-      m->pos.z = limit(p->pos.z + sinf(a) * 15, 1, 126);
-      m->pos.y = top(fl(m->pos.x), fl(m->pos.z));
+      settle_mob(m,fl(p->pos.x+cosf(a)*15),fl(p->pos.z+sinf(a)*15));
       continue;
     }
     bool lure = !bad && !m->wait && d < 8 &&
@@ -684,32 +872,35 @@ static void mobs(void) {
       m->a = atan2f(p->pos.x - m->pos.x, m->pos.z - p->pos.z);
     else if (rnd() % 77 == 0)
       m->a += rnd() % 61 * .09f;
-    if (bad && d < 1.18f && !m->wait) {
-      if (!nearby(p, LAMP))
-        damage(p, 2);
-      m->wait = 35;
-    }
-    float sp = bad ? .064f : .023f;
+    if (bad) { haunt(m,i,p,d); continue; }
+    float sp=.023f;
+    V drop=add(m->pos,v(0,-.08f,0));
+    if (!mob_blocked(m,drop) && get(drop)!=SEA) m->pos=drop;
     V q = add(m->pos, v(sinf(m->a) * sp, 0, -cosf(m->a) * sp));
-    if (bad && hearth_shelter(q)) continue;
     if (q.x < 1 || q.z < 1 || q.x >= 127 || q.z >= 127) {
       m->a += PI;
       continue;
     }
-    if (!bad && !solid(get(add(q, v(0,-.1f,0)))) &&
+    if (!solid(get(add(q, v(0,-.1f,0)))) &&
         !solid(get(add(q, v(0,-1.1f,0)))) &&
         solid(get(add(m->pos,v(0,-.1f,0))))) {
       m->a += 1.8f;
       continue;
     }
-    if (solid(get(q)))
-      q.y += 1;
-    if (q.y > H - 1)
-      continue;
-    if (!solid(get(add(q, v(0, -.05f, 0)))))
-      q.y -= .08f;
-    if (solid(get(q)) || get(q) == SEA) {
-      m->a += 1.8f;
+    Body b=body(m);
+    if (terrain_overlap(q,b)) {
+      // Step only when grounded and both the vertical rise and the new
+      // horizontal position have headroom. Never climb an entire wall.
+      V lift=m->pos;
+      q.y=lift.y=fl(q.y+.1f)+1.001f;
+      if (!terrain_overlap(add(m->pos,v(0,-.09f,0)),b) ||
+          mob_blocked(m,lift) || mob_blocked(m,q)) {
+        m->a+=1.8f;
+        continue;
+      }
+    }
+    if (mob_blocked(m,q) || get(q)==SEA) {
+      m->a+=1.8f;
       continue;
     }
     m->pos = q;
@@ -735,8 +926,11 @@ static void step(void) {
   }
   for (int j = 0; j < N; j++)
     if (s.p[j].active) {
-      player(s.p + j, in[j]);
-      in[j].bits &= ~(USE | ACT | FLY | PING | SHAPE_MASK);
+      Cmd c=in[j];
+      c.bits |= (c.bits & TAP_MASK) >> TAP_SHIFT;
+      player(s.p + j, c);
+      in[j].bits &= ~(USE | ACT | FLY | PING | SHAPE_MASK | TAP_MASK);
+      if (!(in[j].bits&DIG)) in[j].bits&=~CONTACT_MASK;
       in[j].op = 0;
       in[j].yaw = in[j].pit = 0;
     }

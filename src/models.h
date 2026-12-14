@@ -7,7 +7,7 @@ typedef struct { float x,y,iz; } Vertex;
 static float swing, windup, equipDip;
 static D struck, placed;
 static float followThrough, strokeSide=1, offering;
-static bool mining;
+static bool mining,punch;
 static Lens lens(Player *p) {
   float a = p->yaw, b = p->pitch;
   return (Lens){eyes(p),v(cosf(a),0,sinf(a)),
@@ -26,6 +26,10 @@ static Joint pivot(Joint base,float x,float y,float z,float angle) {
   j.forward = add(mul(base.forward,cosf(angle)),mul(base.up,sinf(angle)));
   return j;
 }
+// The sleeve is the final 3D layer. Use inverse depth for self-occlusion
+// so an adjacent wall cannot cut off fingers or the tool. In the standard
+// view each sample covers the same 2x2 footprint as a terrain ray.
+static int handStep;
 static void facet(Vertex a, Vertex b, Vertex c, D color) {
   float dx = b.x-a.x, dy = b.y-a.y, ex = c.x-a.x, ey = c.y-a.y;
   float area = dx*ey - dy*ex;
@@ -35,13 +39,34 @@ static void facet(Vertex a, Vertex b, Vertex c, D color) {
   int x1 = min(SW-1,fl(fmaxf(a.x,fmaxf(b.x,c.x))));
   int y0 = max(0,fl(fminf(a.y,fminf(b.y,c.y))));
   int y1 = min(SH-1,fl(fmaxf(a.y,fmaxf(b.y,c.y))));
+  if (x0>x1 || y0>y1) return;
+  float du=(b.iz-a.iz)/area,dw=(c.iz-a.iz)/area;
+  if (handStep) {
+    int step=handStep;
+    x0-=x0%step;
+    y0-=y0%step;
+    float half=step*.5f;
+    for(int y=y0;y<=y1;y+=step) {
+      float u=(x0+half-a.x)*ey-(y+half-a.y)*ex;
+      float w=(y+half-a.y)*dx-(x0+half-a.x)*dy;
+      for (int x=x0;x<=x1;x+=step,u+=ey*step,w-=dy*step) {
+        if (u<0 || w<0 || u+w>area) continue;
+        float iz=a.iz+du*u+dw*w;
+        if (depth[y][x]<=-iz) continue;
+        depth[y][x]=-iz;
+        pixels[y][x]=color;
+        if (step==2) pixels[y][x+1]=pixels[y+1][x]=pixels[y+1][x+1]=color;
+      }
+    }
+    return;
+  }
   for (int y=y0; y<=y1; y++) {
     float u = (x0+.5f-a.x)*ey - (y+.5f-a.y)*ex;
     float w = (y+.5f-a.y)*dx - (x0+.5f-a.x)*dy;
     for (int x=x0; x<=x1; x++, u+=ey, w-=dy) {
       if (u<0 || w<0 || u+w>area)
         continue;
-      float iz = a.iz + ((b.iz-a.iz)*u + (c.iz-a.iz)*w)/area;
+      float iz = a.iz + du*u + dw*w;
       if (iz * depth[y][x] > 1) {
         depth[y][x] = 1/iz;
         pixels[y][x] = color;
@@ -78,6 +103,33 @@ static Joint bank(Joint j,float a) {
   j.up=add(mul(j.up,cosf(a)),mul(right,-sinf(a)));
   return j;
 }
+// Cinder is a travelling light, never another collision body or an attack
+// target. Leave the shoulder empty in a narrow tunnel or beside a wall.
+static void cinder(Lens l,V from,V pos,float yaw,int id,bool portrait) {
+  if (!portrait && (terrain_overlap(pos,(Body){.17f,-.13f,.17f}) ||
+      get(pos)==SEA || trace(from,add(pos,mul(from,-1)),1,BODY_RAY).k>=0)) return;
+  float phase=.56f*s.tick+id;
+  Joint root=bank(upright(pos,yaw+.29f*sinf(.16f*phase)),.11f*sinf(.3f*phase));
+  cube(l,root,0,0,0,.074f,.082f,.09f,INK);
+  cube(l,root,0,-.049f,-.032f,.052f,.060f,.056f,0xff9c24);
+  cube(l,root,0,-.055f,-.055f,.036f,.039f,.025f,0xfffdb4);
+  for(int side=-1;side<=1;side+=2) {
+    cube(l,root,.019f*side,.007f,.045f,.014f,.023f,.012f,WHITE);
+    Joint wing=bank(pivot(root,.024f*side,.01f,0,0),side*(.30f+.7f*sinf(phase)));
+    cube(l,wing,.066f*side,.021f,0,.12f,.072f,.028f,0xff9021);
+    cube(l,wing,.098f*side,.044f,0,.068f,.072f,.032f,GOLD);
+    cube(l,wing,.124f*side,.075f,0,.03f,.037f,.037f,0xfff9c5);
+    cube(l,wing,.056f*side,-.033f,0,.063f,.045f,.026f,0xf56146);
+  }
+}
+static void cinder_view(Player *cam) {
+  if (parcel_count()!=4 || swing>.01f || self()->hurt || get(eyes(cam))==SEA) return;
+  Lens l=lens(cam);
+  float t=.075f*s.tick;
+  V offset=add(mul(l.right,-.78f+.049f*cosf(.61f*t)),mul(l.up,-.24f+.063f*sinf(t)));
+  V pos=add(l.eye,add(offset,mul(l.forward,1.34f)));
+  cinder(l,l.eye,pos,cam->yaw+PI-.58f,me,false);
+}
 static void sky_sail(Lens l, Joint root,float spread,D cloth) {
   // Two folding spars with tapered fabric panels and gold tips.
   for(int side=-1;side<=1;side+=2) {
@@ -92,25 +144,33 @@ static void sky_sail(Lens l, Joint root,float spread,D cloth) {
     cube(l,spar,side*1.08f,0,0,.09f,.09f,.09f,TEAL);
   }
 }
-static void explorer(Player *cam,Player *p,int id) {
+static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   Lens l = lens(cam);
   V offset = add(p->pos,mul(l.eye,-1));
   float z = dot(l.forward,offset);
   if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > z+1)
     return;
-  bool mine = p==self();
-  Motion m=motion[id];
+  bool portrait=sample>=0;
+  bool mine=id==me && !portrait;
+  Motion m=portrait ? (Motion){0} : motion[id];
   float stride=sinf(m.phase)*m.forward;
   float action=mine ? swing : m.arm;
-  bool wet=get(p->pos)==SEA;
+  Impact impact=portrait ? (Impact){0} : s.impact[id];
+  if (!mine && impact.target && s.tick-impact.hitTick<9)
+    action=1-(s.tick-impact.hitTick)/9.f;
+  bool wet=!portrait && get(p->pos)==SEA;
   bool diving=wet && get(eyes(p))==SEA;
   float stroke=s.tick*.21f;
   float kick=wet ? sinf(stroke) : 0;
   float crouch=m.landing;
   float bob=.009f*sinf(s.tick*.075f+id)+.045f*m.speed*cosf(m.phase*2)
            - action*.045f-crouch*.08f;
-  D coat = (D[]){0x29b8a8,0x57a7ff,0xef736e,0xb093ef}[id];
-  Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw);
+  int outfit=portrait ? sample : s.outfit[id];
+  D coat=jacket(outfit,id),scarfColor=outfits[outfit].scarf;
+  float twist=action*.24f+(mine ? -.14f*windup : 0);
+  Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw+twist);
+  if (impact.cause && s.tick-impact.hurtTick<8)
+    root=bank(root,.12f*(1-(s.tick-impact.hurtTick)/8.f));
   if (m.wing>0 && !wet) {
     root=pivot(root,0,.87f,0,-m.wing*(p->fly ? .28f : .71f));
     root.pos=local_point(root,0,-.87f,0);
@@ -120,6 +180,10 @@ static void explorer(Player *cam,Player *p,int id) {
     // Rotate about the waist so the shoulders and kicking legs stay connected.
     root=pivot(root,0,.78f,0,-.93f+.08f*kick);
     root.pos=local_point(root,0,-.78f,0);
+  }
+  if (!diving && parcel_count()==4 && z<12) {
+    V companion=local_point(root,-.59f,1.61f+.076f*sinf(.075f*s.tick+id),.04f);
+    cinder(l,eyes(p),companion,p->yaw+.34f,id,portrait);
   }
   for (int side=-1;side<=1;side+=2) {
     float phase = stride * side;
@@ -133,7 +197,9 @@ static void explorer(Player *cam,Player *p,int id) {
     Joint shin=pivot(leg,0,-.26f,0,-bend);
     cube(l,leg,0,-.13f,0,.217f,.29f,.24f,0x454466);
     cube(l,shin,0,-.115f,0,.21f,.25f,.225f,0x353453);
-    cube(l,shin,0,-.27f,.04f,.235f,.22f,.315f,0x502e32);
+    cube(l,shin,0,-.27f,.04f,.235f,.22f,.315f,p->inv[BOOTS] ? 0xbd6238 : 0x502e32);
+    if (wet && (s.fitted[id]&FINS))
+      cube(l,shin,0,-.32f,.255f,.26f,.06f,.42f,TEAL);
     cube(l,shin,0,-.17f,.04f,.24f,.05f,.32f,0xd38849);
     float reach=side>0 ? .15f+action*(1.36f+p->pitch*.45f) : action*.42f;
     if (side>0 && mine) reach-=windup*.34f;
@@ -162,7 +228,7 @@ static void explorer(Player *cam,Player *p,int id) {
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
     if (side>0 && (mine ? mining : p->mine)) {
-      if (p->inv[PICK]) {
+      if (p->inv[PICK] && !(mine && punch)) {
         cube(l,arm,0,-.67f,.05f,.19f,.34f,.2f,0x39445c);
         cube(l,arm,0,-.87f,.05f,.135f,.12f,.135f,TEAL);
         for(int tooth=-1;tooth<=1;tooth+=2)
@@ -175,21 +241,78 @@ static void explorer(Player *cam,Player *p,int id) {
     } else if (side>0 && p->inv[item])
       cube(l,arm,0,-.56f,.17f,.24f,.24f,.24f,tint[item]);
   }
+  if (p->inv[COAT]) {
+    Joint hem=pivot(root,0,1.15f,-.18f,-.26f-.15f*m.speed-.06f*sinf(s.tick*.19f));
+    cube(l,hem,0,-.37f,0,.61f,.78f,.07f,0x7359ad);
+    cube(l,hem,0,-.72f,0,.62f,.06f,.08f,GOLD);
+  }
   cube(l,root,0,.95f,0,.55f,.62f,.34f,coat);
   cube(l,root,0,.73f,0,.57f,.11f,.36f,0x573137);
   cube(l,root,0,1,-.22f,.43f,.48f,.2f,0x854434);
   cube(l,root,0,1.13f,-.26f,.46f,.17f,.18f,0xd08143);
   cube(l,root,0,1.05f,-.36f,.095f,.12f,.025f,GOLD);
-  cube(l,root,0,1.27f,0,.63f,.135f,.49f,0xef603c);
+  // Bedroll, brass clasps and a scarf that trails behind the shoulders.
+  cube(l,root,0,1.27f,0,.63f,.135f,.49f,scarfColor);
+  if (z<10) {
+    cube(l,root,0,.86f,-.345f,.47f,.16f,.14f,0x268078);
+    for(int side=-1;side<=1;side+=2) {
+      cube(l,root,side*.155f,.86f,-.345f,.039f,.174f,.154f,0x482532);
+      cube(l,root,side*.155f,1.075f,-.354f,.043f,.065f,.022f,GOLD);
+      cube(l,root,side*.19f,1,.18f,.071f,.46f,.045f,0x543237);
+    }
+    Joint scarf=pivot(root,-.218f,1.28f,-.24f,-.55f-.35f*m.speed-.20f*sinf(s.tick*.14f));
+    cube(l,scarf,0,-.139f,0,.148f,.293f,.047f,lit(scarfColor,193));
+    Joint end=pivot(scarf,0,-.28f,0,-.35f+.27f*cosf(s.tick*.2f));
+    cube(l,end,0,-.09f,0,.139f,.19f,.04f,scarfColor);
+    cube(l,end,0,-.148f,0,.146f,.035f,.045f,GOLD);
+  }
   Joint head = pivot(root,0,1.52f,0,p->pitch*.55f+(diving ? .86f : 0));
   cube(l,head,0,0,0,.55f,.46f,.5f,0x292941);
   cube(l,head,0,-.025f,.205f,.46f,.31f,.12f,0xf1b577);
-  for (int i=-1;i<=1;i+=2)
+  for (int i=-1;i<=1;i+=2) {
     cube(l,head,.105f*i,0,.27f,.052f,.09f,.025f,INK);
+    if (z<7) {
+      cube(l,head,.098f*i,.019f,.284f,.017f,.024f,.006f,WHITE);
+      cube(l,head,.153f*i,-.071f,.267f,.074f,.028f,.012f,0xe7885c);
+      cube(l,head,.203f*i,.065f,.267f,.056f,.113f,.045f,0x482d3c);
+    }
+  }
+  if (z<7) {
+    cube(l,head,0,-.109f,.27f,.091f,.019f,.014f,0x7a3935);
+    cube(l,root,0,.724f,.187f,.108f,.083f,.026f,GOLD);
+    cube(l,root,0,.724f,.201f,.053f,.042f,.015f,0x3a3044);
+    cube(l,root,.165f,.942f,.208f,.119f,.151f,.054f,0xb06a40);
+    cube(l,root,.165f,.963f,.24f,.04f,.042f,.019f,GOLD);
+  }
   cube(l,head,0,.167f,0,.62f,.178f,.59f,coat);
   cube(l,head,0,.104f,.06f,.67f,.06f,.65f,GOLD);
-  cube(l,head,0,.265f,0,.43f,.055f,.42f,0x219388);
+  cube(l,head,0,.265f,0,.43f,.055f,.42f,lit(coat,216));
+  cube(l,head,0,.015f,-.255f,.54f,.125f,.05f,0x482d3c);
+  cube(l,head,0,.125f,-.314f,.153f,.129f,.044f,0xb57334);
+  cube(l,head,0,.125f,-.344f,.087f,.079f,.028f,TEAL);
+  if (s.fitted[id]&HEADLAMP) {
+    cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
+    cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
+  }
+  if (outfit>=4) for (int side=-1;side<=1;side+=2) {
+    if (outfit==4) {
+      Joint plume=bank(head,.45f*side);
+      cube(l,plume,.16f*side,.32f,0,.09f,.22f,.12f,WHITE);
+      cube(l,plume,.16f*side,.44f,0,.06f,.08f,.09f,TEAL);
+    } else if (outfit==5) {
+      cube(l,head,.28f*side,.03f,0,.13f,.29f,.24f,INK);
+      cube(l,head,.353f*side,.03f,0,.04f,.17f,.16f,scarfColor);
+    } else if (outfit==6) {
+      for (int j=0;j<3;j++)
+        cube(l,head,.32f*side,.155f-j*.06f,-.09f+j*.086f,.07f,.087f,.087f,j==1 ? TEAL : WHITE);
+    } else {
+      Joint leaf=bank(head,.27f*side);
+      cube(l,leaf,.11f*side,.32f,.02f,.14f,.15f,.21f,0x84ce52);
+      cube(l,leaf,.11f*side,.41f,0,.063f,.077f,.12f,0xbee879);
+    }
+  }
 }
+static void explorer(Player *cam,Player *p,int id) { draw_explorer(cam,p,id,-1); }
 static void fair_lanterns(Player *cam) {
   Lens l=lens(cam);
   for (int town=0;town<2;town++) {
@@ -216,6 +339,10 @@ static void trader(Player *cam,Mob m,int id) {
   Lens l=lens(cam);
   Joint root=upright(m.pos,m.a);
   bool farmer=m.kind==FARMER, baker=m.kind==BAKER;
+  bool ivy=farmer && id>=8,kio=baker && id>=8;
+  D cloth=ivy ? 0x497483 : kio ? 0xb34935 : farmer ? 0x238e61 : baker ? 0x6550a4 : 0xa84643;
+  D apron=ivy ? 0xb8d868 : kio ? 0x233d58 : baker ? WHITE : 0xb96a37;
+  D skin=ivy ? 0x81422e : kio ? 0xe9a765 : farmer ? 0xb9744a : 0xab5b3b;
   bool fair=(farmer || baker) && night_market(id>=8);
   bool dancing=fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f;
   float sway=dancing ? sinf(s.tick*.17453f+id*PI) : 0;
@@ -232,10 +359,15 @@ static void trader(Player *cam,Mob m,int id) {
   float reach=onDuty ? .5f-.5f*cosf((s.tick%90)*(2*PI/90)) : 0;
   root.pos.y+=.12f*step*step;
   root=pivot(root,0,0,0,-reach*(farmer ? .28f : .12f));
-  cube(l,root,0,.82f,0,.60f,.76f,.44f,farmer ? 0x238e61 : baker ? 0x6550a4 : 0xa84643);
-  if (baker || farmer) cube(l,root,0,.78f,.23f,.45f,.61f,.04f,baker ? WHITE : 0xb96a37);
+  cube(l,root,0,.82f,0,.60f,.76f,.44f,cloth);
+  if (baker || farmer) cube(l,root,0,.78f,.23f,.45f,.61f,.04f,apron);
+  else {
+    cube(l,root,0,.91f,-.25f,.61f,.56f,.23f,0xb36840);
+    cube(l,root,0,1.09f,-.35f,.51f,.08f,.08f,GOLD);
+    cube(l,root,0,.94f,-.39f,.145f,.14f,.06f,TEAL);
+  }
   cube(l,root,0,.79f,0,.62f,.11f,.46f,0x62332e);
-  cube(l,root,0,1.16f,0,.66f,.16f,.52f,TEAL);
+  cube(l,root,0,1.16f,0,.66f,.16f,.52f,ivy ? 0xff84ac : kio ? GOLD : TEAL);
   for (int i=-1;i<=1;i+=2) {
     Joint leg=pivot(root,i*.16f,.49f,0,step*i);
     cube(l,leg,0,-.21f,0,.24f,.46f,.30f,0x483347);
@@ -246,22 +378,33 @@ static void trader(Player *cam,Mob m,int id) {
     if (dancing && i==-1) wave=1.4f+.7f*sway;
     if (selling) wave=1.24f+.13f*sinf(s.tick*.12f+m.pos.x);
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
-    cube(l,arm,0,-.19f,0,.18f,.42f,.22f,0xe58040);
-    cube(l,arm,0,-.44f,0,.17f,.16f,.18f,0xb86b43);
+    cube(l,arm,0,-.19f,0,.18f,.42f,.22f,lit(cloth,310));
+    cube(l,arm,0,-.44f,0,.17f,.16f,.18f,skin);
     if (selling) {
       cube(l,arm,0,-.55f,.12f,.27f,.24f,.24f,tint[farmer ? WOOL : fair ? LAMP : COPPER]);
       cube(l,arm,0,-.55f,.12f,.055f,.25f,.25f,farmer ? TEAL : GOLD);
     }
   }
   Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f)-.18f*reach);
-  cube(l,head,0,0,0,.5f,.47f,.47f,0xab5b3b);
-  cube(l,head,0,.23f,0,.86f,.09f,.8f,GOLD);
-  cube(l,head,0,.33f,0,.5f,.17f,.49f,baker ? WHITE : farmer ? 0x228755 : 0xeb9238);
-  if (baker) cube(l,head,0,.45f,0,.62f,.18f,.57f,WHITE);
+  cube(l,head,0,0,0,.5f,.47f,.47f,skin);
+  cube(l,head,0,.23f,0,kio ? .58f : .86f,.09f,kio ? .56f : .8f,ivy ? 0x47784d : GOLD);
+  cube(l,head,0,.33f,0,.5f,.17f,.49f,kio ? 0x293650 : baker ? WHITE : farmer ? 0x228755 : 0xeb9238);
+  if (baker && !kio) cube(l,head,0,.45f,0,.62f,.18f,.57f,WHITE);
   if (farmer) cube(l,head,.19f,.38f,.17f,.12f,.16f,.11f,PINK);
-  cube(l,head,0,-.12f,.22f,.39f,.13f,.11f,WHITE);
-  for (int i=-1;i<=1;i+=2)
-    cube(l,head,i*.12f,.02f,.24f,.063f,.083f,.045f,INK);
+  if (ivy) {
+    cube(l,head,0,.42f,0,.37f,.13f,.38f,0x90c963);
+    cube(l,head,.19f,.42f,.225f,.061f,.084f,.034f,GOLD);
+  }
+  if (!kio && !ivy) cube(l,head,0,-.12f,.22f,.39f,.13f,.11f,WHITE);
+  else cube(l,head,0,-.119f,.233f,.132f,.031f,.03f,0x572937);
+  for (int i=-1;i<=1;i+=2) {
+    if (kio) {
+      cube(l,head,i*.126f,.042f,.245f,.239f,.178f,.06f,0x482c39);
+      cube(l,head,i*.126f,.042f,.278f,.171f,.117f,.06f,TEAL);
+      cube(l,head,i*.15f,.059f,.31f,.073f,.038f,.015f,WHITE);
+    } else cube(l,head,i*.12f,.02f,.24f,.063f,.083f,.045f,INK);
+    if (ivy) cube(l,head,i*.238f,-.052f,-.011f,.114f,.397f,.396f,0x30223c);
+  }
 }
 static void grazer(Player *cam, Mob m, int id) {
   Lens l = lens(cam);
@@ -369,7 +512,56 @@ static void waterside(Player *cam) {
     float angle=s.tick*.021f+j*.52f;
     V q=v(64.5f+4.3f*cosf(angle),14.6f+.86f*sinf(angle*2+j),
           89.5f+2.4f*sinf(angle)+.4f*(j%3));
-    if (get(q)==SEA && dist(l.eye,q)<9)
+    V d=add(q,mul(l.eye,-1));
+    float z=dot(l.forward,d);
+    if (z>-.5f && fabsf(dot(l.right,d))<.821f*z+.8f && fabsf(dot(l.up,d))<.616f*z+.8f &&
+        get(q)==SEA && dot(d,d)<81)
       sunfin(l,q,atan2f(-4.3f*sinf(angle),-2.4f*cosf(angle)),j);
+  }
+}
+
+// A small suspended compass rose leads the eye to each star bell.
+// The same depth buffer hides it through roofs and under the waterline.
+static void bell_lights(Player *cam) {
+  Lens l=lens(cam);
+  for (int i=0;i<4;i++) {
+    if (!s.court[i] || fabsf(px[i]-l.eye.x)>19 || fabsf(pz[i]-l.eye.z)>28) continue;
+    for(int n=1;n<=(i==ECHO ? 3 : 1);n++) {
+      int k=bell(i,n);
+      float t=(s.tick%360)*PI/60+n;
+      bool lit=world[k]==AWAKENED;
+      V pos=v(k%W+.5f,k/(W*W)+1.39f+.08f*sinf(t),k/W%W+.5f);
+      V d=add(pos,mul(l.eye,-1));
+      float z=dot(l.forward,d);
+      if(z<.4f || z>min(farclip,18) || fabsf(dot(d,l.right))>z+1) continue;
+      Joint j=bank(upright(pos,t),PI/4);
+      cube(l,j,0,0,0,.26f,.26f,.26f,lit ? TEAL : tint[world[k]]);
+      for(int a=-1;a<=1;a+=2) {
+        cube(l,j,a*.22f,0,0,.12f,.05f,.05f,lit ? GOLD : WHITE);
+        cube(l,j,0,a*.22f,0,.05f,.12f,.05f,lit ? GOLD : WHITE);
+      }
+    }
+  }
+}
+
+static void wisp(Player *cam,Mob m,int id) {
+  Lens l=lens(cam);
+  bool flare=wisp_flare(id);
+  float t=s.tick*.18f+id;
+  D glow=flare ? WHITE : id%2 ? 0xe990ff : 0xffab4b;
+  D shell=flare ? PINK : id%2 ? 0x804ac4 : 0xb94150;
+  Joint root=upright(add(m.pos,v(0,.62f+.065f*sinf(t),0)),m.a);
+  float pulse=flare ? .12f : .025f*cosf(t);
+  cube(l,root,0,0,0,.55f+pulse,.54f+pulse,.49f,shell);
+  cube(l,root,0,0,.25f,.44f,.26f,.05f,INK);
+  for(int j=-1;j<=1;j+=2) {
+    cube(l,root,j*.11f,.03f,.285f,.085f,flare ? .18f : .09f,.04f,glow);
+    Joint fin=bank(pivot(root,j*.24f,.23f,0,0),-j*(.6f+.28f*sinf(t)));
+    cube(l,fin,0,.08f,0,.1f,.23f,.13f,glow);
+    cube(l,root,j*.16f,-.31f,.05f,.11f,.18f,.14f,glow);
+  }
+  for(int j=0;j<3;j++) {
+    float a=t+j*2*PI/3,r=flare ? .52f : .37f;
+    cube(l,root,r*cosf(a),.12f*sinf(t+j*2.f),r*sinf(a),.07f,.07f,.07f,glow);
   }
 }

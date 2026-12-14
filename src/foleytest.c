@@ -9,6 +9,48 @@ static void render(FILE *file,int ms) {
   mix_audio(NULL,(Uint8 *)samples,count*2);
   if(file) assert(fwrite(samples,2,count,file)==count);
 }
+static void combat_samples(void) {
+  generate(1701,0);
+  s.tick=7600;
+  assert(!scoreLevel);
+  D hashes[5];
+  int16_t pcm[22050];
+  const char *names[]={"swing","hit","finish","hurt","defeat"};
+  for(int i=0;i<5;i++) {
+    memset(voices,0,sizeof voices);
+    s.tick+=15;
+    if (!i) swing_sound();
+    else if (i<=2) {
+      s.crit[11].hp=i==1 ? 2 : 0;
+      s.impact[0]=(Impact){.target=12,.hitTick=s.tick};
+      combat_feedback(true);
+    } else {
+      self()->hurt=0;
+      self()->hp=i==3 ? 10 : 2;
+      damage(self(),2,WISP);
+      combat_feedback(true);
+    }
+    unsigned before=voiceIndex;
+    combat_feedback(true);
+    assert(voiceIndex==before);
+    mix_audio(NULL,(Uint8 *)pcm,sizeof pcm);
+    int peak=0,active=0;
+    for(int j=0;j<LEN(pcm);j++) {
+      peak=max(peak,abs(pcm[j]));
+      active+=abs(pcm[j])>100;
+    }
+    hashes[i]=digest((U *)pcm,sizeof pcm);
+    for(int j=0;j<i;j++) assert(hashes[i]!=hashes[j]);
+    assert(peak>1500 && peak<32767 && active>500);
+    printf("PASS %s, %d active samples, peak %d\n",names[i],active,peak);
+  }
+  unsigned before=voiceIndex;
+  sound=0;
+  swing_sound();
+  hurt_sound(false,true);
+  assert(before==voiceIndex);
+  sound=6;
+}
 int main(int argc,char **argv) {
   FILE *file=argc==2 ? fopen(argv[1],"wb") : NULL;
   assert(argc==1 || file);
@@ -53,6 +95,7 @@ int main(int argc,char **argv) {
   seal_chord(3,true); render(NULL,1000); render(NULL,600);
   assert(voiceIndex==cues+13 && audibleSamples>samples+10000);
   puts("PASS three seal chords and seven-note dawn fanfare");
+  combat_samples();
   assert(audioPeak>8000 && audioPeak<32767);
   // Compare the settled dive filter with dry playback at the same input.
   submerged=1;

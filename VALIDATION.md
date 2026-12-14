@@ -1349,3 +1349,338 @@ save directory matched its earlier checksums. All seven package files
 verified on the device. The previous game was relaunched and read the
 new checkpoint. These checks used automated inputs on one Tekko.
 They do not measure speaker fidelity or physical button feel.
+
+## Starry Courts 1.8
+
+December 14, 2026. This pass used local builds, temporary profiles and
+the Tekko executable under QEMU. There was no Tekko on USB or serial.
+Nothing was installed and no console profile was opened. The [1.7
+device record](#tekko-one) above is the most recent native test. Use
+the [console checklist](REVIEW.md#persistence-and-release-checks) for
+physical acceptance.
+
+### Controller, damage and feedback
+
+[The encounter](measurements/duel-1.8.mp4) runs the normal SDL play
+loop with a virtual controller. The prepared night scene places two
+wisps on a clear path, sets the player to four HP and puts a vault
+near camp. After launch, the test driver uses input events and the
+controller axes. It reads the resulting state to verify each action.
+[These frames](measurements/return-1.8.png) show the encounter and the
+separate training result.
+
+* The controller page read both sticks and R2. Holding R2 took the first
+  wisp from 3 to 2 to 1 to 0 HP. The player earned 20 score, two
+  sunstone and a berry. There were three swing cues and three hit cues.
+  A second wisp dropped the player's health from 4 to 2 to 0. Two hurt
+  cues fired. The presentation callback saw the player remain at the
+  defeat point for at least 1.6 seconds before it pressed A.
+* `LW_TAP_TEST=1` in `dueltest` set and released the virtual trigger
+  before the game loop could poll its value. R2, D-pad Right and R2
+  each landed one hit. The test waited past recovery after the first
+  two taps to catch extra strikes. A short L2 press opened the vault.
+  This passed at both desktop refresh settings and under ARM emulation.
+  The ARM run registered impacts on ticks 7,431, 7,444 and 7,458.
+  Holding R2 in the same scene hit on ticks 7,431, 7,441 and 7,451.
+* The score penalty was 20. Both sunstone stayed in the pack through
+  respawn and reload. Select and X tracked the fall at X75 Y18 Z64.
+  L2 opened the vault at camp without consuming a plank. Both the full
+  and half-rate desktop runs completed the same sequence. Separate
+  checks covered a partly full pack, a full pack, a saved defeat, a
+  personal pin, an independent guest fall, clearing the marker and a
+  subsequent death by hunger.
+* Additional tests checked missed swings, a drill finish, knockback,
+  simultaneous final hits with one reward, a target beyond strike range,
+  the recovery period above a plank, blocked glass and closed doors,
+  open doors, protecting traders and the three-wave ring. The ring
+  tests included success, defeat, cover, mining, retry and exit without
+  changing an island.
+* [The full practice run](measurements/practice-1.8.mp4) starts at the
+  title. A temporary desktop driver read the state each tick and used
+  a virtual pad at default sensitivity. X opened the ring, L2 placed
+  cover and R2 reclaimed it. The driver aimed with the right stick
+  and adjusted distance with the left. It held each target until it
+  fell. All 18 strikes landed, the result appeared at tick 376 with
+  full HP and B returned to the title without a save. A separate ARM
+  build of the driver repeated that result at tick 376 under QEMU
+  with recording disabled. A desktop run that kept switching to the
+  nearest target took three hits and finished at tick 476. The driver
+  used exact target locations, so human play times will vary.
+* [The movement clip](measurements/motion-1.8.mp4) starts after a
+  scripted cave walk and drill craft. The live input sequence mined
+  three separate copper blocks, used Recall, walked, changed view and
+  jumped. The test counted three strikes and three breaks, saved and
+  verified the reloaded position.
+* For these desktop videos only, a temporary copy of `src/record.h`
+  used `RATE = 60`. The fight and movement tests used `LW_CAPTURE=1`.
+  The practice driver started recording at the title with a 30-second
+  buffer. The recorder samples the framebuffer against the audio
+  clock. Frames can repeat when a pose holds or a menu is open.
+  The videos use nearest-neighbor scaling
+  from 320 × 240 to 640 × 480 and 22,050 Hz mono AAC. The 10.8-second
+  fight source had 238,507 signed samples with a peak of 25,762.
+  The 11-second movement source had 242,550 samples with a peak of
+  20,930. The 18.97-second practice source had 418,215 samples and
+  a peak of 24,449. None of the PCM captures clipped. The capture
+  rate is independent of the handheld display.
+
+The isolated [sound tests](src/AUDIO.md#fighting-and-taking-damage-in-18)
+turned off music, rendered one second per cue, required different
+waveforms, checked that the same event did not queue twice and tested
+mute. Active samples have absolute amplitude above 100.
+
+| Cue | Active samples | Peak amplitude out of 32,767 |
+| --- | ---: | ---: |
+| Swing | 3,304 | 9,431 |
+| Hit | 6,102 | 12,639 |
+| Finishing hit | 5,304 | 14,094 |
+| Hurt | 12,187 | 24,728 |
+| Defeat | 14,777 | 20,229 |
+
+### Campaign, contacts and storage
+
+The Expedition script earned the drill, core, vault, three seals, dawn,
+six deeds and flight. It finished at tick 4,811 with score 827 and
+zero deaths. The extended route earned the last court, used all four
+travel destinations, equipped earned outfits and reopened the island.
+Dusk Rush covered expiry, retention of the result, same-seed retry in a
+different slot, victory and continued play beyond the deadline.
+
+* `courttest 4096` ran the four roads, all four trials and all four
+  parcel trails in Haven on 4,096 seeded generations plus regression
+  cases 924251 and 667038. Movement and use were scripted. Recall
+  returned the explorer to camp between routes.
+* `partytest 1024 0` checked initial positions for four players.
+  `partytest 96 28000` then checked 2,688,000 simulated ticks across
+  all four modes. Each tick checked state bounds and live actors
+  against terrain and other bodies. Additional fixtures covered
+  roofs, windows, door closure, ladders, water entry while guarding a
+  ledge, early and late jumps, no second midair jump, blocked arrivals
+  and a removed cot. Trials cover many seeds and controlled inputs.
+  They cannot prove every possible player construction is navigable.
+* The route checks also covered taking notes out of order at Echo,
+  restoring a partially lit sequence, refusing to fill the Pearl pool
+  before the dive and refusing to travel to an occupied platform.
+  The side quests tested repeated rewards, inventory capacity, Cinder,
+  cave moths, fishing, Fern, farming and changing market offers.
+* The 90-slot run performed 2,238 durable checkpoints and reloads.
+  Recovery tests included a truncated file, backup, a valid pending
+  write, a blocked archive path, concurrent changes during a write,
+  failed storage and retry, a busy slot and a changed preview. A full
+  library kept the last Dusk Rush result.
+* Two existing 1.7 test saves from immediately before the deadline
+  and before beacon use were copied to a disposable profile. Both
+  opened through `--play` and advanced from LWN6 to LWN7. The originals
+  matched the new `.pre18-030ae3c8` and `.pre18-4c0a8bdc` archives
+  byte for byte. The retry, win, flight and slot 19 reopen passed.
+  The one-time archive is in addition to the rotating backup.
+
+### Co-op and disconnects
+
+The graphical host and a guest built the same six-block wall and agreed
+on world digest `5f49d79a`, with ten guest planks. After the guest left,
+the host reopened that world and confirmed the same counts. This also
+passed with two instances of the extracted ARM executable under QEMU.
+The guest used the packaged ARM tether through a pseudo-terminal to
+the Linux bridge. The host used the in-game Host Co-op path. All four
+processes exited cleanly. Only the host wrote an island.
+
+An additional mixed run exposed a departure race. A guest exiting with
+an unread state update sometimes reset its loopback connection. The
+tether reported exit code 7 after the edits had succeeded. An isolated
+socket test reproduced the failure. A departing client now signals
+end of output and drains incoming bytes for at most 180 ms. The test
+passes and the relay still reports genuine write failures.
+
+Ten consecutive mixed runs then passed with an ARM guest, two
+ARM cable helpers, a desktop server and two other guests. Each round
+used one direct link and two independent serial pseudo-terminals.
+Guests agreed on eight edits including a wall and music box and kept
+three distinct inventories after server restart. The duplicate join
+was refused. A separate test covered input edges that arrive together
+and neutral commands after a 250 ms interruption. This validates
+the protocol and exit sequence. Actual USB throughput, plug removal
+and a second physical Tekko remain unmeasured.
+
+### Rendering and pacing
+
+The same virtual-controller encounter presented 508 frames over
+8,449 ms at full rate and 254 over 8,434 ms at half rate. Counting
+intervals between frames gives 60.01 and 30.00 fps with the SDL dummy
+driver. Both observed the same HP changes and the same three impacts
+and two hurt sounds. These numbers check the scheduler on a synthetic
+60 Hz display. They do not predict Tekko performance.
+
+Four desktop runs with the practice driver, without recording, all
+finished at tick 376 with 18 hits and full health. Each run logged
+16 consecutive full seconds of play at the requested presentation rate
+after the title transition. All used default aim sensitivity.
+
+| View | Terrain | Range | Threads | Camera motion | Frames per second |
+| --- | --- | ---: | ---: | --- | ---: |
+| First person | 160 × 120 | 24 | 2 | Smooth | 60 |
+| First person | 160 × 120 | 36 | 2 | Smooth | 30 |
+| Shoulder | 320 × 240 | 56 | 2 | Smooth | 30 |
+| Shoulder | 320 × 240 | 56 | 1 | Direct | 60 |
+
+[The desktop comparison](measurements/desktop-1.8.csv) uses the same
+`src/frametest.c` in 1.7 at `261ef3a` and this 1.8 source. GCC 16.2.1,
+SDL 2.32.74, Linux on a Ryzen 5 7535HS, CPUs 6 and 8, two terrain
+threads, range 36, 160 × 120. Each of four paired passes alternated
+build order. Each scene ran 12 warmups followed by eight revolutions
+of 60 headings. That is 30,720 timed frames in all. The table shows
+the median of the four run medians and the median of the four p95
+values in milliseconds. The mean row weights all scenes equally.
+These times cover drawing only. They exclude presentation, game
+simulation, sound and save I/O.
+
+| Scene | 1.7 median | 1.7 p95 | 1.8 median | 1.8 p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Camp | 0.6237 | 0.7870 | 0.5832 | 0.7521 |
+| Water | 0.4710 | 0.6045 | 0.4187 | 0.5498 |
+| Mountain | 0.8171 | 0.9389 | 0.7947 | 0.9331 |
+| Cave | 0.4763 | 0.6128 | 0.4323 | 0.5679 |
+| Night | 0.6722 | 0.7963 | 0.6103 | 0.7712 |
+| Village, shoulder | 0.6944 | 0.8616 | 0.7561 | 1.0089 |
+| Dive | 0.5940 | 0.7386 | 0.4888 | 0.6139 |
+| Storm, shoulder | 0.7936 | 0.8759 | 0.8204 | 0.9525 |
+| Mean | 0.6428 | 0.7769 | 0.6131 | 0.7687 |
+
+The six first-person medians decreased. The village and storm shoulder
+medians increased by about 9% and 3%. The longer p95 times in both
+make these priority scenes for hardware testing. Grouping distant
+skyline samples and a separate triangle bounds experiment gave little
+consistent benefit, so neither was included. A ray check compared
+2.4 million rays across five seeds and terrain edits with full tracing.
+
+On the [earlier 1.6.1 route](measurements/tekko-1.6.1.csv), native
+median intervals were around 18.14 ms, with mean paint times between
+9.621 and 12.923 ms. That five-scene route did not cover the new
+shoulder cases. The 1.8 verifier includes the two shoulder views and
+a dive, measures 24 and 36 blocks, and reports separate p95 and peak
+paint cost alongside presentation intervals. Start at low detail and
+compare the two distances before selecting half rate. The measured
+panel budgets about 18.14 ms at full rate or 36.28 ms at half rate.
+
+### Build and reproduction
+
+Run from the repository root. The extended seed and actor tests use
+the test binaries built by the first command. All profiles must be
+disposable.
+
+```sh
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh src/test.sh
+cd src
+./build/courttest 4096
+./build/partytest 1024 0
+./build/partytest 96 28000
+cc -O3 -std=c11 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) \
+  frametest.c $(pkg-config --libs sdl2) -lm -o build/frametest
+./build/frametest 8
+```
+
+AddressSanitizer and UndefinedBehaviorSanitizer passed on the desktop
+gameplay and controller tests with leak detection disabled. Additional
+sanitizer runs covered 256 generated court routes plus two regression
+cases and 264,000 four-player simulation ticks.
+
+`bash launcher/package.sh` uses the local private toolchain, SDL headers
+and SDK. The ARMv7 hard-float target uses `/lib/ld-linux-armhf.so.3`,
+SDL2, libm and libc. The launcher check rendered seven 640 × 480 screens.
+The ZIP contains the [transfer guide](launcher/TEKKO.md), seven managed
+files and their checksum manifest. All seven checksums, executable
+permissions and shell syntax passed after extraction.
+
+* ZIP `Lumenwild-1.8-Tekko.zip` SHA-256
+  `e311a0afa33c79bdad195a02cbff38f810063140d5ad80ff59224ee30c87200d`
+* ARM game SHA-256
+  `42ef741a3517202289b645a7f913a7f820e0c9ef6364b8b9819bb5f49f143aa1`
+
+The extracted executable ran `--expedition`, `--lifecycle`, `--panels`
+and `--verify` under QEMU user mode with Cortex-A7 selected, ARM
+SDL 2.32.10 and dummy audio and video. Separate ARM builds of
+`polishtest` and `dueltest` exercised the new UI, controller and audio
+paths. All 51 BMPs from the packaged executable and 47 more from ARM
+`polishtest` matched the clean desktop run byte for byte.
+
+The clean desktop suite completed with 198 PASS lines. Single-thread
+and two-thread rendering produced 21 identical captures and each
+completed all 16 scene and range combinations. A second desktop build
+of the game, host and tether matched the clean binaries byte for byte.
+Emulation cannot establish physical control labels, speaker volume,
+latency, heat or battery life. Upgrade the host and guests together for
+wire revision 22.
+
+## Tekko One and Native Sync 1.9
+
+### Display and controls
+
+The GA36-MB A23 Panel 2 ran the game through the stock supervisor,
+KMSDRM, GLES2 and ALSA. SDL rounded the rate to 56 Hz. Consecutive
+display scans took about 18.14 ms, or 55.13 Hz. A trial 30 fps timer
+caused alternating one- and two-scan frames. Forcing double buffering
+also slowed the storm scene to 27.64 fps in the native mode. Both
+experiments were removed. Native Sync uses VSync. Half Sync spaces
+frames across two refreshes, using scan timing if available. The
+simulation advances at 30 ticks per second in either mode.
+
+[Final on-device samples](measurements/pacing-1.9.csv) cover 810
+presents. The last column counts frames lasting the requested number
+of scans. These are short runs of scripted views.
+
+| Scene | Sync | Mean fps | On time |
+| --- | --- | ---: | ---: |
+| Camp | Native | 54.83 | 179/180 |
+| Storm | Native | 54.52 | 178/180 |
+| Ridge | Native | 52.23 | 170/180 |
+| Camp | Half | 27.57 | 88/90 |
+| Storm | Half | 27.56 | 86/90 |
+| Ridge | Half | 27.56 | 84/90 |
+
+The [1.8 hardware route](measurements/tekko-1.8.csv) reached 17,960
+KiB peak RSS. The two terrain detail levels achieved about 55 and
+26 fps respectively in the separate 180-frame check. All 21 1.8
+device captures matched desktop. Keep standard detail as the default.
+
+The gamepad reported L2 and R2 as SDL triggers backed by buttons 6
+and 7. The observed resting sticks fell inside the dead zone. For
+repeatable input the hardware test supplied SDL events to the game
+in a private test process. The 1.8 practice run completed three
+waves with 18 hits. In 1.9, brief R2, D-pad Right and R2 presses
+reduced a wisp from three HP to zero and awarded two sunstone and
+20 score. The player took two hits, reached the defeat screen,
+respawned with A, followed Last Fall and used L2 at a vault. The
+encounter presented 462 frames in 8,428 ms. The mixer produced both
+score and effects. Physical button feel, audibility, sustained battery
+use, heat and a second handheld still need human playtesting.
+
+### Storage and deployment
+
+Backed up the installed game, profile and 512 MiB player partition.
+A read-only check of the image found a dirty FAT volume, one orphaned
+cluster and an inconsistent 67-byte imgui.ini. A repair trial on a
+copy recovered the original contents. With the launcher stopped and
+the volume unmounted, the same repair produced the expected image.
+Restored and verified the file. The final offline check passed with
+731 files and 29,214 clusters. All 393 game files and 13 profile files
+matched before updating. The system clock and RTC were corrected.
+The OS, partition layout and launcher were left in place.
+
+The update retained the previous game files for rollback. The packaged
+1.9 game opened to the title on the real profile, detected the pad,
+audio and native sync, then returned to the launcher with exit status
+zero. All 13 profile files still matched. On private copies, nine saves
+and two backups loaded, preserved player state, terrain and time, and
+retained byte-identical originals upon migration. Format 7 remains
+current. Use matching wire revision 23 for co-op.
+
+* ZIP SHA-256 `e74da45f3b59a5c206646e0cb167fb076fc197d08176df7331223aa9df22dc38`
+* ARM game SHA-256 `a9f3f0cb79ecb034a9e8baa8e770a5685b9a7b1b84719dba90b19cce75a518e0`
+
+The clean desktop suite produced 201 PASS lines. Both terrain thread
+modes agreed on 21 scenes and completed all 16 route combinations.
+The 1.9 ARM executable under QEMU matched all 21 reference BMPs byte
+for byte. A separate desktop test supplied a simulated LCD brightness
+file, checked the save on blanking, discarded inputs while dark, resumed
+audio on wake and required A to continue. The following idle stretch
+paused after 1,347 ticks of the observed 45-second interval.

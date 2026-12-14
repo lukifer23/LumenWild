@@ -19,7 +19,8 @@ static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY;
   bool atCamp = page == PAUSED || page == BAG || page == BOOK ||
-                page == VAULT || page == MAP || (page == OPTIONS && returnto == PAUSED);
+                page == VAULT || page == GEAR || page == STYLE || page == TALK || page == MAP ||
+                (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
   Player *p=self();
@@ -193,6 +194,37 @@ static void edit_effect(int k, int old, int material) {
   V center = v(k % W + .5f, k / (W * W) + .5f, k / W % W + .5f);
   if (dist(center, self()->pos) > 12)
     return;
+  if (old==PARCEL && material==LAMP) {
+    cue(FXLatch,.54f,1.13f,0);
+    cue(FXPack,.58f,.95f,72);
+    int notes=parcel_count()+1;
+    for(int i=0;i<notes;i++) cue(FXChink,.53f,.93f+.22f*i,160+112*i);
+    for(int j=0;j<22;j++) {
+      V velocity=v(cosf(j*2.4f)*.061f,.13f+.01f*(j%9),sinf(j*2.4f)*.061f);
+      motes[emitted++%LEN(motes)]=(Mote){add(center,v(0,.5f,0)),velocity,s.tick,
+                                        j%2 ? GOLD : WHITE,true};
+    }
+    return;
+  }
+  if (rune(old) && rune(material)) {
+    if (material==AWAKENED) {
+      float note=old==CHORD1 ? .86f : old==CHORD2 ? 1.08f : old==CHORD3 ? 1.29f : 1.52f;
+      cue(FXChink,.60f,note,0);
+      cue(FXSetGlass,.38f,note*1.5f,105);
+      if (old==RUNE || old==CHORD3) cue(FXChink,.30f,1.78f,290);
+      for(int n=0;n<32;n++) {
+        float a=n*2.4f;
+        V radial=v(cosf(a),0,sinf(a));
+        V pt=add(add(center,mul(radial,.65f)),v(0,.25f,0));
+        V velocity=add(mul(radial,.05f),v(0,.045f+.013f*(n%8),0));
+        motes[emitted++%LEN(motes)]=(Mote){pt,velocity,s.tick,n%2 ? GOLD : TEAL,true};
+      }
+    } else if (material==CHORD1) {
+      cue(FXSoft,.63f,.87f,0);
+      cue(FXLatch,.36f,.64f,90);
+    }
+    return;
+  }
   if (oven(old) && oven(material)) {
     if (material==READY) cue(FXChink,.6f,1.12f,0);
     if (material==BAKING) cue(FXLatch,.6f,.8f,0);
@@ -293,6 +325,19 @@ static void seal_chord(int count,bool dawn) {
 }
 
 static void animate_crew(void) {
+  static D lastWarning;
+  if (liveEffects && sun()<.36f && !s.loss && !hearth_shelter(self()->pos) &&
+      s.tick-lastWarning>=24) {
+    for(int j=0;j<M;j++) {
+      Mob *m=s.crit+j;
+      if (m->kind!=2 || !visible_mob(m) || !wisp_flare(j) ||
+          dist(m->pos,self()->pos)>2.4f || !can_reach(m,self()) || nearby(self(),LAMP)) continue;
+      cue(FXCreak,.36f,1.7f,0);
+      cue(FXChink,.31f,.62f,82);
+      lastWarning=s.tick;
+      break;
+    }
+  }
   for (int i=0;i<N;i++) {
     Player *p=&s.p[i];
     Motion *m=&motion[i];
@@ -307,9 +352,59 @@ static void animate_crew(void) {
     } else if (events&SPLASH_SOUND) cue(FXWater,.68f*volume,.95f,0);
     else if ((events&STEP_SOUND) && get(eyes(p))!=SEA)
       surface(m->wet ? SEA : floor,WALK_ON,volume*(.25f+.14f*m->speed));
+    if (events&JUMP_SOUND) cue(FXRustle,.34f*volume,1.2f,0);
     if (events&SAIL_SOUND) {
       cue(FXRustle,.58f*volume,.72f,0);
       cue(FXCreak,.32f*volume,1.36f,65);
     }
   }
+}
+
+static D lastHit[N],lastPain;
+static unsigned hitCues,hurtCues,swingCues;
+static void swing_sound(void) {
+  cue(FXRustle,.57f,1.64f,0);
+  cue(FXSoft,.42f,.78f,22);
+  swingCues++;
+}
+static void hurt_sound(bool water,bool defeat) {
+  cue(FXBruise,1.25f,.94f,0);
+  cue(water ? FXWater : FXThud,.87f,.64f,53);
+  if (defeat) {
+    cue(FXChink,.65f,.94f,205);
+    cue(FXChink,.59f,.73f,405);
+    cue(FXChink,.54f,.53f,605);
+  }
+}
+static void combat_feedback(bool playing) {
+  for(int i=0;i<N;i++) {
+    Impact h=s.impact[i];
+    if (playing && h.target && h.hitTick!=lastHit[i] && s.tick-h.hitTick<12) {
+      Mob *m=&s.crit[h.target-1];
+      float vol=i==me ? 1.f : .65f*limit(1-dist(m->pos,self()->pos)/10,0,1);
+      if (vol>0) {
+        hitCues++;
+        bool wisp=m->kind==2;
+        cue(FXThud,.88f*vol,1.24f,22);
+        cue(wisp ? FXShatter : FXPack,.53f*vol,wisp ? 1.38f : .87f,54);
+        if (m->hp<=0) {
+          cue(FXChink,.61f*vol,1.26f,115);
+          cue(FXChink,.43f*vol,1.67f,226);
+        }
+        for(int j=0;j<(m->hp<=0 ? 26 : 12);j++) {
+          float a=2.4f*j;
+          V vel=v(cosf(a)*.08f,.09f+.019f*(j%5),sinf(a)*.08f);
+          motes[emitted++%LEN(motes)]=(Mote){add(m->pos,v(0,.72f,0)),vel,s.tick,
+              j%2 ? GOLD : wisp ? 0xd795ff : WHITE,true};
+        }
+      }
+    }
+    lastHit[i]=h.hitTick;
+  }
+  Impact h=s.impact[me];
+  if (playing && h.cause && h.hurtTick!=lastPain && s.tick-h.hurtTick<12) {
+    hurtCues++;
+    hurt_sound(h.cause==DROWN,down(me));
+  }
+  lastPain=h.hurtTick;
 }

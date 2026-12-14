@@ -1,0 +1,86 @@
+# Lumenwild 1.9 for Tekko One
+
+This local update targets the existing three-game installation on the
+GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
+had the 0.1.0 supervisor. It already supplied ARM hard-float SDL2.
+The ZIP contains the game folder and this guide. It does not include
+a system image, saves or an SDK.
+
+## Before updating
+
+1. Save and leave the current game. Exit to the launcher. Use the normal
+   data cable and confirm that the connected device is your Tekko.
+2. Back up **both** `/home/player/lumenwild-v2` and
+   `/home/player/.local/lumenwild` to a separate location and verify
+   the copies. The second folder holds all players' saves and settings.
+   Keep any existing `pre-1.7` or other rollback folders.
+3. Extract the ZIP on the computer. Copy the **contents** of
+   `lumenwild-v2` into the existing `HOME/lumenwild-v2` game folder
+   using the normal MTP transfer. Keep other files in the destination.
+   Leave the live launcher, OS, ROMs and profile directory alone. Close
+   the transfer before starting the game.
+4. In the console's usual authorized serial shell, verify the transferred
+   files and restore executable permissions if needed.
+
+```sh
+cd /home/player/lumenwild-v2
+sha256sum -c SHA256SUMS && chmod 755 lumenwild tether home playtest
+```
+
+All seven entries must pass. If one fails, repeat the transfer or restore
+the backed-up game files before launching. Run `sh launch.sh verify` at
+the idle launcher to check rendering without opening saves. Wait for the
+launcher to return. The resulting temporary folder contains captures
+and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
+The p95 interval includes display sync. The p95 paint time measures
+just the drawing work. The default matches the panel refresh rate.
+
+## First five minutes
+
+* Start **Games → Lumenwild**. The title should show **1.9**.
+* **Settings → Y** shows live stick and trigger levels and button labels.
+  **A** plays the hurt cue. Raise **SFX** in Settings if muted.
+* Press **X** at the title to practice. Hold **R2** with the first violet
+  wisp in the reticle. Its three health bars should disappear one hit at
+  a time. **L2** places plank cover on a clear tile. **Y** eats a snack.
+  Press **Start** then **B** to leave. Practice uses no save slot.
+* Choose **Local World → Y → X → A** to pick an empty slot. Confirm
+  **New World** before starting. Try **Expedition** for the story or
+  **Haven** for peaceful gathering. Left and Right on Seed change the
+  landscape. Pick **Play / Resume**.
+* Move and look with the sticks. Hold **R2** to attack or mine. **L2**
+  uses or places. D-pad **Right** and **Left** also work. **A** jumps
+  and swims up. **B** guards edges and dives. **L1/R1** change slots.
+  **Y** talks to a resident or eats when facing away. **X** opens the
+  pack. Press **X** again for gear, then **Y** for outfits. D-pad **Down**
+  opens crafting. **X** pins the current recipe. Down opens that recipe
+  again. Press X there to unpin it. **Select** opens the map. From there, Left shows the
+  beacon guide and Right shows the journal. Use **Start → Save and Leave**.
+* The default is **160×120**, range **36**, **Native Sync**. This follows
+  the panel at about 55 frames per second. **Half Sync** targets one
+  frame every two display refreshes. World time stays at 30 ticks per
+  second. For extra headroom on high peaks, set the range to **24**.
+* After targeting a wisp, hold **R2** for gentle aim assistance. The
+  right stick overrides it. Release R2 before mining behind the target.
+  Settings includes manual aim, L3 sprint toggle and solo idle pause.
+* Solo worlds pause after 45 seconds without input by default, and
+  when the screen turns off. **A** resumes play. Co-op stays live.
+  The power button only blanks the panel. Save and leave the world,
+  exit the game, and use the system shutdown option before removing power.
+* At zero HP, check the cause of death and press **A** to respawn with
+  your pack. Press **Select**, then **X** on Last Fall to find the way
+  back. The orange cross is separate from your own waypoint.
+
+## Save compatibility and rollback
+
+Use 1.9 on the host and every guest. The game reads save formats 4–7.
+It keeps the original terrain and altars on existing islands. New
+landscapes, bell trials and lost parcels need a fresh slot.
+
+On the first write to an older island, the game archives the original as
+`isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
+several successful checkpoints. Builds before 1.8 cannot read a format 7
+save. To roll back, close the game, archive the current 1.9 profile
+separately, then restore the matching pre-update game and profile
+together. Reverting the whole profile returns progress to the time of
+the backup. Keep the new profile for later use with 1.9.

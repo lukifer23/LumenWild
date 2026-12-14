@@ -110,3 +110,24 @@ A successful feeding plays a rustle and a low chime. The dig ends with
 two rising chimes. Both cues follow shared guide progress within twelve
 blocks. Picking ripe berries layers a short rustle and a delayed pack
 sound. Flowering and ripening stay quiet.
+
+## Fighting and taking damage in 1.8
+
+[Listen to a three-hit encounter, incoming damage and defeat](../measurements/duel-1.8.mp4).
+The virtual pad controls a real play session starting from a prepared
+island with two wisps. Hold R2 to repeat strikes. A swish plays as the
+arm moves. Only a confirmed hit adds the thud and crystal sound. A
+finishing hit adds two rising notes. Nearby crew hits get quieter with
+distance. Taking damage has a heavier, lower sound, with bubbles
+underwater. Three descending notes mark defeat.
+
+On a console, check the **SFX** setting and open **Settings → Y → A**.
+The controller page plays the same hurt cue without changing an island.
+The page reports a muted mixer or an unavailable device. The title's
+**X** practice ring lets you hear all the cues without opening a save.
+
+`foleytest.c` renders a swing, hit, finishing hit, hurt and defeat with
+music off. It checks for distinct waveforms, minimum activity, clipping,
+duplicate events and mute. `dueltest.c` also counts the events in the
+normal SDL loop. Both run in `sh src/test.sh`. These tests cover the mix
+up to SDL. Hearing it through the Tekko speaker still needs a device.

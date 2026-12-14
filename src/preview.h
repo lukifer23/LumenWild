@@ -40,14 +40,21 @@ static void preview(Player *cam) {
     return;
   }
   if (s.mode!=2 && !p->inv[p->belt[p->slot]] && pattern==SINGLE) return;
-  if (p->mine || s.loss)
+  if (p->mine || s.loss || p->cool || stroke.intent)
     return;
   Hit h = aim(p);
-  if (cast_cell(p,h)>=0 || fern(victim(p,fminf(4,h.t)))) return;
+  if (cast_cell(p,h)>=0 || aimed_mob(p,h)>=0 || (mining && punch)) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = plan_build(p,h,pattern);
   if (!plan.n && !plan.error)
     return;
+  // A close wall is still a valid mining target. A red preview of
+  // a block inside our own body would suggest that R2 is blocked too.
+  // L2 still checks the plan and reports the obstruction on use.
+  if (plan.error && plan.shape==SINGLE && plan.n==1) {
+    int k=plan.cells[0];
+    if (intersects_player(p->pos,k%W,k/(W*W),k/W%W)) return;
+  }
   D color = plan.error ? PINK : TEAL;
   V o = eyes(cam), f = dir(cam), r = v(cosf(cam->yaw),0,sinf(cam->yaw)),
     up = v(-r.z*sinf(cam->pitch),cosf(cam->pitch),r.x*sinf(cam->pitch));
@@ -69,15 +76,19 @@ static void preview(Player *cam) {
   if (plan.error || plan.shape) {
     char label[44];
     if (plan.error)
-      snprintf(label,sizeof label,"%s",plan.error);
+      snprintf(label,sizeof label,"L2 BUILD   %s",plan.error);
     else if (plan.shape>=GARDEN)
       snprintf(label,sizeof label,"%s  %d BLOCKS",shapes[plan.shape],plan.n);
     else
       snprintf(label,sizeof label,"%s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
     int w = 10 + 6 * strlen(label);
-    // The air and bait indicators use the top row. Leave room for a
-    // tracked village request below them when it is active.
-    int y=(ang.airUsed || p->belt[p->slot]==BEAN) ? (tracking ? 67 : 50) : 34;
+    // Save status, food, air and bait share the first row. Do not
+    // draw a building error under one of them or a route / wave banner.
+    bool reserved=ang.airUsed || p->belt[p->slot]==BEAN || diskFault || writer.thread ||
+                  (p->food<=2 && (s.mode==0 || s.mode==3));
+    bool guide=tracking || court_at(fl(p->pos.x),fl(p->pos.z))>=0;
+    int y=training || (reserved && guide && pinnedRecipe>=0) ? 154 :
+          reserved ? (guide ? 67 : 50) : 34;
     box(160-w/2,y,w,13,INK);
     text(-1,y+3,color,1,"%s",label);
   }

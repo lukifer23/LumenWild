@@ -24,13 +24,26 @@ static D lit(D a, int k) {
          (min(255, (a >> 8 & 255) * k >> 8) << 8) |
          min(255, (a & 255) * k >> 8);
 }
+// Switch the baked palette at world boundaries before starting the row
+// worker. Maps use the same colours as their own world, including previews.
+static int textureStyle=-1;
+static D terrain_tint(int style,int block) {
+  if (block==SEA && style==KEYS) return 0x1cb6b1;
+  if (block==GRASS && style==KEYS) return 0x78ca63;
+  if (block==GRASS && style==WOOD) return 0xb79842;
+  if (block==GRASS && style==PINES) return 0x489372;
+  if (block==LEAF && style==WOOD) return 0xe47831;
+  if (block==LEAF && style==PINES) return 0x236869;
+  return tint[block];
+}
 static void textures(void) {
+  textureStyle=terrain_style(&s);
   for (int i = 0; i < MATERIALS; i++)
     for (int side = 0; side < 3; side++)
       for (int y = 0; y < 8; y++)
         for (int x = 0; x < 8; x++) {
           int t = y * 8 + x, r = hash(t + i * 13) % 89;
-          D col = tint[i];
+          D col = terrain_tint(textureStyle,i);
           int b = 225 + r * 2 / 3;
           switch (i) {
           case GRASS:
@@ -82,6 +95,12 @@ static void textures(void) {
           case LEAF:
           case BUSH:
             col = r < 17 ? 0x224650 : r < 54 ? 0x307350 : 0x75a744;
+            if (i==LEAF && textureStyle==WOOD)
+              col=r<17 ? 0x913d3a : r<54 ? 0xd86324 : 0xfda532;
+            if (i==LEAF && textureStyle==PINES)
+              col=r<17 ? 0x183751 : r<54 ? 0x216267 : 0x49927c;
+            if (i==LEAF && textureStyle==KEYS)
+              col=r<17 ? 0x176044 : r<54 ? 0x429a4e : 0x91ca41;
             if (i == BUSH && r % 4 == 0)
               col = 0xff5053;
             break;
@@ -90,6 +109,24 @@ static void textures(void) {
             if (r > 80 || ((x + y * 3) % 9 == 0 && y % 2))
               b = 320;
             break;
+          case PARCEL: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=!u || !v ? 0x643733 : u==3 && v==3 ? GOLD :
+                u==1 || v==2 ? 0xf29542 : 0x23637a;
+            if (x==3 && y==3) col=WHITE;
+            break;
+          }
+          case RUNE: case CHORD1: case CHORD2: case CHORD3: case AWAKENED: {
+            int u=min(x,7-x),v=min(y,7-y);
+            bool pip=i==CHORD1 ? u==3 && v==3 :
+              i==CHORD2 ? (x==1 || x==2 || x==5 || x==6) && v==3 :
+              i==CHORD3 ? (x==1 || x==2 || x==5 || x==6) && (y==4 || y==5) :
+              u+v>=5 || (u==3 && v==1) || (v==3 && u==1);
+            if (i==CHORD3 && u==3 && (y==1 || y==2)) pip=true;
+            col=pip ? WHITE : !u || !v ? (u+v<=1 ? GOLD : tint[i]) :
+                (i==RUNE || i==AWAKENED) ? mix(INK,tint[i],118) : INK;
+            break;
+          }
           case LAMP:
           case BEAM:
           case RELIC:
@@ -317,6 +354,31 @@ static bool clear_light(V q) {
         if (at(x,y,z)!=AIR) return false;
   return true;
 }
+// Construct once before releasing the row worker. Both threads read the
+// same bounded list until all scanlines have finished.
+static V lights[16];
+static int lightCount;
+static void collect_lights(Player *p) {
+  V o=eyes(p);
+  int count = 0;
+  if ((p->pos.y<13 && glow_rank()) || (s.fitted[me]&HEADLAMP)) lights[count++]=eyes(self());
+  int ox = fl(o.x), oy = fl(o.y), oz = fl(o.z);
+  for (int y = max(1, oy - 5); y <= min(H - 1, oy + 5); y++)
+    for (int z = max(0, oz - 6); z <= min(W - 1, oz + 6); z++)
+      for (int x = max(0, ox - 6); x <= min(W - 1, ox + 6); x++) {
+        int m = at(x, y, z);
+        if ((optics[m]&LIGHT_SOURCE) && count<LEN(lights))
+          lights[count++] = v(x + .5f, y + .5f, z + .5f);
+      }
+  for (int town=0;town<2;town++) {
+    if (abs(oz-64)>7 || abs(ox-village_x(6+2*town))>12 || !night_market(town)) continue;
+    for (int i=0;i<9 && count<LEN(lights);i+=2) {
+      V q=fair_light(town,i);
+      if (clear_light(q)) lights[count++]=q;
+    }
+  }
+  lightCount=count;
+}
 static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
@@ -327,8 +389,13 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
   bool gale=storm();
   if (showers()) day=day*(gale ? 2 : 3)/4;
   if (!wet && (haze || gale)) far=min(far,haze ? 21 : 26);
-  D high = mix(0x24163d, 0x398fcb, day),
-    horizon = wet ? 0x156583 : mix(0x4a3764, 0xffdeb3, day);
+  D high = mix(0x181737, 0x348bd1, day),
+    horizon = wet ? 0x156583 : mix(0x4a3764, 0xb5e4f5, day);
+  float orbit=(s.tick%DAY)*2*PI/DAY;
+  float rise=sinf(orbit);
+  bool moon=rise<0;
+  V disk=v(moon ? -cosf(orbit) : cosf(orbit),fabsf(rise)*.6f,-fabsf(rise)*.8f);
+  bool sunny=!wet && !showers() && !haze && dot(disk,f)>.36f;
   if (!wet && (haze || showers())) {
     horizon=mix(horizon,haze ? 0xf2ceb9 : 0x8797ac,185);
     high=mix(high,haze ? 0xdbaab4 : 0x495f7c,162);
@@ -342,24 +409,8 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     horizon=mix(horizon,0xff9269,dusk);
     high=mix(high,0x664a9b,dusk/2);
   }
-  V lights[16];
-  int count = 0;
-  if (p->pos.y<13 && glow_rank()) lights[count++]=o;
-  int ox = fl(o.x), oy = fl(o.y), oz = fl(o.z);
-  for (int y = max(1, oy - 5); y <= min(H - 1, oy + 5); y++)
-    for (int z = max(0, oz - 6); z <= min(W - 1, oz + 6); z++)
-      for (int x = max(0, ox - 6); x <= min(W - 1, ox + 6); x++) {
-        int m = at(x, y, z);
-        if ((m == LAMP || m == BEAM || m==BAKING || m==BROWNING) && count < 16)
-          lights[count++] = v(x + .5f, y + .5f, z + .5f);
-      }
-  for (int town=0;town<2;town++) {
-    if (abs(oz-64)>7 || abs(ox-village_x(6+2*town))>12 || !night_market(town)) continue;
-    for (int i=0;i<9 && count<LEN(lights);i+=2) {
-      V q=fair_light(town,i);
-      if (clear_light(q)) lights[count++]=q;
-    }
-  }
+  const int count=lightCount;
+  const D ocean=lit(terrain_tint(textureStyle,SEA),64+day*3/4);
   for (;;) {
     int start=SDL_AtomicAdd(&nextRow, 6);
     if (start>=SH) break;
@@ -368,6 +419,9 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     RayRow row=ray_row(o,base.y);
     // Horizontal offsets never change elevation. Shade the sky once per row.
     D sky=mix(horizon,high,(int)limit(base.y*510,0,256));
+    // The sea-plane distance is constant across a scanline.
+    float reach=!wet && base.y<-.001f && o.y>15 ? (15-o.y)/base.y : 0;
+    D waterline=reach>0 ? mix(ocean,horizon,(int)limit(52+reach*6,52,256)) : sky;
     for (int i = 0; i < SW; i += step) {
       V d = add(base, mul(rt, (i - 160) / 195.f));
       Hit a = above_horizon(d)
@@ -375,6 +429,11 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
       D col;
       if (a.k < 0) {
         col = sky;
+        // Carry the waterline to the horizon at the island boundary.
+        if (reach>0) {
+          float x=o.x+reach*d.x,z=o.z+reach*d.z;
+          if (x<0 || z<0 || x>=W || z>=W) col=waterline;
+        }
         if (d.y > .08f && !wet) {
           float ax = d.x / d.y, az = d.z / d.y;
           if (day < 110 && noise(fl(ax * 60), fl(az * 60), 1) % 101 == 0)
@@ -382,9 +441,17 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           if (noise(fl(ax * 1.3f + s.tick * .0004f), fl(az * 2.8f), 43) % 8 ==
               0)
             col = mix(col, WHITE, day / 2);
-          float sx = ax - .85f, sz = az + 2.9f;
-          if (sx * sx + sz * sz < .14f)
-            col = day < 80 ? TEAL : 0xffffcc;
+        }
+        // Daylight travels from east to west. Compare angular distance
+        // without normalizing every sky ray on the handheld.
+        if (sunny && d.y>0) {
+          float along=dot(disk,d);
+          if (along>.95f) {
+            float dd=dot(d,d),r=dd-along*along;
+            if (r<dd*.0034f) col=moon ? 0xb5fff0 : 0xfff9ce;
+            else if (r<dd*.010f) col=mix(col,moon ? 0x8ee7ff : 0xffe8a8,137);
+            else if (r<dd*.031f) col=mix(col,moon ? 0xa1d6ff : 0xffdb9a,56);
+          }
         }
       } else {
         int m = world[a.k];
@@ -401,7 +468,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           light = max(54, light - (int)((14 - pt.y) * 21));
         if (a.side == 1 && d.y > 0)
           light = light * 3 / 4;
-        if (m == RELIC || m == BEAM || m == LAMP || m == STAR || (oven(m) && m!=OVEN))
+        if (optics[m]&FULLBRIGHT)
           light = 315;
         if (light < 220 && a.t < 11)
           for (int l = 0; l < count; l++) {
@@ -485,6 +552,8 @@ static void stop_worker(void) {
 static void view(Player *p) {
   // Each renderer owns disjoint scanlines. No mutation of the world until both
   // have returned.
+  if (textureStyle!=terrain_style(&s)) textures();
+  collect_lights(p);
   if (worker) sky_bounds(eyes(p));
   SDL_AtomicSet(&nextRow,0);
   if (worker) {
@@ -499,20 +568,29 @@ static void view(Player *p) {
            cosf(p->yaw) * sinf(p->pitch));
   waterside(p);
   fair_lanterns(p);
-  int day = 256 * sun();
+  bell_lights(p);
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];
-    if (m.hp <= 0 ||
-        (m.kind == 2 && (day >= 93 || s.won || s.mode == 1 || s.mode == 2)))
+    if (!visible_mob(&m))
       continue;
     V relative = add(m.pos,mul(o,-1));
     float z = dot(relative,f);
+    // Screen half-extents at unit depth, padded for hats and raised arms.
+    // Test the whole actor before posing its individual joints.
+    V center=add(relative,v(0,1,0));
+    float ahead=dot(center,f);
+    if (ahead < -1.7f || fabsf(dot(center,rt))>ahead*.821f+2.2f ||
+        fabsf(dot(center,up))>ahead*.616f+2.f) continue;
     if (m.kind==MOTH) {
       if (z>.35f && z<farclip && fabsf(dot(relative,rt))<z+1) glowmoth(p,m,i);
       continue;
     }
     if (m.kind>=TRADER) {
       if (z>.35f && z<farclip) trader(p,m,i);
+      continue;
+    }
+    if (m.kind==2 && z>.35f && z<min(farclip,10) && fabsf(dot(relative,rt))<z+1) {
+      wisp(p,m,i);
       continue;
     }
     if (m.kind == 1 && z > .45f && z < min(15,farclip) &&
@@ -522,9 +600,9 @@ static void view(Player *p) {
     }
     sprite(o, f, rt, up,
            add(m.pos, v(0, .57f + sinf((s.tick + i) * .1f) * .06f, 0)), 1.35f,
-           m.kind - 1, m.kind == 1 ? 0xab5536 : 0x9c51c4);
+           m.kind - 1, m.kind == 1 ? 0xab5536 : i%2 ? 0x9c51c4 : 0xff9742);
   }
   for (int i = 0; i < N; i++)
-    if (i != me && s.p[i].active)
+    if (i != me && present_player(i))
       explorer(p, s.p+i, i);
 }

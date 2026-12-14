@@ -68,5 +68,4 @@ static void carve_roosts(void) {
   put(MOUTH,FLOOR_Y,FORK_Z-2,STAR);
   put(MOUTH-1,FLOOR_Y,FORK_Z-2,COPPER);
   put(MOUTH-1,FLOOR_Y+1,FORK_Z-2,AIR);
-  refresh_sky();
 }

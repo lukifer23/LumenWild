@@ -2,7 +2,7 @@
 # Use disposable profiles and the real executables. No physical serial ports.
 set -eu
 cd "$(dirname "$0")"
-unset OUT LW_SINGLE
+unset OUT LW_SINGLE LW_HALF_TEST LW_TAP_TEST LW_CAPTURE
 sh build.sh desktop
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS cavetest.c -lm -o build/cavetest
 ./build/cavetest
@@ -10,6 +10,10 @@ sh build.sh desktop
 ./build/tidetest
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS grovetest.c -lm -o build/grovetest
 ./build/grovetest
+"${CC:-cc}" -O2 -std=c11 -DHEADLESS courttest.c -lm -o build/courttest
+./build/courttest
+"${CC:-cc}" -O2 -std=c11 -DHEADLESS partytest.c -lm -o build/partytest
+./build/partytest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) skytest.c $(pkg-config --libs sdl2) -lm -o build/skytest
 ./build/skytest
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) playtest.c \
@@ -22,6 +26,13 @@ sh build.sh desktop
 SDL_AUDIODRIVER=dummy ./build/foleytest
 root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
+for name in polishtest dueltest ringtest; do
+  "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) "$name.c" \
+    $(pkg-config --libs sdl2) -lm -o "build/$name"
+  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "build/$name" "$root/$name"
+done
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy LW_HALF_TEST=1 ./build/dueltest "$root/half"
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy LW_TAP_TEST=1 ./build/dueltest "$root/taps"
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS bursttest.c -lm -o build/bursttest
 ./build/bursttest "$root/burst"
 "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) librarytest.c $(pkg-config --libs sdl2) -lm -o build/librarytest
@@ -70,6 +81,12 @@ set -- "$root/dual/"*.bmp
 test "$#" -eq 21
 for scene in "$@"; do cmp "$scene" "$root/single/${scene##*/}"; done
 for run in dual single; do
-  test "$(wc -l < "$root/$run/route.csv")" -eq 11
+  awk -F, '
+    NR==1 {next}
+    NF!=16 || $7!=60 || $8>$9 || $9>$10 || $15>$16 {bad=1}
+    ($1=="storm" || $1=="village") != ($14=="shoulder") {bad=1}
+    seen[$1,$5]++ {bad=1}
+    END {exit bad || NR!=17}
+  ' "$root/$run/route.csv"
 done
-echo "PASS 21 identical captures, both terrain thread modes, ten scene/range combinations"
+echo "PASS 21 identical captures, both terrain thread modes, 16 scene/range combinations"

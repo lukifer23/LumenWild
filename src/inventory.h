@@ -45,6 +45,54 @@ static const char *pack_hint(int t) {
     default: return construction(t) ? "BUILD MATERIAL" : placeable(t) ? "PLACE OR USE" : "CRAFT MATERIAL";
   }
 }
+// A pin is local to this visit and never claims ingredients. Both this
+// display and the workbench ask the simulation whether a batch will fit.
+static const char *supply_hint(int mat) {
+  switch (mat) {
+    case COPPER: return "COPPER   MINE THE ORANGE ORE BELOW CAMP";
+    case STAR: return "SUNSTONE   DRILL BLUE ORE OR DEFEAT WISPS";
+    case WOOL: return "FLEECE   OFFER A BERRY TO A GRAZER WITH L2";
+    case LOG: return "CEDAR   HOLD R2 ON A TREE TRUNK";
+    case BOARD: return "PLANK   ONE CEDAR MAKES FIVE PLANKS";
+    case BUSH: return "BERRIES   PICK RIPE RED CANES WITH L2";
+    case FRUIT: return "SUNFRUIT   L2 HARVEST A GOLDEN CROP";
+    case SAND: return "SAND   DIG ALONG THE SHORE";
+    case ROCK: return "STONE   DIG IN A CLIFF OR CAVE";
+    case BLOCK: return "CUT STONE   THREE STONE MAKE FOUR";
+    case GLASS: return "GLASS   CRAFT WITH SAND AND STONE";
+    case DIRT: return "EARTH   DIG THE SOIL UNDER MEADOW";
+    default: return "MAKE UP TO FIVE BATCHES WITH Y";
+  }
+}
+static const char *recipe_hint(Player *p,int i) {
+  Recipe r=recipes[i];
+  if (!recipe_known(i)) return "COMPLETE THREE JOBS IN ONE VILLAGE";
+  if (p->inv[r.out]+r.num>999) return "FREE SOME SPACE IN YOUR PACK";
+  if (s.mode!=2) {
+    if (p->inv[r.a]<r.na) return supply_hint(r.a);
+    if (r.nb && p->inv[r.b]<r.nb) return supply_hint(r.b);
+    if (i>=KILN_GLASS && !nearby(p,OVEN)) return "STAND BY AN IDLE OVEN   LOOK IN A VILLAGE";
+  }
+  return "READY   Y MAKES UP TO FIVE BATCHES";
+}
+static void recipe_hud(Player *p,int i) {
+  Recipe r=recipes[i];
+  bool kiln=i<KILN_GLASS || s.mode==2 || nearby(p,OVEN);
+  int count=craft_batches(p,i,kiln);
+  int y=67;
+  box(31,y,258,14,INK);
+  icon(37,y+3,r.out,1);
+  text(49,y+3,GOLD,1,"%s",names[r.out]);
+  const char *reason=count ? "READY   DOWN TO CRAFT" :
+    !recipe_known(i) ? "NEED VILLAGE TRUST 3" :
+    p->inv[r.out]+r.num>999 ? "STACK FULL" :
+    !kiln && p->inv[r.a]>=r.na && p->inv[r.b]>=r.nb ? "FIND AN IDLE OVEN" : NULL;
+  if (reason) text(116,y+3,count ? TEAL : PINK,1,"%s",reason);
+  else for (int j=0;j<=!!r.nb;j++) {
+    int t=j ? r.b : r.a,need=j ? r.nb : r.na;
+    text(115+j*86,y+3,p->inv[t]>=need ? TEAL : WHITE,1,"%s %d/%d",names[t],min(p->inv[t],need),need);
+  }
+}
 static void inventory_panel(void) {
   Player *p=self();
   bool kiln=page==BOOK && (s.mode==2 || nearby(p,OVEN));
@@ -76,6 +124,7 @@ static void inventory_panel(void) {
     icon(17,y,t,1);
     text(30,y,i==selected ? GOLD : WHITE,1,"%s",names[t]);
     if (page==BOOK) {
+      if (pinnedRecipe==id) box(13,y+2,3,5,TEAL);
       int count=craft_batches(p,id,kiln);
       text(106,y,count ? TEAL : DIM,1,"%s  X%d",id>=KILN_GLASS ? "OVEN" : "    ",count);
     } else {
@@ -124,10 +173,87 @@ static void inventory_panel(void) {
   }
   belt_strip(p);
   text(-1,187,p->ttl ? GOLD : WHITE,1,"%s",p->ttl ? p->note :
-       page==BOOK ? "BATCHES SHOWN UP TO 5" :
-       page==VAULT ? "TEAL PACK    GOLD SHARED VAULT" : "GOLD FRAME SHOWS ACTIVE BELT SLOT");
+       page==BOOK ? (n ? recipe_hint(p,cur) : "SELECT TO CLEAR THE FILTER") :
+       page==VAULT ? "TEAL PACK    GOLD SHARED VAULT" : "X GEAR    GOLD FRAME IS ACTIVE SLOT");
   text(-1,204,TEAL,1,"%s",page==BAG ? "L1 R1 SLOT    A PIN    Y NEXT STOCK" :
-       page==BOOK ? "A CRAFT ONCE     Y MAKE UP TO 5 BATCHES" :
+       page==BOOK ? (pinnedRecipe==cur ? "A CRAFT   Y BATCH   X UNPIN RECIPE" : "A CRAFT   Y BATCH   X PIN RECIPE") :
        "A MOVE ALL   Y TAKE ALL   L1 STORE 1   R1 TAKE 1");
   text(-1,222,DIM,1,"UP DOWN BROWSE     SELECT FILTER     B BACK");
+}
+
+static void gear_panel(void) {
+  Player *p=self();
+  box(0,0,SW,SH,0x091423);
+  text(13,11,GOLD,2,"GEAR");
+  text(171,15,TEAL,1,"EQUIPS AUTOMATICALLY");
+  for(int n=0;n<LEN(gear);n++) {
+    int y=43+n*23;
+    box(12,y-4,148,22,cur==n ? 0x28465f : INK);
+    if(cur==n) box(12,y-4,3,22,GOLD);
+    icon(19,y-1,gear[n].icon,2);
+    text(42,y+3,n==cur ? GOLD : WHITE,1,"%s",gear[n].name);
+    text(124,y+3,wearing(p,n) ? TEAL : DIM,1,"%s",wearing(p,n) ? "ON" : "MAKE");
+  }
+  panel(166,39,142,114);
+  Recipe r=gear_cost(cur);
+  bool have=wearing(p,cur);
+  text(176,49,GOLD,1,"%s",have ? "EQUIPPED" : "MATERIALS");
+  for(int j=0;j<2;j++) {
+    int t=j ? r.b : r.a,need=j ? r.nb : r.na;
+    icon(177,68+18*j,t,1);
+    text(192,68+18*j,have ? DIM : p->inv[t]>=need ? TEAL : PINK,1,
+         "%-9s %3d/%d",names[t],p->inv[t],need);
+  }
+  text(176,110,WHITE,1,"%s",gear[cur].flag ? "FITTED TO YOU" : "STAYS IN PACK");
+  text(176,129,TEAL,1,"%s",have ? "ACTIVE" : "A MAKE AND EQUIP");
+  text(-1,162,WHITE,1,"%s",gear[cur].effect);
+  for(int i=0;i<4;i++) {
+    int x=15+149*(i%2),y=178+i/2*13;
+    box(x,y,7,7,boon(i) ? TEAL : PURPLE);
+    text(x+13,y,boon(i) ? TEAL : DIM,1,"%s",boons[i]);
+  }
+  text(-1,207,p->ttl ? GOLD : DIM,1,"%s",p->ttl ? p->note : "GOLD SEALS GRANT CREW BLESSINGS");
+  text(-1,224,WHITE,1,"A MAKE   Y OUTFIT   X PACK   B PLAY");
+}
+static int gearRow,outfitTurn;
+static void style_panel(void) {
+  box(0,0,SW,SH,0x091423);
+  text(13,10,GOLD,2,"OUTFITS");
+  text(176,14,TEAL,1,"PLAYER %d   %d / %d",me+1,cur+1,LEN(outfits));
+  panel(12,34,155,156);
+  // Use the actual in-world model and its equipment, with a private
+  // camera and pose. The preview does not touch the player's inventory.
+  for(int y=38;y<186;y++) for(int x=16;x<163;x++) {
+    pixels[y][x]=mix(0x254056,INK,y-35);
+    depth[y][x]=100;
+  }
+  D color=jacket(cur,me);
+  for(int x=-54;x<=54;x++) {
+    int h=10-abs(x)*10/54;
+    box(91+x,172-h,1,2*h+4,0x0c1b2d);
+    box(91+x,171-h,1,2*h+1,lit(color,73));
+    box(91+x,172+h,1,1,lit(color,205));
+    if (h>=5) box(91+x,175-h,1,2*h-8,0x0c1624);
+  }
+  Player pose=*self(),cam={.pos={64,18,64}};
+  pose.pos=v(62.98f,18.70f,61.04f);
+  pose.yaw=PI+.36f+outfitTurn*PI*.25f;
+  pose.pitch=0;
+  pose.mine=0;
+  pose.ground=1;
+  draw_explorer(&cam,&pose,me,cur);
+  for(int i=0;i<LEN(outfits);i++) {
+    int y=35+i*19;
+    box(176,y,131,17,cur==i ? 0x28465f : INK);
+    if (cur==i) box(176,y,3,17,GOLD);
+    box(184,y+3,12,11,jacket(i,me));
+    box(184,y+11,12,3,outfits[i].scarf);
+    text(202,y+5,cur==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
+    if (s.outfit[me]==i) text(282,y+5,TEAL,1,"ON");
+    else if (!outfit_ready(i)) icon(284,y+4,RELIC,1);
+  }
+  if (!outfit_ready(cur)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[cur-4]);
+  else text(-1,198,TEAL,1,"%s",self()->ttl ? self()->note :
+            s.outfit[me]==cur ? "CURRENT OUTFIT" : "PREVIEW WITH YOUR GEAR");
+  text(-1,221,WHITE,1,"UP DOWN PICK   L1 R1 TURN   A WEAR   B GEAR");
 }

@@ -5,10 +5,10 @@ typedef struct {
   V pos;
   D tick;
   float phase, speed, forward, side, landing, wing, arm;
-  bool valid, grounded, wet;
+  bool valid, grounded, wet, rising;
 } Motion;
 static Motion motion[N];
-enum { STEP_SOUND=1, LAND_SOUND=2, SPLASH_SOUND=4, SAIL_SOUND=8 };
+enum { STEP_SOUND=1, LAND_SOUND=2, SPLASH_SOUND=4, SAIL_SOUND=8, JUMP_SOUND=16 };
 static bool sailing(Player *p) {
   return get(p->pos)!=SEA && (p->fly ||
     (!p->ground && p->vy==-.075f && badges()>=3));
@@ -19,9 +19,10 @@ static int observe(Motion *m, Player *p) {
   float travel=hypotf(d.x,d.z);
   D dt=s.tick-m->tick;
   bool wet=get(p->pos)==SEA, wing=sailing(p);
+  bool rising=!wet && !p->fly && p->vy>.18f;
   if (!m->valid || dt>8 || travel>.36f*dt+.02f || fabsf(d.y)>1.1f*dt+.02f) {
     *m=(Motion){.valid=true,.tick=s.tick,.pos=p->pos,.grounded=p->ground,
-                .wet=wet,.wing=wing};
+                .wet=wet,.wing=wing,.rising=rising};
     return 0;
   }
   if (!dt) return 0;
@@ -48,11 +49,13 @@ static int observe(Motion *m, Player *p) {
     events=LAND_SOUND;
   }
   if (wet!=m->wet) events=SPLASH_SOUND;
+  if (rising && !m->rising && d.y>0) events|=JUMP_SOUND;
   if (wing && m->wing<.01f) events|=SAIL_SOUND;
   m->wing+=((float)wing-m->wing)*blend;
   if (m->wing<.01f) m->wing=0;
   m->arm+=((p->mine ? .75f+.25f*sinf(s.tick*.85f) : 0)-m->arm)*blend;
   m->grounded=p->ground;
+  m->rising=rising;
   m->wet=wet;
   m->pos=p->pos;
   m->tick=s.tick;

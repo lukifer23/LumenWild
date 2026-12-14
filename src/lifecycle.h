@@ -37,6 +37,11 @@ static void lifecycle(const char *base) {
     walk_to(64.5f,88.5f);
     for(int j=0;j<1200 && !p->deaths;j++) act_tick((Cmd){.slot=-1,.bits=DOWN});
     if (!i) {
+      assert(down(me) && s.impact[me].cause==DROWN);
+      cabin_view(base,"out-of-air");
+      button(0);
+      act_tick(next);
+      next=(Cmd){.slot=-1};
       assert(p->deaths==1 && p->hp==10 && fl(p->pos.z)==66);
       assert(p->inv[BOARD]==15);
       cabin_view(base,"respawn");
@@ -54,7 +59,7 @@ static void lifecycle(const char *base) {
   int result=slot;
   while (s.tick<3*DAY-30 && !s.loss) {
     if (s.tick==7800) cabin_view(base,"shelter");
-    act_tick((Cmd){.slot=-1,.bits=self()->food<5 && self()->inv[BUSH] ? ACT : 0});
+    act_tick((Cmd){.slot=-1,.op=down(0) ? RESPAWN : 0,.bits=self()->food<5 && self()->inv[BUSH] ? ACT : 0});
     if (s.tick==DAY) assert(!self()->deaths && self()->hp==10);
   }
   assert(!s.loss && s.tick==3*DAY-30);
@@ -77,7 +82,7 @@ static void lifecycle(const char *base) {
   assert(page==PLAY && s.mode==3 && s.seed==seedBefore && !s.loss && s.days==0 && !self()->deaths);
   complete_island(base);
   resume_island();
-  while(s.tick<3*DAY && !s.loss) act_tick((Cmd){.slot=-1});
+  while(s.tick<3*DAY && !s.loss) act_tick((Cmd){.slot=-1,.op=down(0) ? RESPAWN : 0});
   assert(!s.loss && s.won && s.days==3);
   checkpoint();
   assert(!s.loss && s.won && s.days==3);

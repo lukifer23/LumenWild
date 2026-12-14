@@ -20,6 +20,7 @@ static int run_slot(const char *base,int id,int mode,D seed) {
     if (i%2017==0) c.bits|=PING;
     if (i%5000==0) c.op=RECALL;
     if (i%1800==0 && mode==2) c.bits|=FLY;
+    if (down(0)) c=(Cmd){.slot=-1,.op=RESPAWN};
     act_tick(c);
     edits+=nc;
     assert(valid(&s) && !blocked(self()->pos));

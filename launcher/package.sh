@@ -21,3 +21,23 @@ files=(lumenwild tether launch.sh home launcher.sh playtest usb-session.sh)
 sha256sum "${files[@]}" > SHA256SUMS
 tar czf ../../../v2.tgz "${files[@]}" SHA256SUMS
 cat SHA256SUMS
+sha256sum -c SHA256SUMS
+# The update archive mirrors the installed game folder. Only include
+# the managed files above and a short field guide beside the folder.
+python3 - "${files[@]}" SHA256SUMS <<'PY'
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import sys
+build = Path.cwd().parents[2]
+dest = build / 'Lumenwild-1.9-Tekko.zip'
+temp = dest.with_suffix('.zip.new')
+with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
+    package.write(build.parents[1] / 'launcher/TEKKO.md', 'TEKKO.md')
+    for item in sys.argv[1:]:
+        package.write(item, 'lumenwild-v2/' + item)
+with ZipFile(temp, 'r') as package:
+    if package.testzip() is not None:
+        raise SystemExit('Archive verification failed')
+temp.replace(dest)
+print(dest)
+PY

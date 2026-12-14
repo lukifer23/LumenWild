@@ -1,0 +1,197 @@
+# Lumenwild on Tekko One
+
+The goal is a handheld island adventure you can finish, then keep living
+in. A short session should let you finish a fight, build a useful room
+or solve one trail. A longer run should lead naturally from camp to the
+mines, through the four courts and back to a changed island at dawn.
+
+**Start with X at the title.** Hold R2 on the first violet wisp. Watch
+the three segments above it, listen for three impacts and use L2 to
+place cover. This is the quickest check of combat on the actual console.
+Practice has three waves, a 90-second clock and no save slot. The clock
+waits for the first attack.
+
+[Watch all three waves](measurements/practice-1.8.mp4) ·
+[See damage and respawn](measurements/duel-1.8.mp4) ·
+[Play an island](README.md#play-an-island) ·
+[Update and rollback](launcher/TEKKO.md) ·
+[Validation record](VALIDATION.md#starry-courts-18)
+
+## What was happening in 1.7
+
+The old game already polled the right trigger for digging and attacking.
+A brief squeeze between simulation steps could be missed. A nearby
+enemy, a protected character and a block also felt much the same to
+the player. The old damage routine immediately called `spawn()` at zero
+HP. With no cot set, that moved the player straight to the center of the
+map. A [previous device run](VALIDATION.md#continued-play-controller-paths-and-co-op)
+even recorded food running out before a death and a return to full HP.
+This is a plausible explanation for the reported jump. There was no
+record of the particular incident to identify its cause.
+
+### How to tell what landed
+
+* The reticle identifies the interaction and shows R2 and the target's
+  HP within four blocks. A swish means the arm moved. A gold cross,
+  sparks, a second sound and the smaller bar confirm a hit. An ordinary
+  strike deals one point. With a drill in the pack it deals three.
+  A ten-tick recovery separates strikes. Check the loot line for what
+  actually fit in the pack. Mining reaches six blocks.
+* Violet wisps weave and ember wisps accelerate. Watch for bright wings
+  and warnings at the side of the screen. A successful wisp strike takes
+  two HP, or one with a cloak. Use cover, a lantern or the camp hearth.
+  Expedition and Dusk Rush have hostile nights until dawn is restored.
+* Glass and closed doors block strikes in both directions. An open door
+  lets a strike through. A wisp just beyond reach stops you from mining
+  the wall behind it. Traders, Fern, glowmoths and teammates are safe
+  from attack. Other grazers can be shorn or fed berries for fleece.
+* A red flash, a lower sound and a message distinguish falling, drowning,
+  hunger and wisp damage. At zero HP the game shows the cause, position,
+  score cost and return destination. Press A to respawn, or Start to
+  leave. Keep the pack and lose up to 30 score. The next atlas visit
+  highlights **Last Fall**. X tracks the orange cross, including height.
+  Y clears it. Your waypoint is separate. A cot sets the return point.
+  Recall spends food for a trip back to camp and keeps your cot.
+
+[See the hit, loot, defeat, safe return and map in sequence](measurements/return-1.8.png).
+
+## A controller layout for two thumbs
+
+Both thumbs can stay on the sticks while mining, fighting and placing.
+The triggers accept short presses. R2 repeats while held. L2 fires once
+per press so one squeeze places one plan. The shoulders change materials
+without opening a menu.
+
+| Control | In the world | Elsewhere |
+| --- | --- | --- |
+| Left stick and click | Move and sprint | Navigate menus |
+| Right stick and click | Aim and send a crew rally | Check travel on the Controller page |
+| R2 / L2 | Attack or mine / use, pick up or place | Squeeze on the Controller page to test |
+| L1 / R1 | Previous / next belt slot | Cycle locations, turn an outfit or move one vault item |
+| A / B | Jump and swim up / guard ledges and dive | Confirm / back |
+| X / Y | Pack / talk to a resident or eat | X again for Gear, then Y for Outfits |
+| D-pad | Down crafts, Up toggles unlocked flight, Right attacks, Left uses | Navigate lists |
+| Select | Atlas | Left for beacon, Right for journal, X to track. Select filters inventory lists |
+| Start | Pause, save and leave | X changes camera, L1 opens building plans |
+
+These are SDL names. **Settings → Y** shows both stick positions, trigger
+thresholds and the button map. **A** tests the hurt sound. Stick response
+uses a circular 16% dead zone and lower sensitivity near center for aiming.
+A trigger activates at 44% and rearms below 24%. Use the D-pad alternatives
+if the device reports no trigger axis. The [field guide](README.md#field-guide)
+also lists keyboard and mouse controls.
+
+![Controller test, stocked pack, Ivy's trades, a parcel, Cinder and Pip](measurements/exploration-1.8.png)
+
+## From an empty slot to the last court
+
+1. **Choose the pace.** Expedition has survival and an open deadline.
+   Dusk Rush gives you three six-minute days. A loss stays in its slot,
+   and X offers a same-seed retry in another. Haven lets you gather and
+   build in peace. Creative has unlimited stock and flight.
+2. **Stock up.** Follow the guide to Glowdeep at X68 Z58. Gather three
+   copper for a drill, then three more copper and three sunstone for a
+   star core. Keep four planks for the drill. Build a vault and a cot,
+   plant near water and bake fruit or fish. Feed the two cave moths for
+   light and slower cave hunger. Fern leads a separate trip to copper.
+3. **Pick a route.** All four roads start near camp. Frost tests climbing,
+   Echo uses a seeded sequence of positions, Pearl asks you to dive and
+   Cedar needs a three-plank crossing. Every bell unlocks the corresponding
+   gold seal. Each seal gives the whole crew a perk and an outfit.
+   [The court table](README.md#play-an-island) gives the exact steps.
+4. **Bring dawn back.** Any three seals and one core restore the hearth
+   at X64 Z64. The hostile nights end. Complete the fourth court to
+   travel from the atlas. A built-over destination refuses the trip.
+   Three journal deeds unlock gliding and all six unlock free flight.
+   Travel, crops, building and village requests continue after the win.
+5. **Explore the side roads.** Four parcels hide supplies. Find all four
+   and Cinder follows you, halving normal surface hunger. Pip outfits
+   explorers at camp. Moss and Sol tend the west village. Ivy and Kio
+   offer different exchanges in the east. Finish requests for new plans,
+   kiln recipes and the night market. A trade checks the current offer,
+   range and inventory again when it reaches the host.
+
+For a quick comparison try seeds 1701–1704 in empty slots. The valleys,
+flooded channels, snowy highlands and autumn woods vary the landscape,
+trees and shorelines. The camp, villages and court coordinates stay
+consistent so a player can learn the roads. The island has 128 × 128
+columns, 48 blocks high, fixed edges and static water. You can reshape
+it extensively. There is no chunk streaming or flowing-water simulation.
+
+## Movement, building and presentation
+
+* Player feet, headroom, NPC bodies and other players constrain movement
+  and construction. Auto-step checks overhead and destination clearance.
+  A brief jump window helps just before landing and just after a ledge.
+  B slows a grounded player at a drop while allowing entry into water.
+  A blocked cot or saved position uses a search for safe ground.
+* Grazers avoid unfinished trials, react to berries and make room on
+  paths. Villagers have work areas. Moths rise above passers-by. Wisps
+  steer around simple obstacles. These are local movement rules. A maze
+  or a one-block chokepoint can still stall an NPC.
+* The construction preview and simulation share the placement checks.
+  Plans check materials, build limits, occupied cells and level ground.
+  Open doors allow passage and cannot close through an actor. The Pearl
+  pool stays protected from infill until you ring its submerged bell.
+* An eight-slot belt, a stocked-items filter and one-item vault transfers
+  keep resource handling quick. Drill, boots and cloak work while in the
+  pack. A headlamp and reef fins are individually fitted. Eight clothing
+  options can be previewed from multiple angles.
+* The camera can interpolate between simulation ticks. It uses the
+  current pose when blending would change the target. Shoulder view
+  retreats from walls or returns to first person. The glove and sleeve
+  follow the outfit. The wrist turns on impact, the drill spins, hands
+  alternate when swimming and the sail opens in flight. There are
+  separate cues for a miss, impact, finishing hit, damage and defeat.
+
+[Watch the drill, Recall, shoulder walk and jump](measurements/motion-1.8.mp4).
+
+## Console constraints
+
+The installed 1.9 build uses Native Sync. Measured rates were 54.83
+fps in camp, 54.52 in a storm and 52.23 on a ridge. Half Sync targets
+27.56 fps. The [device report](VALIDATION.md#tekko-one-and-native-sync-19)
+covers the FAT repair, backup checks, scripted combat and launch test.
+See the [raw display samples](measurements/pacing-1.9.csv) and
+[terrain route](measurements/tekko-1.8.csv).
+
+| Observed hardware or budget | Consequence for the game |
+| --- | --- |
+| GA36-MB A23 Panel 2, ARMv7 Linux, Cortex-A7 build, SDL 2.32.10 | Keep the native SDL2 runtime. The unit reported goodluckOS 0.0.1 with a supervisor matching 0.1.0. |
+| About 512 MiB RAM, 506,092 KiB reported | Keep terrain resident in 768 KiB. The 1.8 route peaked at 17,960 KiB for the process. |
+| 640 × 480 at about 55.13 Hz | About 18.14 ms per refresh or 36.28 ms at half rate. The simulation stays at 30 ticks per second. |
+| CPU terrain renderer, two workers including the main thread | Use 160 × 120 terrain and 320 × 240 UI. High detail casts four times as many rays. Keep range 36 initially, then try 24. |
+| 14 logical buttons, six axes, triggers mapped to buttons 6 and 7 | Verify the printed labels, analog travel and speaker on the physical unit. |
+| USB serial and MTP | Use the existing game folder and supervisor. Wired co-op requires the supported host and bridge setup. A bare cable between two handhelds remains unverified. |
+
+## Persistence and release checks
+
+The host owns the world and inventories for up to four players. Use
+the same guest number each time and update every peer to the same release. Play
+on trusted local connections. Online menus and a player's defeat leave
+the world running. A stalled guest stops moving after 250 ms of silence.
+
+Back up the installed game and the whole profile before updating.
+The 90-slot library still reads older formats 4–6. The first write
+archives that slot's original bytes. The new format is 7. Older builds
+cannot load it. Existing buildings and altars stay as they were. New
+terrain, court trials and parcels require a fresh slot. A checkpoint
+copies a consistent world, then a worker packs and writes it. Wait for
+Save and Leave to finish before powering down.
+
+For final acceptance on a Tekko, follow the [update guide](launcher/TEKKO.md)
+and use a spare profile.
+
+1. Check the launcher return, title version, pad and sound. Test a quick
+   tap and a held squeeze in practice. Check all three waves and retry.
+2. Walk a roofed doorway, test a window, build while a resident crosses
+   the preview and try the edge guard. Swim, jump, mine and change views.
+   Read the prompts at ordinary handheld distance.
+3. Compare full and half refresh in a crowded village, storm and dive.
+   Keep the route CSV. Watch for audio dropouts or a hitch during an
+   autosave. Do a sustained play session to check heat and battery use.
+4. Set a cot, take damage, respawn and follow Last Fall. Save, leave,
+   restart and check the structure, outfit, gear, waypoint and quest.
+5. With a second compatible device, repeat a joint build and a final
+   strike. Disconnect and rejoin in the same guest slot. Verify the
+   host's inventory and guest progress after restart.

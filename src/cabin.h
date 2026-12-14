@@ -7,12 +7,14 @@ static void act_tick(Cmd c) {
 }
 static void walk_to(float x,float z) {
   Player *p=self();
-  for(int i=0;i<150;i++) {
+  for(int i=0;i<210;i++) {
     float dx=x-p->pos.x,dz=z-p->pos.z, d=hypotf(dx,dz);
     if(d<.01f) return;
     float a=cosf(p->yaw)/fmaxf(.131f,d),b=sinf(p->yaw)/fmaxf(.131f,d);
     act_tick((Cmd){.slot=-1,.dx=a*dx+b*dz,.dz=b*dx-a*dz});
   }
+  printf("Seed %u destination %.1f %.1f\n",s.seed,x,z);
+  for(int j=0;j<M;j++) if (dist(p->pos,s.crit[j].pos)<3) printf("Nearby %d %.2f %.2f %.2f\n",j,s.crit[j].pos.x,s.crit[j].pos.y,s.crit[j].pos.z);
   printf("Stopped at %f %f %f\n",p->pos.x,p->pos.y,p->pos.z);
   assert(0);
 }
@@ -717,17 +719,76 @@ static void grove_route(const char *base) {
   puts("PASS Fern, mid-trail reload, copper dig, forage, mine, craft, arbor, regrowth and harvest");
 }
 
-static void visit_shrine(int i) {
-  int x=px[i], z=pz[i], side=x<64 ? -1 : 1, dir=z<64 ? -1 : 1;
+static V center_of(int k) { return v(k%W+.5f,k/(W*W)+.5f,k/W%W+.5f); }
+static void court_walk(int i,int x,int z) {
+  walk_to(px[i]+.5f+x,pz[i]+.5f+z*outward(i));
+}
+static void ring_test(int i,int n) {
+  int k=bell(i,n);
+  assert(look_at(center_of(k)).k==k);
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  if(world[k]!=AWAKENED) printf("Court %d, %s\n",i,self()->note);
+  assert(world[k]==AWAKENED);
+}
+static void solve_court(int i) {
+  Player *p=self();
+  assert(locked_court(i));
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(!boon(i));
+  court_walk(i,1,-2);
+  court_walk(i,1,1);
+  court_walk(i,0,1);
+  court_walk(i,0,3);
+  if(i==ECHO) {
+    for(int j=1;j<=3;j++) ring_test(i,j);
+  } else if(i==PEARL) {
+    court_walk(i,0,6);
+    for(int j=0;j<26;j++) act_tick((Cmd){.slot=-1,.bits=DOWN});
+    assert(get(eyes(p))==SEA);
+    ring_test(i,1);
+    for(int j=0;j<34;j++) act_tick((Cmd){.slot=-1,.bits=JUMP});
+    court_walk(i,0,3);
+  } else if(i==FROST) {
+    court_walk(i,0,8);
+    await_ground();
+    ring_test(i,1);
+    court_walk(i,0,3);
+  } else {
+    if (p->inv[BOARD]<3) {
+      harvest(px[i]+2,s.court[i],pz[i]+2,.5f);
+      act_tick((Cmd){.slot=-1,.op=CRAFT,.item=0});
+    }
+    for(int z=6;z>=4;z--)
+      furnish(px[i],s.court[i]-1,pz[i]+z,BOARD,center_of(court_cell(i,0,-2,z)));
+    assert(deck_count()==3);
+    court_walk(i,0,6);
+    ring_test(i,1);
+    court_walk(i,0,3);
+  }
+  assert(!locked_court(i));
+  court_walk(i,0,1);
+  court_walk(i,1,1);
+  court_walk(i,1,-2);
+  court_walk(i,0,-2);
+  await_ground();
+  assert(look_at(center_of(court_cell(i,0,0,0))).k==court_cell(i,0,0,0));
+}
+static void follow_road(int i,int z) {
+  int x=px[i],side=x<64 ? -1 : 1, dir=z<64 ? -1 : 1;
   walk_to(64.5f+side,66.5f);
   walk_to(64.5f+side,64.5f);
   for(int u=64+side*10;abs(u-64)<abs(x-64);u+=side*10) walk_to(u+.5f,64.5f);
   walk_to(x+.5f,64.5f);
-  for(int w=64+dir*10;abs(w-64)<abs(z-64)-2;w+=dir*10) walk_to(x+.5f,w+.5f);
-  walk_to(x+.5f,z+.5f-2*dir);
+  for(int w=64+dir*10;abs(w-64)<abs(z-64);w+=dir*10) walk_to(x+.5f,w+.5f);
+  walk_to(x+.5f,z+.5f);
+}
+static void visit_shrine(int i) {
+  int x=px[i], z=pz[i], dir=z<64 ? -1 : 1;
+  follow_road(i,z-2*dir);
   await_ground();
   Hit h=look_at(v(x+.5f,self()->pos.y+.5f,z+.5f));
   assert(h.k>=0 && world[h.k]==RELIC);
+  if (locked_court(i)) solve_court(i);
   use_shape(SINGLE,1);
   assert(world[h.k]==LAMP);
 }
