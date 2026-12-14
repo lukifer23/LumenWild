@@ -564,7 +564,7 @@ static void view(Player *p) {
   // have returned.
   if (textureStyle!=terrain_style(&s)) textures();
   collect_lights(p);
-  if (worker) sky_bounds(eyes(p));
+  if (worker) survey(eyes(p),min(SURVEY_MAX,2+(int)(1.44f*farclip)));
   SDL_AtomicSet(&nextRow,0);
   if (worker) {
     camera = p;
@@ -612,7 +612,12 @@ static void view(Player *p) {
            add(m.pos, v(0, .57f + sinf((s.tick + i) * .1f) * .06f, 0)), 1.35f,
            m.kind - 1, m.kind == 1 ? 0xab5536 : i%2 ? 0x9c51c4 : 0xff9742);
   }
+  // A nearby crew member can fill the screen. Match their 3D samples
+  // to the terrain in standard detail, keeping distant faces crisp.
   for (int i = 0; i < N; i++)
-    if (i != me && present_player(i))
-      explorer(p, s.p+i, i);
+    if (i != me && present_player(i)) {
+      actorStep=(!hd && dist(o,s.p[i].pos)<4.6f) ? 2 : 0;
+      explorer(p,s.p+i,i);
+    }
+  actorStep=0;
 }

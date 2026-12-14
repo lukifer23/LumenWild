@@ -11,37 +11,52 @@ typedef struct {
   int bands;
   Band layer[32];
 } Horizon;
-static Horizon horizonMap[8];
-static float slopes[8];
+enum { SECTORS=24, SURVEY_MAX=83 };
+static Horizon horizonMap[SECTORS];
+static float slopes[SECTORS];
 static SDL_atomic_t nextRow;
 static SDL_Thread *worker;
-static void sky_bounds(V o) {
-  static int oldX=-1,oldZ,oldY;
+// Split each octant at slopes 1/3 and 2/3. A cell can touch more
+// than one sector. Account for both the origin and target cell widths
+// in the possible minor/major distances, including at exact diagonals.
+static inline void rise_at(U high[SECTORS][SURVEY_MAX+1],int oct,int r,int b,U h) {
+  int lo=(b-1)*3,hi=(b+1)*3;
+  if (lo<=r+1 && h>high[oct][r]) high[oct][r]=h;
+  if (hi>=r-1 && lo<=2*(r+1) && h>high[oct+8][r]) high[oct+8][r]=h;
+  if (hi>=2*(r-1) && h>high[oct+16][r]) high[oct+16][r]=h;
+}
+static inline void survey_cell(U high[SECTORS][SURVEY_MAX+1],int q,int dx,int dz,U h) {
+  if (dx+2>=dz) rise_at(high,q,dx,dz,h);
+  if (dz+2>=dx) rise_at(high,q+4,dz,dx,h);
+}
+static void survey(V o,int reach) {
+  static int oldX=-1,oldZ,oldY,oldReach;
   static D revision;
   int x0=fl(o.x),z0=fl(o.z),y0=fl(16*o.y);
-  if (oldX!=x0 || oldZ!=z0 || revision!=skyRevision) {
+  if (oldX!=x0 || oldZ!=z0 || revision!=skyRevision || oldReach<reach) {
     oldX=x0; oldZ=z0; oldY=-10000; revision=skyRevision;
-    U high[8][WIDE_SIDE]={{0}};
+    oldReach=reach;
+    U high[SECTORS][SURVEY_MAX+1]={{0}};
     x0=max(0,min(x0,W-1)); z0=max(0,min(z0,W-1));
     // A ray at the maximum view distance travels fewer than 81 cells
     // horizontally. Bound the survey independently of map size.
-    int east=min(W-1,x0+83),south=min(W-1,z0+83);
-    for (int z=max(0,z0-83);z<=south;z++) for (int x=max(0,x0-83);x<=east;x++) {
-      int dx=abs(x-x0),dz=abs(z-z0),r=max(dx,dz);
-      int h=skyline[x+z*W];
+    int east=min(W-1,x0+reach),south=min(W-1,z0+reach);
+    for (int z=max(0,z0-reach);z<=south;z++) for (int x=max(0,x0-reach);x<=east;x++) {
+      int dx=abs(x-x0),dz=abs(z-z0);
+      U h=skyline[x+z*W];
       // Both cells have width one, so overlap octants at the diagonal
       // and include both signs when a coordinate matches the eye.
-      for (int q=0;q<4;q++) {
-        if ((q&1 ? x>x0 : x<x0) || (q&2 ? z>z0 : z<z0)) continue;
-        if (dx+2>=dz && h>high[q][r]) high[q][r]=h;
-        if (dz+2>=dx && h>high[q+4][r]) high[q+4][r]=h;
-      }
+      int q=(x<x0)+2*(z<z0);
+      survey_cell(high,q,dx,dz,h);
+      if (!dx) survey_cell(high,q|1,dx,dz,h);
+      if (!dz) survey_cell(high,q|2,dx,dz,h);
+      if (!dx && !dz) survey_cell(high,3,dx,dz,h);
     }
-    for (int i=0;i<8;i++) {
+    for (int i=0;i<SECTORS;i++) {
       Horizon *a=horizonMap+i;
       a->count=0;
       int roof=0;
-      for (int r=0;r<=83;r++) if (high[i][r]>roof) {
+      for (int r=0;r<=reach;r++) if (high[i][r]>roof) {
         roof=high[i][r];
         a->rises[a->count++]=(Ridge){r-1.01f,roof+.01f};
       }
@@ -50,8 +65,8 @@ static void sky_bounds(V o) {
       // The furthest possible ray at range 56 ends within 81 cells
       // horizontally. Include the overlapping origin and last column.
       a->bands=0;
-      for (int r=0;r<=82;) {
-        int end=r+(r<6 ? 1 : r<18 ? 3 : 6);
+      for (int r=0;r<=reach;) {
+        int end=min(reach+1,r+(r<6 ? 1 : r<18 ? 3 : 6));
         int top=0;
         for (int j=r;j<end;j++) top=max(top,high[i][j]);
         if (top) {
@@ -65,7 +80,7 @@ static void sky_bounds(V o) {
   }
   if (oldY==y0) return;
   oldY=y0;
-  for (int i=0;i<8;i++) {
+  for (int i=0;i<SECTORS;i++) {
     Horizon *a=horizonMap+i;
     slopes[i]=0;
     for (int j=0;j<a->count;j++) {
@@ -77,8 +92,10 @@ static void sky_bounds(V o) {
     }
   }
 }
+static inline void sky_bounds(V o) { survey(o,SURVEY_MAX); }
 static inline int sector(V d) {
-  return (d.x<0)+2*(d.z<0)+4*(fabsf(d.z)>fabsf(d.x));
+  float x=fabsf(d.x),z=fabsf(d.z),a=x>z ? x : z,b=3*(x>z ? z : x);
+  return (d.x<0)+2*(d.z<0)+4*(z>x)+8*(b>a)+8*(b>2*a);
 }
 static inline bool above_horizon(V d) {
   if (d.y<=0 || !worker) return false;
@@ -88,11 +105,11 @@ static inline bool above_horizon(V d) {
 // Ray vectors share their Y component across a row. |d| is at most
 // sqrt(1+(160/195)^2+(120/195)^2) < 1.44. Before reaching a column
 // and descending to its top, a ray cannot meet a block in that column.
-typedef struct { float start[8]; bool any; } AirRow;
+typedef struct { float start[SECTORS]; bool any; } AirRow;
 static inline AirRow clear_air(V o,RayRow row,float far,float speed) {
   AirRow a={0};
   if (!worker || row.sy>0 || row.wet) return a;
-  for (int i=0;i<8;i++) {
+  for (int i=0;i<SECTORS;i++) {
     Horizon *h=horizonMap+i;
     float t=far;
     for (int j=0;j<h->bands;j++) {

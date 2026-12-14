@@ -131,7 +131,7 @@ static int run(int host, int manual) {
         if (!strcmp(line, "LWREADY") && host) {
           ready = notify_peer = 1;
           if (manual)
-            fprintf(stderr, "\r\nWaiting for USB VIA MAC on handheld.\r\n");
+            fprintf(stderr, "\r\nWaiting for USB VIA PC OR MAC on handheld.\r\n");
           continue;
         }
         if (!ready)

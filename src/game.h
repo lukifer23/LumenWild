@@ -72,7 +72,7 @@ static void paint(void) {
   bool external=false;
   if (page==CROSSINGS) { crossing_panel(); return; }
   if (page==MAP_SETUP) { setup_panel(); return; }
-  if (page==CREW) { crew_panel(); return; }
+  if (page==CREW || page==LOST_LINK) { crew_panel(); return; }
   if (page==SKY_MAP) { sky_chart(); return; }
   if (page==PLANS) { plans_panel(); return; }
   if (page==PAD) { pad_panel(); return; }
@@ -337,7 +337,13 @@ static void button(int b) {
     start_setup();
     return;
   }
-  if (page==CREW) { crew_button(b); return; }
+  if (page==WAITING && heldWorld && (b==1 || b==6 || b==4)) {
+    if (peers[0].fd>=0) release(peers);
+    neterr=0;
+    openpage(LOST_LINK);
+    return;
+  }
+  if (page==CREW || page==LOST_LINK) { crew_button(b); return; }
   if (page==PAUSED && b==10) { crew_open(); return; }
   if (page==TITLE && b==3) { trial_map(selectedCourse); return; }
   if (page==SKY_MAP && b==4) { showGhost=!showGhost; return; }
@@ -869,10 +875,7 @@ static int game(int argc, char **argv) {
         if (t) start_dig(); else next.bits|=USE;
       }
     pump();
-    if (neterr) {
-      front();
-      warn("LINK LOST OR SLOT IN USE");
-    }
+    if (neterr) link_interrupted();
     if (joined && page == WAITING) {
       openpage(PLAY);
       freeze = 1;

@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -114,7 +114,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES", "LINK LOST"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -1063,8 +1063,8 @@ static void menuart(void) {
       row(i, 48 + i * 19, i ? "IPV4 BYTE" : "GUEST SLOT", a);
     }
     row(5, 146, "JOIN ADDRESS", "TCP 36470");
-    row(6, 165, "USB VIA MAC", "LOCAL LINK");
-    text(-1, 188, DIM, 1, "EACH GUEST NEEDS A UNIQUE SLOT");
+    row(6, 165, "USB VIA PC OR MAC", "TETHER");
+    text(-1, 188, DIM, 1, "%s",cur==6 ? "START THE USB LINK ON THE COMPUTER FIRST" : "EACH GUEST NEEDS A UNIQUE SLOT");
   }
   if (page == WAITING)
     text(-1, 92, TEAL, 1, "WAITING FOR WORLD...");

@@ -31,7 +31,7 @@ static Joint pivot(Joint base,float x,float y,float z,float angle) {
 // The sleeve is the final 3D layer. Use inverse depth for self-occlusion
 // so an adjacent wall cannot cut off fingers or the tool. In the standard
 // view each sample covers the same 2x2 footprint as a terrain ray.
-static int handStep;
+static int handStep,actorStep;
 static void facet(Vertex a, Vertex b, Vertex c, D color) {
   float dx = b.x-a.x, dy = b.y-a.y, ex = c.x-a.x, ey = c.y-a.y;
   float area = dx*ey - dy*ex;
@@ -43,8 +43,8 @@ static void facet(Vertex a, Vertex b, Vertex c, D color) {
   int y1 = min(SH-1,fl(fmaxf(a.y,fmaxf(b.y,c.y))));
   if (x0>x1 || y0>y1) return;
   float du=(b.iz-a.iz)/area,dw=(c.iz-a.iz)/area;
-  if (handStep) {
-    int step=handStep;
+  if (handStep || actorStep) {
+    int step=handStep ? handStep : actorStep;
     x0-=x0%step;
     y0-=y0%step;
     float half=step*.5f;
@@ -54,6 +54,13 @@ static void facet(Vertex a, Vertex b, Vertex c, D color) {
       for (int x=x0;x<=x1;x+=step,u+=ey*step,w-=dy*step) {
         if (u<0 || w<0 || u+w>area) continue;
         float iz=a.iz+du*u+dw*w;
+        if (actorStep) {
+          if (iz*depth[y][x]<=1) continue;
+          float t=1/iz;
+          depth[y][x]=depth[y+1][x]=depth[y][x+1]=depth[y+1][x+1]=t;
+          pixels[y][x]=pixels[y+1][x]=pixels[y][x+1]=pixels[y+1][x+1]=color;
+          continue;
+        }
         if (depth[y][x]<=-iz) continue;
         depth[y][x]=-iz;
         pixels[y][x]=color;
@@ -86,13 +93,17 @@ static void cube(Lens l, Joint j, float x,float y,float z,
     float t = dot(l.forward,d);
     if (t < .045f)
       return;
-    corner[i] = (Vertex){160+195*dot(l.right,d)/t,120-195*dot(l.up,d)/t,1/t};
+    float iz=1/t,scale=195*iz;
+    corner[i] = (Vertex){160+scale*dot(l.right,d),120-scale*dot(l.up,d),iz};
   }
   static const U sides[6][4] = {{0,2,3,1},{4,5,7,6},{0,4,6,2},
                                 {1,3,7,5},{2,6,7,3},{0,1,5,4}};
   static const int light[] = {225,242,164,190,292,130};
   for (int i=0;i<6;i++) {
     const U *q = sides[i];
+    // Cull the whole back face before shading either triangle.
+    Vertex a=corner[q[0]],b=corner[q[1]],c=corner[q[2]];
+    if ((b.x-a.x)*(c.y-a.y)<=(b.y-a.y)*(c.x-a.x)) continue;
     D col = lit(color,light[i]);
     facet(corner[q[0]],corner[q[1]],corner[q[2]],col);
     facet(corner[q[0]],corner[q[2]],corner[q[3]],col);

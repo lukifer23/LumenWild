@@ -59,8 +59,9 @@ int main(int argc,char **argv) {
   printf("Target %.4f Hz, driver %s, double buffer %d\n",hz,SDL_GetCurrentVideoDriver(),
          SDL_GetHintBoolean(SDL_HINT_VIDEO_DOUBLE_BUFFER,SDL_FALSE));
   const char *test[]={"camp","storm","ridge","flight","pass"};
+  bool pair=large && !getenv("LW_FULL_CREW");
   if (large) {
-    test[0]="crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
+    test[0]=pair ? "pair" : "crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
     liveEffects=true;
   }
   const char *target[]={"native","half"};
@@ -80,8 +81,8 @@ int main(int argc,char **argv) {
       if (scene==3) { embark(p,p->pos); s.far.time[0]=100; }
       for (int i=1;i<N;i++) {
         Player *friend=s.p+i;
-        friend->active=scene==0;
-        friend->pos=v(189.5f,20.05f,62.5f+i);
+        friend->active=scene==0 && (!pair || i==1);
+        friend->pos=v(189.5f,20.05f,pair ? 64.5f : 62.5f+i);
         friend->yaw=-PI*.5f;
       }
       assert(!blocked(p->pos));

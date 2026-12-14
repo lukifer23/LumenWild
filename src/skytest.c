@@ -14,8 +14,9 @@ static void compare_ray(V o,V d,float far,RayRow row,AirRow *a) {
 }
 int main(void) {
   start_worker(); assert(worker);
-  for (int seed=1;seed<=5;seed++) {
+  for (int seed=1;seed<=5+GEOLOGIES;seed++) {
     generate(seed*1701,1);
+    if (seed>5) assert(expand_world(seed-5,0));
     for (int i=0;i<120;i++) {
       int x=rnd()%W,z=rnd()%W;
       V o=v(x+(i%3==0 ? .00001f : .99999f),top(x,z)+(i%8-3)*.67f,z+.5f);

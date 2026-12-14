@@ -27,7 +27,7 @@ static void switch_owner(State *t,int id) {
 }
 static const char *crew_copy(int id) {
   if (id<1 || id>SLOTS || !basepath[0] || strlen(basepath)>590 ||
-      (client ? !joined : !savefile[0])) return "WORLD NOT READY";
+      (client ? !(joined || heldWorld) : !savefile[0])) return "WORLD NOT READY";
   if (mkdir(basepath,0700) && errno!=EEXIST) return "CHECK SAVE FOLDER";
   if (!empty_slot(basepath,id)) return "CHOOSE AN EMPTY SLOT";
   int fd=copy_lock(basepath,id);
@@ -69,7 +69,7 @@ static void crew_request(void) {
 static const char *crew_status(void) {
   if (diskFault || (stamp.flags&WRITE_FAULT))
     return client ? "HOST SAVE FAILED   Y KEEP A COPY" : "SAVE ERROR   CHECK SPACE AND RETRY";
-  if (writer.thread || (stamp.flags&WRITE_BUSY)) return "SAVING WORLD AND ALL FOUR PACKS";
+  if (writer.thread || (stamp.flags&WRITE_BUSY)) return "SAVING WORLD AND PLAYER PACKS";
   if (client && awaiting) {
     if (stamp.ack[me]==awaiting) return "HOST CONFIRMED YOUR SAVE";
     return millis()-requestedAt>5000 ? "NO REPLY YET   A REQUEST AGAIN" : "WAITING FOR HOST TO SAVE";
@@ -80,9 +80,24 @@ static const char *crew_status(void) {
   snprintf(line,sizeof line,"%s   %uS OF PLAY SINCE SAVE",client ? "HOST" : "LOCAL",age);
   return line;
 }
+static void link_interrupted(void) {
+  if (!heldWorld) {
+    front();
+    warn("LINK LOST OR SLOT IN USE");
+    return;
+  }
+  bool again=page==WAITING;
+  neterr=0;
+  copyTo=0;
+  openpage(LOST_LINK);
+  if (wrongWorld) warn("HOST HAS A DIFFERENT WORLD");
+  else if (again) warn("STILL OFFLINE   REOPEN THE HOST");
+  freeze=1;
+}
 static void crew_button(int b) {
   if (b==1 || b==6) {
     if (copyTo) { copyTo=0; notice[0]=0; }
+    else if (heldWorld) front();
     else openpage(PAUSED);
     return;
   }
@@ -106,7 +121,10 @@ static void crew_button(int b) {
     copyTo=next_empty(client ? SLOTS : slot);
     if (!copyTo) warn("ALL SLOTS FULL   NO COPY MADE");
   } else if (!b) {
-    if (client) crew_request();
+    if (heldWorld) {
+      if (join(peerAddress,peerPort,me)) openpage(WAITING);
+      else warn("LINK UNAVAILABLE   WORLD KEPT");
+    } else if (client) crew_request();
     else if (!savegame()) warn("SAVE FAILED   RETRY OR KEEP COPY");
     else warn(remember_route() ? "SAVED   WORLD  PACKS  VAULT" : "WORLD SAVED   GUIDE NOT SAVED");
   } else if (b==2 && !client) {
@@ -127,7 +145,7 @@ static void crew_button(int b) {
 static void crew_panel(void) {
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"CREW");
-  text(73,14,WHITE,1,"%s",client ? "GUEST" : listenfd>=0 ? "HOSTING" : "SOLO");
+  text(73,14,heldWorld ? PINK : WHITE,1,"%s",heldWorld ? "OFFLINE" : client ? "GUEST" : listenfd>=0 ? "HOSTING" : "SOLO");
   if (!client) text(141,14,TEAL,1,"SLOT %02d",slot);
   text(228,14,DIM,1,"DAY %d",min(99999,s.days)+1);
   panel(10,34,300,99);
@@ -141,7 +159,7 @@ static void crew_panel(void) {
     box(19,y-1,8,9,jacket(s.outfit[i],i));
     if (i) text(32,y,hue,1,"GUEST %d",i);
     else text(32,y,hue,1,"HOST");
-    text(79,y,live ? TEAL : DIM,1,"%s",i==me ? "YOU" : live ? "HERE" : "AWAY");
+    text(79,y,live ? TEAL : DIM,1,"%s",i==me ? "YOU" : !live ? "AWAY" : heldWorld ? "LAST" : "HERE");
     text(140,y,down(i) ? PINK : hue,1,"%2d",p->hp);
     text(168,y,hue,1,"%3d %3d",fl(p->pos.x),fl(p->pos.z));
     text(239,y,hue,1,"%3d",p->inv[BOARD]);
@@ -151,9 +169,18 @@ static void crew_panel(void) {
     bool empty=empty_slot(basepath,copyTo);
     text(-1,142,empty ? TEAL : PINK,1,"<  LOCAL SLOT %02d  >    %s",copyTo,empty ? "EMPTY" : "PROTECTED");
     text(-1,159,WHITE,1,"KEEP YOUR PACK AS HOST OF THE NEW COPY");
-    text(-1,173,DIM,1,"THE CURRENT SESSION WILL CONTINUE");
+    text(-1,173,DIM,1,"%s",heldWorld ? "COPY THE LAST COMPLETE UPDATE" : "THE CURRENT SESSION WILL CONTINUE");
     text(-1,195,GOLD,1,"LEFT RIGHT SLOT   L1 R1 PAGE");
     text(-1,217,notice[0] ? PINK : WHITE,1,"%s",notice[0] ? notice : "A SAVE SEPARATE COPY   B CANCEL");
+    return;
+  }
+  if (heldWorld) {
+    text(-1,141,PINK,1,"LINK LOST   WORLD HELD IN MEMORY");
+    text(-1,156,DIM,1,"ONLY THE LAST RECEIVED UPDATE IS AVAILABLE");
+    box(10,173,300,17,0x203754);
+    text(-1,178,WHITE,1,"A REJOIN AS GUEST %d   Y KEEP A COPY",me);
+    text(-1,199,GOLD,1,"B LEAVE THIS SESSION");
+    text(-1,220,TEAL,1,"%s",notice[0] ? notice : "SAVE A COPY BEFORE SWITCHING WORLDS");
     return;
   }
   text(-1,141,stamp.flags&WRITE_FAULT ? PINK : TEAL,1,"%s",crew_status());

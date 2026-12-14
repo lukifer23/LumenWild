@@ -57,6 +57,14 @@ slot. Rejoin using the same guest number for your pack, cot, outfit
 and waypoint. Keep all peers on 3.0 with wire revision 26. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
+A lost link keeps the last complete world in memory. **Y** and then
+**A** on an empty slot saves your character and that world locally.
+**A** on the offline screen retries the same address and guest slot.
+Restart the computer's USB helper first if needed. A different mode,
+seed, coast set or rule set will be rejected. Two copies made from the
+same seed and settings can still differ, so save a copy before switching
+hosts. **B** exits and discards the in-memory copy.
+
 ### Find the light
 
 Press **Select → L3** for Far Shores. At Camp on the atlas, **Y** also
@@ -1062,11 +1070,17 @@ Only play on trusted, isolated connections. There is no encryption, account syst
 
 **Direct IPv4** works wherever compatible hosts already have IP connectivity. Choose Host Co-op on one device, then Join a World on the others. Set guest 1, 2 or 3, enter the host's reachable IPv4 address one byte at a time and select Join Address. X advances a byte by ten. Uses TCP 36470. The graphical host can also play, for up to four players total. A headless server supports three guests. Do not assume that stock USB gives a network address.
 
-**Mac and two or three USB consoles** is experimental. Use the known data path via each OTG port and a compatible USB-A data cable or hub. The Mac is the host. No console needs network configuration. Use a distinct serial device for each. Avoid opening the same serial port in two programs.
+**Two consoles and one Linux PC or Mac** is experimental. Connect each
+handheld's OTG port to that computer with its own USB-A to USB-C data
+cable. A data hub can supply extra ports. It still needs the computer.
+This setup saves the shared world on the computer. Use guest 1 for one
+player and guest 2 for the other. Use distinct serial devices, with
+only one program accessing each port. One physical Tekko and a simulated
+second connection have been tested. Two physical units are still pending.
 
-1. In src on the Mac run `sh build.sh host` then `./build/islesd --server "$HOME/Lumenwild-crew" 1701 0`. The default bind is loopback only. Modes 0–3 follow the menu order. Existing saves take priority over seed and mode. You can instead use Host Co-op on a desktop game on a trusted network.
-2. In one new Mac terminal per device, from src, list `ls /dev/cu.usbmodem*`. Identify the exact console by attaching one at a time. Run `./build/tether /dev/cu.usbmodemEXACT` with its actual path. The initial phase is a manual serial terminal. Press Return if needed. Use an existing authorized session or sign in if prompted. The helper sends no login commands and stores no credentials.
-3. From the handheld shell launch the game as above. After it reaches the title, run `sh /home/player/lumenwild-v2/usb-session.sh` in the same serial terminal for the three-game setup. The standalone `/home/player/lumenwild/tether` requires working loopback. Keep it in the foreground. Wait for LWREADY. On that handheld choose Join a World, select a unique guest slot and choose USB via Mac. Repeat for other devices. A local TCP connection to 127.0.0.1 port 36471 now travels over the serial helper to the Mac's loopback server. No new network service is installed.
-4. Leave from each game's menu. Ctrl-] in the Mac terminal ends a stuck link. The helper handles one session. Reopen a normal terminal and sign out of any remaining serial shell after use. Stop the dedicated server with Ctrl-C so it saves. If a link fails, check its slot, server, serial ownership, shell output on the same channel, loopback availability and cable. A true UART at 115200 may be too slow. USB CDC performance must be tested.
+1. In src on the computer run `sh build.sh host` then `./build/islesd --server "$HOME/Lumenwild-crew" 1701 0`. The default bind is loopback only. Modes 0–3 follow the menu order. Existing saves take priority over seed and mode. You can instead use Host Co-op on a desktop game on a trusted network.
+2. From src in one new terminal per device, list `ls /dev/cu.usbmodem*` on macOS or `ls /dev/ttyACM*` on Linux. Identify the exact console by attaching one at a time. Run `./build/tether /dev/cu.usbmodemEXACT` with its actual path. The initial phase is a manual serial terminal. Press Return if needed. Use an existing authorized session or sign in if prompted. The helper sends no login commands and stores no credentials.
+3. From the handheld shell launch the game as above. After it reaches the title, run `sh /home/player/lumenwild-v2/usb-session.sh` in the same serial terminal for the three-game setup. The standalone `/home/player/lumenwild/tether` requires working loopback. Keep it in the foreground. Wait for LWREADY. On that handheld choose Join a World, select a unique guest slot and choose USB via PC or Mac. Repeat for other devices. A local TCP connection to 127.0.0.1 port 36471 now travels over the serial helper to the computer's loopback server. No new network service is installed.
+4. Leave from each game's menu. Ctrl-] in the computer terminal ends a stuck link. The helper handles one session. Reopen a normal terminal and sign out of any remaining serial shell after use. Stop the dedicated server with Ctrl-C so it saves. If a link fails, check its slot, server, serial ownership, shell output on the same channel, loopback availability and cable. A true UART at 115200 may be too slow. USB CDC performance must be tested.
 
 **One bare OTG cable between handhelds remains unverified.** The 0.1.0 gadget exposes serial and MTP. Two devices in peripheral mode cannot host one another. This release does not force USB roles, change power delivery, upgrade firmware or install drivers. Validate a supported host role, device enumeration and a usable transport on a separate test setup before attempting a direct link. See RESEARCH.md for the decision and test sequence.

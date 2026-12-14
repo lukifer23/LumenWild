@@ -484,10 +484,21 @@ static int begin_autosave(void) {
 typedef struct {
   int fd, used, start, end, id, waiting;
   D last,askAt;
-  U rx[CAP], tx[CAP];
+  int rxCap,txCap;
+  U *rx,*tx;
 } Peer;
 static Peer peers[N];
+// Seats 1..3 are host sockets sending the full snapshot. Socket zero is
+// a guest receiving one. The other direction carries only short commands.
+// Keep the backing storage separate from the small connection state.
+enum { COMMAND_QUEUE=65536 };
+static U worldQueue[N][CAP],commandQueue[N][COMMAND_QUEUE];
 static int listenfd = -1, client, joined, neterr;
+// A dropped cable must not discard the last fully received world. Keep
+// the guest's seat and recovery image alive until a valid rejoin or exit.
+static bool heldWorld,wrongWorld;
+static char peerAddress[INET_ADDRSTRLEN];
+static int peerPort;
 static D millis(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -524,6 +535,7 @@ static void release(Peer *p) {
   p->fd = -1;
   p->id = 0;
   if (client) {
+    if (joined) heldWorld=true;
     joined = 0;
     neterr = 1;
   }
@@ -543,15 +555,21 @@ static void netreset(void) {
       D elapsed=millis()-start;
       struct pollfd input={fd,POLLIN,0};
       if (elapsed>=180 || poll(&input,1,180-elapsed)<=0) break;
-      if (recv(fd,peers[0].rx,sizeof peers[0].rx,0)<=0) break;
+      if (recv(fd,peers[0].rx,peers[0].rxCap,0)<=0) break;
     }
   }
   for (int i = 0; i < N; i++)
     if (peers[i].fd >= 0)
       release(peers + i);
   client = joined = neterr = me = 0;
+  heldWorld=wrongWorld=false;
 }
 static void setup(Peer *p, int fd) {
+  int i=p-peers;
+  p->rx=i ? commandQueue[i] : worldQueue[i];
+  p->tx=i ? worldQueue[i] : commandQueue[i];
+  p->rxCap=i ? COMMAND_QUEUE : CAP;
+  p->txCap=i ? CAP : COMMAND_QUEUE;
   p->used = p->start = p->end = p->waiting = p->id = 0;
   p->fd = fd;
   p->askAt=0;
@@ -573,12 +591,12 @@ static void flushout(Peer *p) {
 static void enqueue(Peer *p, int n) {
   if (p->fd < 0)
     return;
-  if (p->end + n > CAP && p->start) {
+  if (p->end + n > p->txCap && p->start) {
     memmove(p->tx, p->tx + p->start, p->end - p->start);
     p->end -= p->start;
     p->start = 0;
   }
-  if (p->end + n > CAP) {
+  if (p->end + n > p->txCap) {
     release(p);
     return;
   }
@@ -587,6 +605,7 @@ static void enqueue(Peer *p, int n) {
   flushout(p);
 }
 static bool join(const char *ip, int port, int id) {
+  if (id<1 || id>=N || port<1 || port>65535) return false;
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0)
     return false;
@@ -597,10 +616,13 @@ static bool join(const char *ip, int port, int id) {
     return false;
   }
   setup(peers, fd);
-  stamp=(SaveStamp){0};
+  inet_ntop(AF_INET,&a.sin_addr,peerAddress,sizeof peerAddress);
+  peerPort=port;
+  wrongWorld=false;
+  if (!heldWorld) stamp=(SaveStamp){0};
   awaiting=0;
   client = 1;
-  peers->waiting = id;
+  peers->id=peers->waiting=id;
   return true;
 }
 static void merge(Cmd *d, Cmd c) {
@@ -674,9 +696,25 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     return true;
   }
   if (!joined) {
-    if (kind <= 10 || kind >= 10 + N || !decode(a, n, NULL, MAGIC))
+    if (kind<=10 || kind>=10+N) return false;
+    // During a retry only replace our guest's last good image after
+    // validating the entire snapshot, including its slot and map.
+    State next;
+    if (!decode(a,n,&next,MAGIC)) return false;
+    int seat=kind-10;
+    if (seat!=p->id || !next.p[seat].active) return false;
+    if (heldWorld && (seat!=me || s.seed!=next.seed || s.mode!=next.mode ||
+        s.far.layout!=next.far.layout || s.far.rules!=next.far.rules)) {
+      wrongWorld=true;
       return false;
-    me = kind - 10;
+    }
+    s=next;
+    W=side_of(&s);
+    memcpy(world,work,SZ);
+    refresh_sky();
+    me=seat;
+    stamp=(SaveStamp){0};
+    heldWorld=wrongWorld=false;
     joined = 1;
     return true;
   }
@@ -690,7 +728,9 @@ static bool handle(Peer *p, int kind, U *a, int n) {
   SaveStamp status;
   memcpy(&status,a+count*5,sizeof status);
   if (status.flags>WRITE_FAULT ||
-      !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t) || side_of(&t)!=W) return false;
+      !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t) || side_of(&t)!=W ||
+      t.seed!=s.seed || t.mode!=s.mode || t.far.layout!=s.far.layout ||
+      t.far.rules!=s.far.rules || !t.p[me].active) return false;
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
   D indexes[WIRE_EDITS];
@@ -742,7 +782,7 @@ static void pump(void) {
     flushout(p);
     if (p->fd < 0)
       continue;
-    int n = recv(p->fd, p->rx + p->used, CAP - p->used, 0);
+    int n = recv(p->fd, p->rx + p->used, p->rxCap - p->used, 0);
     if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
       // Do not let a stalled cable keep a traveller running or digging
       // for the full disconnect timeout.
@@ -759,7 +799,7 @@ static void pump(void) {
     while (p->used - pos >= 16) {
       Head h;
       memcpy(&h, p->rx + pos, 16);
-      if (h.magic != MAGIC || h.len > CAP - 16) {
+      if (h.magic != MAGIC || h.len > (D)p->rxCap - 16) {
         release(p);
         break;
       }
