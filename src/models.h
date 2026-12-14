@@ -187,7 +187,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     return;
   bool portrait=sample>=0;
   bool mine=id==me && !portrait;
-  Motion m=portrait ? (Motion){0} : motion[id];
+  Motion m=portrait ? (Motion){0} : pose_at(id);
   float stride=sinf(m.phase)*m.forward;
   float action=mine ? swing : m.arm;
   Impact impact=portrait ? (Impact){0} : s.impact[id];
@@ -196,10 +196,10 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   bool boating=!portrait && s.far.sailing[id];
   bool wet=!portrait && !boating && get(p->pos)==SEA;
   bool diving=wet && get(eyes(p))==SEA;
-  float stroke=s.tick*.21f;
+  float stroke=(s.tick+poseFraction-1)*.21f;
   float kick=wet ? sinf(stroke) : 0;
   float crouch=m.landing;
-  float bob=.009f*sinf(s.tick*.075f+id)+.045f*m.speed*cosf(m.phase*2)
+  float bob=.009f*sinf((s.tick+poseFraction-1)*.075f+id)+.045f*m.speed*cosf(m.phase*2)
            - action*.045f-crouch*.08f;
   int outfit=portrait ? sample : s.outfit[id];
   D coat=jacket(outfit,id),scarfColor=outfits[outfit].scarf;

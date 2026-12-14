@@ -20,17 +20,24 @@ static bool overlaps(V a,Body one,V b,Body two) {
          a.y+one.high>b.y+two.low && a.y+one.low<b.y+two.high;
 }
 static bool in_cell(V a,Body b,int x,int y,int z) {
-  return a.x+b.radius>=x && a.x-b.radius<x+1 && a.z+b.radius>=z &&
-         a.z-b.radius<z+1 && a.y+b.high>=y && a.y+b.low<y+1;
+  return a.x+b.radius>x && a.x-b.radius<x+1 && a.z+b.radius>z &&
+         a.z-b.radius<z+1 && a.y+b.high>y && a.y+b.low<y+1;
+}
+// The upper face is exclusive. For non-negative coordinates this is
+// ceil(edge)-1 without a floating point library call in the inner loop.
+static int last_cell(float edge) {
+  int n=(int)edge;
+  return n-(edge==n);
 }
 static bool terrain_overlap(V a,Body b) {
-  if (a.x<b.radius || a.z<b.radius || a.x>=W-b.radius ||
-      a.z>=W-b.radius || a.y+b.low<0 || a.y+b.high>=H) return true;
-  int x0=fl(a.x-b.radius),x1=fl(a.x+b.radius);
-  int z0=fl(a.z-b.radius),z1=fl(a.z+b.radius);
-  for(int y=fl(a.y+b.low);y<=fl(a.y+b.high);y++)
+  float left=a.x-b.radius,right=a.x+b.radius,near=a.z-b.radius,far=a.z+b.radius;
+  float bottom=a.y+b.low,top=a.y+b.high;
+  if (left<0 || near<0 || right>W || far>W || bottom<0 || top>H) return true;
+  int x0=(int)left,x1=last_cell(right),z0=(int)near,z1=last_cell(far);
+  int y1=last_cell(top);
+  for(int y=(int)bottom;y<=y1;y++)
     for(int z=z0;z<=z1;z++) for(int x=x0;x<=x1;x++)
-      if(solid(at(x,y,z))) return true;
+      if(solid(world[idx(x,y,z)])) return true;
   return false;
 }
 static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
@@ -43,18 +50,25 @@ static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
   }
   return false;
 }
+// Single-axis moves from a legacy overlap may separate the bodies, but
+// cannot push the player further into or through the other traveller.
+static bool approaching_body(V from,V q,V other,Body b) {
+  if (!overlaps(q,person,other,b)) return false;
+  if (!overlaps(from,person,other,b)) return true;
+  return (q.x-from.x)*(from.x-other.x)<0 || (q.z-from.z)*(from.z-other.z)<0 ||
+         (q.y-from.y)*(from.y+.5f*person.high-other.y-.5f*(b.low+b.high))<0;
+}
 static bool player_contact(Player *p,V q) {
-  // Allow overlapping players from a legacy save to separate.
   for(int j=0;j<N;j++) {
     Player *o=&s.p[j];
-    if (o!=p && present_player(j) && overlaps(q,person,o->pos,traveler(j)) &&
-        !overlaps(p->pos,person,o->pos,traveler(j))) return true;
+    if (o!=p && present_player(j) && approaching_body(p->pos,q,o->pos,traveler(j)))
+      return true;
   }
   for(int j=0;j<M;j++) {
     Mob *m=s.crit+j;
     if (fabsf(m->pos.x-q.x)>1 || fabsf(m->pos.z-q.z)>1 || !visible_mob(m)) continue;
     Body b=body(m);
-    if (overlaps(q,person,m->pos,b) && !overlaps(p->pos,person,m->pos,b)) return true;
+    if (approaching_body(p->pos,q,m->pos,b)) return true;
   }
   return false;
 }
@@ -142,7 +156,16 @@ static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
   float sn=sinf(p->yaw),cs=cosf(p->yaw);
   float vx=cs*dx+sn*dz,vz=sn*dx-cs*dz;
   float x=m->pos.x-p->pos.x,z=m->pos.z-p->pos.z;
-  if (fabsf(vx)+fabsf(vz)<.05f || x*vx+z*vz<-.01f) return false;
+  if (fabsf(vx)+fabsf(vz)<.05f) return false;
+  if (x*vx+z*vz<-.01f) {
+    // At a corner the shoulder can still be touching ours after its
+    // centre is behind us. Check a slide on either axis, as the player
+    // solver would, before deciding that we have passed one another.
+    V q=p->pos;
+    Body b=body(m);
+    if (!approaching_body(q,add(q,v(.25f*vx,0,0)),m->pos,b) &&
+        !approaching_body(q,add(q,v(0,0,.25f*vz)),m->pos,b)) return false;
+  }
   bool across=fabsf(vz)>fabsf(vx);
   float d=across ? x : z;
   if (fabsf(d)>.79f) return false;

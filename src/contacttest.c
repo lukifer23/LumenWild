@@ -1,0 +1,169 @@
+#define main lumenwild_entry
+#include "main.c"
+#undef main
+// The contact solver and the building rules must agree on every side of
+// every occupied cell, including exact face contact at the wide-map seam.
+static void fixture(int x) {
+  for(int i=x-9;i<=x+9;i++) for(int z=56;z<=72;z++)
+    for(int y=12;y<=27;y++) put(i,y,z,y<18 ? ROCK : AIR);
+  for(int i=1;i<N;i++) s.p[i].active=0;
+  for(int i=0;i<M;i++) s.crit[i].hp=0;
+  Player *p=self();
+  p->pos=v(x+.5f,18,64.5f);
+  p->ground=1; p->fly=0; p->inv[BOOTS]=0; p->vy=p->pitch=p->yaw=0;
+  s.jump[0]=(JumpWindow){0};
+}
+static V nudge(V q,int axis,float step) {
+  if (axis==0) q.x+=step;
+  if (axis==1) q.y+=step;
+  if (axis==2) q.z+=step;
+  return q;
+}
+static float coord(V q,int axis) { return axis==0 ? q.x : axis==1 ? q.y : q.z; }
+static void faces(int x) {
+  fixture(x);
+  put(x,21,64,GLASS);
+  Body forms[]={person,boardBody,body(&(Mob){.kind=1}),body(&(Mob){.kind=2}),
+                body(&(Mob){.kind=MOTH}),body(&(Mob){.kind=FARMER})};
+  for(int i=0;i<LEN(forms);i++) for(int sign=-1;sign<=1;sign+=2)
+    for(int axis=0;axis<3;axis++) {
+      Body b=forms[i];
+      V q=v(x+.5f,21.5f-(b.low+b.high)*.5f,64.5f);
+      if (axis==0) q.x=sign>0 ? x-b.radius : x+1+b.radius;
+      if (axis==1) q.y=sign>0 ? 21-b.high : 22-b.low;
+      if (axis==2) q.z=sign>0 ? 64-b.radius : 65+b.radius;
+      assert(!in_cell(q,b,x,21,64) && !terrain_overlap(q,b));
+      V into=nudge(q,axis,.001f*sign),away=nudge(q,axis,-.001f*sign);
+      assert(in_cell(into,b,x,21,64) && terrain_overlap(into,b));
+      assert(!in_cell(away,b,x,21,64) && !terrain_overlap(away,b));
+    }
+}
+static void walls(int x) {
+  for(int axis=0;axis<=2;axis+=2) for(int sign=-1;sign<=1;sign+=2) {
+    fixture(x);
+    Player *p=self(); p->inv[BOOTS]=1;
+    for(int y=18;y<=19;y++) {
+      if (axis==0) for(int j=56;j<73;j++) put(x+3*sign,y,j,BOARD);
+      if (axis==2) for(int j=x-8;j<x+9;j++) put(j,y,64+3*sign,BOARD);
+    }
+    V start=p->pos;
+    for(int i=0;i<29;i++) {
+      walk_or_swim(p,(Cmd){.dx=axis==0 ? sign : .44f,.dz=axis==2 ? -sign : -.44f,.bits=SPRINT});
+      assert(p->pos.y==18 && !blocked(p->pos));
+    }
+    float stop=coord(start,axis)+sign*(2.5f-person.radius);
+    if(fabsf(coord(p->pos,axis)-stop)>.001f)
+      fprintf(stderr,"wall gap %.6f at x=%d sign=%d axis=%d\n",fabsf(coord(p->pos,axis)-stop),x,sign,axis);
+    assert(fabsf(coord(p->pos,axis)-stop)<.001f);
+    assert(coord(p->pos,2-axis)-coord(start,2-axis)>2.75f);
+    int along=fl(coord(p->pos,2-axis));
+    assert(!occupied_by(axis==0 ? x+3*sign : along,18,axis==0 ? along : 64+3*sign));
+  }
+}
+static void stairs(void) {
+  fixture(64);
+  Player *p=self();
+  p->pos=v(64.69f,18,64.69f);
+  put(65,18,64,BOARD);
+  put(65,18,65,BOARD);
+  put(65,19,65,GLASS);
+  walk_or_swim(p,(Cmd){.dx=1,.dz=-1});
+  assert(p->pos.y>=19 && p->pos.y<19.01f && p->pos.z<=65-person.radius);
+  assert(!blocked(p->pos));
+  // A low lintel blocks the step even when there's room beyond it.
+  fixture(64); put(64,20,64,GLASS); put(65,18,64,BOARD);
+  for(int i=0;i<50;i++) walk_or_swim(p,(Cmd){.dx=1});
+  assert(!blocked(p->pos) && p->pos.y==18 && fabsf(p->pos.x-64.72f)<.001f);
+  walk_or_swim(p,(Cmd){.bits=JUMP});
+  walk_or_swim(p,(Cmd){.bits=JUMP});
+  assert(!blocked(p->pos) && fabsf(p->pos.y+person.high-20)<.001f && p->vy==0);
+  // Return to exact floor contact even from a very fast fall.
+  fixture(64); p->pos.y=18.34f; p->vy=-.62f;
+  walk_or_swim(p,(Cmd){0});
+  assert(p->ground && p->pos.y==18.f && !p->vy);
+}
+static void residents(void) {
+  fixture(64);
+  Player *p=self();
+  for(int i=0;i<2;i++) {
+    fixture(64);
+    Mob *m=s.crit;
+    V q=v(66.5f,18,64.5f);
+    if (i) { s.p[1]=*p; s.p[1].pos=q; }
+    else *m=(Mob){.kind=FARMER,.hp=3,.pos=q};
+    Body b=i ? person : body(m);
+    for(int n=0;n<50;n++) {
+      walk_or_swim(p,(Cmd){.dx=1,.bits=SPRINT});
+      assert(!overlaps(p->pos,person,q,b));
+    }
+    assert(fabsf(p->pos.x+person.radius+b.radius-q.x)<.001f);
+    // Overlapping old saves must permit separation without allowing a
+    // player to cross through the centre of someone else's body.
+    p->pos.x=q.x-.2f;
+    for(int n=0;n<5;n++) walk_or_swim(p,(Cmd){.dx=1});
+    assert(p->pos.x<=q.x-.199f);
+    for(int n=0;n<7;n++) walk_or_swim(p,(Cmd){.dx=-1});
+    assert(!overlaps(p->pos,person,q,b));
+  }
+}
+static void lamp_corner(void) {
+  fixture(81);
+  Player *p=self(); Mob *m=s.crit+8;
+  p->pos=v(81.72f,18,69.033f);
+  *m=(Mob){.kind=FARMER,.hp=3,.pos=v(81.5f,18,69.6331f)};
+  put(82,18,68,LOG); put(82,19,68,LAMP);
+  assert(!blocked(p->pos) && !mob_blocked(m,m->pos));
+  assert(yield_path(m,8,p,.98f,-.17f));
+  assert(m->pos.z>69.7f && !mob_blocked(m,m->pos));
+  assert(!yield_path(m,8,p,1,0));
+}
+static void visual_step(void) {
+  fixture(64); Player *p=self();
+  cameraTrack=(CameraTrack){0};
+  p->pos.z=65.34f;
+  put(64,18,64,BOARD);
+  rawCamera=false;
+  Player display=smooth_view(p,10,1);
+  assert(display.pos.y==18);
+  s.tick++;
+  walk_or_swim(p,(Cmd){.dz=1});
+  assert(p->ground && p->pos.y==19);
+  Player frozen=*p;
+  float y=18;
+  for (int i=0;i<=10;i++) {
+    D now=27+i*17;
+    display=smooth_view(p,now,min(1,i*.51f));
+    climb_view(&display,p,now);
+    assert(display.pos.y>=y && display.pos.y-y<.2f && display.pos.y<=19);
+    assert(!solid(get(eyes(&display))) && !memcmp(p,&frozen,sizeof *p));
+    y=display.pos.y;
+  }
+  assert(y==19);
+  cameraTrack.climb=1; cameraTrack.climbed=200;
+  rawCamera=true;
+  display=smooth_view(p,215,.2f); climb_view(&display,p,215);
+  assert(display.pos.y==19 && !cameraTrack.climb);
+  rawCamera=false;
+  // A wall visible from one height alone must not replace the aim.
+  put(64,19,63,GLASS);
+  cameraTrack.climb=1; cameraTrack.climbed=230;
+  display=*p; climb_view(&display,p,235);
+  assert(display.pos.y==19);
+  lastMotion[0]=(Motion){.tick=4,.valid=true,.phase=2*PI-.1f};
+  motion[0]=(Motion){.tick=5,.valid=true,.phase=.1f,.speed=1,.side=.8f,.landing=.4f};
+  poseFraction=.5f;
+  Motion view=pose_at(0);
+  assert(fabsf(view.phase)<.001f && view.speed==.5f && view.side==.4f && view.landing==.2f);
+  assert(motion[0].phase==.1f);
+  poseFraction=1;
+  puts("PASS eased stair, exact reticle, same player state, direct camera, wrapped limb phase and interpolated impact");
+}
+int main(int argc,char **argv) {
+  (void)argc; (void)argv;
+  generate(7739,1);
+  faces(64); walls(64); stairs(); residents(); lamp_corner(); visual_step();
+  generate(7302,1);
+  assert(expand_world(4,0));
+  faces(128); walls(128); faces(220); walls(220);
+  puts("PASS all six body types, signed face contact and 0.001 penetration, slide, step, headroom, full-speed landing and co-op separation on 128 and 256");
+}

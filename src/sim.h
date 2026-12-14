@@ -620,6 +620,35 @@ static void damage(Player *p, int n,int cause) {
     milestone=true;
   }
 }
+// Each axis moves less than a voxel in a tick. The first solid face
+// crossed is therefore known. Snap to it, leaving the other axes free.
+// Only use a bounded search when a moving body is even closer.
+static void approach_contact(Player *p,V target,int axis,bool terrain) {
+  float *value=axis==0 ? &target.x : axis==1 ? &target.y : &target.z;
+  float old=axis==0 ? p->pos.x : axis==1 ? p->pos.y : p->pos.z;
+  if (*value==old) return;
+  if (terrain) {
+    float low=axis==1 ? 0 : person.radius,high=axis==1 ? person.high : person.radius;
+    float face=*value>old ? fl(*value+high)-high : fl(*value-low)+1+low;
+    face=axis==1 ? limit(face,0,H-1.85f) : limit(face,.3f,W-.3f);
+    // Keep the smaller edge margin of the physics body separate from
+    // the camera's safety margin at the map boundary.
+    if (axis!=1 && (*value<.3f || *value>W-.3f)) face=limit(*value,.3f,W-.3f);
+    if (axis==1 && *value>H-1.85f) face=H-1.85f;
+    if ((*value-old)*(face-old)<=0 || fabsf(face-old)>fabsf(*value-old)) return;
+    *value=face;
+    if (blocked(target)) return;
+    if (!player_contact(p,target)) { p->pos=target; return; }
+  }
+  float safe=old,stop=*value;
+  for(int n=0;n<11;n++) {
+    *value=(safe+stop)*.5f;
+    if (player_contact(p,target)) stop=*value;
+    else safe=*value;
+  }
+  *value=safe;
+  p->pos=target;
+}
 static void walk_or_swim(Player *p,Cmd c) {
   if (c.bits&FLY) {
     if (free_flight()) {
@@ -666,45 +695,46 @@ static void walk_or_swim(Player *p,Cmd c) {
       dz *= 1.4f;
     }
   }
-  for (int i = 0; i < 2; i++) {
-    V a = p->pos;
-    if (i)
-      a.z += dz;
-    else
-      a.x += dx;
+  bool stepped=false;
+  for (int i=0;i<2;i++) {
+    if (!(i ? dz : dx)) continue;
+    V a=p->pos;
+    if (i) a.z+=dz;
+    else a.x+=dx;
     if (careful) {
       int below=get(add(a,v(0,-.13f,0)));
       if (!solid(below) && below!=SEA && below!=STEPS) continue;
     }
-    if (!blocked(a)) {
-      if (!player_contact(p,a)) p->pos=a;
+    bool terrain=blocked(a);
+    if (!terrain && !player_contact(p,a)) {
+      p->pos=a;
+      continue;
     }
-    else if (p->ground || water) {
-      a.y = fl(a.y + .12f) + 1.001f;
-      if (!blocked(a) && !blocked(v(p->pos.x, a.y, p->pos.z)) &&
-          !player_contact(p,a) && !player_contact(p,v(p->pos.x,a.y,p->pos.z)))
-        p->pos = a;
+    if (terrain && !stepped && (p->ground || water)) {
+      V up=p->pos,to=a;
+      up.y=to.y=fl(a.y+.12f)+1.001f;
+      if (!blocked(to) && !blocked(up) && !player_contact(p,to) && !player_contact(p,up)) {
+        p->pos=to;
+        stepped=true;
+        continue;
+      }
     }
+    approach_contact(p,a,i ? 2 : 0,terrain);
   }
-  V q = p->pos;
-  q.y += p->vy;
-  p->ground = 0;
-  if (!blocked(q) && !player_contact(p,q))
-    p->pos = q;
+  V q=p->pos;
+  q.y+=p->vy;
+  p->ground=0;
+  bool terrain=blocked(q);
+  if (!terrain && !player_contact(p,q))
+    p->pos=q;
   else {
-    if (p->vy < 0) {
-      if (p->vy < -.55f && !water && !p->inv[BOOTS] && !boon(FROST))
+    if (p->vy<0) {
+      if (p->vy<-.55f && !water && !p->inv[BOOTS] && !boon(FROST))
         damage(p,2,FALL);
-      p->ground = 1;
+      p->ground=1;
     }
-    for (int j = 0; j < 8; j++) {
-      q = p->pos;
-      q.y += p->vy / 8;
-      if (blocked(q) || player_contact(p,q))
-        break;
-      p->pos = q;
-    }
-    p->vy = 0;
+    approach_contact(p,q,1,terrain);
+    p->vy=0;
   }
 }
 static void player(Player *p, Cmd c) {

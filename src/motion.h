@@ -7,7 +7,22 @@ typedef struct {
   float phase, speed, forward, side, landing, wing, arm;
   bool valid, grounded, wet, rising;
 } Motion;
-static Motion motion[N];
+static Motion motion[N],lastMotion[N];
+static float poseFraction=1;
+static Motion pose_at(int id) {
+  Motion out=motion[id], prev=lastMotion[id];
+  if (poseFraction>=1 || !prev.valid || !out.valid || (D)(out.tick-prev.tick)!=1 ||
+      dist(out.pos,prev.pos)>1.4f) return out;
+  float f=1-poseFraction;
+  out.phase+=remainderf(prev.phase-out.phase,2*PI)*f;
+  out.forward+=(prev.forward-out.forward)*f;
+  out.side+=(prev.side-out.side)*f;
+  out.speed+=(prev.speed-out.speed)*f;
+  out.landing+=(prev.landing-out.landing)*f;
+  out.wing+=(prev.wing-out.wing)*f;
+  out.arm+=(prev.arm-out.arm)*f;
+  return out;
+}
 enum { STEP_SOUND=1, LAND_SOUND=2, SPLASH_SOUND=4, SAIL_SOUND=8, JUMP_SOUND=16 };
 static bool sailing(Player *p) {
   return get(p->pos)!=SEA && (p->fly ||

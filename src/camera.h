@@ -47,15 +47,17 @@ static bool shoulder_view(Player *camera, const Player *player) {
   return false;
 }
 
+#include "handblock.h"
 // Camera-local geometry for the sleeve, cuff, glove and selected material.
 static void draw_hand(Player *p) {
   Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1)};
-  Motion m=motion[me];
+  Motion m=pose_at(me);
+  float time=s.tick+poseFraction-1;
   float walking=m.speed,gait=m.phase,lift=m.landing;
   bool strike=mining && punch;
-  float breath = .0035f*sinf(s.tick*.082f);
+  float breath = .0035f*sinf(time*.082f);
   float bob = .012f*walking*cosf(gait*2) + breath;
-  float recoil=mining && !punch && p->inv[PICK] ? .009f*swing*cosf(s.tick*2.45f) : 0;
+  float recoil=mining && !punch && p->inv[PICK] ? .009f*swing*cosf(time*2.45f) : 0;
   bob-=m.wing*.041f;
   if (strike) bob+=.031f*swing-.015f*windup;
   D since=s.tick-s.impact[me].hurtTick;
@@ -66,7 +68,7 @@ static void draw_hand(Player *p) {
   push+=arc*(.026f*followThrough-.018f*windup);
   bob+=.032f*windup-.027f*followThrough-.17f*equipDip;
   bool dive=get(eyes(p))==SEA;
-  float stroke=s.tick*.21f;
+  float stroke=time*.21f;
   if (dive && !mining) {
     bob+=.038f*cosf(stroke);
     push+=.042f*sinf(stroke);
@@ -127,37 +129,20 @@ static void draw_hand(Player *p) {
     float active=charm->flash/12.f;
     Joint hold=pivot(arm,0,.035f,.248f,-.25f+.68f*active);
     hold=bank(hold,.24f+.69f*active*strokeSide);
-    focus_model(l,hold,charm->equipped,.267f,s.tick*.23f,active);
+    focus_model(l,hold,charm->equipped,.267f,time*.23f,active);
   } else if (mining && !punch && p->inv[PICK]) {
     cube(l,arm,0,.04f,.25f,.105f,.107f,.22f,0x39445c);
     cube(l,arm,0,.04f,.34f,.12f,.124f,.045f,0xd97441);
     cube(l,arm,0,.04f,.39f,.081f,.081f,.086f,TEAL);
-    float turn = s.tick*1.1f;
+    float turn = time*1.1f;
     for (int i=-1;i<=1;i+=2)
       cube(l,arm,i*.021f*cosf(turn),.04f+i*.021f*sinf(turn),.45f,.027f,.027f,.065f,WHITE);
   } else if (!mining && (!dive || swing>.01f) && p->inv[item]) {
-    Joint prop = pivot(arm,0,.064f,.235f,-.32f);
-    prop.up=mul(prop.up,.76f);
-    prop.right=mul(prop.right,.76f);
-    prop.forward=mul(prop.forward,.76f);
-    D col = tint[item];
-    if (item==BUSH || item==FRUIT) {
-      for (int j=-1;j<=1;j++)
-        cube(l,prop,.051f*j,j==0 ? .024f : -.026f,.01f*j,.072f,.074f,.068f,
-             j==0 ? 0xf66245 : col);
-      cube(l,prop,.026f,.069f,0,.092f,.026f,.043f,0x609a4b);
-      return;
-    }
-    cube(l,prop,0,0,0,.15f,.15f,.15f,col);
-    if (item == BOARD || item == BLOCK || item == BRICK) {
-      for(int i=-1;i<=1;i++) {
-        cube(l,prop,0,i*.05f,0,.151f,.006f,.152f,lit(col,137));
-        cube(l,prop,i*.05f,0,0,.005f,.152f,.149f,lit(col,167));
-      }
-    } else if (item == LAMP) {
-      cube(l,prop,0,0,-.077f,.105f,.11f,.006f,WHITE);
-      cube(l,prop,0,.073f,0,.168f,.026f,.168f,0x7e3832);
-    }
+    Joint prop = pivot(arm,.013f,.082f,.241f,-.32f);
+    prop.up=mul(prop.up,.70f);
+    prop.right=mul(prop.right,.70f);
+    prop.forward=mul(prop.forward,.70f);
+    hand_item(l,prop,item);
   }
 }
 
@@ -167,14 +152,21 @@ typedef struct {
   Player from,to;
   D tick,observed;
   bool ready;
+  float climb;
+  D climbed;
 } CameraTrack;
 static CameraTrack cameraTrack;
 static Player smooth_view(Player *p,D now,float fraction) {
   CameraTrack *t=&cameraTrack;
   if (!t->ready || s.tick-t->tick>3 || dist(p->pos,t->to.pos)>1.6f) {
-    *t=(CameraTrack){*p,*p,s.tick,now,true};
+    *t=(CameraTrack){.from=*p,.to=*p,.tick=s.tick,.observed=now,.ready=true};
   } else if (s.tick!=t->tick) {
     t->from=t->to;
+    float rise=p->pos.y-t->from.pos.y;
+    if (rise>.74f && rise<1.08f && p->ground && t->from.ground && !p->fly && !s.far.sailing[me]) {
+      t->climb=rise;
+      t->climbed=now;
+    } else if (!p->ground || p->fly) t->climb=0;
     t->to=*p;
     t->tick=s.tick;
     t->observed=now;
@@ -182,6 +174,7 @@ static Player smooth_view(Player *p,D now,float fraction) {
   if (rawCamera || p->mine || s.loss ||
       (sky.active && (sky.paused || sky.over || (sky.waiting && !island_trial())))) {
     t->from=t->to=*p;
+    t->climb=0;
     return *p;
   }
   float f=limit(client ? (now-t->observed)*.03f : fraction,0,1);
@@ -200,5 +193,23 @@ static Player smooth_view(Player *p,D now,float fraction) {
   if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&out,b))
     return *p;
   return out;
+}
+// Ease an automatic step across several presentations. Only the camera
+// is lowered. The body is already standing on the new block. Suppress the
+// ease when it would show a different interaction, clip cover or enter water.
+static void climb_view(Player *cam,Player *p,D now) {
+  CameraTrack *t=&cameraTrack;
+  if (t->climb<=0 || rawCamera || p->mine || sky.active || builder.on) return;
+  D elapsed=now-t->climbed;
+  if (elapsed>=148) { t->climb=0; return; }
+  Player low=*cam;
+  float remaining=1-smooth((elapsed+16)/164.f);
+  low.pos.y=p->pos.y-t->climb*remaining;
+  V eye=eyes(&low);
+  if (get(eye)!=AIR || get(eyes(p))!=AIR || terrain_overlap(eye,(Body){.12f,-.14f,.14f})) return;
+  Hit a=aim(p),b=aim(&low);
+  if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&low,b) ||
+      gate_aim(p,a)!=gate_aim(&low,b)) return;
+  *cam=low;
 }
 static float renderFraction;

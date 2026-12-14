@@ -26,7 +26,7 @@ sh build.sh desktop
 SDL_AUDIODRIVER=dummy ./build/foleytest
 root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
-for name in polishtest minetest notetest worktest buildertest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest flighttest flightpad dueltest ringtest standbytest; do
+for name in polishtest minetest notetest worktest buildertest contacttest palmtest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest flighttest flightpad dueltest ringtest standbytest; do
   "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) "$name.c" \
     $(pkg-config --libs sdl2) -lm -o "build/$name"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "build/$name" "$root/$name"

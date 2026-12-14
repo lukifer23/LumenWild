@@ -1966,3 +1966,26 @@ request at the host, saved and reopened, expanded the island, then
 assembled 23 frames in reverse order. The x86-64 and emulated ARM runs
 produced 13 identical BMPs and matching files in their profiles. This
 guest test calls the peer handler in process. It needs no physical link.
+
+### Walking and holding materials
+
+`contacttest` checks both signs of each axis at exact contact and at a
+0.001-block overlap using all six body shapes. It also checks sliding,
+a two-step corner, a low lintel, fast landing, shoulder contact at the
+eastern village lamp, separation from a legacy overlap, camera easing
+and animation phase wrap. The walk from the east crops to the vault
+then passed as part of the Expedition playthrough.
+
+`palmtest` renders 16 held items. The x86-64 and QEMU ARM profiles and
+16 captures matched. On the connected Tekko, the same 200-draw harness
+measured the cost of drawing the sleeve, held items and placement arcs.
+The temporary programs exited to the launcher. All 15 existing profile
+file digests matched before and after each test.
+
+| Mean hand drawing time | Previous models | Textured blocks and new food models |
+| --- | ---: | ---: |
+| Standard detail | 1.055 ms | 1.088 ms |
+| High detail | 3.204 ms | 3.280 ms |
+
+This measures just the drawing call with a prepared depth buffer.
+Whole-frame performance also depends on terrain, actors and display sync.

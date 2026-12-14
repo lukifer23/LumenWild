@@ -388,6 +388,7 @@ static void animate_crew(void) {
   for (int i=0;i<N;i++) {
     Player *p=&s.p[i];
     Motion *m=&motion[i];
+    if (m->tick!=s.tick || !m->valid) lastMotion[i]=*m;
     int events=observe(m,p);
     if (!events || !liveEffects || s.loss) continue;
     float volume=i==me ? 1.f : .6f*limit(1-dist(p->pos,self()->pos)/10,0,1);

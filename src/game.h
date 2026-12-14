@@ -82,6 +82,7 @@ static void paint(void) {
   if (page==PAD) { pad_panel(); return; }
   if (page==ISLANDS) { island_library(); return; }
   if (page==MAP && !cur) { chart(); return; }
+  poseFraction=page==PLAY && liveEffects && !rawCamera ? limit(renderFraction,0,1) : 1;
   if (page==PLAY) animate_crew();
   // These panels cover the whole screen. No terrain work while browsing.
   if (inventory_page()) { inventory_panel(); return; }
@@ -106,6 +107,7 @@ static void paint(void) {
     Player pose=page==PLAY && liveEffects ? smooth_view(self(),millis(),renderFraction) : *self();
     Player cam = pose;
     external = (sky.active || (third && s.far.time[me])) ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
+    if (page==PLAY && liveEffects && !external) climb_view(&cam,self(),millis());
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
