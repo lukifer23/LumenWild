@@ -83,9 +83,10 @@ static bool idle_pause(D now,Cmd c) {
     idleTracking=true;
   }
   if (now-lastInput<45000u) return false;
-  openpage(PAUSED);
+  if (sky.active) sky.paused=true;
+  else openpage(PAUSED);
   if (savefile[0] && dirty) milestone=true;
-  warn("PAUSED WHILE IDLE   A OR B RESUME");
+  if (!sky.active) warn("PAUSED WHILE IDLE   A OR B RESUME");
   freeze=1;
   return true;
 }

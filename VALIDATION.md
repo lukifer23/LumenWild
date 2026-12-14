@@ -1728,3 +1728,44 @@ without a death. Additional checks removed a deposit, walled off an arm
 with glass, removed and replaced stair supports, checked pinned recipes
 and opened an older island's surface atlas. All eleven ARM captures
 matched desktop byte for byte.
+
+### Flight, title shortcuts and records
+
+The four timed routes completed with and without height assist, followed
+by the 15-gate Keeper Circuit on a saved Creative island. Every route
+finished in order with zero obstacle contacts under scripted steering.
+Separate checks covered rim misses, glass, the height limit, timeout,
+blocked routes, pause, exit, retry and a save followed by reentry at the
+finish position. The test compared inventory before and after the lap.
+
+The same tests ran on Linux and with Cortex-A7 emulation. Both wrote the
+same 18 KiB replay file, including all split times and sampled positions.
+Of 44 flight images, 38 matched byte for byte. The six others differed
+in 1, 1, 20, 13, 80 and 3 pixels of 76,800. GCC at both -O0 and -O3
+produced identical images. Timings and collision outcomes agreed across
+architectures. The tests also exercised a bad checksum, invalid splits,
+out-of-bounds samples, a failed write and a successful retry.
+
+On the Tekko, an SDL event test ran in the stock supervisor using a
+disposable profile. The driver sent normalized inputs in the game
+process. This exercises event handling and the mixer, without measuring
+the physical switch or the speaker. Native Sync was on at 55.13 Hz.
+The timed window ran from the first moving frame to the finish card.
+
+| Lantern Loop | Frames | Elapsed | Mean fps | Result |
+| --- | ---: | ---: | ---: | --- |
+| First lap | 594 | 10.810 s | 54.95 | Best saved at 325 ticks |
+| Replay kite, longer brake | 618 | 11.209 s | 55.13 | Best unchanged |
+
+Both laps held R2 across the results. On return to the course map the
+game waited for release. ALSA opened and the mix included effects and
+music. All 90 test slots stayed empty. The game returned to the launcher
+with exit code zero. The live profile matched its pre-test checksums.
+The [15-second recording](measurements/sky-trails-2.0.mp4) is from
+desktop SDL with the same steering inputs, at 15 captured frames per
+second. Use the table above for display timings.
+
+Desktop and ARM tests also opened and cancelled the new-island preview,
+checked recent-island selection, switched between independent recipe
+pins and destinations, protected a pending write and ignored damaged
+or out-of-range notebook entries.

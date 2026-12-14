@@ -170,7 +170,11 @@ static Player smooth_view(Player *p,D now,float fraction) {
     t->tick=s.tick;
     t->observed=now;
   }
-  if (rawCamera || p->mine || s.loss) return *p;
+  if (rawCamera || p->mine || s.loss ||
+      (sky.active && (sky.paused || sky.over || (sky.waiting && !island_trial())))) {
+    t->from=t->to=*p;
+    return *p;
+  }
   float f=limit(client ? (now-t->observed)*.03f : fraction,0,1);
   Player out=*p;
   V delta=add(t->from.pos,mul(p->pos,-1));
@@ -181,6 +185,7 @@ static Player smooth_view(Player *p,D now,float fraction) {
   // corner. Raise to the higher floor or snap back in a low doorway.
   if (blocked(out.pos)) out.pos.y=fmaxf(p->pos.y,t->from.pos.y);
   if (blocked(out.pos) || get(eyes(&out))!=get(eyes(p))) out.pos=p->pos;
+  if (sky.active) return out;
   // Keep the reticle over the exact face or creature that USE will hit.
   Hit a=aim(p),b=aim(&out);
   if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&out,b))

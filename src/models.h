@@ -5,6 +5,8 @@ typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
 #include "motion.h"
 static float swing, windup, equipDip;
+static float pilotBank,pilotPitch,pilotBoost;
+static bool prismSail,racing;
 static D struck, placed;
 static float followThrough, strokeSide=1, offering;
 static bool mining,punch;
@@ -130,18 +132,26 @@ static void cinder_view(Player *cam) {
   V pos=add(l.eye,add(offset,mul(l.forward,1.34f)));
   cinder(l,l.eye,pos,cam->yaw+PI-.58f,me,false);
 }
-static void sky_sail(Lens l, Joint root,float spread,D cloth) {
-  // Two folding spars with tapered fabric panels and gold tips.
-  for(int side=-1;side<=1;side+=2) {
-    float angle=(1-spread)*1.42f+spread*(.15f+.055f*sinf(s.tick*.15f));
-    Joint spar=bank(pivot(root,side*.15f,1.15f,-.31f,.12f),side*angle);
-    cube(l,spar,side*.53f,0,0,1.11f,.055f,.06f,0x673843);
+static void sky_sail(Lens l, Joint root,float spread,D cloth,bool prism,float glide,float thrust) {
+  // Sweep four fabric panels behind each spar. Pitch the spars relative
+  // to the pilot so the canopy stays visible as the pilot leans forward.
+  for (int side=-1;side<=1;side+=2) {
+    float flap=sinf(s.tick*.165f);
+    float angle=(1-spread)*1.42f+spread*(.17f+.076f*flap-.085f*thrust);
+    Joint spar=bank(pivot(root,side*.16f,1.21f,-.26f,.28f+glide),side*angle);
+    float span=1.12f+.36f*spread;
+    cube(l,spar,side*span*.5f,0,0,span,.069f,.085f,0x673843);
     for(int i=0;i<4;i++) {
-      float width=.65f-i*.125f;
-      cube(l,spar,side*(.16f+.245f*i),-.03f,-width*.5f,.25f,.045f,width,i==1 ? WHITE : cloth);
-      cube(l,spar,side*(.16f+.245f*i),-.03f,-width,.25f,.052f,.04f,GOLD);
+      float width=(.92f-i*.148f)*(.73f+.27f*spread);
+      float x=side*span*(.125f+.25f*i);
+      float ripple=.064f*sinf(s.tick*.22f-i*.7f);
+      Joint panel=pivot(spar,x,0,0,ripple);
+      D fabric=prism ? ((D[]){0xef7b90,0xffda64,0x71e7cd,0x959eff})[i] :
+                       i==1 ? WHITE : i==3 ? lit(cloth,195) : cloth;
+      cube(l,panel,0,-.032f,-width*.5f,span*.254f,.054f,width,fabric);
+      cube(l,panel,0,-.032f,-width,span*.254f,.058f,.07f,GOLD);
     }
-    cube(l,spar,side*1.08f,0,0,.09f,.09f,.09f,TEAL);
+    cube(l,spar,side*span,0,0,.1f,.1f,.13f,prism ? WHITE : TEAL);
   }
 }
 static void draw_explorer(Player *cam,Player *p,int id,int sample) {
@@ -172,9 +182,12 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   if (impact.cause && s.tick-impact.hurtTick<8)
     root=bank(root,.12f*(1-(s.tick-impact.hurtTick)/8.f));
   if (m.wing>0 && !wet) {
-    root=pivot(root,0,.87f,0,-m.wing*(p->fly ? .28f : .71f));
+    float glide=p->fly ? .39f : .71f;
+    if (mine) glide+=pilotBoost*.37f-pilotPitch;
+    root=pivot(root,0,.87f,0,-m.wing*glide);
+    if (mine) root=bank(root,pilotBank);
     root.pos=local_point(root,0,-.87f,0);
-    sky_sail(l,root,m.wing,coat);
+    sky_sail(l,root,m.wing,coat,mine && prismSail,m.wing*glide,mine ? pilotBoost : 0);
   }
   if (diving) {
     // Rotate about the waist so the shoulders and kicking legs stay connected.
@@ -208,6 +221,10 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
       if (mining) reach+=side*strokeSide*.16f*action;
     }
     float elbow=.22f+(side>0 ? .38f*(1-action) : .05f);
+    if (mine && racing) {
+      elbow=.29f;
+      reach=.46f+.36f*pilotBoost+side*.29f*pilotBank;
+    }
     if (wet && !action) {
       reach=diving ? 1.73f+side*1.19f*kick : .85f-side*.85f*kick;
       elbow=.43f+.32f*side*cosf(stroke);
@@ -227,6 +244,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,arm,0,-.37f,0,.2f,.09f,.25f,GOLD);
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
+    if (mine && racing) continue;
     if (side>0 && (mine ? mining : p->mine)) {
       if (p->inv[PICK] && !(mine && punch)) {
         cube(l,arm,0,-.67f,.05f,.19f,.34f,.2f,0x39445c);

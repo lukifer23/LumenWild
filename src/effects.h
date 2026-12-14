@@ -17,11 +17,11 @@ static int landscape(Player *p) {
 }
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
-  int playingWorld = page == PLAY;
+  int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
   bool atCamp = page == PAUSED || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
-  int level = playingWorld ? music : (atCamp || page == TITLE) ? (music+1)/2 : 0;
+  int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
   Player *p=self();
   int motor=playingWorld && !s.loss && p->mine && p->inv[PICK] && (unsigned)p->aim<SZ ? sound : 0;
@@ -35,6 +35,7 @@ static void soundtrack(void) {
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
     volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
+    if (sky.active && sky.boost) wind+=sound*8;
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
   }
   bool dive=playingWorld && get(eyes(self()))==SEA;

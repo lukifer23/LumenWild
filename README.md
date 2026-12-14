@@ -11,6 +11,45 @@ sh src/build.sh desktop
 
 ## Sky Trails · 2.0
 
+**At the title, press Start, then A to resume.** The first press opens a
+preview of the most recent island. **R1** finds an empty slot. Choose a
+mode and seed, then confirm **Play / Resume**. A **Classic** island keeps
+its original terrain. Saving remembers the last island, guide and pinned
+recipe locally. The original 90-slot browser is still under Local World.
+
+**Press Y at the title to fly.** Pick a course, press A and hold R2 when
+ready. Aim through the gold ring. The teal ring shows the next turn.
+Try Lantern Loop first, then the coastal dive of Sunfin Skim, the
+switchbacks of Frostline and the figure eight of Ember Spiral.
+
+| In a flight | Tekko One | Desktop |
+| --- | --- | --- |
+| Move and steer | Left and right sticks | WASD and mouse or arrows |
+| Boost forward or brake | R2 or L2 | Hold T or R, or left or right mouse |
+| Rise or dive | R1 or L1, also A or B | Space or Left Ctrl |
+| Turn toward the next gate | X | E |
+| Toggle height assist | Y | Q |
+| Pause, then retry or leave | Start, then X or B | Escape, then E or Escape |
+| Toggle your best flight on the course page | Select | M |
+
+Finish a lap in 150 seconds for bronze. The course map shows the silver
+and gold times. A lavender kite replays your fastest flight. Green splits
+mean you're ahead. Finish all four courses to earn **Prism Wings**. The
+title courses use no world slot. **X** at the title still starts combat
+practice.
+
+In a solo island, earn six journal deeds or choose Creative. Press
+**Select → Left → Y** to start the **Keeper Circuit**. Fly through the
+start ring above camp, then clear 15 gates over your own builds. The
+route adjusts for towers and trees. A blocked route leaves your buildings
+intact. Island time and hunger continue during the flight. Leave the
+course wherever you are, then press **Up** near the ground to land.
+
+[Watch Lantern Loop with sound](measurements/sky-trails-2.0.mp4) ·
+[Install on Tekko One](launcher/TEKKO.md) · [Game review](REVIEW.md)
+
+![Course map, chase camera, Frostline, the best-flight kite, a gold finish and Prism Wings](measurements/sky-trails-2.0.png)
+
 **In Glowdeep, press Select for the tunnel map.** White marks your
 position and heading. Orange and blue mark exposed copper and sunstone.
 Press **X** to follow the beacon guide, **A** to track the exit, or **Y**
@@ -870,6 +909,9 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Switch view | Start → X | V |
 | Respawn after defeat | A | Space or Enter |
 | Practice at the title | X | E |
+| Sky Trails at the title | Y | Q |
+| Recent island preview at the title | Start | Tab |
+| Find a new island at the title | R1 | Right bracket |
 | Test pad in Settings | Y | Q |
 | Navigate, accept, back | D-pad or stick, A, B | Arrows, Enter, Escape |
 

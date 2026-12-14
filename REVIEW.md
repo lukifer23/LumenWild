@@ -11,6 +11,15 @@ place cover. This is the quickest check of combat on the actual console.
 Practice has three waves, a 90-second clock and no save slot. The clock
 waits for the first attack.
 
+**Y at the title** offers a second quick session. The four Sky Trails
+teach turning, diving, climbing and crossing your own path. A clean
+finish earns a medal. The next run has a kite following the best lap,
+with split times at the rings. On the main island, the six-deed flight
+unlock now leads to a 15-gate circuit over the player's own buildings.
+Start and R1 on the title preview the recent island and a new slot.
+The island browser still handles copying and all 90 slots.
+
+[Watch Lantern Loop](measurements/sky-trails-2.0.mp4) ·
 [Watch all three waves](measurements/practice-1.8.mp4) ·
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
@@ -94,6 +103,8 @@ also lists keyboard and mouse controls.
    star core. Keep four planks for the drill. Build a vault and a cot,
    plant near water and bake fruit or fish. Feed the two cave moths for
    light and slower cave hunger. Fern leads a separate trip to copper.
+   The underground atlas shows exposed ore. The light trail checks
+   passable cells and turns toward the exit when the core is ready.
 3. **Pick a route.** All four roads start near camp. Frost tests climbing,
    Echo uses a seeded sequence of positions, Pearl asks you to dive and
    Cedar needs a three-plank crossing. Every bell unlocks the corresponding

@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=7 };
+enum { GUIDE_PAGES=8 };
 enum {
   TITLE,
   CREATE,
@@ -19,11 +19,15 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR"};
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
-static int pinnedRecipe=-1;
+static int pinnedRecipe=-1,lastIsland;
+static bool remember_route(void);
+static bool keeper_available(void);
+static void reset_flight(void);
+static void restore_route(bool fresh);
 static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE"};
 enum { FPS_NATIVE, FPS_HALF, FPS_COUNT };
 static int frameRate=FPS_NATIVE;
@@ -103,7 +107,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -132,6 +136,8 @@ static int entries(void) {
 }
 static void warn(const char *w) { snprintf(notice, sizeof notice, "%s", w); }
 static void front(void) {
+  bool noteOk=page==CONFIRM || remember_route();
+  reset_flight();
   training=false;
   memset(motion,0,sizeof motion);
   swing=windup=followThrough=equipDip=offering=0;
@@ -141,6 +147,7 @@ static void front(void) {
   closeworld();
   generate(1701, 0);
   openpage(TITLE);
+  if (!noteOk) warn("WORLD SAVED   GUIDE SETTINGS NOT SAVED");
   freeze = 0;
 }
 #include "arena.h"
@@ -190,7 +197,7 @@ static void launch(void) {
     warn("CANNOT SAVE - CHECK SPACE");
     return;
   }
-  if (!r && (s.mode==0 || s.mode==3)) tracking=3;
+  restore_route(!r);
   if (!movedOnLoad) msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
                       : "SELECT MAP   DOWN CRAFT   X PACK");
@@ -212,6 +219,8 @@ static void sendop(int op, int item) {
 }
 #include "beacon.h"
 #include "chart.h"
+#include "notebook.h"
+#include "airtrail.h"
 #include "talk.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static void prefs(bool save) {
@@ -260,6 +269,7 @@ static void prefs(bool save) {
 static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
     return;
+  if (page==SKY_MAP) { choose_circuit(dy,dx,ok,back,tab); return; }
   if (page==ISLANDS) { choose_island(dy,dx,ok,back,tab); return; }
   if (page == WAITING) {
     if (back)
@@ -458,7 +468,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     else if (cur == 6)
       front();
     else
-      warn("SAVED");
+      warn(remember_route() ? "SAVED" : "WORLD SAVED   GUIDE SETTINGS NOT SAVED");
     return;
   }
   if (page == FAILSAVE || page == CONFIRM) {
@@ -856,7 +866,13 @@ static void guide(void) {
        "X TRACK THE NEAREST LOST PARCEL","L2 OPEN THE BOX FOR SUPPLIES",
        "ALL FOUR BRING CINDER TO YOUR CREW","SHE SLOWS HUNGER ABOVE GROUND",
        "BACK AT WORLD SELECT","CHANGE THE SEED TO TRY FOUR LANDS",
-       "YOUR OLD ISLANDS KEEP THEIR TERRAIN"}};
+       "YOUR OLD ISLANDS KEEP THEIR TERRAIN"},
+      {"TITLE Y   SKY TRAILS   NO SLOT USED","LEFT RIGHT COURSE   A FLY",
+       "R2 BOOST   L2 BRAKE   RIGHT AIM","LEFT STICK MOVE   X FACE NEXT GATE",
+       "R1 OR A RISE   L1 OR B DIVE","Y HEIGHT ASSIST WHILE FLYING",
+       "START PAUSE   X RETRY   B COURSES","SELECT ON COURSE PAGE   BEST GHOST",
+       "FINISH ALL FOUR FOR PRISM WINGS","SIX DEEDS OR CREATIVE   SOLO ONLY",
+       "SELECT LEFT Y   FLY KEEPER CIRCUIT"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -959,9 +975,11 @@ static void menuart(void) {
       }
       text(-1, 88 + i * 18, i == cur ? GOLD : WHITE, 1, "%s", title[i]);
     }
-    box(0, 221, 320, 19, INK);
-    text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT    X TRAINING RING    B BACK    2.0");
+    box(0,204,SW,36,INK);
+    if (notice[0]) text(-1,211,PINK,1,"%s",notice);
+    else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
+    else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
+    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   2.0");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }
@@ -1016,8 +1034,10 @@ static void menuart(void) {
     if (occupied>0) {
       V q=info.p[0].pos;
       text(-1,181,TEAL,1,"%s    X%d Y%d Z%d",saved_area(&info),fl(q.x),fl(q.y),fl(q.z));
-      text(-1,194,DIM,1,"FISH %d    MOTHS %d/2    SCORE %d",info.anglers[0].fish,
-           bonded(&info.crit[WEST_MOTH])+bonded(&info.crit[EAST_MOTH]),info.p[0].score);
+      if (info.court[0])
+        text(-1,194,DIM,1,"FISH %d    MOTHS %d/2    SCORE %d",info.anglers[0].fish,
+             bonded(&info.crit[WEST_MOTH])+bonded(&info.crit[EAST_MOTH]),info.p[0].score);
+      else text(-1,194,DIM,1,"CLASSIC   TITLE R1 FOR COURTS AND PARCELS");
     }
     if (hosting) text(-1,39,PINK,1,"HOST ON A TRUSTED LINK ONLY");
   }
@@ -1089,6 +1109,7 @@ static void menuart(void) {
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"
+       : page == MAP && cur==3 && keeper_available() && savefile[0] ? "Y FLY KEEPER CIRCUIT   B BACK"
        : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"
                       : "LEFT RIGHT CHANGE    B BACK");
 }

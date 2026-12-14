@@ -20,7 +20,7 @@ static int observe(Motion *m, Player *p) {
   D dt=s.tick-m->tick;
   bool wet=get(p->pos)==SEA, wing=sailing(p);
   bool rising=!wet && !p->fly && p->vy>.18f;
-  if (!m->valid || dt>8 || travel>.36f*dt+.02f || fabsf(d.y)>1.1f*dt+.02f) {
+  if (!m->valid || dt>8 || travel>(p->fly ? .56f : .36f)*dt+.02f || fabsf(d.y)>1.1f*dt+.02f) {
     *m=(Motion){.valid=true,.tick=s.tick,.pos=p->pos,.grounded=p->ground,
                 .wet=wet,.wing=wing,.rising=rising};
     return 0;

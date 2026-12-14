@@ -44,7 +44,12 @@ just the drawing work. The default matches the panel refresh rate.
   wisp in the reticle. Its three health bars should disappear one hit at
   a time. **L2** places plank cover on a clear tile. **Y** eats a snack.
   Press **Start** then **B** to leave. Practice uses no save slot.
-* Choose **Local World → Y → X → A** to pick an empty slot. Confirm
+* **Y** at the title opens Sky Trails. Press **A** for Lantern Loop.
+  **R2** boosts forward, **L2** brakes, **R1** climbs and **L1** dives.
+  Steer with the right stick or press **X** to turn toward a gate.
+  **Start → B** leaves the course. Title flights use no island slot.
+* **Start** on the title previews the last island. Press **A** to resume.
+  **R1** on the title finds an empty slot. Confirm
   **New World** before starting. Try **Expedition** for the story or
   **Haven** for peaceful gathering. Left and Right on Seed change the
   landscape. Pick **Play / Resume**.
@@ -54,8 +59,10 @@ just the drawing work. The default matches the panel refresh rate.
   **Y** talks to a resident or eats when facing away. **X** opens the
   pack. Press **X** again for gear, then **Y** for outfits. D-pad **Down**
   opens crafting. **X** pins the current recipe. Down opens that recipe
-  again. Press X there to unpin it. **Select** opens the map. From there, Left shows the
-  beacon guide and Right shows the journal. Use **Start → Save and Leave**.
+  again. Press X there to unpin it. **Select** opens the map. Left shows
+  the beacon guide and Right shows the journal. In Glowdeep use
+  **Select → X** to follow the lights to ore and **Select → A** for the
+  exit. Use **Start → Save and Leave**.
 * The default is **160×120**, range **36**, **Native Sync**. This follows
   the panel at about 55 frames per second. **Half Sync** targets one
   frame every two display refreshes. World time stays at 30 ticks per
@@ -76,6 +83,9 @@ just the drawing work. The default matches the panel refresh rate.
 Use 2.0 on the host and every guest. The game reads save formats 4–7.
 It keeps the original terrain and altars on existing islands. New
 landscapes, bell trials and lost parcels need a fresh slot.
+Keep `journeys` and `sky-trails` in the profile backup. They store the
+last slot, guide preferences, flight times and replays separately from
+island saves. A missing record leaves the islands playable.
 
 On the first write to an older island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after

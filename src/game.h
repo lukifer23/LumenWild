@@ -24,6 +24,7 @@ static float axis(int n) {
 #endif
 }
 #include "controls.h"
+#include "wingview.h"
 static void attach(void) {
   if (pad)
     SDL_GameControllerClose(pad);
@@ -68,6 +69,7 @@ static void rain(Player *cam) {
 }
 static void paint(void) {
   bool external=false;
+  if (page==SKY_MAP) { sky_chart(); return; }
   if (page==PAD) { pad_panel(); return; }
   if (page==ISLANDS) { island_library(); return; }
   if (page==MAP && !cur) { chart(); return; }
@@ -93,20 +95,21 @@ static void paint(void) {
   } else {
     Player pose=page==PLAY && liveEffects ? smooth_view(self(),millis(),renderFraction) : *self();
     Player cam = pose;
-    external = third && shoulder_view(&cam, &pose);
+    external = sky.active ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
     if (page == PLAY) {
       rain(&cam);
       beacon_light(&cam);
-      if (!training && !s.loss && !down(me)) {
+      if (sky.active) flight_scene(&cam);
+      else if (!training && !s.loss && !down(me)) {
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
       }
       draw_motes(&cam);
-      preview(&cam);
-      if (!external && !down(me)) {
+      if (!sky.active) preview(&cam);
+      if (!sky.active && !external && !down(me)) {
         cinder_view(&cam);
         handStep=hd ? 1 : 2;
         draw_hand(self());
@@ -115,7 +118,8 @@ static void paint(void) {
     }
   }
   if (page == PLAY) {
-    hud(external);
+    if (sky.active) flight_hud();
+    else hud(external);
   }
   else
     menuart();
@@ -272,6 +276,11 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   return done ? 2 : 0;
 }
 static void escapePlay(void) {
+  if (sky.active) {
+    if (!sky.over) sky.paused=true;
+    next=(Cmd){.slot=-1};
+    return;
+  }
   if (training) {
     if (!ring_over()) arena.paused=true;
     next=(Cmd){.slot=-1};
@@ -307,6 +316,14 @@ static void sleep_controls(bool sleeping) {
   if (audio) SDL_PauseAudioDevice(audio,sleeping);
 }
 static void button(int b) {
+  if (trial_button(b)) return;
+  if (page==TITLE && b==3) { trial_map(selectedCourse); return; }
+  if (page==SKY_MAP && b==4) { showGhost=!showGhost; return; }
+  if (page==SKY_MAP && (b==9 || b==10)) { trial_map(selectedCourse+(b==9 ? -1 : 1)); return; }
+  if (page==MAP && cur==3 && b==3 && keeper_available()) {
+    fly_circuit(HOME_RUN);
+    return;
+  }
   if (page==GEAR && b==3) {
     gearRow=cur;
     outfitTurn=0;
@@ -329,6 +346,7 @@ static void button(int b) {
     if (b==0) hurt_sound(false,false);
     return;
   }
+  if (page==TITLE && (b==6 || b==10)) { quick_world(b==6); return; }
   if (page==TITLE && b==2) { begin_ring(); return; }
   if (training && ring_button(b)) return;
   if (page==PLAY && s.loss) {
@@ -478,14 +496,19 @@ static void button(int b) {
   }
 }
 static void key(SDL_Scancode k) {
-  if (training && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
-      (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) return;
+  if (k==SDL_SCANCODE_ESCAPE && ((sky.active && (sky.paused || sky.over)) ||
+      (training && (arena.paused || ring_over())))) { button(1); return; }
+  if ((training || sky.active) && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
+      k==SDL_SCANCODE_V || (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) return;
   if (page==PLAY && down(me) && !s.loss) {
     if (k==SDL_SCANCODE_ESCAPE) button(6);
     if (k==SDL_SCANCODE_SPACE || k==SDL_SCANCODE_RETURN) button(0);
     return;
   }
   switch (k) {
+  case SDL_SCANCODE_TAB:
+    if (page==TITLE) button(6);
+    break;
   case SDL_SCANCODE_LEFTBRACKET:
   case SDL_SCANCODE_RIGHTBRACKET:
     button(k == SDL_SCANCODE_LEFTBRACKET ? 9 : 10);
@@ -551,6 +574,7 @@ static void key(SDL_Scancode k) {
 }
 static void attemptExit(void) {
   if (!client && dirty && savefile[0] && !savegame()) {
+    reset_flight();
     openpage(FAILSAVE);
     return;
   }
@@ -588,6 +612,8 @@ static int game(int argc, char **argv) {
       SDL_free(d);
     }
     prefs(false);
+    find_recent();
+    load_times();
   }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
 #ifdef TEKKO
@@ -737,22 +763,22 @@ static int game(int argc, char **argv) {
       }
       if (e.type == SDL_CONTROLLERBUTTONDOWN && !freeze)
         button(e.cbutton.button);
-      if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+      if (e.type == SDL_KEYDOWN && !e.key.repeat && !freeze) {
         if (page != PLAY || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
             e.key.keysym.scancode > SDL_SCANCODE_UP)
           key(e.key.keysym.scancode);
       }
-      if (e.type == SDL_MOUSEMOTION && page == PLAY) {
+      if (e.type == SDL_MOUSEMOTION && page == PLAY && !freeze) {
         next.yaw += e.motion.xrel * .003f;
         next.pit += e.motion.yrel * (invertLook ? .003f : -.003f);
       }
-      if (e.type == SDL_MOUSEBUTTONDOWN && page == PLAY) {
+      if (e.type == SDL_MOUSEBUTTONDOWN && page == PLAY && !freeze) {
         if (e.button.button == SDL_BUTTON_RIGHT)
           next.bits |= USE;
         else if (e.button.button==SDL_BUTTON_LEFT)
           start_dig();
       }
-      if (e.type == SDL_MOUSEWHEEL && page == PLAY)
+      if (e.type == SDL_MOUSEWHEEL && page == PLAY && !freeze)
         button(e.wheel.y < 0 ? 10 : 9);
     }
     if (done) break;
@@ -764,14 +790,18 @@ static int game(int argc, char **argv) {
       rel = page == PLAY;
       SDL_SetRelativeMouseMode(rel);
     }
-    if (freeze && !sleeping && !btn(0) && !btn(1) && !btn(2) && !btn(6) && axis(4) < .2f &&
-        axis(5) < .2f)
+    const U *k = SDL_GetKeyboardState(NULL);
+    if (freeze && !sleeping && !btn(0) && !btn(1) && !btn(2) && !btn(3) && !btn(6) &&
+        !btn(9) && !btn(10) && !btn(13) && !btn(14) && axis(4) < .2f &&
+        axis(5) < .2f && !k[SDL_SCANCODE_T] && !k[SDL_SCANCODE_R] &&
+        !k[SDL_SCANCODE_SPACE] && !k[SDL_SCANCODE_LCTRL] &&
+        !k[SDL_SCANCODE_LEFTBRACKET] && !k[SDL_SCANCODE_RIGHTBRACKET] &&
+        !(SDL_GetMouseState(NULL,NULL)&(SDL_BUTTON_RMASK|SDL_BUTTON_LMASK)))
       freeze = 0;
 #ifdef LW_PAD_TEST
     if (!freeze && page == TITLE)
       SDL_AtomicSet(&input_ready, 1);
 #endif
-    const U *k = SDL_GetKeyboardState(NULL);
     int navx = (axis(0) > .6f) - (axis(0) < -.6f),
         navy = (axis(1) > .6f) - (axis(1) < -.6f);
     int move = (navx + navy * 3);
@@ -800,6 +830,11 @@ static int game(int argc, char **argv) {
     while (now - last >= 33 + phase / 2) {
       last += 33 + phase / 2;
       phase = (phase + 1) % 3;
+      if (sky.active && (sky.over || sky.paused)) {
+        next=(Cmd){.slot=-1};
+        idleTracking=false;
+        continue;
+      }
       if (training && (ring_over() || arena.paused)) {
         next=(Cmd){.slot=-1};
         continue;
@@ -836,6 +871,18 @@ static int game(int argc, char **argv) {
         if (digHeld || btn(14) || trigger[1] || k[SDL_SCANCODE_T] ||
             (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK))
           c.bits |= DIG;
+      }
+      if (sky.active) {
+        if (freeze) continue;
+        if (trigger[0] || btn(13) || k[SDL_SCANCODE_R] ||
+            (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK)) c.bits|=USE;
+        if (btn(10) || k[SDL_SCANCODE_RIGHTBRACKET]) c.bits|=JUMP;
+        if (btn(9) || k[SDL_SCANCODE_LEFTBRACKET]) c.bits|=DOWN;
+        if (idle_pause(now,c)) continue;
+        digging=false;
+        int events=flight_tick(c);
+        if (sky.active) { flight_tail(); flight_feedback(events); }
+        continue;
       }
       if (idle_pause(now,c)) continue;
       if (training && !arena.ticks && !(c.bits&DIG)) continue;
@@ -1001,7 +1048,7 @@ static int game(int argc, char **argv) {
       continue;
     }
     if (frame_due(&cadence,SDL_GetPerformanceCounter(),freq,hz,synced)) {
-      if (page == PLAY) {
+      if (page == PLAY && !sky.active) {
         mining = digging || (struck && now-struck < 210 && now-struck < now-placed);
         D start = mining ? struck : placed;
         float phase = !start ? 1 : limit((now-start)/(mining ? 210.f : 270.f),0,1);
@@ -1052,6 +1099,8 @@ static int game(int argc, char **argv) {
     fprintf(stderr, "Save failed\n");
     rc = 2;
   }
+  if (!rc && !remember_route()) fprintf(stderr,"Could not save guide preferences\n");
+  if (!flush_times()) fprintf(stderr,"Could not save Sky Trails times\n");
   liveEffects = false;
   stop_worker();
   netreset();

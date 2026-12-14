@@ -5,7 +5,10 @@ static SDL_atomic_t progress;
 static bool drill_run;
 static U *movie;
 static int frame_count;
-enum { RATE = 15, DURATION = 11, FRAME_BYTES = SW*SH*2 };
+#ifndef LW_CLIP_SECONDS
+#define LW_CLIP_SECONDS 11
+#endif
+enum { RATE = 15, DURATION = LW_CLIP_SECONDS, FRAME_BYTES = SW*SH*2 };
 static void capture_view(void) {
   if (!audio || !movie)
     return;

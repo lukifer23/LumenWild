@@ -120,7 +120,7 @@ static void complete_island(const char *base) {
   for(int i=0;i<3;i++) {
     act_tick((Cmd){.slot=0,.bits=ACT});
     if (!i) {
-      button(4); button(13); button(2); button(1);
+      button(4); button(13); if (tracking!=3) button(2); button(1);
       assert(page==PLAY && tracking==3);
     }
     visit_shrine(i);
