@@ -110,6 +110,13 @@ static void draw_hand(Player *p) {
     cube(l,arm,n*.039f,.06f,.202f,.03f,.012f,.018f,0xffc083);
   }
   cube(l,arm,-.055f,.04f,.175f,.043f,.068f,.065f,0xe39850);
+  if (relic_on(me,ECHO)) {
+    D trim=s.hunt.relic[me].echo>6 ? WHITE : keepers[ECHO].trim;
+    cube(l,arm,0,.068f,.161f,.11f,.016f,.073f,keepers[ECHO].coat);
+    for (int i=-1;i<=1;i++)
+      cube(l,arm,i*.032f,.078f,.157f,.017f,.009f,.041f-.011f*(i!=0),i ? trim : GOLD);
+    cube(l,arm,0,0,.112f,.149f,.155f,.016f,trim);
+  }
   if (dive && !mining) {
     float sweep=sinf(stroke);
     Joint left={v(-.198f-.046f*sweep,-.18f-.035f*cosf(stroke),.36f-.09f*sweep),

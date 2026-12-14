@@ -26,6 +26,28 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#starry-courts-18)
 
+## What to try in 3.3
+
+1. From the title start a fresh Haven island. Test a Gale Bell, Star Rod
+   or Tide Ward in the ring before crafting it. Use Select to track a
+   court. After taking a seal, aim at its lantern and press Y. The
+   guardian journal shows the dodge, the cost of failure and the reward.
+2. In a challenge, R2 strikes and the dot by the reticle reports damage
+   dealt. The right stick overrides follow assistance. Hold B before R2
+   to dig. A closed door provides cover in both directions. Open doors
+   allow attacks, walking and projectile travel.
+3. Use Start and R3 for solo building. Try a nursery and a cot.
+   Once you set your home, rest at night to advance the garden and
+   the oven. Link two gates or make a far-shores copy and sail from it.
+4. Save in a quiet spot or halfway through a guardian warning. Reopen
+   the slot. Progress, wearable choices, ability cooldowns and the
+   warning all belong to the island. In co-op a guest can retain a
+   separate version with that guest's inventory and cot.
+
+[See the four encounters](measurements/guardians-3.3.mp4) ·
+[Read the current controls](README.md#court-guardians--33) ·
+[Review the console measurements](VALIDATION.md#court-guardians-33)
+
 ## What was happening in 1.7
 
 The old game already polled the right trigger for digging and attacking.
@@ -179,7 +201,7 @@ for the FAT repair and backup checks.
 | Observed hardware or budget | Consequence for the game |
 | --- | --- |
 | GA36-MB A23 Panel 2, ARMv7 Linux, Cortex-A7 build, SDL 2.32.10 | Keep the native SDL2 runtime. The unit reported goodluckOS 0.0.1 with a supervisor matching 0.1.0. |
-| About 512 MiB RAM, 506,092 KiB reported | Keep terrain resident in 768 KiB. The 2.0 route peaked at 18,216 KiB for the process. |
+| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 3.3 scene survey peaked at 18,548 KiB for the process. |
 | 640 × 480 at about 55.13 Hz | About 18.14 ms per refresh or 36.28 ms at half rate. The simulation stays at 30 ticks per second. |
 | CPU terrain renderer, two workers including the main thread | Use 160 × 120 terrain and 320 × 240 UI. High detail casts four times as many rays. Keep range 36 initially, then try 24. |
 | 14 logical buttons, six axes, triggers mapped to buttons 6 and 7 | Verify the printed labels, analog travel and speaker on the physical unit. |

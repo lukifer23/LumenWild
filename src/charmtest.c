@@ -40,7 +40,7 @@ static void through_menu(void) {
   assert(access(name,F_OK));
   assert(begin_autosave() && finish_write(true)==1);
   State old;
-  assert(file_head(savefile).magic==MAGIC && loadfile(name,&old)==1);
+  assert(file_head(savefile).magic==CHARM_MAGIC && loadfile(name,&old)==1);
   assert(!old.journey.charm[0].equipped && old.p[0].inv[GLASS]==2 && file_head(name).sum==h.sum);
   assert(openworld(basepath,1,0,0)==1 && s.journey.charm[0].equipped==STAR_ROD);
   closeworld();

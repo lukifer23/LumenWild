@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=11 };
+enum { GUIDE_PAGES=12 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -35,7 +35,7 @@ static bool remember_route(void);
 static bool keeper_available(void);
 static void reset_flight(void);
 static void restore_route(bool fresh);
-static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE"};
+static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE","GUARDIAN"};
 enum { FPS_NATIVE, FPS_HALF, FPS_COUNT };
 static int frameRate=FPS_NATIVE;
 static bool filtered, invertLook, rawCamera, manualAim, toggleSprint;
@@ -90,7 +90,7 @@ static void openpage(int i) {
     slotinfo();
   filtered=false;
   // A quick tab change or return to play must not discard a queued co-op action.
-  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK) &&
+  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS) &&
                 (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || (i>=BAG && i<=VAULT));
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
@@ -249,6 +249,7 @@ static void sendop(int op, int item) {
 #include "gatemap.h"
 #include "bedtime.h"
 #include "talk.h"
+#include "huntpanel.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static void prefs(bool save) {
   char filename[650];
@@ -297,6 +298,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
     return;
   if (page==REST) { rest_action(ok,back,millis()); return; }
+  if (page==GUARDIANS) { hunt_menu(dy,dx,ok,back,tab); return; }
   if (page==WAYGATES) { gate_action(dy,dx,ok,back,tab); return; }
   if (page==PALETTE) { palette_action(dy,dx,ok,back,tab); return; }
   if (page==SKY_MAP) { choose_circuit(dy,dx,ok,back,tab); return; }
@@ -655,8 +657,8 @@ static void hud(bool external) {
   if (down(me) && !s.loss) { respawn_card(p); return; }
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
   if (builder.on && !s.loss) builder_hud(p);
-  else trail(p);
-  if (!builder.on && !s.loss && !training && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
+  else if (!challenging(me)) trail(p);
+  if (!builder.on && !s.loss && !training && !challenging(me) && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
     box(5,32,67,13,INK);
     text(9,35,diskFault ? PINK : GOLD,1,"%s",diskFault ? "SAVE ERROR" : "SAVING...");
@@ -688,10 +690,13 @@ static void hud(bool external) {
     box(96,19,21,9,INK);
     text(97,20,TEAL,1,"RUN");
   }
-  panel(204, 5, 110, 24);
-  text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
-       showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
-  text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : s.seals==4 ? "ALL 4 SEALS" : "SEALS %d/3", s.seals);
+  if (challenging(me) && !s.loss) hunt_hud(p);
+  else {
+    panel(204, 5, 110, 24);
+    text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
+         showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
+    text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : s.seals==4 ? "ALL 4 SEALS" : "SEALS %d/3", s.seals);
+  }
   if (s.mode==3 && !s.won && !s.loss) {
     int seconds=(3*DAY*day_scale()-s.tick+29)/30;
     box(96,5,104,13,INK);
@@ -731,10 +736,17 @@ static void hud(bool external) {
   // advertise mining the wall that the defeated wisp just revealed.
   int actionY=external ? 81 : 139;
   bool showAction=!a.timer && (target>=0 || !p->cool || !s.impact[me].target);
+  if (challenging(me) && (guardian_id(target) || (target<0 && h.k>=0 && !cast))) {
+    showAction=false;
+    if (target<0 && !p->cool && !p->mine && !a.timer) {
+      box(71,actionY,178,12,INK);
+      text(-1,actionY+2,DIM,1,"%s",distant_wisp(p,h) ? "MOVE CLOSER TO STRIKE" : "R2 STRIKE   B AND R2 MINE");
+    }
+  }
   if (showAction && target<0 && distant_wisp(p,h)) {
     box(67,actionY,186,12,INK);
-    text(-1,actionY+2,GOLD,1,"WISP   MOVE CLOSER TO STRIKE");
-  } else if (stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
+    text(-1,actionY+2,GOLD,1,"%s",challenging(me) ? "MOVE CLOSER TO STRIKE" : "WISP   MOVE CLOSER TO STRIKE");
+  } else if (!challenging(me) && stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
     box(71,actionY,178,12,INK);
     text(-1,actionY+2,TEAL,1,"RELEASE R2 THEN HOLD TO MINE");
   } else if (showAction && cast) {
@@ -751,7 +763,9 @@ static void hud(bool external) {
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
     char action[44];
-    if (target>=0 && s.crit[target].kind==2 && s.journey.charm[me].equipped) {
+    if (guardian_id(target)) {
+      label="SELECT  RIGHT  Y  JOIN CHALLENGE";
+    } else if (target>=0 && s.crit[target].kind==2 && s.journey.charm[me].equipped) {
       Charm f=s.journey.charm[me];
       snprintf(action,sizeof action,"%s  %s  %dM",wisp_flare(target) ? "DODGE" : "R2",
                focusBook[f.equipped].name,(int)ceilf(dist(s.crit[target].pos,p->pos)));
@@ -776,6 +790,7 @@ static void hud(bool external) {
     if (target<0 && h.k>=0) {
       int a=world[h.k];
       if (training && a!=BOARD) label="L2 PLACE PLANK";
+      if (a==LAMP && !challenging(me) && altar_focus(h)>=0) label="Y GUARDIANS   R2 MINE LANTERN";
       if (a==RELIC) label=locked_court(court_at(h.k%W,h.k/W%W)) ? "LOCKED - RING THE PINK BELL" : "L2 TAKE SKY SEAL";
       if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
           a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
@@ -826,6 +841,8 @@ static void hud(bool external) {
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
   else if (!p->ttl && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
     note="UP LAUNCH SKIFF   B DIVE";
+  if (guardian_id(target) && challenging(me) && !p->ttl)
+    note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
   if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   int nw = strlen(note) * 6 + 10;
@@ -919,7 +936,13 @@ static void guide(void) {
        "EXPEDITION   NEED 2 FOOD   SPEND 1","REST RECOVERS UP TO FOUR HEALTH",
        "CROPS GROW AND OVENS FINISH AS YOU SLEEP","KEEP TWO DRY BLOCKS ABOVE THE COT",
        "PLACE A LANTERN TO WARD OFF WISPS","NO REST IN CO-OP OR DUSK RUSH",
-       "TRY A NIGHT MARKET BEFORE YOU REST"}};
+       "TRY A NIGHT MARKET BEFORE YOU REST"},
+      {"COURT GUARDIANS   OPTIONAL TRIALS","TAKE THE SEAL AT EACH COURT FIRST",
+       "SELECT   RIGHT   Y FOR GUARDIANS","OR AIM AT THE ALTAR LAMP AND PRESS Y",
+       "X TRACK COURT   A BEGIN OR LEAVE","B AND R2 TO MINE DURING THE TRIAL",
+       "READ THE WARNING   DODGE OR TAKE COVER","R2 STRIKE   BONUS DAMAGE WHEN OPEN",
+       "STAY WITHIN 17 BLOCKS   LIMIT 2 MIN","HAVEN AND CREATIVE GET THREE CHANCES",
+       "WIN A RELIC   Y TO WEAR OR STOW IT"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1028,7 +1051,7 @@ static void menuart(void) {
     if (notice[0]) text(-1,211,PINK,1,"%s",notice);
     else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
     else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
-    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.2");
+    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.3");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }
@@ -1163,6 +1186,7 @@ static void menuart(void) {
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"
+       : page == MAP && cur==1 && !s.loss ? "Y GUARDIANS   LEFT RIGHT TABS   B BACK"
        : page == MAP && cur==3 && keeper_available() && savefile[0] ? "Y FLY KEEPER CIRCUIT   B BACK"
        : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"
                       : "LEFT RIGHT CHANGE    B BACK");

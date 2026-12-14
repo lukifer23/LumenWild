@@ -5,7 +5,7 @@ static bool fight_target(int j) {
   return j>=0 && !fern(j) && s.crit[j].kind<=2 && visible_mob(s.crit+j);
 }
 static const char *cause_tip[]={"","USE BOOTS OR GLIDE WITH A","HOLD A TO SWIM UP BEFORE AIR RUNS OUT",
-  "Y EATS PIES THEN FRUIT OR BERRIES","R2 ATTACK   LANTERNS WARD OFF WISPS"};
+  "Y EATS PIES THEN FRUIT OR BERRIES","R2 ATTACK   LANTERNS WARD OFF WISPS","DODGE THE FLASH THEN STRIKE"};
 static void respawn_card(Player *p) {
   Impact h=s.impact[me];
   bool cot=p->homeX!=64 || p->homeY!=18 || p->homeZ!=66;
@@ -83,6 +83,19 @@ static void combat_hud(int target) {
     target=h.target-1;
   }
   if (!hit && !fight_target(target)) return;
+  if (guardian_id(target)) {
+    if (hit && s.hunt.points[me]) {
+      box(172,107,20,11,INK);
+      text(175,109,GOLD,1,"-%d",s.hunt.points[me]);
+    }
+    if (p->cool>0 && challenging(me)) {
+      int f=s.journey.charm[me].equipped;
+      int ticks=f==GALE_BELL ? 13 : f==STAR_ROD ? 15 : relic_on(me,ECHO) ? 7 : 10;
+      box(142,130,37,3,INK);
+      box(143,131,35*(ticks-min(ticks,p->cool))/ticks,1,TEAL);
+    }
+    return;
+  }
   Mob *m=s.crit+target;
   box(120,94,80,14,INK);
   text(124,97,hit ? GOLD : WHITE,1,"%s",m->hp<=0 ? "CLEAR" : hit ? "HIT" : stroke.following ? "AIM" : "R2");

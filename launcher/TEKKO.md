@@ -1,4 +1,4 @@
-# Lumenwild 3.2 for Tekko One
+# Lumenwild 3.3 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -35,6 +35,20 @@ and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
 
+## Take a court challenge
+
+Use **L2** to take a seal. Aim at the altar lamp and press **Y** or
+open **Select → Right → Y**. Choose a court, then press **X** to
+track it. At the altar, **A** begins or joins a two-minute challenge.
+Only participants are targets. Haven and Creative give three chances.
+Expedition and Dusk Rush use real health. Hold **R2** to strike the
+guardian. Hold **B** before **R2** to mine during combat.
+
+Jump the ice ring, step sideways from the beam, leave the pink circle
+or move diagonally away from the roots. A gold opening rewards quick
+strikes. Return to the guardian journal and press **A** to leave a
+fight or **Y** on a completed entry to stow or wear your relic.
+
 ## Build a base
 
 Press **Start → R3** on a solo island. Choose a block with the D-pad.
@@ -51,7 +65,7 @@ the map. **A** travels and **X** marks the destination for later.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.2**.
+* Start **Games → Lumenwild**. The title should show **3.3**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -139,11 +153,12 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.2 on the host and every guest. Shared checkpoints use wire revision
-28. The game reads save formats 4–9. Islands without the new charms
-can still use compact format 7 or expanded format 8. The first save
-with a charm uses format 9. Keep the pre31 archive by the slot and
-use 3.2 or newer for the upgraded file.
+Use 3.3 on the host and every guest. Shared checkpoints use wire revision
+29. The game reads formats 4–10. Islands without charms or guardian
+progress can still use compact format 7 or expanded format 8. Charms
+use format 9. Starting a guardian challenge upgrades a slot to format
+10. Keep any pre31 and pre33 archives by the slot. Use 3.3 or newer
+for the upgraded file.
 It keeps the original terrain and altars on existing islands. New
 home terrain, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the
@@ -153,7 +168,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.2 profile
+save. To roll back, close the game, archive the current 3.3 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.2.
+the backup. Keep the new profile for later use with 3.3.

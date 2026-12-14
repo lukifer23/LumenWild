@@ -14,6 +14,7 @@ static bool own_cot(Player *p,int k) {
          k/(W*W)+1==p->homeY && k/W%W==p->homeZ;
 }
 static const char *rest_check(Player *p) {
+  if (s.hunt.area) return "FINISH THE GUARDIAN CHALLENGE FIRST";
   if (!sleep_hour() || !own_cot(p,restBed) || aim(p).k!=restBed)
     return "FACE YOUR COT AT NIGHT";
   if (s.far.sailing[me] || s.anglers[me].timer || get(p->pos)==SEA)
@@ -101,6 +102,7 @@ static void rest_action(int ok,int back,D now) {
   Charm *c=&s.journey.charm[me];
   c->guard=c->flight=c->flash=c->ripple=c->burst=c->target=0;
   s.jump[me]=(JumpWindow){0};
+  s.hunt.relic[me].briar=0;
   p->mine=p->cool=p->hurt=0;
   p->hp=min(10,p->hp+4);
   p->food-=s.mode==0;

@@ -35,7 +35,14 @@ static void guide_strike(Player *p,Cmd *c,int j,bool farWisp,bool padHeld) {
     return;
   }
   if (!stroke.intent) {
-    if (farWisp || (j>=0 && s.crit[j].kind==2)) stroke.intent=WISP_ONLY;
+    // Summoning leaves the reticle on the altar. In an accepted
+    // challenge R2 is a stroke even if the enemy has moved. A deliberate
+    // crouch before squeezing keeps excavation available.
+    if (challenging(me) && !(c->bits&DOWN)) {
+      stroke.intent=WISP_ONLY;
+      if (j<0 && s.hunt.age<60 && altar_focus(aim(p))==s.hunt.area-1)
+        stroke.target=GUARDIAN+1;
+    } else if (farWisp || (j>=0 && s.crit[j].kind==2)) stroke.intent=WISP_ONLY;
     else if (fight_target(j)) stroke.intent=GRAZER_ONLY;
   }
   c->bits|=stroke.intent;
@@ -43,12 +50,12 @@ static void guide_strike(Player *p,Cmd *c,int j,bool farWisp,bool padHeld) {
   if (j>=0) stroke.target=s.crit[j].kind==2 ? j+1 : 0;
   if (!stroke.target || !padHeld || manualAim || c->yaw || c->pit) return;
   Mob *m=s.crit+stroke.target-1;
-  V eye=eyes(p),d=add(add(m->pos,v(0,.68f,0)),mul(eye,-1));
+  V eye=eyes(p),d=add(spirit_center(m),mul(eye,-1));
   float side=hypotf(d.x,d.z);
   float yaw=remainderf(atan2f(d.x,-d.z)-p->yaw,2*PI);
   float pitch=atan2f(d.y,side)-p->pitch;
   // No lock around a corner, through glass, behind another character,
-  // or on a new target that the player has not aimed at.
+  // or when the player has started to turn away.
   float reach=s.journey.charm[me].equipped==STAR_ROD ? 12.4f : 4.55f;
   if (m->kind!=2 || !visible_mob(m) || side<.25f || dot(d,d)>reach*reach ||
       fabsf(yaw)>.34f || fabsf(pitch)>.75f || clip_friends(me,eye,d,1)<1 || trace(eye,d,1,BODY_RAY).k>=0) {

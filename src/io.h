@@ -7,10 +7,12 @@
 #define ISLAND_MAGIC 0x364e574cU
 #define SKY_MAGIC 0x374e574cU
 #define COAST_MAGIC 0x384e574cU
-#define MAGIC 0x394e574cU
+#define CHARM_MAGIC 0x394e574cU
+#define MAGIC 0x414e574cU
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 28
+#define WIRE_REV 29
+_Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
 // never capture the first half of a build with the final inventory.
@@ -61,8 +63,10 @@ static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
   // its own state and never reads the current map's dimensions.
   static const Journey empty;
   bool extended=memcmp(&state->journey,&empty,sizeof empty)!=0;
-  D magic=extended ? MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
-  int bytes=extended ? sizeof *state : state->far.layout ? offsetof(State,journey) : offsetof(State,far);
+  bool hunt=state->hunt.entered!=0;
+  D magic=hunt ? MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  int bytes=hunt ? sizeof *state : extended ? offsetof(State,hunt) :
+            state->far.layout ? offsetof(State,journey) : offsetof(State,far);
   memcpy(out+16,state,bytes);
   int n=bytes+pack(out+16+bytes,blocks,volume_of(state));
   Head h={magic,n,digest(out+16,n),10};
@@ -80,6 +84,28 @@ static bool finiteV(V p,int width) {
 static bool valid(State *t) {
   const Voyage *f=&t->far;
   unsigned side=side_of(t), volume=volume_of(t);
+  const Hunt *h=&t->hunt;
+  if (h->entered>15 || (h->won&~h->entered) || h->area>4 ||
+      h->roster>=1<<N || (h->party&~h->roster) || (h->struck&~h->party) || h->age>HUNT_LIMIT) return false;
+  if (h->area) {
+    if (!h->party || !t->court[h->area-1] || !(h->entered&(1<<(h->area-1))) ||
+        h->phase<ROAMING || h->phase>WEAK || !h->timer ||
+        h->timer>(h->phase==ROAMING ? 35 : h->phase==WINDUP ? charge_time[h->area-1] :
+                  h->phase==RELEASING ? cast_time[h->area-1] : 40) ||
+        h->capacity!=62+14*(h->area-1)+22*(__builtin_popcount(h->roster)-1) || t->crit[GUARDIAN].kind!=2 ||
+        t->crit[GUARDIAN].hp<=0 || t->crit[GUARDIAN].hp>h->capacity ||
+        !finiteV(h->mark,side) || !finiteV(h->origin,side)) return false;
+  } else if (h->party || h->roster || h->phase || h->timer || h->age || h->capacity) return false;
+  for(int i=0;i<4;i++) {
+    if (((h->entered&(1<<i)) && !t->court[i]) || h->best[i]>HUNT_LIMIT || (!!h->best[i]!=!!(h->won&(1<<i)))) return false;
+  }
+  for(int i=0;i<N;i++) {
+    const Relics *r=h->relic+i;
+    if (h->points[i]>5 || (r->off&~h->won) || r->leap>1 || r->briar>BRIAR_WAIT ||
+        r->burst>15 || r->saved>25 || r->bubbles>15 || r->echo>15 || h->vitality[i]>3 ||
+        (!!h->vitality[i]!=!!(h->party&(1<<i))))
+      return false;
+  }
   if (f->layout>GEOLOGIES || f->rules>WORLD_RULES || f->corner>15 ||
       f->visits>7 || f->lights>7 || f->restored>1) return false;
   if (!f->layout && memcmp(f,&(Voyage){0},sizeof *f)) return false;
@@ -112,9 +138,9 @@ static bool valid(State *t) {
         (c->guard && !(c->known&4)) ||
         !finiteV(c->spark,side) || !finiteV(c->tail,side)) return false;
     Impact hit=t->impact[i];
-    if (hit.target>M || hit.cause>WISP || hit.pain>10 || hit.lost>30) return false;
+    if (hit.target>M || hit.cause>GUARDIAN_HIT || hit.pain>10 || hit.lost>30) return false;
     FallSite site=t->lastFall[i];
-    if (site.cause>WISP || site.x>=side || site.z>=side || site.y>=H) return false;
+    if (site.cause>GUARDIAN_HIT || site.x>=side || site.z>=side || site.y>=H) return false;
     Angler a=t->anglers[i];
     if ((unsigned)a.cell>=volume || (unsigned)a.timer>REEL_TICKS+120 ||
         (unsigned)a.fish>99 || (unsigned)a.airUsed>AIR_TICKS) return false;
@@ -165,7 +191,8 @@ static bool decode(U *a, int n, State *preview, D magic) {
             magic==GLOW_MAGIC ? offsetof(State,anglers) :
             magic==ISLAND_MAGIC ? offsetof(State,court) :
             magic==SKY_MAGIC ? offsetof(State,far) :
-            magic==COAST_MAGIC ? offsetof(State,journey) : sizeof t;
+            magic==COAST_MAGIC ? offsetof(State,journey) :
+            magic==CHARM_MAGIC ? offsetof(State,hunt) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -258,7 +285,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -369,7 +396,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
     Head h;
     memcpy(&h,packet,sizeof h);
     committedHeader=h;
-    if (h.magic!=MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
+    if (h.magic!=MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -381,8 +408,12 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
     s.p[j].active = !j;
     in[j] = (Cmd){.slot = -1};
   }
+  // Offline seats cannot continue a fight or be targeted while their
+  // owner plays a local copy. The returning player's own turn survives.
+  bool absent=(s.hunt.party&~1)!=0;
+  for (int j=1;j<N;j++) if (challenging(j)) leave_hunt(j,NULL);
   movedOnLoad=clear_arrival(0);
-  dirty = !r || badmain || movedOnLoad;
+  dirty = !r || badmain || movedOnLoad || absent;
   stamp=(SaveStamp){.tick=r ? s.tick : 0};
   memset(requested,0,sizeof requested);
   awaiting=0;
@@ -397,9 +428,9 @@ static int openworld(const char *base, int slot, int mode, D seed) {
 // An old island can still produce v7 or v8 saves for many sessions.
 // Archive the last *committed* file immediately before it first uses an
 // extended feature, even after a plain autosave earlier in this session.
-static bool archive_upgrade(const char *path) {
+static bool archive_upgrade(const char *path,D target) {
   Head h=committedHeader;
-  if (h.magic!=SKY_MAGIC && h.magic!=COAST_MAGIC) return true;
+  if (h.magic!=SKY_MAGIC && h.magic!=COAST_MAGIC && !(h.magic==CHARM_MAGIC && target==MAGIC)) return true;
   FILE *f=fopen(path,"rb");
   if (!f) return false;
   Archive a={.bytes=(int)(sizeof h+h.len)};
@@ -408,7 +439,7 @@ static bool archive_upgrade(const char *path) {
           fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
           digest(a.data+sizeof h,h.len)==h.sum;
   fclose(f);
-  snprintf(a.path,sizeof a.path,"%s.pre31-%08x",savefile,h.sum);
+  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target==MAGIC ? "33" : "31",h.sum);
   ok=ok && keep_original(a);
   free(a.data);
   return ok;
@@ -417,8 +448,8 @@ static bool archive_upgrade(const char *path) {
 static int write_checkpoint(const U *data,int n,bool protectBackup) {
   Head writing;
   memcpy(&writing,data,sizeof writing);
-  if (!keep_original(original) || (writing.magic==MAGIC &&
-      !archive_upgrade(protectBackup ? prev : savefile))) return 0;
+  if (!keep_original(original) || ((writing.magic==MAGIC || writing.magic==CHARM_MAGIC) &&
+      !archive_upgrade(protectBackup ? prev : savefile,writing.magic))) return 0;
   char tmp[652];
   snprintf(tmp, sizeof tmp, "%s.new", savefile);
   FILE *f = fopen(tmp, "wb");
@@ -570,6 +601,7 @@ static void release(Peer *p) {
   if (p->fd >= 0)
     close(p->fd);
   if (!client && p->id > 0) {
+    if (challenging(p->id)) leave_hunt(p->id,NULL);
     s.p[p->id].active = 0;
     // A departing guest may have just placed a build. Schedule the
     // checkpoint here even for a same-tick replacement or cable drop.

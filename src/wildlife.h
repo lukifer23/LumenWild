@@ -26,7 +26,7 @@ static void settle_wildlife(void) {
   }
 }
 static int wisp_beat(int i) { return (s.tick+i*17)%54; }
-static bool wisp_flare(int i) { return wisp_beat(i)>=40 && !s.crit[i].wait; }
+static bool wisp_flare(int i) { return !guardian_id(i) && wisp_beat(i)>=40 && !s.crit[i].wait; }
 static bool can_reach(Mob *m,Player *p) {
   V from=add(m->pos,v(0,.62f,0)),to=add(p->pos,v(0,.8f,0));
   V delta=add(to,mul(from,-1));

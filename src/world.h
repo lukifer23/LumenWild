@@ -222,7 +222,7 @@ enum { AIR_TICKS=360, REEL_TICKS=45 };
 typedef struct {
   int cell, timer, fish, airUsed;
 } Angler;
-enum { UNHURT, FALL, DROWN, HUNGER, WISP };
+enum { UNHURT, FALL, DROWN, HUNGER, WISP, GUARDIAN_HIT };
 typedef struct {
   D hitTick,hurtTick;
   U target,cause,pain,lost;
@@ -253,6 +253,23 @@ typedef struct {
 typedef struct {
   Charm charm[N];
 } Journey;
+// The last ordinary wisp becomes the guardian only during a court
+// challenge. The party shares victories. Relic choices belong to a seat.
+enum { GUARDIAN=M-1, ROAMING=1, WINDUP, RELEASING, WEAK, HUNT_LIMIT=30*120, BRIAR_WAIT=30*45 };
+typedef struct {
+  U off,leap,burst,saved;
+  uint16_t briar;
+  U bubbles,echo;
+} Relics;
+typedef struct {
+  D best[4],cleared;
+  U entered,won;
+  Relics relic[N];
+  U area,phase,timer,round;
+  U party,capacity,vitality[N],struck,roster,points[N];
+  D age;
+  V origin,mark;
+} Hunt;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -273,8 +290,14 @@ typedef struct {
   FallSite lastFall[N];
   Voyage far;
   Journey journey;
+  Hunt hunt;
 } State;
 static State s;
+static bool guardian_id(int j) { return s.hunt.area && j==GUARDIAN; }
+static bool challenging(int id) { return s.hunt.area && (s.hunt.party&(1<<id)); }
+static bool relic_on(int id,int i) {
+  return (s.hunt.won & ~s.hunt.relic[id].off & (1<<i))!=0;
+}
 static int side_of(const State *t) { return t->far.layout ? WIDE_SIDE : HOME_SIDE; }
 static int volume_of(const State *t) { int w=side_of(t); return w*w*H; }
 static int pin_column(const State *t,int i) {

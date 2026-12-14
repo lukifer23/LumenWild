@@ -18,7 +18,7 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page == PAUSED || page==REST || page == BAG || page == BOOK ||
+  bool atCamp = page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
@@ -33,6 +33,7 @@ static void soundtrack(void) {
     place=landscape(self());
     track=nearby(self(),MUSIC_ON) ? CARILLON : place;
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
+    if (challenging(me)) track=COURT_SONG;
     volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (sky.active && sky.boost) wind+=sound*8;
@@ -434,7 +435,9 @@ static void hurt_sound(bool water,bool defeat) {
     cue(FXChink,.54f,.53f,605);
   }
 }
+#include "huntmusic.h"
 static void combat_feedback(bool playing) {
+  court_feedback(playing);
   for(int i=0;i<N;i++) {
     charm_audio(i,playing || page==CHARMS);
     Impact h=s.impact[i];
@@ -445,7 +448,9 @@ static void combat_feedback(bool playing) {
         hitCues++;
         bool wisp=m->kind==2;
         cue(FXThud,.88f*vol,1.24f,22);
-        cue(wisp ? FXShatter : FXPack,.53f*vol,wisp ? 1.38f : .87f,54);
+        if (guardian_id(h.target-1) && s.hunt.points[i]==1)
+          chime(CHIME_ARMOR,.49f*vol,1.14f,39);
+        else cue(wisp ? FXShatter : FXPack,.53f*vol,wisp ? 1.38f : .87f,54);
         if (m->hp<=0) {
           cue(FXChink,.61f*vol,1.26f,115);
           cue(FXChink,.43f*vol,1.67f,226);

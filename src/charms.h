@@ -13,8 +13,8 @@ static int attack_target(Player *p,Hit hit) {
     }
     return j;
   }
-  if (s.journey.charm[id].equipped!=STAR_ROD || s.won || sun()>=.36f ||
-      s.mode==1 || s.mode==2) return -1;
+  if (s.journey.charm[id].equipped!=STAR_ROD || (!s.hunt.area &&
+      (s.won || sun()>=.36f || s.mode==1 || s.mode==2))) return -1;
   V o=eyes(p),d=dir(p);
   float stop=trace(o,d,SPARK_RANGE,BODY_RAY).t;
   j=victim(p,clip_friends(id,o,d,stop));
@@ -37,11 +37,18 @@ static void reward_spirit(Player *p,Mob *m) {
 static void land_blow(Player *p,int j,int points,int push,float angle) {
   Mob *m=&s.crit[j];
   if (!visible_mob(m) || m->kind>2 || fern(j)) return;
+  if (guardian_id(j)) {
+    if (!challenging(p-s.p) || !in_arena(p)) { msg(p,"JOIN FROM THE GUARDIAN JOURNAL"); return; }
+    if (s.hunt.phase==WEAK) points++;
+    else points=1;
+    s.hunt.points[p-s.p]=min(m->hp,points);
+    push=0;
+  }
   Impact *hit=&s.impact[p-s.p];
   hit->target=j+1;
   hit->hitTick=s.tick;
   m->hp=max(0,m->hp-points);
-  m->a=angle;
+  if (!guardian_id(j)) m->a=angle;
   m->wait=8;
   V move=v(.105f*sinf(angle),0,-.105f*cosf(angle));
   for (int n=0;n<push;n++) {
@@ -49,9 +56,12 @@ static void land_blow(Player *p,int j,int points,int push,float angle) {
     if (mob_blocked(m,q) || get(q)==SEA || (m->kind==2 && hearth_shelter(q))) break;
     m->pos=q;
   }
-  if (m->hp<=0) reward_spirit(p,m);
+  if (m->hp<=0) {
+    if (guardian_id(j)) hunt_finished();
+    else reward_spirit(p,m);
+  }
 }
-static V spirit_center(Mob *m) { return add(m->pos,v(0,.68f,0)); }
+static V spirit_center(Mob *m) { return add(m->pos,v(0,guardian_id(GUARDIAN) && m==s.crit+GUARDIAN ? .91f : .68f,0)); }
 // Stop at the first surface or body. A new wall, player or resident
 // entering a flight path after launch can intercept a travelling spark.
 static float light_path(int owner,V eye,V delta,int skip,float end,int *contact) {
@@ -112,7 +122,12 @@ static void spirit_strike(Player *p,int target) {
     }
     return;
   }
-  land_blow(p,target,p->inv[PICK] ? 3 : 1,4,p->yaw);
+  bool echo=relic_on(id,ECHO) && s.crit[target].kind==2;
+  if (echo) {
+    p->cool=7;
+    s.hunt.relic[id].echo=12;
+  }
+  land_blow(p,target,(p->inv[PICK] ? 3 : 1)+echo,4,p->yaw);
 }
 static bool repel(Player *p) {
   Charm *f=&s.journey.charm[p-s.p];
@@ -120,7 +135,7 @@ static bool repel(Player *p) {
   f->guard=WARD_TICKS;
   f->ripple=15;
   p->hurt=14;
-  msg(p,"TIDE WARD   WISP HIT BLOCKED");
+  msg(p,"TIDE WARD   HIT BLOCKED");
   return true;
 }
 static void charm_tick(Player *p) {

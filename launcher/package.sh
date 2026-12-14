@@ -29,7 +29,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import sys
 build = Path.cwd().parents[2]
-dest = build / 'Lumenwild-3.2-Tekko.zip'
+dest = build / 'Lumenwild-3.3-Tekko.zip'
 temp = dest.with_suffix('.zip.new')
 with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
     package.write(build.parents[1] / 'launcher/TEKKO.md', 'TEKKO.md')

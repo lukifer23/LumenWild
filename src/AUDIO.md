@@ -131,3 +131,23 @@ music off. It checks for distinct waveforms, minimum activity, clipping,
 duplicate events and mute. `dueltest.c` also counts the events in the
 normal SDL loop. Both run in `sh src/test.sh`. These tests cover the mix
 up to SDL. Hearing it through the Tekko speaker still needs a device.
+
+## Court music and signals
+
+[Hear four guardian encounters](../measurements/guardians-3.3.mp4).
+Circle of Bells uses the island pulse with a broken fifth and a drum
+accent on beats 1, 4 and 7 of eight. The music changes on a bar line.
+Only someone who joined the encounter hears the battle arrangement.
+
+Six synthesized samples join the six charm notes. A rising fifth and
+a short final tick lead into the attack. The courts have distinct
+ice, owl, spray and bark sounds. A short metallic tone signals the
+one point of damage that gets through a guard. A pair of high notes
+marks a full-damage opening. A first clear and a successful rematch
+both close with five notes. Sounds follow changes in confirmed state,
+including when a guest receives several ticks together.
+
+The hardware checks verified SDL opening the ALSA device, a running
+playback stream and nonzero output. The recordings come directly from
+the desktop mixer. They cannot establish acoustic balance at the
+handheld speaker.

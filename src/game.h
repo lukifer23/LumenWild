@@ -27,6 +27,7 @@ static float axis(int n) {
 #include "wingview.h"
 #include "channelview.h"
 #include "charmfx.h"
+#include "huntfx.h"
 #include "gatefx.h"
 #include "dawn.h"
 static void attach(void) {
@@ -74,6 +75,7 @@ static void rain(Player *cam) {
 static void paint(void) {
   bool external=false;
   if (page==REST) { rest_panel(millis()); return; }
+  if (page==GUARDIANS) { hunt_panel(liveEffects ? millis() : s.tick*33); return; }
   if (page==WAYGATES) { gate_panel(); return; }
   if (page==PALETTE) { palette_panel(); return; }
   if (page==CROSSINGS) { crossing_panel(); return; }
@@ -120,6 +122,7 @@ static void paint(void) {
       else if (!training && !s.loss && !down(me)) {
         if (s.far.layout) voyage_scene(&cam);
         gate_scene(&cam,liveEffects ? renderFraction : 1);
+        if (s.hunt.entered) hunt_scene(&cam,liveEffects ? renderFraction : 1);
         village_marker(&cam);
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
@@ -308,7 +311,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -338,6 +341,16 @@ static void sleep_controls(bool sleeping) {
 static void button(int b) {
   if (trial_button(b)) return;
   if (page==CROSSINGS) { crossing_button(b); return; }
+  if (page==MAP && cur==1 && b==3 && !s.loss) {
+    hunt_open(-1);
+    cue(FXTurn,.45f,1,0);
+    return;
+  }
+  if (page==GUARDIANS && b==3) {
+    hunt_use_relic();
+    cue(FXPack,.42f,1,0);
+    return;
+  }
   if (page==MAP && !cur && s.far.layout && !marking && !mineMap &&
       (b==7 || (b==3 && (selectedPlace==CAMP || selectedPlace>=OUTLAND)))) {
     crossing_open();
@@ -543,7 +556,11 @@ static void button(int b) {
       self()->ttl=0;
       list_deals();
       greeting(speaker);
-    } else next.bits |= ACT;
+    } else {
+      int i=altar_focus(aim(self()));
+      if (i>=0 && !challenging(me) && aimed_mob(self(),aim(self()))<0) hunt_open(i);
+      else next.bits |= ACT;
+    }
     break;
   case 7:
     if (toggleSprint) { sprintOn=!sprintOn; sprintMoved=false; }
@@ -729,7 +746,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 3.2 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 3.3 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -986,9 +1003,10 @@ static int game(int argc, char **argv) {
       if ((c.bits&GRAZER_ONLY) && (creature<0 || s.crit[creature].kind!=1)) hit=false;
       bool attacking=hit && (fight_target(creature) || (creature<0 &&
                           (target.k<0 || (training && world[target.k]!=BOARD) || farWisp)));
+      bool swung=false;
       if (hit && p->cool<=1 && (fight_target(creature) || !digging || now-lastStrike>=230)) {
         strokeSide=-strokeSide;
-        if (attacking) swing_sound();
+        if (attacking) { swing_sound(); swung=true; }
         if (!attacking && target.k>=0 && creature<0 && !dig_limit(p,target.k)) {
           int a = world[target.k];
           if (audio && sound) strikesPlayed++;
@@ -1048,7 +1066,17 @@ static int game(int argc, char **argv) {
       else {
         in[0] = c;
         unsigned strokes=builder.strokes;
+        int cooldown=p->cool;
         step();
+        // Stick input and follow assistance can put the target on the
+        // ray within this very tick. A newly started attack then needs
+        // its own swing, even before a travelling spark hits anything.
+        if (!swung && p->cool>cooldown && page==PLAY) {
+          strokeSide=-strokeSide;
+          swing_sound();
+          punch=digging=true;
+          struck=lastStrike=now;
+        }
         if (builder.strokes!=strokes) placed=now;
         if (training) ring_progress();
 #ifdef LW_PAD_TEST

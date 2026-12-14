@@ -3,15 +3,17 @@
 // sits one unit above its orbit. Touching a face is not penetration.
 typedef struct { float radius,low,high; } Body;
 static const Body person={.28f,0,1.74f},boardBody={.47f,-.13f,1.77f};
+static const Body guardianBody={.46f,.01f,1.73f};
 static Body traveler(int id) { return s.far.sailing[id] ? boardBody : person; }
 static Body body(const Mob *m) {
   if (m->kind==MOTH) return (Body){.29f,.76f,1.24f};
   if (m->kind==1) return (Body){.40f,0,1.12f};
+  if (s.hunt.area && m==s.crit+GUARDIAN) return guardianBody;
   if (m->kind==2) return (Body){.32f,0,1.16f};
   return (Body){.32f,0,1.82f};
 }
 static bool visible_mob(const Mob *m) {
-  return m->hp>0 && (m->kind!=2 || (!s.won && s.mode!=1 && s.mode!=2 && sun()<.36f));
+  return m->hp>0 && (m->kind!=2 || (s.hunt.area && m==s.crit+GUARDIAN) || (!s.won && s.mode!=1 && s.mode!=2 && sun()<.36f));
 }
 static bool present_player(int j) { return s.p[j].active && !down(j); }
 static bool overlaps(V a,Body one,V b,Body two) {

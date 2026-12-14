@@ -119,6 +119,7 @@ static Joint bank(Joint j,float a) {
 // Cinder is a travelling light, never another collision body or an attack
 // target. Leave the shoulder empty in a narrow tunnel or beside a wall.
 #include "focusmodel.h"
+#include "keepermodel.h"
 static void cinder(Lens l,V from,V pos,float yaw,int id,bool portrait) {
   if (!portrait && (terrain_overlap(pos,(Body){.17f,-.13f,.17f}) ||
       get(pos)==SEA || trace(from,add(pos,mul(from,-1)),1,BODY_RAY).k>=0)) return;
@@ -246,7 +247,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,shin,0,-.27f,.04f,.235f,.22f,.315f,p->inv[BOOTS] ? 0xbd6238 : 0x502e32);
     if (wet && (s.fitted[id]&FINS))
       cube(l,shin,0,-.32f,.255f,.26f,.06f,.42f,TEAL);
-    cube(l,shin,0,-.17f,.04f,.24f,.05f,.32f,0xd38849);
+    cube(l,shin,0,-.17f,.04f,.24f,.05f,.32f,relic_on(id,FROST) ? keepers[FROST].glow : 0xd38849);
     float reach=side>0 ? .15f+action*(1.36f+p->pitch*.45f) : action*.42f;
     if (side>0 && mine) reach-=windup*.34f;
     if (mine) {
@@ -274,7 +275,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     arm.pos=local_point(arm,0,.265f,0);
     cube(l,upper,0,-.133f,0,.19f,.29f,.24f,coat);
     cube(l,arm,0,-.33f,0,.186f,.18f,.225f,coat);
-    cube(l,arm,0,-.37f,0,.2f,.09f,.25f,GOLD);
+    cube(l,arm,0,-.37f,0,.2f,.09f,.25f,relic_on(id,ECHO) ? keepers[ECHO].trim : GOLD);
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
     if (mine && racing) continue;
@@ -341,6 +342,15 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,root,0,.724f,.201f,.053f,.042f,.015f,0x3a3044);
     cube(l,root,.165f,.942f,.208f,.119f,.151f,.054f,0xb06a40);
     cube(l,root,.165f,.963f,.24f,.04f,.042f,.019f,GOLD);
+  }
+  if (relic_on(id,PEARL)) {
+    cube(l,head,0,-.098f,.282f,.216f,.115f,.094f,keepers[PEARL].coat);
+    for(int side=-1;side<=1;side+=2)
+      cube(l,head,.103f*side,-.101f,.334f,.059f,.081f,.037f,keepers[PEARL].trim);
+  }
+  if (relic_on(id,WEIR)) {
+    cube(l,root,0,.724f,.194f,.16f,.141f,.051f,keepers[WEIR].coat);
+    cube(l,root,0,.724f,.226f,.092f,.094f,.019f,s.hunt.relic[id].briar ? DIM : keepers[WEIR].glow);
   }
   cube(l,head,0,.167f,0,.62f,.178f,.59f,coat);
   cube(l,head,0,.104f,.06f,.67f,.06f,.65f,GOLD);

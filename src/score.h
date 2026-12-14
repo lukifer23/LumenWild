@@ -4,7 +4,7 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
-enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, REGIONS };
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, REGIONS };
 static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
@@ -55,6 +55,29 @@ static void play_beat(int step) {
   // letting sustained notes from the last bar decay through the same room.
   static int scene;
   if (!beat) scene=region;
+  // Circle of Bells. A broken fifth under a three-against-two drum
+  // accent. Keep the island tempo so a return to the road is in time.
+  if (scene==COURT_SONG) {
+    static const U roots[]={47,47,43,45,47,50,43,42,47,47,43,45,50,40,42,47};
+    static const U voices[][8]={
+      {0,7,12,0,14,12,7,0},{15,14,0,7,12,0,7,15},
+      {12,0,7,12,0,19,16,14},{0,12,7,14,16,0,14,7}
+    };
+    int root=roots[bar],turn=(bar+(second ? 2 : 0))%4;
+    int lead=voices[turn][beat];
+    if (!beat) {
+      note(0,root+12,8*EIGHTH,1750,1730,0);
+      note(1,root+19,8*EIGHTH,2450,1030,0);
+    }
+    if (beat==0 || beat==3 || beat==6) {
+      note(3,root+(beat==3 ? 7 : 0),2*EIGHTH,70,3880,1);
+      note(11,49,3900,45,3010,4);
+    } else if (beat==2 || beat==5 || beat==7) note(11,67,1200,20,1240,4);
+    if (lead) note(4+step%4,root+lead+12,3*EIGHTH,215,4620,reprise ? 6 : 2);
+    int reply=(int[]){12,7,0,7,19,0,7,14}[beat];
+    if (reply) note(8+step%3,root+reply+(afterDark ? 0 : 12),2*EIGHTH,61,2610,5);
+    return;
+  }
   static const int progress[REGIONS][8]={
     {0}, {3,0,5,7,3,2,7,0}, {0,1,2,3,5,6,7,0},
     {2,5,2,1,3,5,1,2}, {0,3,0,7,2,3,7,0},

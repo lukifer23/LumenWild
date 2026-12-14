@@ -2,7 +2,7 @@
 # Use disposable profiles and the real executables. No physical serial ports.
 set -eu
 cd "$(dirname "$0")"
-unset OUT LW_SINGLE LW_HALF_TEST LW_TAP_TEST LW_GHOST_TEST LW_CAPTURE
+unset OUT LW_SINGLE LW_HALF_TEST LW_TAP_TEST LW_GHOST_TEST LW_CAPTURE LW_GUARD_WIDE LW_COURT
 sh build.sh desktop
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS cavetest.c -lm -o build/cavetest
 ./build/cavetest
@@ -26,7 +26,7 @@ sh build.sh desktop
 SDL_AUDIODRIVER=dummy ./build/foleytest
 root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
-for name in polishtest minetest notetest worktest buildertest contacttest palmtest resttest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest flighttest flightpad dueltest ringtest standbytest; do
+for name in polishtest minetest notetest worktest buildertest contacttest palmtest resttest hunttest relictest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest flighttest flightpad dueltest ringtest guardpad standbytest; do
   "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) "$name.c" \
     $(pkg-config --libs sdl2) -lm -o "build/$name"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "build/$name" "$root/$name"

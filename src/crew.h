@@ -21,6 +21,12 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(far.best);
   TRADE_SEATS(far.time);
   TRADE_SEATS(journey.charm);
+  TRADE_SEATS(hunt.relic);
+  TRADE_SEATS(hunt.points);
+  TRADE_SEATS(hunt.vitality);
+  if (((t->hunt.roster>>id)^t->hunt.roster)&1) t->hunt.roster^=(1<<id)|1;
+  if (((t->hunt.party>>id)^t->hunt.party)&1) t->hunt.party^=(1<<id)|1;
+  if (((t->hunt.struck>>id)^t->hunt.struck)&1) t->hunt.struck^=(1<<id)|1;
   TRADE_SEATS(outfit);
   TRADE_SEATS(jump);
   TRADE_SEATS(lastFall);

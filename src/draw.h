@@ -581,7 +581,7 @@ static void view(Player *p) {
   bell_lights(p);
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];
-    if (!visible_mob(&m))
+    if (!visible_mob(s.crit+i))
       continue;
     V relative = add(m.pos,mul(o,-1));
     float z = dot(relative,f);
@@ -597,6 +597,16 @@ static void view(Player *p) {
     }
     if (m.kind>=TRADER) {
       if (z>.35f && z<farclip) trader(p,m,i);
+      continue;
+    }
+    if (guardian_id(i)) {
+      Hunt *h=&s.hunt;
+      if (ahead<farclip) {
+        actorStep=!hd && ahead<5.6f ? 2 : 0;
+        keeper_model(lens(p),m.pos,m.a,h->area-1,(s.tick%65536)+poseFraction-1,
+                     h->phase,h->timer,m.wait);
+        actorStep=0;
+      }
       continue;
     }
     if (m.kind==2 && z>.35f && z<min(farclip,10) && fabsf(dot(relative,rt))<z+1) {

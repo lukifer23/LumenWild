@@ -28,7 +28,39 @@ static void charm_samples(void) {
   chime(CHIME_FIT,1,1,0);
   assert(before==voiceIndex);
   sound=6;
-  printf("PASS %d distinct rendered charm sounds, peaks and mute\n",CHIME_COUNT);
+  printf("PASS %d distinct rendered charm and court sounds, peaks and mute\n",CHIME_COUNT);
+}
+static void court_samples(void) {
+  generate(71,1);
+  court_feedback(false);
+  Hunt *h=&s.hunt;
+  for (int i=0;i<4;i++) {
+    memset(voices,0,sizeof voices);
+    h->entered|=1<<i;
+    h->area=i+1;
+    h->party=1;
+    h->vitality[0]=3;
+    // Skip over the precise phase boundaries as a remote screen might.
+    for(int n=0;n<6;n++) {
+      s.tick+=7;
+      h->phase=(int[]){ROAMING,WINDUP,WINDUP,RELEASING,WEAK,0}[n];
+      h->timer=n==2 ? 6 : 20;
+      if (n==5) {
+        h->cleared=s.tick-3;
+        h->won|=1<<i;
+        h->area=h->party=0;
+      }
+      unsigned before=voiceIndex;
+      court_feedback(true);
+      assert(voiceIndex>before);
+      before=voiceIndex;
+      court_feedback(true);
+      assert(voiceIndex==before);
+      render(NULL,200);
+    }
+  }
+  assert(audioPeak<32767);
+  puts("PASS distinct fight, warning, last beat, release, opening and victory sounds without frame repeats");
 }
 static void combat_samples(void) {
   generate(1701,0);
@@ -118,6 +150,7 @@ int main(int argc,char **argv) {
   puts("PASS three seal chords and seven-note dawn fanfare");
   combat_samples();
   charm_samples();
+  court_samples();
   assert(audioPeak>8000 && audioPeak<32767);
   // Compare the settled dive filter with dry playback at the same input.
   submerged=1;

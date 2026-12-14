@@ -38,7 +38,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -136,9 +136,12 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "placement.h"
 #include "bells.h"
 #include "gear.h"
+#include "hunt.h"
 static void barter(Player *p,int code);
 static void way_trip(Player *p,int dest);
 static void command(Player *p, int op, int a) {
+  if (op==CHALLENGE) { hunt_command(p,a); return; }
+  if (op==EQUIP_RELIC) { toggle_relic(p,a); return; }
   if (op==WAY_TRIP) { way_trip(p,a); return; }
   if (op==TUNE) { tune_charm(p,a); return; }
   if (op==REGATTA) { start_channel(p); return; }
@@ -266,7 +269,7 @@ static int aimed_mob(Player *p,Hit h) {
 // A wisp between attack reach (4) and mining reach (6) must not make
 // a swing dig out the player's own wall behind it.
 static bool distant_wisp(Player *p,Hit h) {
-  if (s.won || s.mode==1 || s.mode==2 || sun()>=.36f ||
+  if ((!s.hunt.area && (s.won || s.mode==1 || s.mode==2 || sun()>=.36f)) ||
       (h.k>=0 && h.t<=4 && solid(world[h.k]))) return false;
   int j=in_sight(p,h,6);
   return j>=0 && s.crit[j].kind==2;
@@ -327,7 +330,8 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   }
   if (target>=0) {
     Mob *grazer=s.crit+target;
-    if (grazer->kind==2) msg(p,"R2 ATTACK OR PLACE A LANTERN");
+    if (guardian_id(target)) msg(p,"R2 TO STRIKE   DODGE THE WARNING");
+    else if (grazer->kind==2) msg(p,"R2 ATTACK OR PLACE A LANTERN");
     else if (a!=BUSH) msg(p,"OFFER BERRIES FOR FLEECE");
     else if (grazer->wait) msg(p,"GRAZER IS RESTING");
     else if (!p->inv[BUSH] || p->inv[WOOL]==999) msg(p,"NEED BERRIES AND FLEECE SPACE");
@@ -533,6 +537,7 @@ static const char *dig_limit(Player *p,int k) {
 #include "charms.h"
 static void dig_action(Player *p, Hit h, int intent) {
   int j=attack_target(p,h);
+  if (challenging(p-s.p) && !(intent&DOWN)) intent|=WISP_ONLY;
   if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
   if ((intent&GRAZER_ONLY) && (j<0 || s.crit[j].kind!=1)) { p->mine=0; return; }
   if (fern(j)) { p->mine=0; msg(p,fern_prompt()); return; }
@@ -599,13 +604,14 @@ static void dig_action(Player *p, Hit h, int intent) {
 static void mine(Player *p,Hit h) { dig_action(p,h,0); }
 static void damage(Player *p, int n,int cause) {
   if (s.mode == 2 || s.mode == 1 || p->hurt || !p->hp) return;
-  if (cause==WISP && repel(p)) return;
+  if ((cause==WISP || cause==GUARDIAN_HIT) && repel(p)) return;
   Impact *hit=&s.impact[p-s.p];
   hit->cause=cause;
   hit->hurtTick=s.tick;
   hit->pain=min(p->hp,max(1,n-(p->inv[COAT]>0)));
   p->hurt=34;
   p->hp-=hit->pain;
+  if (!p->hp && save_with_briar(p)) return;
   if (!p->hp) {
     p->deaths++;
     s.journey.charm[p-s.p].flight=0;
@@ -673,6 +679,9 @@ static void walk_or_swim(Player *p,Cmd c) {
   // on takeoff so holding A cannot add a second jump in mid-air.
   JumpWindow *jump=s.jump+(p-s.p);
   bool jumping=(c.bits&JUMP)!=0;
+  Relics *relic=s.hunt.relic+(p-s.p);
+  if (p->ground || water || stair || p->fly) relic->leap=0;
+  bool airTap=jumping && !jump->held && !relic->leap && relic_on(p-s.p,FROST);
   jump->press=jumping && !jump->held ? 4 : max(0,jump->press-1);
   jump->grace=p->ground ? 4 : max(0,jump->grace-1);
   jump->held=jumping;
@@ -687,6 +696,11 @@ static void walk_or_swim(Player *p,Cmd c) {
     if (jump->grace && (jumping || jump->press)) {
       p->vy = p->inv[BOOTS] ? .318f : .265f;
       jump->press=jump->grace=0;
+    } else if (airTap) {
+      p->vy=.26f;
+      relic->leap=1;
+      relic->burst=15;
+      jump->press=0;
     }
     p->vy = fmaxf(p->vy - .022f, -.63f);
     if (jumping && p->vy < -.075f && can_glide()) {
@@ -747,6 +761,7 @@ static void player(Player *p, Cmd c) {
     }
     return;
   }
+  relic_tick(p);
   charm_tick(p);
   p->hurt = max(0, p->hurt - 1);
   p->ttl = max(0, p->ttl - 1);
@@ -801,7 +816,7 @@ static void player(Player *p, Cmd c) {
       msg(p, "GATHER BERRY BUSHES");
   }
   Angler *angler=s.anglers+(p-s.p);
-  if (get(eyes(p))!=SEA) angler->airUsed=0;
+  if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL)) angler->airUsed=0;
   else if (s.mode==0 || s.mode==3) {
     if (angler->airUsed<AIR_TICKS) { if (!boon(PEARL) || s.tick%2) angler->airUsed++; }
     else if (s.tick%60==0) damage(p,1,DROWN);
@@ -860,6 +875,7 @@ static void mobs(void) {
       }
       continue;
     }
+    if (guardian_id(i)) continue;
     int bad = m->kind == 2;
     if (m->hp <= 0) {
       if (training) continue; // A cleared gate stays cleared until retry.
@@ -960,6 +976,7 @@ static void mobs(void) {
     m->pos = q;
   }
 }
+#include "guardian.h"
 static void step(void) {
   nc = 0;
   if (s.loss)
@@ -972,6 +989,7 @@ static void step(void) {
   if (s.tick % (DAY*day_scale()) == 0) {
     s.days++;
     if (s.mode == 3 && !s.won && s.days >= 3) {
+      if (s.hunt.area) hunt_end();
       s.loss = 1;
       milestone=true;
       dirty = true;
@@ -988,6 +1006,7 @@ static void step(void) {
       in[j].op = 0;
       in[j].yaw = in[j].pit = 0;
     }
+  if (s.hunt.area) hunt_tick();
   mobs();
   tend_world();
   dirty = true;

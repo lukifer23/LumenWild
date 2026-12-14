@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
     for (int j=0;j<region;j++) assert(tracks[j]!=tracks[region]);
   }
   region=ISLES;
-  puts("PASS eight score arrangements, 64 beats each");
+  printf("PASS %d score arrangements, 64 beats each\n",REGIONS);
   scoreLevel = 0;
   for (int i=0;i<3;i++)
     mix_audio(NULL,(Uint8 *)samples,sizeof samples);

@@ -11,7 +11,40 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Console measurements](VALIDATION.md#sky-trails-20)
+[Console measurements](VALIDATION.md#court-guardians-33)
+
+## Court Guardians · 3.3
+
+[Watch the encounters with sound](measurements/guardians-3.3.mp4)
+
+![Four court guardians, their signals and their wearable rewards](measurements/courts-3.3.png)
+
+After a bell trial, take the Sky Seal with **L2**. Face the altar lamp
+and press **Y**, or use **Select → Right → Y** from anywhere. On desktop
+use **M → Right → Q**. Pick a guardian and press **X** to track the
+court. Stand within eight blocks of its center and press **A** in the
+guardian journal to begin. You can keep exploring after restoring dawn.
+
+| Court | Watch for | How to dodge | First clear |
+| --- | --- | --- | --- |
+| Frost Spire | Rime Stag's ice ring | Jump as the ring approaches | Rime Tread gives a second jump on a fresh **A** press in the air |
+| Echo Hall | Chorus Owl's bright lane | Step sideways out of the beam | Echo Glove speeds up close strikes and adds one damage against spirits |
+| Pearl Well | Tide Ray's pink pool | Move outside the circle | Pearl Mask lets you stay underwater |
+| Cedar Weir | Thorn King's roots | Move diagonally out of both lanes | Briar Buckle spends one berry to survive a lethal hit at two HP, then recharges for 45 seconds |
+
+**Hold R2** to strike. A guarded hit does one damage. The gold opening
+after each attack adds one damage to the full strike. Aim for the chest
+with the right stick or let the default follow assist pick up the
+guardian from the altar. To mine during a challenge, hold **B** first
+and press **R2**. Walls and closed doors provide cover.
+
+Haven and Creative give you three chances per attempt. Expedition and
+Dusk Rush use your health. Stay within 17 blocks of the altar. You have
+two minutes. To withdraw, select the active guardian and press **A**.
+A challenge never recalls you to camp. Each player joins by choice.
+A first win unlocks a relic for the island. Use **Y** on the journal
+entry to wear or stow it for your character. Try again to beat the
+saved time. You can save and resume in the middle of a fight.
 
 ## Waygates · 3.2
 
@@ -99,7 +132,7 @@ Choose Plain Glove to go back to normal strikes. A drill boosts the
 glove and ward's contact damage. Hunger, drowning and falls bypass the
 ward. Use the same guest number to keep your gear when rejoining.
 
-Older saves still open. The first checkpoint with a new charm writes
+Older saves still open. On a pre-9 slot without guardian progress, the first checkpoint with a new charm writes
 format 9 and preserves the last format 7 or 8 save beside the island as
 a pre31 archive. Use the new build on every device.
 
@@ -144,7 +177,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.2 with wire revision 28. Use only a
+and waypoint. Keep all peers on 3.3 with wire revision 29. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -387,7 +420,10 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads save formats 4–8. Compact maps use format 7 and expanded maps use format 8. A first write to a pre-7 slot keeps
+The game reads save formats 4–10. Unmodified compact maps use format
+7 and expanded maps use format 8. Charms use format 9. The first
+guardian challenge upgrades the slot to format 10 and preserves the last
+format 7, 8 or 9 save as an exact `.pre33-<checksum>` archive. A first write to a pre-7 slot keeps
 an exact `.pre18-<checksum>` copy. Older games cannot read the updated
 format. Existing islands keep their terrain, buildings and original
 open altars. Use a fresh slot for home courts and parcels. You can also expand a copy of an old island.
@@ -1067,7 +1103,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.2-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.3-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1089,7 +1125,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.2 ZIP and the existing three-game launcher, follow the
+For the 3.3 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

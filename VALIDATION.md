@@ -1998,3 +1998,66 @@ cancellation, exact food and health, prevented a solid crop inside an NPC,
 waited for an autosave and reopened it. The extended-day case crossed
 millisecond wrap in a wide Haven world. All four stills matched between
 desktop and QEMU ARM after sampling the animation at the same clock time.
+
+## Court Guardians 3.3
+
+The story route in `hunttest.c` follows roads from camp, solves the four
+seal trials, opens the guardian journal from both the map and the lamp,
+then attacks and dodges using player commands. It checks all four wins,
+first-clear score, saved times and per-player gear choices. With the
+original Haven pack, the route needed 490, 570, 411 and 477 simulation
+ticks respectively. The PC and QEMU ARM routes took exactly the same
+number of ticks. Of 20 encounter stills, 19 matched byte for byte. One
+2×2 patch of ice shading differed in the jumping shot. The release
+verification scenes are a separate set.
+
+`relictest.c` covers closed glass, open doors, material protection,
+refused summons, hit limits, actual HP loss, guard, jump height, air,
+last-chance protection, respawn, guest opt-in, disconnect, a separately
+playable guest copy, rollback archives and a resumed warning. It passed
+on desktop and QEMU ARM with identical saves and the same fall screen.
+The route, fixture and mixer tests also passed with GCC AddressSanitizer
+and UndefinedBehaviorSanitizer. Leak checking was disabled for that run.
+
+### Timing on the Tekko One
+
+The GA36-MB reported a 55.13 Hz mode. The table uses `guardpad.c` built
+for Cortex-A7 with `-DLW_EVENT_PAD`. Each test solved one seal on a
+disposable island, gave the explorer a drill and cloak, and saved at
+the altar in Expedition. After launch, the driver used the game's SDL
+input path. It squeezed R2 while the reticle was still on the lamp and
+waited before applying right-stick input. The game returned to the
+launcher and each save reopened with the correct relic. The two last
+worlds were expanded to 256×256. The driver counted a long interval
+above 1.5 display periods. A late frame can be followed by a shorter one.
+
+| Guardian | Swing cues | Confirmed hits | Hurt cues | Mean FPS | Long / total | Peak ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rime Stag | 38 | 38 | 0 | 55.06 | 1 / 688 | 36.24 |
+| Chorus Owl | 40 | 40 | 0 | 55.13 | 0 / 727 | 24.72 |
+| Tide Ray | 46 | 45 | 2 | 55.09 | 6 / 919 | 35.15 |
+| Thorn King | 51 | 51 | 1 | 55.09 | 3 / 1,066 | 31.02 |
+
+[Watch the desktop controller runs](measurements/guardians-3.3.mp4).
+The 15 FPS clip contains the first fight and parts of the other three.
+The sound is the software mix. The runs used scripted input. Two
+physical players and the balance of the actual speaker remain untested.
+
+### Installed game
+
+The [native survey](measurements/tekko-3.3.csv) covered 16 combinations
+of camera, scene and range. The median interval on each was 18.13–18.15
+ms. The largest 95th percentile drawing time was 15.06 ms. Peak resident
+memory on the survey was 18,548 KiB. All 21 release frames matched
+desktop with one and two terrain threads, the ARM emulator and the
+physical unit. The package SHA-256 was
+`1af2fa3f45012680999ded663c05869d1d8bef979379849b9d03e892d61093a5`.
+
+The update was rehearsed against the prior ZIP in temporary directories.
+A failure after the first rename restored the previous files. An active
+application, changed installation or damaged upload prevented the swap.
+All seven files were verified both in the installed folder and the
+retained `pre-3.3` rollback. The ordinary launcher entry opened 3.3,
+reported the GA36-MB gamepad, running ALSA stream and native sync, and
+returned to the launcher with status 0. All 15 files of the private
+profile matched the verified pre-update backup.
