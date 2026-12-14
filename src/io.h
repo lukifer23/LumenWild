@@ -7,8 +7,11 @@
 #define ISLAND_MAGIC 0x364e574cU
 #define MAGIC 0x374e574cU
 #define PORT 36470
-#define WIRE_REV 24
-#define WIRE_EDITS 64
+#define WIRE_REV 25
+// A host sends a tick as one message so a guest who takes a copy can
+// never capture the first half of a build with the final inventory.
+#define WIRE_EDITS TICK_EDITS
+_Static_assert(WIRE_EDITS<=255,"edit count byte");
 #define CAP (SZ * 2 + 16384)
 typedef struct {
   D magic, len, sum, type;
@@ -20,7 +23,7 @@ static D digest(const U *p, int n) {
     a = (a ^ *p++) * 16777619;
   return a;
 }
-static int pack(U *to, U *b, int n) {
+static int pack(U *to, const U *b, int n) {
   int a = 0;
   for (int i = 0; i < n;) {
     int j = i + 1;
@@ -48,6 +51,13 @@ static int wrap(int kind, int n) {
   Head h = {MAGIC, n, digest(packet + 16, n), kind};
   memcpy(packet, &h, 16);
   return n + 16;
+}
+static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
+  memcpy(out+16,state,sizeof *state);
+  int n=sizeof *state+pack(out+16+sizeof *state,blocks,SZ);
+  Head h={MAGIC,n,digest(out+16,n),10};
+  memcpy(out,&h,16);
+  return n+16;
 }
 static int snapshot(int slot) {
   U *a = packet + 16;
@@ -136,6 +146,20 @@ static bool decode(U *a, int n, State *preview, D magic) {
 }
 static char savefile[640], prev[648];
 static int badmain;
+// Only confirm a checkpoint after the file and its directory reach
+// storage. Tokens refer to a particular guest's request, never to a
+// previous automatic write that happened to finish on the same frame.
+enum { WRITE_BUSY=1, WRITE_FAULT=2 };
+typedef struct { D tick,flags,ack[N]; } SaveStamp;
+static SaveStamp stamp;
+static D requested[N], awaiting;
+static void checkpoint_result(bool ok, D tick, const D tokens[N]) {
+  stamp.flags=ok ? 0 : WRITE_FAULT;
+  if (ok) {
+    stamp.tick=tick;
+    memcpy(stamp.ack,tokens,sizeof stamp.ack);
+  }
+}
 static bool movedOnLoad;
 // An old binary cannot read an upgraded save. Keep the exact validated
 // input until the first successful write, independent of .bak rotation.
@@ -310,6 +334,9 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   }
   movedOnLoad=clear_arrival(0);
   dirty = !r || badmain || movedOnLoad;
+  stamp=(SaveStamp){.tick=r ? s.tick : 0};
+  memset(requested,0,sizeof requested);
+  awaiting=0;
   return r;
 }
 static int openworld(const char *base, int slot, int mode, D seed) {
@@ -340,17 +367,14 @@ static struct {
   State state;
   U blocks[SZ], bytes[CAP];
   bool protectBackup;
+  D tokens[N];
   SDL_Thread *thread;
   SDL_atomic_t finished;
 } writer;
 static int run_write(void *unused) {
   (void)unused;
-  U *payload=writer.bytes+sizeof(Head);
-  memcpy(payload,&writer.state,sizeof(State));
-  int n=sizeof(State)+pack(payload+sizeof(State),writer.blocks,SZ);
-  Head h={MAGIC,n,digest(payload,n),10};
-  memcpy(writer.bytes,&h,sizeof h);
-  int ok=write_checkpoint(writer.bytes,n+sizeof h,writer.protectBackup);
+  int n=checkpoint_bytes(writer.bytes,&writer.state,writer.blocks);
+  int ok=write_checkpoint(writer.bytes,n,writer.protectBackup);
   SDL_AtomicSet(&writer.finished,1);
   return ok ? 0 : 1;
 }
@@ -360,6 +384,7 @@ static int finish_write(bool wait) {
   SDL_WaitThread(writer.thread,&failed);
   writer.thread=NULL;
   diskFault=failed!=0;
+  checkpoint_result(!failed,writer.state.tick,writer.tokens);
   if (failed) { dirty=true; return -1; }
   release_original();
   badmain=0;
@@ -371,10 +396,11 @@ static int finish_write(bool wait) {
 static int savegame(void) {
   if (lockfd < 0 || !savefile[0]) return 0;
 #ifndef HEADLESS
-  if (finish_write(true)>0 && !dirty) return 1;
+  if (finish_write(true)>0 && !dirty && !memcmp(stamp.ack,requested,sizeof requested)) return 1;
 #endif
-  int n=snapshot(0);
+  int n=checkpoint_bytes(packet,&s,world);
   int ok=write_checkpoint(packet,n,badmain);
+  checkpoint_result(ok,s.tick,requested);
 #ifndef HEADLESS
   diskFault=!ok;
 #endif
@@ -390,6 +416,8 @@ static int savegame(void) {
 static int begin_autosave(void) {
   if (writer.thread || lockfd<0 || !savefile[0]) return 0;
   writer.state=s;
+  memcpy(writer.tokens,requested,sizeof requested);
+  stamp.flags=WRITE_BUSY;
   writer.protectBackup=badmain;
   memcpy(writer.blocks,world,SZ);
   SDL_AtomicSet(&writer.finished,0);
@@ -402,7 +430,7 @@ static int begin_autosave(void) {
 // per-tick changes and a bounded nonblocking queue for each player.
 typedef struct {
   int fd, used, start, end, id, waiting;
-  D last;
+  D last,askAt;
   U rx[CAP], tx[CAP];
 } Peer;
 static Peer peers[N];
@@ -435,6 +463,9 @@ static void release(Peer *p) {
     close(p->fd);
   if (!client && p->id > 0) {
     s.p[p->id].active = 0;
+    // A departing guest may have just placed a build. Schedule the
+    // checkpoint here even for a same-tick replacement or cable drop.
+    if (savefile[0]) dirty=milestone=true;
     in[p->id] = (Cmd){.slot = -1};
   }
   p->fd = -1;
@@ -470,6 +501,7 @@ static void netreset(void) {
 static void setup(Peer *p, int fd) {
   p->used = p->start = p->end = p->waiting = p->id = 0;
   p->fd = fd;
+  p->askAt=0;
   p->last = millis();
   tcp(fd);
 }
@@ -512,6 +544,8 @@ static bool join(const char *ip, int port, int id) {
     return false;
   }
   setup(peers, fd);
+  stamp=(SaveStamp){0};
+  awaiting=0;
   client = 1;
   peers->waiting = id;
   return true;
@@ -565,6 +599,17 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       enqueue(p, snapshot(p->id));
       return true;
     }
+    if (kind==4 && n==sizeof(D)) {
+      D token;
+      memcpy(&token,a,sizeof token);
+      if (!token) return false;
+      // The UI disables repeat requests. Coalesce duplicate packets.
+      if (p->askAt && millis()-p->askAt<2000) return true;
+      p->askAt=millis();
+      requested[p->id]=token;
+      dirty=milestone=true;
+      return true;
+    }
     if (kind != 2 || n != sizeof(Cmd))
       return false;
     Cmd c;
@@ -586,23 +631,28 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     return false;
   int count = *a++;
   n--;
-  if (count > WIRE_EDITS || n < count * 5)
-    return false;
-  for (int i = 0; i < count; i++) {
-    D k;
-    memcpy(&k, a, 4);
-    if (k >= SZ || !valid_block(a[4]))
-      return false;
-    edit_effect(k, world[k], a[4]);
-    world[k] = a[4];
-    refresh_column(k);
-    a += 5;
-    n -= 5;
-  }
+  int payload=count*5+sizeof(SaveStamp);
+  if (count>WIRE_EDITS || n<=payload) return false;
   State t;
-  if (!unpack(a, n, (U *)&t, sizeof t) || !valid(&t))
-    return false;
-  s = t;
+  SaveStamp status;
+  memcpy(&status,a+count*5,sizeof status);
+  if (status.flags>WRITE_FAULT ||
+      !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t)) return false;
+  // Validate every change before applying any of it, including edits
+  // from all four players on the same tick.
+  D indexes[WIRE_EDITS];
+  for (int i=0;i<count;i++) {
+    memcpy(indexes+i,a+5*i,4);
+    if (indexes[i]>=SZ || !valid_block(a[5*i+4])) return false;
+  }
+  for (int i=0;i<count;i++) {
+    int k=indexes[i];
+    edit_effect(k,world[k],a[5*i+4]);
+    world[k]=a[5*i+4];
+    refresh_column(k);
+  }
+  s=t;
+  stamp=status;
   return true;
 }
 static void pump(void) {
@@ -686,23 +736,17 @@ static void transmit(Cmd c) {
 static void broadcast(void) {
   if (listenfd < 0)
     return;
-  // Keep revision 21's per-message limit. Each ordered batch carries the
-  // tick's final player state. Empty ticks still send movement and time.
-  int first=0;
-  do {
-    int count=min(WIRE_EDITS,nc-first);
-    U *a=packet+16;
-    *a++=count;
-    for (int j=first;j<first+count;j++) {
-      memcpy(a,changes+j,4);
-      a+=4;
-      *a++=world[changes[j]];
-    }
-    int n=pack(a,(U *)&s,sizeof s);
-    n=wrap(3,n+1+5*count);
-    for (int i=1;i<N;i++)
-      if (peers[i].id)
-        enqueue(peers+i,n);
-    first+=count;
-  } while (first<nc);
+  U *a=packet+16;
+  *a++=nc;
+  for (int j=0;j<nc;j++) {
+    memcpy(a,changes+j,4);
+    a+=4;
+    *a++=world[changes[j]];
+  }
+  memcpy(a,&stamp,sizeof stamp);
+  a+=sizeof stamp;
+  int n=pack(a,(U *)&s,sizeof s);
+  n=wrap(3,n+1+5*nc+sizeof stamp);
+  for (int i=1;i<N;i++)
+    if (peers[i].id) enqueue(peers+i,n);
 }

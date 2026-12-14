@@ -13,6 +13,32 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#sky-trails-20)
 
+## Far Shores · 3.0
+
+### Save and build with friends
+
+Pick **Local World** to start a build, or **Host Co-op** to invite
+friends immediately. Both open the same 90 slots. Enter **Start → R1**
+inside the world for Crew. On a keyboard use Escape and right bracket.
+
+| In Crew | Owner | Guest |
+| --- | --- | --- |
+| A | Save all builds, packs and the shared vault | Ask the host to save and wait for confirmation |
+| X | Open the current world to friends, or close it after they leave | The host manages the connection |
+| Y | Make a separate playable copy | Keep a copy on your own machine with your character as host |
+| B | Return to the camp menu | Return to the camp menu |
+
+When copying, choose an empty local slot and press **A**. Occupied
+slots, pending saves and backups are protected. Each copy continues
+independently. A guest keeping a copy swaps places with the host in
+that copy. The host's pack stays in the guest's previous seat. The
+active session continues with its original roles.
+
+The owner can save and leave, resume solo or host again from the same
+slot. Rejoin using the same guest number for your pack, cot, outfit
+and waypoint. Keep all peers on 3.0 with wire revision 25. Use only a
+trusted local link. See [multiplayer setup](#multiplayer).
+
 ## Sky Trails · 2.0
 
 **At the title, press Start, then A to resume.** The first press opens a
@@ -888,7 +914,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-2.0-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.0-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -910,7 +936,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 2.0 ZIP and the existing three-game launcher, follow the
+For the 3.0 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -957,6 +983,7 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Rotate, find supplies | X, Y in plans | E, Q |
 | Toggle unlocked flight | D-pad up | F |
 | Pause or save | Start | Escape |
+| Crew and saves | Start → R1 | Escape, then right bracket |
 | Switch view | Start → X | V |
 | Respawn after defeat | A | Space or Enter |
 | Practice at the title | X | E |

@@ -69,6 +69,7 @@ static void rain(Player *cam) {
 }
 static void paint(void) {
   bool external=false;
+  if (page==CREW) { crew_panel(); return; }
   if (page==SKY_MAP) { sky_chart(); return; }
   if (page==PLANS) { plans_panel(); return; }
   if (page==PAD) { pad_panel(); return; }
@@ -320,6 +321,8 @@ static void sleep_controls(bool sleeping) {
 }
 static void button(int b) {
   if (trial_button(b)) return;
+  if (page==CREW) { crew_button(b); return; }
+  if (page==PAUSED && b==10) { crew_open(); return; }
   if (page==TITLE && b==3) { trial_map(selectedCourse); return; }
   if (page==SKY_MAP && b==4) { showGhost=!showGhost; return; }
   if (page==SKY_MAP && (b==9 || b==10)) { trial_map(selectedCourse+(b==9 ? -1 : 1)); return; }
@@ -415,7 +418,7 @@ static void button(int b) {
       }
       return;
     }
-    if (page==PAUSED && (b==9 || b==10)) {
+    if (page==PAUSED && b==9) {
       openpage(PLANS);
       cur=pattern;
       cue(FXTurn,.45f,1,0);
@@ -671,7 +674,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 2.0 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 3.0 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);

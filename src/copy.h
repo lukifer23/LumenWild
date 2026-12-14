@@ -28,6 +28,38 @@ static int copy_lock(const char *base, int id) {
   }
   return fd;
 }
+// The caller holds the destination lock. Publish only a complete,
+// checksummed and re-readable world into a completely empty slot.
+static const char *publish_copy(const char *base,int to,Head h) {
+  char tmp[680],path[680];
+  State preview;
+  D sum=h.sum;
+  snprintf(tmp, sizeof tmp, "%s/isle%d.copy.XXXXXX", base, to);
+  const char *error = "COPY FAILED - CHECK DISK";
+  int fd = mkstemp(tmp);
+  if (fd < 0)
+    return error;
+  size_t size = sizeof h + h.len;
+  int ok = write(fd, packet, size) == (ssize_t)size && !fsync(fd);
+  if (close(fd) || !ok || loadfile(tmp, &preview) != 1 ||
+      digest(packet + sizeof h, h.len) != sum || !empty_slot(base, to)) {
+    unlink(tmp);
+    return error;
+  }
+  snprintf(path, sizeof path, "%s/isle%d.lw", base, to);
+  if (rename(tmp, path)) {
+    unlink(tmp);
+    return error;
+  }
+  fd = open(base, O_RDONLY);
+  error = "COPIED - CHECK DISK SYNC";
+  if (fd >= 0) {
+    if (!fsync(fd) || errno == EINVAL)
+      error = NULL;
+    close(fd);
+  }
+  return error;
+}
 static const char *copy_slot(const char *base, int from, int to, int version, D sum) {
   if (from == to || from < 1 || from > SLOTS || to < 1 || to > SLOTS ||
       (version < PRIMARY || version > PENDING) || !*base || strlen(base) > 590)
@@ -42,7 +74,7 @@ static const char *copy_slot(const char *base, int from, int to, int version, D 
   error = "DESTINATION IN USE";
   if (!empty_slot(base, to))
     goto end;
-  char path[680], tmp[680];
+  char path[680];
   State preview;
   snprintf(path, sizeof path, "%s/isle%d.lw%s", base, from, save_suffix(version));
   error = "SOURCE CHANGED - SELECT AGAIN";
@@ -52,30 +84,7 @@ static const char *copy_slot(const char *base, int from, int to, int version, D 
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
-  snprintf(tmp, sizeof tmp, "%s/isle%d.copy.XXXXXX", base, to);
-  error = "COPY FAILED - CHECK DISK";
-  int fd = mkstemp(tmp);
-  if (fd < 0)
-    goto end;
-  size_t size = sizeof h + h.len;
-  int ok = write(fd, packet, size) == (ssize_t)size && !fsync(fd);
-  if (close(fd) || !ok || loadfile(tmp, &preview) != 1 ||
-      digest(packet + sizeof h, h.len) != sum || !empty_slot(base, to)) {
-    unlink(tmp);
-    goto end;
-  }
-  snprintf(path, sizeof path, "%s/isle%d.lw", base, to);
-  if (rename(tmp, path)) {
-    unlink(tmp);
-    goto end;
-  }
-  fd = open(base, O_RDONLY);
-  error = "COPIED - CHECK DISK SYNC";
-  if (fd >= 0) {
-    if (!fsync(fd) || errno == EINVAL)
-      error = NULL;
-    close(fd);
-  }
+  error=publish_copy(base,to,h);
 end:
   if (dst >= 0)
     close(dst);

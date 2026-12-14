@@ -1,4 +1,4 @@
-# Lumenwild 2.0 for Tekko One
+# Lumenwild 3.0 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -37,7 +37,7 @@ just the drawing work. The default matches the panel refresh rate.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **2.0**.
+* Start **Games → Lumenwild**. The title should show **3.0**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -87,9 +87,23 @@ just the drawing work. The default matches the panel refresh rate.
   your pack. Press **Select**, then **X** on Last Fall to find the way
   back. The orange cross is separate from your own waypoint.
 
+## Save a world for friends
+
+**Start → R1** opens Crew in an island. Press **A** to save. **X**
+opens your world to up to three guests. Use a trusted network or the
+existing USB bridge. Give each guest a separate seat number from 1 to 3.
+Keep that number to get the same pack on a later visit. The world
+keeps running while hosted. Save before shutting down the host.
+
+Guests can request a save with **A**. Wait for the host confirmation.
+For a separate copy on your own console press **Y**, choose a free
+slot and confirm with **A**. You keep your character and become host
+of the copy. Further changes on either console stay separate. To host
+a saved world later, choose **Host Co-op** and its original slot.
+
 ## Save compatibility and rollback
 
-Use 2.0 on the host and every guest. Rotated plans use wire revision 24. The game reads save formats 4–7.
+Use 3.0 on the host and every guest. Shared checkpoints use wire revision 25. The game reads save formats 4–7.
 It keeps the original terrain and altars on existing islands. New
 landscapes, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the
@@ -99,7 +113,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to an older island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 2.0 profile
+save. To roll back, close the game, archive the current 3.0 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 2.0.
+the backup. Keep the new profile for later use with 3.0.

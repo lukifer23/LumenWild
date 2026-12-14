@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -113,7 +113,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -227,6 +227,7 @@ static void sendop(int op, int item) {
 #include "chart.h"
 #include "notebook.h"
 #include "airtrail.h"
+#include "crew.h"
 #include "workshop.h"
 #include "talk.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
@@ -950,7 +951,7 @@ static void menuart(void) {
     if (notice[0]) text(-1,211,PINK,1,"%s",notice);
     else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
     else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
-    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   2.0");
+    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.0");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }
@@ -1014,7 +1015,7 @@ static void menuart(void) {
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
-    text(-1, 184, TEAL, 1, "Y CYCLE   < %s >", shapes[pattern]);
+    text(-1, 184, TEAL, 1, "Y CYCLE  < %s >    R1 CREW", shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
          pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :
