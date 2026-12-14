@@ -60,7 +60,8 @@ static const char *supply_hint(int mat) {
     case ROCK: return "STONE   DIG IN A CLIFF OR CAVE";
     case BLOCK: return "CUT STONE   THREE STONE MAKE FOUR";
     case GLASS: return "GLASS   CRAFT WITH SAND AND STONE";
-    case DIRT: return "EARTH   DIG THE SOIL UNDER MEADOW";
+    case DIRT: return "EARTH   DIG A MEADOW OR THE SOIL BELOW";
+    case BEAN: return "SEEDS   CRAFT FOUR FROM ONE BERRY";
     default: return "MAKE UP TO FIVE BATCHES WITH Y";
   }
 }
@@ -71,13 +72,13 @@ static const char *recipe_hint(Player *p,int i) {
   if (s.mode!=2) {
     if (p->inv[r.a]<r.na) return supply_hint(r.a);
     if (r.nb && p->inv[r.b]<r.nb) return supply_hint(r.b);
-    if (i>=KILN_GLASS && !nearby(p,OVEN)) return "STAND BY AN IDLE OVEN   LOOK IN A VILLAGE";
+    if (needs_oven(i) && !nearby(p,OVEN)) return "STAND BY AN IDLE OVEN   LOOK IN A VILLAGE";
   }
   return "READY   Y MAKES UP TO FIVE BATCHES";
 }
 static void recipe_hud(Player *p,int i) {
   Recipe r=recipes[i];
-  bool kiln=i<KILN_GLASS || s.mode==2 || nearby(p,OVEN);
+  bool kiln=!needs_oven(i) || s.mode==2 || nearby(p,OVEN);
   int count=craft_batches(p,i,kiln);
   int y=67;
   box(31,y,258,14,INK);
@@ -126,7 +127,7 @@ static void inventory_panel(void) {
     if (page==BOOK) {
       if (pinnedRecipe==id) box(13,y+2,3,5,TEAL);
       int count=craft_batches(p,id,kiln);
-      text(106,y,count ? TEAL : DIM,1,"%s  X%d",id>=KILN_GLASS ? "OVEN" : "    ",count);
+      text(106,y,count ? TEAL : DIM,1,"%s  X%d",needs_oven(id) ? "OVEN" : "    ",count);
     } else {
       text(101,y,p->inv[t] ? TEAL : DIM,1,"%3d",p->inv[t]);
       if (page==VAULT) text(128,y,GOLD,1,"%3d",s.vault[t]);
@@ -155,7 +156,7 @@ static void inventory_panel(void) {
              "%-9s %3d / %d",names[mat],p->inv[mat],need);
       }
       if (!recipe_known(cur)) text(181,119,PINK,1,"NEED VILLAGE TRUST 3");
-      else if (cur>=KILN_GLASS && !kiln) text(181,119,PINK,1,"NEED IDLE OVEN");
+      else if (needs_oven(cur) && !kiln) text(181,119,PINK,1,"NEED IDLE OVEN");
       else if (!batches) text(181,119,PINK,1,"%s",p->inv[t]+r.num>999 ? "STACK FULL" : "NEED MATERIALS");
       else text(181,119,TEAL,1,"A +%d    Y +%d",r.num,batches*r.num);
     } else if (page==VAULT) {

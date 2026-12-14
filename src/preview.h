@@ -44,6 +44,7 @@ static void preview(Player *cam) {
     return;
   Hit h = build_hit(p,aim(p),pattern);
   if (cast_cell(p,h)>=0 || attack_target(p,h)>=0 || (mining && punch)) return;
+  if (gate_aim(p,h)>=0) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = facing_plan(p,h,pattern,buildTurns);
   if (!plan.n && h.k>=0 && world[h.k]==STEPS && plan.shape>=GARDEN) return;
@@ -90,7 +91,7 @@ static void preview(Player *cam) {
     bool reserved=ang.airUsed || p->belt[p->slot]==BEAN || diskFault || writer.thread ||
                   (p->food<=2 && (s.mode==0 || s.mode==3));
     bool guide=tracking || court_at(fl(p->pos.x),fl(p->pos.z))>=0;
-    int y=training || (reserved && guide && pinnedRecipe>=0) ? 154 :
+    int y=builder.on ? (reserved ? 65 : 34) : training || (reserved && guide && pinnedRecipe>=0) ? 154 :
           reserved ? (guide ? 67 : 50) : 34;
     box(160-w/2,y,w,13,INK);
     text(-1,y+3,color,1,"%s",label);

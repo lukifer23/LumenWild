@@ -1950,3 +1950,19 @@ removed succeeded. Separate tests covered a failed background write,
 a guest save request arriving during a write, joining while another
 player holds a slot, partial updates on disconnect, cancellation,
 rejoining, and keeping the final received world in a guest's local slot.
+
+## Waygates 3.2
+
+In disposable worlds, `buildertest` used regular Haven stock for its first
+wall, including a save that finished during an undo. It exercised 28
+plans in four directions with two undo and redo cycles each. Separate
+cases covered an occupied floor, full pack, changed door, plant growth,
+mined blocks, a recipe link, repeat placement and release. The six new
+plans also passed `worktest` with each ingredient missing in turn.
+
+`gatetest` built a first gate in Creative, linked two hilltop fixtures,
+blocked exits, changed a frame while the map was open, checked a guest
+request at the host, saved and reopened, expanded the island, then
+assembled 23 frames in reverse order. The x86-64 and emulated ARM runs
+produced 13 identical BMPs and matching files in their profiles. This
+guest test calls the peer handler in process. It needs no physical link.

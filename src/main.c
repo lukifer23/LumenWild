@@ -251,7 +251,7 @@ static void grove_panels(const char *base) {
 }
 static void fair_panels(const char *base) {
   openpage(BOOK);
-  button(11);
+  for (int n=0;cur!=KILN_MOSAIC && n<LEN(recipes);n++) button(11);
   assert(cur==KILN_MOSAIC);
   paint(); grab(base,"mosaic");
   button(4);

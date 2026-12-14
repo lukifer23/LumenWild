@@ -13,6 +13,53 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#sky-trails-20)
 
+## Waygates · 3.2
+
+![Palette, wall placement, nursery, arch, waygate and travel map](measurements/waygates-3.2.png)
+
+### Build a base
+
+In solo play, press **Start → R3** for the building palette. On desktop
+press **G**. Pick a block with the D-pad and **A**. **Y** opens its
+recipe or tells you where to find it. For meadow, craft four earth
+with one seed. **X** opens the build plans. You can also get there with
+**Start → L1** and use **Select** to enter building mode with a plan.
+
+| In building mode | Tekko One | Keyboard |
+| --- | --- | --- |
+| Place once or hold and strafe to lay single blocks on one plane | L2 | R |
+| Rotate a plan | Y | Q |
+| Undo or redo a placement | Left / Right | Z / Y |
+| Return to blocks | X | E |
+| Finish and return to regular controls | Select | M or G |
+
+Up to 32 placements can be undone in a solo session. Undo returns the
+materials you spent. Redo checks the site and charges them again.
+A changed build, including a plant that grew or a door that opened,
+leaves the undo list. Mining, trading and the passage of time are
+permanent. Saving stores the result of your work. Leaving the island
+or opening it for co-op ends the undo history.
+
+The **28 plans** include a planted nursery, a workshed with an oven,
+a lit porch, a bandstand with a playable music box, an eight-step spiral,
+and a waygate. The plans also work in co-op with **Start → L1**.
+
+### Link two builds
+
+Each waygate uses four planks, three cut stone, two lanterns and one
+sunstone. Use the plan on level ground or assemble the arch yourself.
+Put sunstone between two cut stone at the base. Raise each post by
+two planks, top each with a lantern and connect them with cut stone.
+Leave two empty cells above the sunstone. A second gate turns on
+travel. The gates stay with your world when you save it or expand a copy.
+
+Aim at the opening or the frame and press **L2** to see a map. Choose
+a destination with the D-pad. **A** travels, **X** saves a waypoint,
+and **B** cancels. Hold **B** while placing to build against a post.
+Clear at least one dry exit with a floor at threshold height or one
+block lower. If someone blocks or dismantles the destination, you stay
+where you are. A waygate never changes your respawn point.
+
 ## Starfall · 3.1
 
 ### Learn a charm in the ring
@@ -81,7 +128,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.1 with wire revision 27. Use only a
+and waypoint. Keep all peers on 3.2 with wire revision 28. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1004,7 +1051,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.1-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.2-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1026,7 +1073,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.1 ZIP and the existing three-game launcher, follow the
+For the 3.2 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=9 };
+enum { GUIDE_PAGES=10 };
 enum {
   TITLE,
   CREATE,
@@ -19,14 +19,17 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
-  "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER"};
+  "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
+  "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1;
+static int paletteBack,paletteReturn=-1;
+static bool palettePlans;
 static int pinnedRecipe=-1,lastIsland;
 static bool remember_route(void);
 static bool keeper_available(void);
@@ -70,10 +73,14 @@ static void openpage(int i) {
   stroke=(Stroke){0};
   sprintOn=false;
   idleTracking=false;
+  if (builder.on) end_stroke();
+  if (i!=BOOK) paletteReturn=-1;
+  if (i!=PLANS && i!=BOOK) palettePlans=false;
   if (i==MAP) open_chart();
   if (i!=BOOK) planReturn=tradeReturn=-1;
   if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
   if (i == TITLE) {
+    close_builder();
     pattern = tracking = buildTurns = 0;
     newLayout=newRules=copyLayout=0;
     pinnedRecipe=-1;
@@ -114,7 +121,7 @@ static const char *labels[] = {"",
                                "LEAVE WITHOUT SAVING",
                                "SAVE FAILED",
                                "COPY WORLD",
-                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES", "LINK LOST", "CHARMS"};
+                               "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES", "LINK LOST", "CHARMS", "BUILDER"};
 static int entries(void) {
   switch (page) {
   case TITLE:
@@ -238,6 +245,8 @@ static void sendop(int op, int item) {
 #include "airtrail.h"
 #include "crew.h"
 #include "workshop.h"
+#include "palette.h"
+#include "gatemap.h"
 #include "talk.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static void prefs(bool save) {
@@ -286,6 +295,8 @@ static void prefs(bool save) {
 static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
     return;
+  if (page==WAYGATES) { gate_action(dy,dx,ok,back,tab); return; }
+  if (page==PALETTE) { palette_action(dy,dx,ok,back,tab); return; }
   if (page==SKY_MAP) { choose_circuit(dy,dx,ok,back,tab); return; }
   if (page==ISLANDS) { choose_island(dy,dx,ok,back,tab); return; }
   if (page == WAITING) {
@@ -357,6 +368,12 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == BAG || page == BOOK || page == VAULT) {
     if (back) {
+      if (page==BOOK && paletteReturn>=0) {
+        int selected=paletteReturn;
+        openpage(PALETTE);
+        cur=selected;
+        return;
+      }
       if (page==BOOK && tradeReturn>=0) { back_to_trade(); return; }
       if (page==BOOK && planReturn>=0) {
         int id=planReturn,angle=previewTurns,material=planItem;
@@ -635,8 +652,9 @@ static void hud(bool external) {
   if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
   if (down(me) && !s.loss) { respawn_card(p); return; }
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
-  trail(p);
-  if (!s.loss && !training && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
+  if (builder.on && !s.loss) builder_hud(p);
+  else trail(p);
+  if (!builder.on && !s.loss && !training && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
     box(5,32,67,13,INK);
     text(9,35,diskFault ? PINK : GOLD,1,"%s",diskFault ? "SAVE ERROR" : "SAVING...");
@@ -720,6 +738,9 @@ static void hud(bool external) {
   } else if (showAction && cast) {
     box(96,actionY,128,12,INK);
     text(-1,actionY+2,TEAL,1,"%s",s.mode==2 ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST - 1 SEED" : "OUT OF BAIT");
+  } else if (showAction && target<0 && gate_aim(p,h)>=0) {
+    box(71,actionY,178,12,INK);
+    text(-1,actionY+2,TEAL,1,"L2 WAYGATES   B AND L2 BUILD");
   } else if (showAction && (target >= 0 || h.k >= 0)) {
     const char *label = target < 0 ? names[world[h.k]]
         : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
@@ -795,7 +816,9 @@ static void hud(bool external) {
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
-  if (intro) note="R2 ATTACK / MINE    L2 USE / PLACE";
+  if (builder.on && !p->ttl && !a.timer) note=pattern ?
+    "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   R3 PICK   SELECT END";
+  if (!builder.on && intro) note="R2 ATTACK / MINE    L2 USE / PLACE";
   if (!p->ttl && s.far.layout && s.far.sailing[me])
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
   else if (!p->ttl && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
@@ -881,7 +904,13 @@ static void guide(void) {
        "Y FIND A MISSING RECIPE   B TO RETURN","TEAL OUTLINE READY   PINK BLOCKED",
        "R3 MATCH BLOCK SOLO   R3 RALLY ONLINE","L2 PLACE   R2 MINE TO CHANGE IT",
        "LOOKOUT   HOLD A ON THE LADDER","LIGHT PIER   AIM AT OPEN WATER",
-       "TRAIL POST   TWO PLANKS AND A LANTERN"}};
+       "TRAIL POST   TWO PLANKS AND A LANTERN"},
+      {"SOLO BUILDER   START THEN R3","A EQUIP BLOCK   Y RECIPE OR SOURCE",
+       "X PLANS   A SELECT   Y TURN WHILE BUILDING","TAP L2 PLACE   HOLD L2 AND STRAFE FOR ROWS",
+       "R3 MATCH   LEFT UNDO   RIGHT REDO","X BLOCKS   SELECT RETURN TO NORMAL",
+       "UNDO ONLY WORKS UNTIL A BUILD CHANGES","MEADOW   CRAFT WITH EARTH AND SEEDS",
+       "BUILD TWO WAYGATES ON LEVEL GROUND","L2 ON A GATE   PICK A ROUTE   A TRAVEL",
+       "KEEP THE OPENING AND ONE EXIT CLEAR"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -990,7 +1019,7 @@ static void menuart(void) {
     if (notice[0]) text(-1,211,PINK,1,"%s",notice);
     else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
     else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
-    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.1");
+    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.2");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }
@@ -1059,7 +1088,9 @@ static void menuart(void) {
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
-    text(-1, 184, TEAL, 1, "Y CYCLE  < %s >    R1 CREW", shapes[pattern]);
+    if (!client && listenfd<0)
+      text(-1,184,TEAL,1,"R3 %s   Y %s   R1 CREW",builder.on ? "EXIT" : "BUILD",shapes[pattern]);
+    else text(-1,184,TEAL,1,"Y CYCLE  < %s >    R1 CREW",shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
          pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :

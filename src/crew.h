@@ -134,6 +134,7 @@ static void crew_button(int b) {
     if (listenfd<0) {
       listenfd=listener(PORT,crewCheck ? "127.0.0.1" : "0.0.0.0");
       if (listenfd<0) { warn("PORT BUSY   STILL SOLO"); return; }
+      close_builder();
       hosting=1;
       warn("OPEN   FRIENDS CHOOSE JOIN A WORLD");
     } else {

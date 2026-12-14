@@ -3,7 +3,7 @@
 typedef struct {
   int out, num, a, na, b, nb;
 } Recipe;
-enum { MAKE_BOARD=0, MAKE_DRILL=4, MAKE_CORE=15, KILN_GLASS=16, KILN_BRICK, KILN_MOSAIC };
+enum { MAKE_BOARD=0, MAKE_DRILL=4, MAKE_CORE=15, KILN_GLASS=16, KILN_BRICK, KILN_MOSAIC, MAKE_MEADOW };
 static const Recipe recipes[] = {
     {BOARD, 5, LOG, 1, 0, 0},        {BLOCK, 4, ROCK, 3, 0, 0},
     {STEPS, 6, BOARD, 2, 0, 0},      {LAMP, 5, COPPER, 1, LOG, 1},
@@ -15,7 +15,9 @@ static const Recipe recipes[] = {
     {JADE, 6, STAR, 1, BLOCK, 1},    {CORE, 1, STAR, 3, COPPER, 3},
     [KILN_GLASS]={GLASS, 9, SAND, 3, BOARD, 1},
     [KILN_BRICK]={BRICK, 8, DIRT, 4, BOARD, 1},
-    [KILN_MOSAIC]={TILES, 10, BLOCK, 4, GLASS, 2}};
+    [KILN_MOSAIC]={TILES, 10, BLOCK, 4, GLASS, 2},
+    [MAKE_MEADOW]={GRASS, 4, DIRT, 4, BEAN, 1}};
+static bool needs_oven(int i) { return i>=KILN_GLASS && i<=KILN_MOSAIC; }
 enum { FRIENDS=3 };
 static bool recipe_known(int id) {
   return id!=KILN_MOSAIC || s.mode==2 || max(s.trust[0],s.trust[1])>=FRIENDS;
@@ -36,7 +38,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -73,6 +75,7 @@ enum { PLAN_CELLS=25, TICK_EDITS=N*(PLAN_CELLS+2) };
 static int changes[TICK_EDITS], nc;
 
 #ifndef HEADLESS
+static void build_changed(int k);
 static void edit_effect(int k, int old, int material);
 #else
 #define edit_effect(k, old, material) ((void)0)
@@ -80,6 +83,9 @@ static void edit_effect(int k, int old, int material);
 static bool change(int k, int m) {
   if ((unsigned)k >= SZ || nc == LEN(changes))
     return false;
+#ifndef HEADLESS
+  if (m!=world[k]) build_changed(k);
+#endif
   edit_effect(k, world[k], m);
   world[k] = m;
   refresh_column(k);
@@ -116,7 +122,7 @@ static bool can_pin(int a) {
   return placeable(a) || a==BEAN || a==FOOD || a==FRUIT;
 }
 static int craft_batches(Player *p,int i,bool kiln) {
-  if (!recipe_known(i) || (i>=KILN_GLASS && !kiln)) return 0;
+  if (!recipe_known(i) || (needs_oven(i) && !kiln)) return 0;
   Recipe r=recipes[i];
   int n=min(5,(999-p->inv[r.out])/r.num);
   if (s.mode!=2) {
@@ -131,7 +137,9 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "bells.h"
 #include "gear.h"
 static void barter(Player *p,int code);
+static void way_trip(Player *p,int dest);
 static void command(Player *p, int op, int a) {
+  if (op==WAY_TRIP) { way_trip(p,a); return; }
   if (op==TUNE) { tune_charm(p,a); return; }
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
@@ -178,7 +186,7 @@ static void command(Player *p, int op, int a) {
       msg(p,"REACH TRUST 3 IN EITHER VILLAGE");
       return;
     }
-    if (a>=KILN_GLASS && s.mode!=2 && !nearby(p,OVEN)) {
+    if (needs_oven(a) && s.mode!=2 && !nearby(p,OVEN)) {
       msg(p,"NEED AN IDLE OVEN NEARBY");
       return;
     }
@@ -263,6 +271,10 @@ static bool distant_wisp(Player *p,Hit h) {
   int j=in_sight(p,h,6);
   return j>=0 && s.crit[j].kind==2;
 }
+#include "gates.h"
+#ifndef HEADLESS
+#include "buildlog.h"
+#endif
 #include "harvest.h"
 #include "fishing.h"
 #include "foraging.h"
@@ -447,15 +459,23 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     }
     if (!plan.n || nc + plan.n > LEN(changes))
       return;
+#ifndef HEADLESS
+    Stamp stamp;
+    bool record=builder.on && p==s.p && !training;
+    if (record) stamp=before_build(p,h,&plan,turns);
+#endif
     for (int i = 0; i < plan.n; i++) {
       change(plan.cells[i],plan.blocks[i]);
       deed(0);
     }
-    if (a == CHEST || plan.shape==INN) deed(4);
+    if (a == CHEST || plan.shape==INN || plan.shape==WORKSHED) deed(4);
     if (s.mode!=2 && plan.shape>=GARDEN) {
       Blueprint b=blueprint(plan.shape);
       for (int i=1;i<ITEMS;i++) p->inv[i]-=b.cost[i];
     } else if (s.mode!=2) p->inv[a]-=plan.n;
+#ifndef HEADLESS
+    if (record) placed_build(stamp);
+#endif
     return;
   }
   if (s.mode != 2)
@@ -720,6 +740,16 @@ static void player(Player *p, Cmd c) {
   if (s.far.layout) discover_shore(p);
   line_tick(p);
   Hit h = aim(p);
+#ifndef HEADLESS
+  if (builder.on && p==s.p && !training) {
+    if (builder.request) {
+      rewind_build(p,builder.request>0);
+      c.bits&=~(DIG | USE | ACT);
+    } else if (c.bits&(USE | DIG | ACT) || !builder.held || c.slot>=0 || c.op)
+      builder.drag.live=false;
+    else if (repeat_build(p,h)) c.bits=(c.bits&~BUILD_MASK)|USE;
+  }
+#endif
   // A deliberate use edge wins over a held trigger. Resolve only one
   // interaction against this ray, including on the co-op host.
   if ((c.bits & DIG) && !(c.bits & USE))

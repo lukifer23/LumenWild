@@ -148,19 +148,9 @@ static void map_dot(int x,int z,D color) {
   box(17+x,36+z,1,5,color);
   box(16+x,37+z,3,3,color);
 }
-static void chart(void) {
-  if (mineMap && glowdeep()) { mine_chart(); return; }
-  Player *p=self();
-  if (!place(selectedPlace).name) selectedPlace=CAMP;
-  Place pt=place(selectedPlace);
-  int x=marking ? markX : pt.x, z=marking ? markZ : pt.z;
-  D c=marking ? PINK : pt.color;
-  box(0,0,SW,SH,0x091423);
-  text(14,10,GOLD,2,"ATLAS");
-  text(98,14,DIM,1,"%s  %06u",s.court[0] ? island_name(s.seed) : "CLASSIC",s.seed);
-  text(252,14,TEAL,1,"SEALS %d/4",s.seals);
+static void atlas_relief(int x,int z,bool zoom) {
   panel(12,33,138,138);
-  chartScale=chartZoom ? 1 : W/HOME_SIDE;
+  chartScale=zoom ? 1 : W/HOME_SIDE;
   int excess=W-HOME_SIDE*chartScale;
   chartX=max(0,min(excess,x-64));
   chartZ=max(0,min(excess,z-64));
@@ -178,6 +168,19 @@ static void chart(void) {
     }
   }
   for(int j=0;j<HOME_SIDE;j++) memcpy(&pixels[38+j][17],relief[j],sizeof relief[j]);
+}
+static void chart(void) {
+  if (mineMap && glowdeep()) { mine_chart(); return; }
+  Player *p=self();
+  if (!place(selectedPlace).name) selectedPlace=CAMP;
+  Place pt=place(selectedPlace);
+  int x=marking ? markX : pt.x, z=marking ? markZ : pt.z;
+  D c=marking ? PINK : pt.color;
+  box(0,0,SW,SH,0x091423);
+  text(14,10,GOLD,2,"ATLAS");
+  text(98,14,DIM,1,"%s  %06u",s.court[0] ? island_name(s.seed) : "CLASSIC",s.seed);
+  text(252,14,TEAL,1,"SEALS %d/4",s.seals);
+  atlas_relief(x,z,chartZoom);
   for(int i=0;i<PLACES;i++) {
     if (i>=LANDMARK_ROUTE && i!=selectedPlace && !chartZoom) continue;
     Place t=place(i);

@@ -1,4 +1,4 @@
-# Lumenwild 3.1 for Tekko One
+# Lumenwild 3.2 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -35,9 +35,23 @@ and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
 
+## Build a base
+
+Press **Start → R3** on a solo island. Choose a block with the D-pad.
+**Y** shows its recipe or where to find it. **X** opens the 28 plans.
+Choose one with **A**. Walk while holding **L2** to place a line of
+single blocks on the same plane. For a plan, tap **Y** to rotate it.
+**Left / Right** undo and redo unchanged placements. **X** reopens the
+palette. **Select** returns to regular play. Undo history ends when you
+leave or open the island for co-op.
+
+Try a Waygate in Creative. Build two on flat ground. Keep the openings
+clear, aim at the glow or a post, and press **L2**. Check the route on
+the map. **A** travels and **X** marks the destination for later.
+
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.1**.
+* Start **Games → Lumenwild**. The title should show **3.2**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -122,11 +136,11 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.1 on the host and every guest. Shared checkpoints use wire revision
-27. The game reads save formats 4–9. Islands without the new charms
+Use 3.2 on the host and every guest. Shared checkpoints use wire revision
+28. The game reads save formats 4–9. Islands without the new charms
 can still use compact format 7 or expanded format 8. The first save
 with a charm uses format 9. Keep the pre31 archive by the slot and
-use 3.1 or newer for the upgraded file.
+use 3.2 or newer for the upgraded file.
 It keeps the original terrain and altars on existing islands. New
 home terrain, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the
@@ -136,7 +150,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.1 profile
+save. To roll back, close the game, archive the current 3.2 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.1.
+the backup. Keep the new profile for later use with 3.2.

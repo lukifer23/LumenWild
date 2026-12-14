@@ -125,6 +125,7 @@ static int inside(int x, int y, int z) {
 }
 static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
 static U world[MAX_CELLS];
+#include "archway.h"
 // The game thread alone maintains this map of unsnapshotted edits. A
 // writer holds a private, immutable image until its join, including when
 // another user is walking, building or disconnecting in the meantime.
@@ -139,6 +140,7 @@ static D skyRevision;
 static D terrainRevision;
 static void refresh_column(int k) {
   unstaged[k/SAVE_PAGE]=1;
+  gate_edit(k);
   terrainRevision++;
   int c=k%(W*W), h=H;
   while (h && !world[c+(h-1)*W*W]) h--;
@@ -151,9 +153,13 @@ static void refresh_sky(void) {
   // Walk contiguous layers for bulk rebuilds. A per-column scan strides
   // 16 KiB on every read, thrashing the handheld's cache.
   memset(skyline,0,sizeof skyline);
+  gateCount=0; gateRevision++;
   for (int y=0;y<H;y++)
-    for (int c=0;c<W*W;c++)
-      if (world[y*W*W+c]) skyline[c]=y+1;
+    for (int c=0;c<W*W;c++) {
+      int k=c+y*W*W;
+      if (world[k]) skyline[c]=y+1;
+      if (world[k]==STAR) gate_update(k);
+    }
   skyRevision++;
 }
 static int at(int x, int y, int z) {

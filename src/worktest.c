@@ -177,7 +177,7 @@ static void plans(void) {
     for (int j=0;j<a.n;j++) assert(world[a.cells[j]]==a.blocks[j]);
     for (int j=1;j<ITEMS;j++) assert(!p->inv[j]);
   }
-  puts("PASS 22 plans at four rotations, every shortage, player and NPC exclusion, merged input and exact costs");
+  printf("PASS %d plans at four rotations, every shortage, player and NPC exclusion, merged input and exact costs\n",PLAN_COUNT);
 }
 static void picking(void) {
   Hit h=clear_site();

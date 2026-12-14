@@ -139,7 +139,7 @@ static void plan_diorama(const Blueprint *b,int angle) {
   int w=min(18,min(154/(hi-lo),195/(bottom-top))),h=max(2,w*2/5);
   int cx=219-(lo+hi)*w/2, cy=94-(top+bottom)*h/2;
   for (int depth=7;depth>=-7;depth--)
-    for (int y=0;y<6;y++)
+    for (int y=0;y<=8;y++)
       for (int i=0;i<b->n;i++) {
         if (layer[i]!=depth || b->parts[i].y!=y) continue;
         int x=cx+u[i]*w,y0=cy+v[i]*h;
@@ -170,7 +170,9 @@ static void plans_panel(void) {
     "5 WIDE  4 HIGH", "5 LONG WITH RAILS", "L2 FORECAST", "L2 PLAY OR STOP",
     "3X3 WATERED BEDS", "3X3 KITCHEN", "3X3 COT AND VAULT", "3X3 COVER",
     "3X3 GLASS GARDEN", "3X3 RENEWING BERRIES", "1X1 PATH LIGHT", "3X3 HOLD A TO CLIMB",
-    "3X5 AIM AT WATER"
+    "3X5 AIM AT WATER", "3 WIDE   L2 ON SUNSTONE",
+    "3X3 FOUR WATERED CROPS", "3X3 OVEN VAULT AND CLOCK",
+    "3X3 L2 PLAY THE MUSIC BOX", "3X3 DOOR AND LIT CANOPY", "3X3 EIGHT STEPS UP"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
@@ -208,6 +210,6 @@ static void plans_panel(void) {
   if (!required_material(cur)) text(136,165,DIM,1,"L1 R1 MATERIAL");
   if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
   else text(136,188,TEAL,1,"%s",tips[cur]);
-  text(-1,210,notice[0] ? PINK : DIM,1,"%s",notice[0] ? notice : "UP DOWN PLAN    LEFT RIGHT SKIP 4");
+  text(-1,210,notice[0] ? PINK : DIM,1,"%s",notice[0] ? notice : !client && listenfd<0 ? "UP DOWN PLAN   SELECT FOR BUILD MODE" : "UP DOWN PLAN    LEFT RIGHT SKIP 4");
   text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");
 }

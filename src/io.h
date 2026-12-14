@@ -10,7 +10,7 @@
 #define MAGIC 0x394e574cU
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 27
+#define WIRE_REV 28
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
 // never capture the first half of a build with the final inventory.
@@ -295,6 +295,7 @@ static void stage_world(void);
 #endif
 static void closeworld(void) {
 #ifndef HEADLESS
+  close_builder();
   finish_write(true);
   diskFault=false;
 #endif

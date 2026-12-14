@@ -2,7 +2,7 @@
 // Use the same cell list in the renderer and the authoritative simulation.
 enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE,
        CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR,
-       TRAIL_POST, LOOKOUT, WHARF, PLAN_COUNT };
+       TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL, PLAN_COUNT };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT,
        TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK };
 _Static_assert(PLAN_COUNT<=32,"plan id on the wire");
@@ -61,7 +61,55 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==TRAIL_POST) {
+  if (shape==WAYGATE) {
+    component(&b,0,0,0,STAR);
+    for (int i=-1;i<=1;i+=2) {
+      component(&b,i,0,0,BLOCK);
+      for(int j=1;j<=2;j++) component(&b,i,j,0,BOARD);
+      component(&b,i,3,0,LAMP);
+    }
+    component(&b,0,3,0,BLOCK);
+  } else if (shape==NURSERY) {
+    for (int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      int block=x && z!=1 ? BLOCK : x || z!=1 ? DIRT : SEA;
+      component(&b,x,0,z,block);
+      if (block==DIRT) component(&b,x,1,z,SPROUT);
+    }
+  } else if (shape==WORKSHED) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      if (x && z!=1) for(int y=0;y<=1;y++) component(&b,x,y,z,BOARD);
+      component(&b,x,2,z,GLASS);
+    }
+    component(&b,0,0,2,OVEN);
+    component(&b,0,1,2,CLOCK_BLOCK);
+    component(&b,1,0,1,CHEST);
+    component(&b,-1,0,1,SHELF);
+  } else if (shape==BANDSTAND) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,0,z,x && z!=1 ? BOARD : TILES);
+      if (x && z!=1) {
+        for (int y=1;y<3;y++) component(&b,x,y,z,BOARD);
+        component(&b,x,3,z,LAMP);
+      }
+    }
+    component(&b,0,1,2,MUSIC_BOX);
+    component(&b,0,3,2,TILES);
+  } else if (shape==PORTICO) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      if (x && z!=1) for(int y=0;y<3;y++) component(&b,x,y,z,BOARD);
+      component(&b,x,3,z,x && z==1 ? LAMP : BRICK);
+    }
+    component(&b,0,0,0,DOOR);
+    component(&b,0,1,0,DOOR_TOP);
+    component(&b,0,2,0,GLASS);
+  } else if (shape==SPIRAL) {
+    const int ring[][2]={{0,0},{1,0},{1,1},{1,2},{0,2},{-1,2},{-1,1},{-1,0}};
+    for(int i=0;i<8;i++) {
+      component(&b,ring[i][0],i,ring[i][1],BOARD);
+      component(&b,0,i,1,BLOCK);
+    }
+    component(&b,0,8,1,LAMP);
+  } else if (shape==TRAIL_POST) {
     component(&b,0,0,0,BOARD);
     component(&b,0,1,0,BOARD);
     component(&b,0,2,0,LAMP);
@@ -116,7 +164,7 @@ static Blueprint blueprint(int shape) {
   return b;
 }
 static int required_material(int shape) {
-  if (shape==GARDEN) return DIRT;
+  if (shape==GARDEN || shape==NURSERY) return DIRT;
   if (shape==KILN) return BRICK;
   return shape>=GARDEN || shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES ? BOARD : 0;
 }
@@ -165,7 +213,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   Plan plan={.item=required_material(shape),.shape=shape};
   if (!unlocked(shape)) { plan.error="COMPLETE VILLAGE REQUESTS"; return plan; }
   if (p->belt[p->slot]!=plan.item) {
-    plan.error=shape==GARDEN ? "SELECT EARTH" : "SELECT PLANKS";
+    plan.error=plan.item==DIRT ? "SELECT EARTH" : "SELECT PLANKS";
     return plan;
   }
   if (h.prev!=h.k+W*W) { plan.error="AIM AT GROUND"; return plan; }
@@ -174,8 +222,9 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   int sign=(south ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
   int dx=south ? 0 : sign,dz=south ? sign : 0;
   turn_plan(&dx,&dz,turns);
-  int high=shape==GARDEN ? 1 : shape==LOOKOUT ? 5 : (shape==INN || shape==GREENHOUSE) ? 3 : 2;
-  int half=shape==TRAIL_POST ? 0 : 1, length=shape==TRAIL_POST ? 1 : shape==WHARF ? 5 : 3;
+  int high=shape==GARDEN || shape==NURSERY ? 1 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
+           (shape==INN || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
+  int half=shape==TRAIL_POST ? 0 : 1, length=(shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 : 3;
   // Reserve the whole site including the space above a ladder or deck.
   for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {
     int x=cx+j*dx-i*dz,z=cz+j*dz+i*dx;

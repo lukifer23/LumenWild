@@ -27,6 +27,7 @@ static float axis(int n) {
 #include "wingview.h"
 #include "channelview.h"
 #include "charmfx.h"
+#include "gatefx.h"
 static void attach(void) {
   if (pad)
     SDL_GameControllerClose(pad);
@@ -71,6 +72,8 @@ static void rain(Player *cam) {
 }
 static void paint(void) {
   bool external=false;
+  if (page==WAYGATES) { gate_panel(); return; }
+  if (page==PALETTE) { palette_panel(); return; }
   if (page==CROSSINGS) { crossing_panel(); return; }
   if (page==MAP_SETUP) { setup_panel(); return; }
   if (page==CREW || page==LOST_LINK) { crew_panel(); return; }
@@ -112,6 +115,7 @@ static void paint(void) {
       if (sky.active) flight_scene(&cam);
       else if (!training && !s.loss && !down(me)) {
         if (s.far.layout) voyage_scene(&cam);
+        gate_scene(&cam,liveEffects ? renderFraction : 1);
         village_marker(&cam);
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
@@ -394,6 +398,10 @@ static void button(int b) {
     else if (b==0) { next=(Cmd){.slot=-1,.op=RESPAWN}; freeze=1; }
     return;
   }
+  if (builder_button(b)) {
+    if (page!=PLAY || !builder.request) cue(FXTurn,.45f,1,0);
+    return;
+  }
   if (page==MAP && cur==0 && (b==9 || b==10 || b==3 || b==8)) {
     chart_special(b);
     cue(FXTurn,.42f,1,0);
@@ -569,6 +577,15 @@ static void key(SDL_Scancode k) {
     return;
   }
   switch (k) {
+  case SDL_SCANCODE_G:
+    if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
+      if (builder.on) leave_build(); else open_palette();
+    } else if (page==PAUSED) button(8);
+    break;
+  case SDL_SCANCODE_Z:
+  case SDL_SCANCODE_Y:
+    if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
+    break;
   case SDL_SCANCODE_TAB:
     if (page==TITLE) button(6);
     else if (page==MAP) button(8);
@@ -706,7 +723,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 3.1 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 3.2 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -819,7 +836,7 @@ static int game(int argc, char **argv) {
 #endif
       if (e.type == SDL_CONTROLLERBUTTONUP && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = false;
-      if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze &&
+      if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze && !builder.on &&
           e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = true;
       if (e.type == SDL_KEYUP || e.type == SDL_KEYDOWN) {
@@ -932,7 +949,9 @@ static int game(int argc, char **argv) {
           c.bits |= DOWN;
         if (sprinting(walk) || k[SDL_SCANCODE_LSHIFT])
           c.bits |= SPRINT;
-        if (digHeld || btn(14) || trigger[1] || k[SDL_SCANCODE_T] ||
+        if (builder.on) builder.held=trigger[0] || k[SDL_SCANCODE_R] ||
+          (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK);
+        if ((!builder.on && (digHeld || btn(14))) || trigger[1] || k[SDL_SCANCODE_T] ||
             (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK))
           c.bits |= DIG;
       }
@@ -976,7 +995,9 @@ static int game(int argc, char **argv) {
       if (page == PLAY && (c.bits & USE)) {
         Hit focus=build_hit(p,aim(p),pattern);
         int npc=aimed_mob(p,focus);
-        if (npc<0 && focus.k>=0 && world[focus.k]==CHEST && !(c.bits&DOWN) &&
+        if (gate_use(p,focus,&c,npc)) {
+          if (page==WAYGATES) cue(FXSetGlass,.53f,1.2f,0);
+        } else if (npc<0 && focus.k>=0 && world[focus.k]==CHEST && !(c.bits&DOWN) &&
             !s.anglers[me].timer && cast_cell(p,focus)<0) {
           c.bits&=~USE;
           if (nearby(p,CHEST)) {
@@ -1017,7 +1038,9 @@ static int game(int argc, char **argv) {
         transmit(c);
       else {
         in[0] = c;
+        unsigned strokes=builder.strokes;
         step();
+        if (builder.strokes!=strokes) placed=now;
         if (training) ring_progress();
 #ifdef LW_PAD_TEST
         check_edit();
@@ -1028,6 +1051,7 @@ static int game(int argc, char **argv) {
     if (savefile[0] || joined) {
       if ((down(me) || s.loss) && page!=PLAY && page!=FAILSAVE && page!=CONFIRM) openpage(PLAY);
     }
+    gate_feedback(page==PLAY || client || listenfd>=0);
     combat_feedback(page==PLAY || client || listenfd>=0);
     soundtrack();
     if (page==PLAY && priorSeals>=0 && (s.seals>priorSeals || s.won>priorWon))
