@@ -308,38 +308,7 @@ static void sprite(V o, V f, V rt, V up, V pos, float height, int kind,
       }
     }
 }
-// Cache a conservative horizon over eight octants. Origin and block
-// may each lie anywhere in their cell, hence the one-cell distance
-// margin and the two-cell overlap at each diagonal.
-static float slopes[8];
-static SDL_atomic_t nextRow;
-static void sky_bounds(V o) {
-  static int oldX=-1,oldZ,oldY;
-  static D revision;
-  int x0=fl(o.x),z0=fl(o.z),y0=fl(16*o.y);
-  if (oldX==x0 && oldZ==z0 && oldY==y0 && revision==skyRevision) return;
-  oldX=x0; oldZ=z0; oldY=y0; revision=skyRevision;
-  memset(slopes,0,sizeof slopes);
-  for (int z=0;z<W;z++) for (int x=0;x<W;x++) {
-    float rise=skyline[x+z*W]-y0*.0625f+.01f;
-    if (rise<=0) continue;
-    int dx=abs(x-x0), dz=abs(z-z0);
-    int near=max(dx,dz)-1;
-    float bound=near<=0 ? 1e6f : rise/near;
-    for (int q=0;q<4;q++) {
-      if ((q&1 ? x>x0 : x<x0) || (q&2 ? z>z0 : z<z0)) continue;
-      if (dx+2>=dz && bound>slopes[q]) slopes[q]=bound;
-      if (dz+2>=dx && bound>slopes[q+4]) slopes[q+4]=bound;
-    }
-  }
-}
-static SDL_Thread *worker;
-static inline bool above_horizon(V d) {
-  if (d.y<=0 || !worker) return false;
-  float x=fabsf(d.x), z=fabsf(d.z);
-  float slope=slopes[(d.x<0)+2*(d.z<0)+4*(z>x)];
-  return slope<1e6f && d.y>slope*(x>z ? x : z);
-}
+#include "horizon.h"
 // Festival decorations live above the market road. Their phase is shared
 // by everyone and they never edit the terrain or consume simulation RNG.
 static V fair_light(int town,int i) {
@@ -379,7 +348,7 @@ static void collect_lights(Player *p) {
   }
   lightCount=count;
 }
-static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet) {
+static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet,bool aerial) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
@@ -417,6 +386,11 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     for (int j=start;j<start+6;j+=step) {
     V base = add(f, mul(up, (120 - j) / 195.f));
     RayRow row=ray_row(o,base.y);
+    // Adding the horizontal camera vector cannot shorten the horizontal
+    // projection. At least one axis covers 1/sqrt(2) of that projection.
+    float speed=.706f*fabsf(base.z*rt.x-base.x*rt.z);
+    AirRow air;
+    if (aerial) air=clear_air(o,row,far,speed);
     // Horizontal offsets never change elevation. Shade the sky once per row.
     D sky=mix(horizon,high,(int)limit(base.y*510,0,256));
     // The sea-plane distance is constant across a scanline.
@@ -424,8 +398,8 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     D waterline=reach>0 ? mix(ocean,horizon,(int)limit(52+reach*6,52,256)) : sky;
     for (int i = 0; i < SW; i += step) {
       V d = add(base, mul(rt, (i - 160) / 195.f));
-      Hit a = above_horizon(d)
-                ? (Hit){-1,-1,0,far} : trace_row(o,d,far,false,row);
+      Hit a = aerial ? render_hit(o,d,far,row,&air) :
+              above_horizon(d) ? (Hit){-1,-1,0,far} : trace_row(o,d,far,VISUAL_RAY,row,0);
       D col;
       if (a.k < 0) {
         col = sky;
@@ -511,10 +485,13 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     }
   }
 }
-// Pick the underwater shader once per pass, outside the ray loop.
+// Specialize once per view. The extra checks for descending rays pay
+// off at altitude. Most ground views encounter a block within a few steps.
 static void terrain(Player *p) {
-  if (get(eyes(p))==SEA) terrain_pass(p,true);
-  else terrain_pass(p,false);
+  V eye=eyes(p);
+  if (get(eye)==SEA) terrain_pass(p,true,false);
+  else if (worker && eye.y>=26.f) terrain_pass(p,false,true);
+  else terrain_pass(p,false,false);
 }
 static SDL_sem *begin_rows, *rows_done;
 static Player *camera;

@@ -120,13 +120,18 @@ static U world[SZ];
 // Upper bound for sky culling. Includes non-solid blocks like blossoms.
 static U skyline[W*W];
 static D skyRevision;
+// A roof can hide a tunnel edit from the skyline. Invalidate local path
+// hints on every edit, including replicated changes and bulk loads.
+static D terrainRevision;
 static void refresh_column(int k) {
+  terrainRevision++;
   int c=k%(W*W), h=H;
   while (h && !world[c+(h-1)*W*W]) h--;
   if (skyline[c]!=h) skyRevision++;
   skyline[c]=h;
 }
 static void refresh_sky(void) {
+  terrainRevision++;
   // Walk contiguous layers for bulk rebuilds. A per-column scan strides
   // 16 KiB on every read, thrashing the handheld's cache.
   memset(skyline,0,sizeof skyline);
@@ -145,6 +150,7 @@ static bool solid(int a) {
 static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
   {
+    terrainRevision++;
     world[idx(x, y, z)] = a;
     if (a && y>=skyline[x+z*W]) {
       skyline[x+z*W]=y+1;
@@ -483,7 +489,7 @@ static bool opaque_texel(int h,int side,V point) {
   return u>=1 && u<=6 && y==(h==SPROUT ? 5 : 3);
 }
 enum { VISUAL_RAY, USE_RAY, BODY_RAY };
-static inline Hit trace_row(V o,V d,float range,int look,RayRow row) {
+static inline __attribute__((always_inline)) Hit trace_row(V o,V d,float range,int look,RayRow row,float skip) {
   int x=row.x,y=row.y,z=row.z,sy=row.sy,k=row.k,wet=row.wet;
   int sx=d.x<0 ? -1 : 1,sz=d.z<0 ? -1 : 1;
   float a=1/(fabsf(d.x)+1e-8f),c=1/(fabsf(d.z)+1e-8f);
@@ -491,6 +497,16 @@ static inline Hit trace_row(V o,V d,float range,int look,RayRow row) {
   float b=row.b,w=row.w,t=0;
   int last=-1,side=0;
   if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
+  if (skip>0) {
+    // Advance each axis independently inside guaranteed empty space.
+    // Repeated adds preserve the exact edge order and texture sample
+    // of the full traversal, including at oblique and near-parallel rays.
+    while (u<skip) { u+=a; x+=sx; }
+    while (r<skip) { r+=c; z+=sz; }
+    while (w<skip) { w+=b; y+=sy; }
+    if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
+    k=idx(x,y,z);
+  }
   while (t < range) {
     int h = world[k];
     if (h && !(h == SEA && (look || wet)) && (look!=BODY_RAY || solid(h))) {
@@ -527,7 +543,7 @@ static inline Hit trace_row(V o,V d,float range,int look,RayRow row) {
   return (Hit){-1, -1, 0, range};
 }
 static inline Hit trace(V o,V d,float range,int look) {
-  return trace_row(o,d,range,look,ray_row(o,d.y));
+  return trace_row(o,d,range,look,ray_row(o,d.y),0);
 }
 static V eyes(Player *p) { return add(p->pos, v(0, 1.57f, 0)); }
 static V dir(Player *p) {

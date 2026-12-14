@@ -26,6 +26,8 @@ int main(int argc,char **argv) {
   SDL_ShowCursor(0);
   SDL_Texture *t=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB888,SDL_TEXTUREACCESS_STREAMING,SW,SH);
   assert(t);
+  // Keep the test quiet while exercising the audio device and mixer.
+  music=0; sound=0;
   tune();
   assert(!SDL_InitSubSystem(SDL_INIT_AUDIO));
   SDL_AudioSpec spec={.freq=22050,.format=AUDIO_S16SYS,.channels=1,.samples=512,.callback=mix_audio};
@@ -47,15 +49,18 @@ int main(int argc,char **argv) {
   fputs("scene,rate,frame,interval_ms,paint_ms,flip_ms,scans,scan_ms,tick_delta,phase_ms\n",out);
   printf("Target %.4f Hz, driver %s, double buffer %d\n",hz,SDL_GetCurrentVideoDriver(),
          SDL_GetHintBoolean(SDL_HINT_VIDEO_DOUBLE_BUFFER,SDL_FALSE));
-  const char *test[]={"camp","storm","ridge"};
+  const char *test[]={"camp","storm","ridge","flight","pass"};
   const char *target[]={"native","half"};
   int nframes=90;
-  for(int scene=0;scene<3;scene++) {
+  for(int scene=0;scene<LEN(test);scene++) {
     Player *p=self();
-    p->pos=(V[]){{64.5f,18.05f,66.5f},{85.5f,18.05f,70.5f},{92.5f,35.05f,18.5f}}[scene];
-    p->pitch=scene==2 ? -.45f : -.14f;
-    third=scene==1;
+    p->pos=(V[]){{64.5f,18.05f,66.5f},{85.5f,18.05f,70.5f},{92.5f,35.05f,18.5f},
+                 {64.5f,37.05f,80.5f},{84.5f,37.05f,64.5f}}[scene];
+    p->pitch=scene==2 ? -.45f : scene>=3 ? -.21f : -.14f;
+    p->fly=scene>=3;
+    third=scene==1 || scene>=3;
     for(frameRate=0;frameRate<FPS_COUNT;frameRate++) {
+      if (getenv("LW_NATIVE_ONLY") && frameRate!=FPS_NATIVE) continue;
       Cadence c={0};
       int n=0;
       Uint64 start=SDL_GetPerformanceCounter();
@@ -70,6 +75,10 @@ int main(int argc,char **argv) {
         int total=frameRate==FPS_NATIVE ? nframes*2 : nframes;
         double turn=(n-warm)*(2*PI/total);
         p->yaw=(float)turn;
+        if (scene==4) {
+          p->pos=v(64.5f+20*cosf(turn),37.05f+1.5f*sinf(turn*2),64.5f+20*sinf(turn));
+          p->yaw+=PI;
+        }
         s.tick=(scene==1 ? rain_start()+350 : 1800)+(D)((now-start)*30/freq);
         soundtrack();
         paint();

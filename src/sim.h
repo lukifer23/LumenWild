@@ -3,7 +3,7 @@
 typedef struct {
   int out, num, a, na, b, nb;
 } Recipe;
-enum { KILN_GLASS=16, KILN_BRICK, KILN_MOSAIC };
+enum { MAKE_BOARD=0, MAKE_DRILL=4, MAKE_CORE=15, KILN_GLASS=16, KILN_BRICK, KILN_MOSAIC };
 static const Recipe recipes[] = {
     {BOARD, 5, LOG, 1, 0, 0},        {BLOCK, 4, ROCK, 3, 0, 0},
     {STEPS, 6, BOARD, 2, 0, 0},      {LAMP, 5, COPPER, 1, LOG, 1},

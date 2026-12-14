@@ -4,7 +4,8 @@
 enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, PLACES };
 typedef struct { int x,z; D color; const char *name; } Place;
 static int selectedPlace, markX, markZ;
-static bool marking;
+static bool marking, mineMap;
+#include "minechart.h"
 static int next_parcel(void) {
   float best=1e6f;
   int id=-1;
@@ -54,15 +55,23 @@ static void change_place(int dir) {
 }
 static void open_chart(void) {
   marking=false;
+  mineMap=mine_here(self())>=0;
   selectedPlace=tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
   // Offer the return trip once. Leave the current route untouched until X.
   if (s.lastFall[me].cause && lastShownDeath!=self()->deaths) {
+    mineMap=false;
     selectedPlace=LAST_FALL;
     lastShownDeath=self()->deaths;
   }
+  if (mineMap) selectedPlace=CAVES;
   if (!place(selectedPlace).name) selectedPlace=CAMP;
 }
 static void chart_input(int dy,int dx,int ok,int back,int tab) {
+  if (mineMap) {
+    if (tab) tracking=tracking==3 ? 0 : 3;
+    if (ok) { tracking=TRACK_PLACE+CAVES; openpage(PLAY); freeze=1; }
+    return;
+  }
   if (marking) {
     if (back) { marking=false; return; }
     int stride=tab ? 0 : 1;
@@ -85,6 +94,11 @@ static void chart_input(int dy,int dx,int ok,int back,int tab) {
   } else if (dy) change_place(dy);
 }
 static void chart_special(int b) {
+  if (b==3 && !marking && selectedPlace==CAVES && glowdeep()) {
+    mineMap=!mineMap;
+    return;
+  }
+  if (mineMap) return;
   if (b==9 || b==10) {
     if (marking) markX=max(0,min(W-1,markX+(b==9 ? -8 : 8)));
     else change_place(b==9 ? -1 : 1);
@@ -112,6 +126,7 @@ static void map_dot(int x,int z,D color) {
   box(16+x,37+z,3,3,color);
 }
 static void chart(void) {
+  if (mineMap && glowdeep()) { mine_chart(); return; }
   Player *p=self();
   if (!place(selectedPlace).name) selectedPlace=CAMP;
   Place pt=place(selectedPlace);
@@ -177,7 +192,8 @@ static void chart(void) {
   } else {
     text(161,89,TEAL,1,"DEEDS %d/6  MOTHS %d/2",badges(),glow_rank());
     text(161,102,WHITE,1,"SCORE %d",p->score);
-    text(161,119,GOLD,1,"%s",!marking && selectedPlace==MY_PIN ? "Y REMOVE WAYPOINT" :
+    text(161,119,GOLD,1,"%s",!marking && selectedPlace==CAVES ? "Y OPEN TUNNEL MAP" :
+       !marking && selectedPlace==MY_PIN ? "Y REMOVE WAYPOINT" :
        !s.court[0] ? "X TRACK DESTINATION" : s.won && s.seals==4 ? "Y TRAVEL AT COURTS" : "DAWN + 4 TO TRAVEL");
   }
   text(161,142,DIM,1,"YOU  X%d Y%d Z%d",fl(p->pos.x),fl(p->pos.y),fl(p->pos.z));

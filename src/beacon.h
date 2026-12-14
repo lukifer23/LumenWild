@@ -24,8 +24,8 @@ static void beacon_journal(void) {
     return;
   }
   text(-1,44,GOLD,1,"RESTORE THE CAMP BEACON");
-  text(-1,59,WHITE,1,"%s",glowdeep() ? "CAVE 68 58   R2 MINE BOTH ROOSTS" : "R2 MINE COPPER AND SUNSTONE BELOW");
-  text(-1,72,TEAL,1,"DOWN FOR WORKBENCH");
+  text(-1,59,WHITE,1,"%s",core ? "STAR CORE READY" : glowdeep() ? "CAVE 68 58   R2 MINE BOTH ROOSTS" : "R2 MINE COPPER AND SUNSTONE BELOW");
+  text(-1,72,TEAL,1,"%s",glowdeep() ? "SELECT CAVE MAP   DOWN WORKBENCH" : "DOWN FOR WORKBENCH");
   text(-1,86,p->inv[PICK] || core ? TEAL : WHITE,1,"DRILL   3 COPPER + 4 PLANKS");
   text(-1,99,core ? TEAL : WHITE,1,"CORE    3 COPPER + 3 SUNSTONE");
   text(-1,112,DIM,1,"PACK   %d COPPER   %d SUNSTONE",p->inv[COPPER],p->inv[STAR]);
@@ -42,13 +42,18 @@ static void beacon_course(Player *p) {
   if (s.loss || (s.won && (!s.court[0] || s.seals==4))) return;
   int x=64,z=64;
   const char *goal="CAMP ALTAR";
+  int recipe=beacon_recipe(p);
+  if (recipe>=0) {
+    text(-1,53,TEAL,1,"%s   CRAFT %s",bench_focus(p)==recipe ? "DOWN" : "DOWN   FIND",names[recipes[recipe].out]);
+    return;
+  }
+  int needs=mine_needs(p);
+  if (mine_here(p)>=0 && !(needs==WANT_EXIT && at_mine_exit(p))) {
+    mine_bearing(p,needs);
+    return;
+  }
   if (!s.won && !p->inv[CORE]) {
-    bool drill=p->inv[PICK];
-    if (p->inv[COPPER]>=3 && (drill ? p->inv[STAR]>=3 : p->inv[BOARD]>=4)) {
-      text(-1,53,TEAL,1,"DOWN   CRAFT %s",drill ? "STAR CORE" : "DRILL");
-      return;
-    }
-    if (!drill && p->inv[BOARD]<4) {
+    if (!p->inv[PICK] && p->inv[BOARD]<4) {
       text(-1,53,GOLD,1,"MINE CEDAR   CRAFT 4 PLANKS");
       return;
     }

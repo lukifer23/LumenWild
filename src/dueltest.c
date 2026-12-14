@@ -40,6 +40,12 @@ static void duel_frame(double hz) {
   }
   if (stage==14 && page==VAULT && freeze)
     test_axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT,-32768);
+  // Timestamp the first presented hit before the driver's 90 ms delay
+  // between inputs. This measures event-to-present, not physical latency.
+  if (sentAt && hitCues) {
+    printf("Queued R2 to first hit present %.2f ms\n",elapsed_ms(sentAt,SDL_GetPerformanceCounter()));
+    sentAt=0;
+  }
   if (freeze || now-wait<90) return;
   assert(pad && SDL_GameControllerGetJoystick(pad)==stick);
   Mob *m=&s.crit[11];
@@ -80,10 +86,6 @@ static void duel_frame(double hz) {
     case 4:
       if (m->hp==3) return;
       assert(m->hp==2 && hitCues==1);
-      if (sentAt) {
-        printf("Queued R2 to returned hit frame %.2f ms\n",elapsed_ms(sentAt,SDL_GetPerformanceCounter()));
-        sentAt=0;
-      }
       if (shortPress && (self()->cool || now-wait<430)) return;
       assert(shortPress || self()->cool);
       lastImpact=s.impact[me].hitTick;

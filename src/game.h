@@ -100,6 +100,10 @@ static void paint(void) {
     if (page == PLAY) {
       rain(&cam);
       beacon_light(&cam);
+      if (!training && !s.loss && !down(me)) {
+        if (tracking==3) mine_lights(&cam,mine_needs(self()));
+        if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
+      }
       draw_motes(&cam);
       preview(&cam);
       if (!external && !down(me)) {
@@ -611,7 +615,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 1.9 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 2.0 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);

@@ -1,4 +1,4 @@
-# Lumenwild 1.9 for Tekko One
+# Lumenwild 2.0 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -37,7 +37,7 @@ just the drawing work. The default matches the panel refresh rate.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **1.9**.
+* Start **Games → Lumenwild**. The title should show **2.0**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -73,14 +73,14 @@ just the drawing work. The default matches the panel refresh rate.
 
 ## Save compatibility and rollback
 
-Use 1.9 on the host and every guest. The game reads save formats 4–7.
+Use 2.0 on the host and every guest. The game reads save formats 4–7.
 It keeps the original terrain and altars on existing islands. New
 landscapes, bell trials and lost parcels need a fresh slot.
 
 On the first write to an older island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 1.9 profile
+save. To roll back, close the game, archive the current 2.0 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 1.9.
+the backup. Keep the new profile for later use with 2.0.

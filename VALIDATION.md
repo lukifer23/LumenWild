@@ -1684,3 +1684,47 @@ for byte. A separate desktop test supplied a simulated LCD brightness
 file, checked the save on blanking, discarded inputs while dark, resumed
 audio on wake and required A to continue. The following idle stretch
 paused after 1,347 ticks of the observed 45-second interval.
+
+## Sky Trails 2.0
+
+### Native display, before and after the terrain change
+
+Two temporary builds ran through the stock Tekko launcher with an open
+ALSA device and muted mix. Each scene turns through 360 degrees at
+standard detail, range 36, with 180 measured native presents after
+warm-up. The last scene also moves the camera around a 20-block radius.
+Both builds returned to the launcher with exit status zero and preserved
+every profile file. The [baseline](measurements/native-before-2.0.csv)
+uses the 1.9 source. The [optimized run](measurements/native-after-2.0.csv)
+uses the same views and timing code. These measure terrain and the
+regular HUD. The flight views here have no race gates.
+
+| View | Baseline fps | Optimized fps | Mean draw time in ms, before → after | Extra scans, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Camp | 55.13 | 54.83 | 11.23 → 10.08 | 0 → 1 |
+| Storm | 54.84 | 55.13 | 15.03 → 13.90 | 1 → 0 |
+| Ridge | 52.23 | 55.13 | 16.52 → 11.91 | 10 → 0 |
+| Flight | 49.95 | 55.11 | 17.84 → 10.54 | 18 → 0 |
+| Moving pass | 50.39 | 55.13 | 17.78 → 11.03 | 17 → 0 |
+
+The new renderer bounds visible terrain in eight directions. For high
+views it skips the part of each descending ray above all possible
+surfaces. It advances the original grid crossings with the same series
+of additions, preserving face selection at an edge. A separate ground
+path avoids the extra checks. Inlining the grid traversal eliminated the
+storm regression seen with the first two trial builds. The shorter draw
+times leave more room for controls, audio and saves. These short runs
+do not guarantee that every frame in a longer game will hit its deadline.
+
+### Glowdeep and occlusion
+
+On desktop and in ARM emulation, 3,686,400 terrain rays agreed exactly
+on block, adjacent cell, face and distance with a full traversal. The
+samples include nearly parallel rays, glass edits, corners, the map
+edge and seven view distances. Twelve generated islands completed the
+guided mine trip using normal movement, look, attack and crafting.
+Each mined nine deposits, made the drill and core, then walked out
+without a death. Additional checks removed a deposit, walled off an arm
+with glass, removed and replaced stair supports, checked pinned recipes
+and opened an older island's surface atlas. All eleven ARM captures
+matched desktop byte for byte.

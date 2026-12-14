@@ -56,6 +56,7 @@ static void slotinfo(void) {
 static const char *slot_state(void) {
   return occupied==PENDING ? "PENDING" : occupied==BACKUP ? "BACKUP" : "SAVED";
 }
+#include "mineguide.h"
 static void open_chart(void);
 static void openpage(int i) {
   stroke=(Stroke){0};
@@ -75,7 +76,7 @@ static void openpage(int i) {
                 (i==PLAY || i==GEAR || i==STYLE || (i>=BAG && i<=VAULT));
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
-        i==BOOK && pinnedRecipe>=0 ? pinnedRecipe : 0;
+        i==BOOK ? bench_focus(self()) : 0;
   if ((i>=BAG && i<=VAULT) || i==GEAR) self()->ttl=0;
   if (preserve) { notice[0]=0; return; }
   memset(&next, 0, sizeof next);
@@ -600,6 +601,11 @@ static void trail(Player *p) {
     return;
   }
   if (tracking>=TRACK_PLACE) {
+    if (tracking==TRACK_PLACE+CAVES && mine_here(p)>=0 && !at_mine_exit(p)) {
+      box(43,50,234,14,INK);
+      mine_bearing(p,WANT_EXIT);
+      return;
+    }
     Place t=place(tracking-TRACK_PLACE);
     if (t.name) bearing(p,t);
     else tracking=0;
@@ -817,7 +823,7 @@ static void guide(void) {
        "START THEN X   CHANGE CAMERA"},
       {"RESTORE THE FALLEN DAWN", "FIND 3 GOLD SEALS ON YOUR MAP",
        "RING THE BELL THEN L2 THE GOLD CUBE", "DIG COPPER AND GATHER WOOD",
-       "MAKE A DRILL IN WORKBENCH", "DIG SUNSTONE BELOW Y 13",
+       "MAKE A DRILL IN WORKBENCH", "SELECT IN CAVE   X GUIDE   A EXIT",
        "CRAFT A CORE - USE CAMP ALTAR", "LANTERNS WARD OFF NIGHT WISPS",
        "USE A COT TO SET RESPAWN", "PLANT SEEDS ON MEADOW OR DIRT",
        "DOWN CRAFT   X PIN RECIPE TO HUD"},
@@ -955,7 +961,7 @@ static void menuart(void) {
     }
     box(0, 221, 320, 19, INK);
     text(-1, 227, notice[0] ? PINK : DIM, 1, "%s",
-         notice[0] ? notice : "A SELECT    X TRAINING RING    B BACK    1.9");
+         notice[0] ? notice : "A SELECT    X TRAINING RING    B BACK    2.0");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }

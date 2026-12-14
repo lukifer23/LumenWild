@@ -9,6 +9,22 @@ sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
 
+## Sky Trails · 2.0
+
+**In Glowdeep, press Select for the tunnel map.** White marks your
+position and heading. Orange and blue mark exposed copper and sunstone.
+Press **X** to follow the beacon guide, **A** to track the exit, or **Y**
+to switch to the surface. From the surface atlas, select Glowdeep and
+press **Y** to look underground. The beacon route checks the tunnels as
+you mine. Steer toward the moving lights, aim at the sparkling face and
+hold **R2**. Press **Down** when a recipe is ready. A manual recipe pin
+takes priority. Make a drill from three copper and four planks, then a
+star core from three more copper and three sunstone.
+
+![Glowdeep stairs, underground atlas, copper, drill, sunstone and the marked route to the surface](measurements/glowdeep-2.0.png)
+
+[See the Tekko timing comparison](VALIDATION.md#sky-trails-20).
+
 ## Native Sync · 1.9
 
 **On the Tekko, keep Native Sync, standard detail and 36 blocks of view.**
@@ -788,7 +804,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-1.9-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-2.0-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -810,7 +826,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 1.9 ZIP and the existing three-game launcher, follow the
+For the 2.0 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
