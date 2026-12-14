@@ -74,7 +74,7 @@ without opening a menu.
 | Control | In the world | Elsewhere |
 | --- | --- | --- |
 | Left stick and click | Move and sprint | Navigate menus |
-| Right stick and click | Aim and send a crew rally | Check travel on the Controller page |
+| Right stick and click | Aim, then match a block solo or rally the crew online | Check travel on the Controller page |
 | R2 / L2 | Attack or mine / use, pick up or place | Squeeze on the Controller page to test |
 | L1 / R1 | Previous / next belt slot | Cycle locations, turn an outfit or move one vault item |
 | A / B | Jump and swim up / guard ledges and dive | Confirm / back |
@@ -141,7 +141,9 @@ it extensively. There is no chunk streaming or flowing-water simulation.
   steer around simple obstacles. These are local movement rules. A maze
   or a one-block chokepoint can still stall an NPC.
 * The construction preview and simulation share the placement checks.
-  Plans check materials, build limits, occupied cells and level ground.
+  The 22 plans check materials, build limits, occupied cells and site
+  clearance. The plan menu shares the same component list. X rotates
+  the plan and Y finds missing materials. Light Pier builds above water.
   Open doors allow passage and cannot close through an actor. The Pearl
   pool stays protected from infill until you ring its submerged bell.
 * An eight-slot belt, a stocked-items filter and one-item vault transfers

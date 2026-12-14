@@ -7,7 +7,7 @@
 #define ISLAND_MAGIC 0x364e574cU
 #define MAGIC 0x374e574cU
 #define PORT 36470
-#define WIRE_REV 23
+#define WIRE_REV 24
 #define WIRE_EDITS 64
 #define CAP (SZ * 2 + 16384)
 typedef struct {
@@ -525,7 +525,7 @@ static void merge(Cmd *d, Cmd c) {
   if (!(c.bits&DIG) && (d->bits & (DIG<<TAP_SHIFT)))
     edges|=d->bits&CONTACT_MASK;
   if (!(c.bits & USE))
-    c.bits = (c.bits & ~SHAPE_MASK) | (d->bits & SHAPE_MASK);
+    c.bits = (c.bits & ~BUILD_MASK) | (d->bits & BUILD_MASK);
   if (c.slot == -1)
     c.slot = d->slot;
   if (!c.op) {

@@ -1,0 +1,213 @@
+#pragma once
+// Prefer an existing shortcut. When adding a material, fill a depleted
+// belt slot before replacing the one the player is holding.
+static bool use_material(int item) {
+  Player *p=self();
+  if (!can_pin(item) || !stocked(item)) return false;
+  int slot=p->slot,empty=-1;
+  for (int j=0;j<8;j++) {
+    int i=(p->slot+j)%8;
+    if (p->belt[i]==item) { slot=i; break; }
+    if (empty<0 && !stocked(p->belt[i])) empty=i;
+  }
+  if (p->belt[slot]!=item && empty>=0) slot=empty;
+  if (client || listenfd>=0) {
+    next.slot=slot;
+    if (p->belt[slot]!=item) sendop(EQUIP,item);
+  } else {
+    next.slot=-1;
+    p->slot=slot;
+    if (p->belt[slot]!=item) command(p,EQUIP,item);
+    else msg(p,names[item]);
+    dirty=true;
+  }
+  return true;
+}
+static int offered_item(int shape) {
+  int required=required_material(shape);
+  if (required) return required;
+  if (planItem) return planItem;
+  Player *p=self();
+  int held=p->belt[p->slot];
+  if (construction(held) || (shape==SINGLE && (held==BEAN || (placeable(held) && held!=BUSH)))) return held;
+  for (int i=0;i<8;i++)
+    if (construction(p->belt[i]) && stocked(p->belt[i])) return p->belt[i];
+  return BOARD;
+}
+static void cycle_material(int direction) {
+  if (required_material(cur)) { warn("THIS PLAN USES FIXED MATERIALS"); return; }
+  int item=offered_item(cur);
+  for (int i=0;i<ITEMS;i++) {
+    item=(item+direction+ITEMS)%ITEMS;
+    if (construction(item) && stocked(item)) { planItem=item; notice[0]=0; return; }
+  }
+  warn("NO BLOCKS IN PACK");
+}
+static int material_recipe(int item) {
+  int first=-1;
+  bool kiln=s.mode==2 || nearby(self(),OVEN);
+  for (int i=0;i<LEN(recipes);i++) if (recipes[i].out==item && recipe_known(i)) {
+    if (first<0) first=i;
+    if (craft_batches(self(),i,kiln)) return i;
+  }
+  return first;
+}
+// Opening a recipe never spends materials or changes a user's pinned goal.
+static void plan_supplies(void) {
+  if (!unlocked(cur)) { warn("EARN TRUST IN ONE VILLAGE"); return; }
+  Blueprint b=layout(cur,offered_item(cur));
+  int material=0,recipe=-1;
+  bool kiln=s.mode==2 || nearby(self(),OVEN);
+  if (s.mode!=2) for (int i=1;i<ITEMS;i++) if (b.cost[i]>self()->inv[i]) {
+    if (!material) material=i;
+    int make=material_recipe(i);
+    if (make<0) continue;
+    if (recipe<0) recipe=make;
+    if (craft_batches(self(),make,kiln)) { recipe=make; break; }
+  }
+  if (recipe>=0) {
+    planReturn=cur;
+    openpage(BOOK);
+    cur=recipe;
+  } else if (material) warn(supply_hint(material));
+  else warn("ALL MATERIALS READY   A SELECT");
+}
+static void select_plan(void) {
+  if (!unlocked(cur)) { warn("EARN TRUST IN ONE VILLAGE"); return; }
+  int shape=cur,item=offered_item(cur);
+  bool change=shape!=SINGLE || planItem;
+  if (change && !stocked(item)) {
+    snprintf(notice,sizeof notice,"NEED %s   Y SUPPLIES",names[item]);
+    return;
+  }
+  if ((client || listenfd>=0) && next.op) { warn("WAIT FOR CREW UPDATE"); return; }
+  pattern=shape;
+  buildTurns=pattern==SINGLE ? 0 : previewTurns;
+  openpage(PLAY);
+  if (change) use_material(item);
+  freeze=1;
+}
+static bool match_block(void) {
+  Player *p=self();
+  if (page!=PLAY || training || sky.active || s.loss || down(me)) return false;
+  Hit h=aim(p);
+  if (s.anglers[me].timer) { msg(p,"REEL IN YOUR LINE FIRST"); return false; }
+  if (h.k<0 || in_sight(p,h,6)>=0) { msg(p,"AIM AT A BUILDING BLOCK"); return false; }
+  int block=world[h.k],shape=SINGLE,item=block;
+  if (door(block)) shape=ENTRY;
+  else if (oven(block)) shape=KILN;
+  else if (block==SHELF) shape=LIBRARY;
+  else if (block==CLOCK_BLOCK) shape=CLOCKWORK;
+  else if (block==MUSIC_BOX || block==MUSIC_ON) shape=CHIMES;
+  else if (block==SPROUT || block==BLOOM || block==FRUIT) item=BEAN;
+  else if (block==MOUND || (block==GRASS && !p->inv[GRASS])) item=DIRT;
+  else if (block==TRELLIS) item=BOARD;
+  if (shape!=SINGLE) item=required_material(shape);
+  if (!can_pin(item) || item==BUSH) { msg(p,"CANNOT COPY THIS BLOCK"); return false; }
+  if (!stocked(item)) {
+    int make=material_recipe(item);
+    if (make>=0) {
+      openpage(BOOK);
+      cur=make;
+    } else {
+      char note[44];
+      snprintf(note,sizeof note,"NO %s IN PACK",names[item]);
+      msg(p,note);
+    }
+    return false;
+  }
+  if (!use_material(item)) return false;
+  pattern=shape;
+  buildTurns=0;
+  if (shape!=SINGLE) msg(p,shapes[shape]);
+  return true;
+}
+// Handheld isometric view. Project local X (right), Z (forward) and Y
+// (height), with the same quarter turn and cell list as the world preview.
+static void plan_diorama(const Blueprint *b,int angle) {
+  int lo=99,hi=-99,bottom=-99,top=99;
+  int u[PLAN_CELLS],v[PLAN_CELLS],layer[PLAN_CELLS];
+  for (int i=0;i<b->n;i++) {
+    int x=b->parts[i].x,z=b->parts[i].z;
+    turn_plan(&x,&z,4-angle);
+    layer[i]=x+z;
+    u[i]=x-z;
+    v[i]=-layer[i]-2*b->parts[i].y;
+    lo=min(lo,u[i]-1); hi=max(hi,u[i]+1);
+    top=min(top,v[i]-1); bottom=max(bottom,v[i]+3);
+  }
+  int w=min(18,min(154/(hi-lo),195/(bottom-top))),h=max(2,w*2/5);
+  int cx=219-(lo+hi)*w/2, cy=94-(top+bottom)*h/2;
+  for (int depth=7;depth>=-7;depth--)
+    for (int y=0;y<6;y++)
+      for (int i=0;i<b->n;i++) {
+        if (layer[i]!=depth || b->parts[i].y!=y) continue;
+        int x=cx+u[i]*w,y0=cy+v[i]*h;
+        int item=b->parts[i].block;
+        D c=tint[item];
+        for (int j=-w;j<=w;j++) {
+          int edge=abs(j)*h/w;
+          int lip=y0+h-edge;
+          D side=lit(c,j<0 ? 160 : 211);
+          box(x+j,lip,1,2*h+1,lit(c,98));
+          if (abs(j)<w) box(x+j,lip,1,2*h,side);
+          if (item==STEPS) {
+            for (int r=0;r<2*h;r+=max(2,h)) box(x+j,lip+r,1,1,0xffda74);
+          }
+          box(x+j,y0-h+edge,1,2*(h-edge),lit(c,186));
+          box(x+j,y0-h+edge+1,1,2*(h-edge)-2,c);
+        }
+        if (item==LAMP) {
+          box(x-1,y0-h+1,3,2*h-1,WHITE);
+          box(x-h+1,y0-1,2*h-1,3,WHITE);
+        }
+      }
+}
+static void plans_panel(void) {
+  static const char *tips[]={
+    "ONE BLOCK", "3 WIDE", "3 WIDE  2 HIGH", "3X3 FLOOR", "3 STEPS",
+    "5X5 PITCHED ROOF", "L2 OPEN OR CLOSE", "L2 READ TIPS", "L2 BAKE PIES",
+    "5 WIDE  4 HIGH", "5 LONG WITH RAILS", "L2 FORECAST", "L2 PLAY OR STOP",
+    "3X3 WATERED BEDS", "3X3 KITCHEN", "3X3 COT AND VAULT", "3X3 COVER",
+    "3X3 GLASS GARDEN", "3X3 RENEWING BERRIES", "1X1 PATH LIGHT", "3X3 HOLD A TO CLIMB",
+    "3X5 AIM AT WATER"
+  };
+  _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
+  box(0,0,SW,SH,0x091423);
+  text(12,10,GOLD,2,"BUILD PLANS");
+  text(194,14,TEAL,1,"<   %02d / %02d   >",cur+1,PLAN_COUNT);
+  panel(9,34,111,168);
+  int first=min(PLAN_COUNT-9,max(0,cur-4));
+  for (int i=first;i<first+9;i++) {
+    int y=44+(i-first)*18;
+    if (i==cur) {
+      box(14,y-4,98,15,0x334967);
+      box(14,y-4,3,15,TEAL);
+    }
+    text(22,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
+    if (!unlocked(i)) text(100,y,PINK,1,"%d",i-GARDEN+1);
+    else if (i==pattern) text(100,y,TEAL,1,"*");
+  }
+  box(114,40,2,156,0x273b56);
+  box(114,40+first*156/PLAN_COUNT,2,9*156/PLAN_COUNT,TEAL);
+  panel(126,34,184,168);
+  text(135,42,GOLD,1,"%s",shapes[cur]);
+  text(258,42,DIM,1,"%3d DEG",previewTurns*90);
+  Blueprint b=layout(cur,offered_item(cur));
+  plan_diorama(&b,previewTurns);
+  box(135,134,166,1,0x334967);
+  int n=0;
+  for (int i=1;i<ITEMS;i++) if (b.cost[i]) {
+    int have=self()->inv[i],y=139+12*n++;
+    bool ready=s.mode==2 || have>=b.cost[i];
+    icon(136,y,i,1);
+    text(150,y,ready ? WHITE : PINK,1,"%s",names[i]);
+    if (s.mode==2) text(238,y,TEAL,1,"FREE   %2d",b.cost[i]);
+    else text(237,y,ready ? TEAL : PINK,1,"%3d / %2d",have,b.cost[i]);
+  }
+  if (!required_material(cur)) text(136,165,DIM,1,"L1 R1 MATERIAL");
+  if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
+  else text(136,188,TEAL,1,"%s",tips[cur]);
+  text(-1,210,notice[0] ? PINK : DIM,1,"%s",notice[0] ? notice : "UP DOWN PLAN    LEFT RIGHT SKIP 4");
+  text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");
+}

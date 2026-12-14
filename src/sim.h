@@ -284,7 +284,8 @@ static void open_parcel(Player *p,int k) {
     return;
   }
 }
-static void use_pattern(Player *p, Hit h, int pattern) {
+static void build_or_use(Player *p, Hit h, int pattern,int turns) {
+  h=build_hit(p,h,pattern);
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=aimed_mob(p,h);
   if ((target<0 || s.anglers[p-s.p].timer) && fish_action(p,h)) return;
@@ -428,18 +429,19 @@ static void use_pattern(Player *p, Hit h, int pattern) {
     p->food = min(10, p->food + (a == FOOD ? 8 : 3));
     p->hp = min(10, p->hp + (a == FOOD ? 4 : 1));
   } else {
-    Plan plan = plan_build(p, h, pattern);
+    Plan plan = facing_plan(p,h,pattern,turns);
     if (plan.error) {
-      msg(p, plan.error);
+      if (plan.missing) {
+        char note[44];
+        snprintf(note,sizeof note,"NEED %d MORE %s",plan.shortage,names[plan.missing]);
+        msg(p,note);
+      } else msg(p, plan.error);
       return;
     }
     if (!plan.n || nc + plan.n > LEN(changes))
       return;
     for (int i = 0; i < plan.n; i++) {
-      int block=plan.shape>=GARDEN ? plan.blocks[i] :
-                plan.shape==CLOCKWORK ? CLOCK_BLOCK : plan.shape==CHIMES ? MUSIC_BOX :
-                plan.shape==KILN ? OVEN : plan.shape==ENTRY ? DOOR+i : plan.shape==LIBRARY ? SHELF : plan.item;
-      change(plan.cells[i],block);
+      change(plan.cells[i],plan.blocks[i]);
       deed(0);
     }
     if (a == CHEST || plan.shape==INN) deed(4);
@@ -451,6 +453,9 @@ static void use_pattern(Player *p, Hit h, int pattern) {
   }
   if (s.mode != 2)
     p->inv[a]--;
+}
+static void use_pattern(Player *p, Hit h, int pattern) {
+  build_or_use(p,h,pattern,0);
 }
 static void use(Player *p, Hit h) {
   use_pattern(p,h,SINGLE);
@@ -733,7 +738,7 @@ static void player(Player *p, Cmd c) {
   else
     p->mine = 0;
   if (c.bits & USE)
-    use_pattern(p, h, (c.bits & SHAPE_MASK) >> SHAPE_SHIFT);
+    build_or_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT);
   if (c.bits & ACT) {
     int a = p->inv[FOOD] ? FOOD : p->inv[FRUIT] ? FRUIT : BUSH;
     if (p->hp==10 && p->food==10) msg(p,"ALREADY FULL");
@@ -929,7 +934,7 @@ static void step(void) {
       Cmd c=in[j];
       c.bits |= (c.bits & TAP_MASK) >> TAP_SHIFT;
       player(s.p + j, c);
-      in[j].bits &= ~(USE | ACT | FLY | PING | SHAPE_MASK | TAP_MASK);
+      in[j].bits &= ~(USE | ACT | FLY | PING | BUILD_MASK | TAP_MASK);
       if (!(in[j].bits&DIG)) in[j].bits&=~CONTACT_MASK;
       in[j].op = 0;
       in[j].yaw = in[j].pit = 0;

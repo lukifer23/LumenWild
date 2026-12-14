@@ -1,9 +1,17 @@
 #pragma once
 // Use the same cell list in the renderer and the authoritative simulation.
-enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE, CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR };
-enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT };
+enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE,
+       CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR,
+       TRAIL_POST, LOOKOUT, WHARF, PLAN_COUNT };
+enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT,
+       TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK };
+_Static_assert(PLAN_COUNT<=32,"plan id on the wire");
+_Static_assert(!(BUILD_MASK & (TAP_MASK|CONTACT_MASK)),"plan and attack bits");
+static int plan_bits(int shape,int turns) {
+  return (shape<<SHAPE_SHIFT) | ((turns&3)<<TURN_SHIFT);
+}
 typedef struct {
-  int cells[PLAN_CELLS], n, item, shape;
+  int cells[PLAN_CELLS], n, item, shape, missing, shortage;
   U blocks[PLAN_CELLS];
   const char *error;
 } Plan;
@@ -40,16 +48,38 @@ typedef struct {
   struct { int x,y,z,block; } parts[PLAN_CELLS];
 } Blueprint;
 static void component(Blueprint *b,int x,int y,int z,int block) {
+  if (b->n>=PLAN_CELLS) abort(); // Invalid developer-authored blueprint.
   int i=b->n++;
   b->parts[i].x=x;
   b->parts[i].y=y;
   b->parts[i].z=z;
   b->parts[i].block=block;
-  if (block!=SEA) b->cost[block==OVEN ? BRICK : bramble(block) ? BUSH : block==TRELLIS ? BOARD : block]++;
+  int item=block==OVEN ? BRICK : bramble(block) ? BUSH : block==SPROUT ? BEAN :
+           block==TRELLIS || door(block) || block==SHELF || block==CLOCK_BLOCK || block==MUSIC_BOX ? BOARD : block;
+  if (item!=SEA && (unsigned)item<ITEMS) b->cost[item]++;
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==PAVILION || shape==GREENHOUSE || shape==ARBOR) {
+  if (shape==TRAIL_POST) {
+    component(&b,0,0,0,BOARD);
+    component(&b,0,1,0,BOARD);
+    component(&b,0,2,0,LAMP);
+  } else if (shape==LOOKOUT) {
+    // Climb through the opening in the near edge, then step off onto
+    // the top floor. The ladder includes the height of the platform.
+    for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++) {
+      if (x && z!=1) for (int y=0;y<3;y++) component(&b,x,y,z,BOARD);
+      if (x || z) component(&b,x,3,z,BOARD);
+    }
+    for (int y=0;y<4;y++) component(&b,0,y,0,STEPS);
+    component(&b,0,4,2,LAMP);
+  } else if (shape==WHARF) {
+    for (int x=-1;x<=1;x++) for (int z=0;z<5;z++) {
+      component(&b,x,0,z,BOARD);
+      if (x && (z==0 || z==4)) component(&b,x,1,z,LOG);
+      if (x && z==4) component(&b,x,2,z,LAMP);
+    }
+  } else if (shape==PAVILION || shape==GREENHOUSE || shape==ARBOR) {
     bool glass=shape==GREENHOUSE;
     int roof=glass ? 3 : 2;
     for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++) {
@@ -67,7 +97,7 @@ static Blueprint blueprint(int shape) {
   } else if (shape==GARDEN) {
     for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++)
       component(&b,x,0,z,x && z!=1 ? BLOCK : x || z!=1 ? DIRT : SEA);
-  } else {
+  } else if (shape==BAKEHOUSE || shape==INN) {
     for (int x=-1;x<=1;x++) for (int z=0;z<=2;z++) {
       if (x && z!=1) {
         component(&b,x,0,z,BOARD);
@@ -84,12 +114,54 @@ static Blueprint blueprint(int shape) {
   }
   return b;
 }
+static int required_material(int shape) {
+  if (shape==GARDEN) return DIRT;
+  if (shape==KILN) return BRICK;
+  return shape>=GARDEN || shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES ? BOARD : 0;
+}
+// The menu, world outline and actual construction all consume this list.
+static Blueprint layout(int shape,int item) {
+  if (shape>=GARDEN) return blueprint(shape);
+  Blueprint b={0};
+  int half=shape==GABLE || shape==ARCH ? 2 : shape==BRIDGE ? 1 : (shape==ROW || shape==WALL || shape==DECK);
+  int height=shape==ARCH ? 3 : shape==BRIDGE ? 1 : shape==STAIRS ? 2 : (shape==WALL || shape==ENTRY);
+  int length=shape==GABLE || shape==BRIDGE ? 4 : shape==STAIRS ? 2 : shape==DECK;
+  for (int up=0;up<=height;up++)
+    for (int across=-half;across<=half;across++)
+      for (int step=shape==DECK ? -1 : shape==STAIRS ? up : 0;step<=length;step++) {
+        if (shape==ARCH && up<3 && abs(across)<2 && !(up==2 && abs(across)==1)) continue;
+        if (shape==BRIDGE && up && !across) continue;
+        int block=shape==CLOCKWORK ? CLOCK_BLOCK : shape==CHIMES ? MUSIC_BOX :
+                  shape==KILN ? OVEN : shape==ENTRY ? DOOR+up : shape==LIBRARY ? SHELF :
+                  item==BEAN ? SPROUT : item;
+        component(&b,across,up+(shape==GABLE ? 2-abs(2-step) : 0),step,block);
+      }
+  return b;
+}
+static void turn_plan(int *dx,int *dz,int turns) {
+  for (int j=0;j<(turns&3);j++) {
+    int t=*dx;
+    *dx=-*dz;
+    *dz=t;
+  }
+}
+// The pier sits above the surface, preserving the water below the deck.
+// Other shapes still let a diver select blocks on the seabed.
+static Hit build_hit(Player *p,Hit h,int shape) {
+  if (shape==WHARF && construction(p->belt[p->slot]) && get(eyes(p))!=SEA) {
+    Hit surface=trace(eyes(p),dir(p),6,false);
+    if (surface.k>=0 && surface.t<h.t && surface.side==1 && world[surface.k]==SEA) return surface;
+  }
+  return h;
+}
+static bool dive_well(int x,int z) {
+  return abs(x-px[PEARL])<=2 && abs(z-pz[PEARL]-6)<=2 && locked_court(PEARL);
+}
 static bool unlocked(int shape) {
   return shape<GARDEN || shape>INN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
 }
-static int lead_item(int shape) { return shape==GARDEN ? DIRT : BOARD; }
-static Plan plan_site(Player *p,Hit h,int shape) {
-  Plan plan={.item=lead_item(shape),.shape=shape};
+static Plan plan_site(Player *p,Hit h,int shape,int turns) {
+  Plan plan={.item=required_material(shape),.shape=shape};
   if (!unlocked(shape)) { plan.error="COMPLETE VILLAGE REQUESTS"; return plan; }
   if (p->belt[p->slot]!=plan.item) {
     plan.error=shape==GARDEN ? "SELECT EARTH" : "SELECT PLANKS";
@@ -100,16 +172,20 @@ static Plan plan_site(Player *p,Hit h,int shape) {
   bool south=fabsf(cosf(p->yaw))>=fabsf(sinf(p->yaw));
   int sign=(south ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
   int dx=south ? 0 : sign,dz=south ? sign : 0;
-  int high=shape==GARDEN ? 1 : (shape==INN || shape==GREENHOUSE) ? 3 : 2;
-  // Require a level lot, including the empty space inside the building.
-  for (int i=-1;i<=1;i++) for (int j=0;j<=2;j++) {
+  turn_plan(&dx,&dz,turns);
+  int high=shape==GARDEN ? 1 : shape==LOOKOUT ? 5 : (shape==INN || shape==GREENHOUSE) ? 3 : 2;
+  int half=shape==TRAIL_POST ? 0 : 1, length=shape==TRAIL_POST ? 1 : shape==WHARF ? 5 : 3;
+  // Reserve the whole site including the space above a ladder or deck.
+  for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {
     int x=cx+j*dx-i*dz,z=cz+j*dz+i*dx;
     if (!inside(x,cy,z) || cy<1 || cy+high>=H-2) {
       plan.error="OUTSIDE BUILD AREA";
       return plan;
     }
     int floor=at(x,cy-1,z);
-    if (!solid(floor) || door(floor)) plan.error="NEED LEVEL GROUND";
+    if ((!solid(floor) && !(shape==WHARF && floor==SEA)) || door(floor))
+      plan.error=shape==WHARF ? "NEED LEVEL SHORE OR WATER" : "NEED LEVEL GROUND";
+    if (shape==WHARF && floor==SEA && dive_well(x,z)) plan.error="RING THE DIVE BELL FIRST";
     for (int y=cy;y<=cy+high;y++) {
       if (at(x,y,z)!=AIR) plan.error="CLEAR THE SITE";
       const char *reason=occupied_by(x,y,z);
@@ -125,10 +201,15 @@ static Plan plan_site(Player *p,Hit h,int shape) {
   plan.n=b.n;
   if (s.mode!=2 && !plan.error)
     for (int i=1;i<ITEMS;i++)
-      if (p->inv[i]<b.cost[i]) { plan.error="CHECK MATERIALS IN PLANS"; break; }
+      if (p->inv[i]<b.cost[i]) {
+        plan.error="CHECK MATERIALS IN PLANS";
+        plan.missing=i;
+        plan.shortage=b.cost[i]-p->inv[i];
+        break;
+      }
   return plan;
 }
-static Plan plan_build(Player *p, Hit h, int pattern) {
+static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
   int a = p->belt[p->slot];
   Plan plan = {.item = a == BEAN ? SPROUT : a,
                .shape = construction(a) ? pattern : SINGLE};
@@ -141,7 +222,7 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
   // On a vertical surface, follow the wall. On a floor, span across the view.
   bool alongX = h.side == 2 || (h.side == 1 && fabsf(cosf(p->yaw)) >= fabsf(sinf(p->yaw)));
   int shape=plan.shape;
-  if (shape>=GARDEN && shape<=ARBOR) return plan_site(p,h,shape);
+  if (shape>=GARDEN && shape<PLAN_COUNT) return plan_site(p,h,shape,turns);
   if (shape>CHIMES) { plan.error="UNKNOWN PATTERN"; return plan; }
   if (shape==KILN && a!=BRICK) plan.error="SELECT BRICK";
   if (shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES) {
@@ -149,42 +230,40 @@ static Plan plan_build(Player *p, Hit h, int pattern) {
     if (shape==ENTRY && (cy<1 || !solid(at(cx,cy-1,cz)) || door(at(cx,cy-1,cz))))
       plan.error="DOOR NEEDS SOLID GROUND";
   }
-  int half=shape==GABLE || shape==ARCH ? 2 : shape==BRIDGE ? 1 : (shape==ROW || shape==WALL || shape==DECK);
-  int height=shape==ARCH ? 3 : shape==BRIDGE ? 1 : shape==STAIRS ? 2 : (shape==WALL || shape==ENTRY);
-  int length=shape==GABLE || shape==BRIDGE ? 4 : shape==STAIRS ? 2 : shape==DECK;
   if (shape==GABLE || shape==STAIRS || shape==BRIDGE)
     alongX=fabsf(cosf(p->yaw))>=fabsf(sinf(p->yaw));
   int sign=(alongX ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
-  for (int up=0;up<=height;up++)
-    for (int across=-half;across<=half;across++)
-      for (int step=shape==DECK ? -1 : shape==STAIRS ? up : 0;step<=length;step++) {
-        if (shape==ARCH && up<3 && abs(across)<2 && !(up==2 && abs(across)==1)) continue;
-        if (shape==BRIDGE && up && !across) continue;
-        int forward=step*sign;
-        int x=cx+(alongX ? across : forward), z=cz+(alongX ? forward : across);
-        int y=cy+up+(shape==GABLE ? 2-abs(2-step) : 0);
-        if (!inside(x,y,z) || y < 1 || y >= H - 2) {
-          plan.error = "OUTSIDE BUILD AREA";
-          continue;
-        }
-        if (training && y>RING_Y+2) { plan.error="COVER LIMIT 3 HIGH"; continue; }
-        int k = idx(x,y,z);
-        plan.cells[plan.n++] = k;
-        // Water is static. Filling this well before its dive would make
-        // it impossible to ring the bell, even after mining the fill.
-        if (world[k]==SEA && abs(x-px[PEARL])<=2 && abs(z-pz[PEARL]-6)<=2 &&
-            y>=s.court[PEARL]-6 && y<s.court[PEARL] && locked_court(PEARL))
-          plan.error="RING THE DIVE BELL FIRST";
-        if (world[k] != AIR && world[k] != SEA)
-          plan.error = "SPACE OCCUPIED";
-        if (!solid(plan.item))
-          continue;
-        const char *reason=occupied_by(x,y,z);
-        if (reason) plan.error=reason;
-      }
+  Blueprint b=layout(shape,a);
+  for (int i=0;i<b.n;i++) {
+    int across=b.parts[i].x,forward=b.parts[i].z*sign;
+    int dx=alongX ? across : forward, dz=alongX ? forward : across;
+    turn_plan(&dx,&dz,turns);
+    int x=cx+dx,y=cy+b.parts[i].y,z=cz+dz;
+    if (!inside(x,y,z) || y<1 || y>=H-2) {
+      plan.error="OUTSIDE BUILD AREA";
+      continue;
+    }
+    if (training && y>RING_Y+2) { plan.error="COVER LIMIT 3 HIGH"; continue; }
+    int k=idx(x,y,z);
+    plan.cells[plan.n]=k;
+    plan.blocks[plan.n++]=b.parts[i].block;
+    if (world[k]==SEA && dive_well(x,z) && y>=s.court[PEARL]-6 && y<s.court[PEARL])
+      plan.error="RING THE DIVE BELL FIRST";
+    if (world[k]!=AIR && world[k]!=SEA) plan.error="SPACE OCCUPIED";
+    if (solid(b.parts[i].block)) {
+      const char *reason=occupied_by(x,y,z);
+      if (reason) plan.error=reason;
+    }
+  }
   if (a == BEAN && ((face != GRASS && face != DIRT) || h.prev != h.k + W * W))
     plan.error = "PLANT ON EARTH OR MEADOW";
-  if (!plan.error && s.mode != 2 && p->inv[a] < plan.n)
+  if (!plan.error && s.mode != 2 && p->inv[a] < plan.n) {
     plan.error = "NOT ENOUGH IN PACK";
+    plan.missing=a;
+    plan.shortage=plan.n-p->inv[a];
+  }
   return plan;
+}
+static Plan plan_build(Player *p,Hit h,int shape) {
+  return facing_plan(p,build_hit(p,h,shape),shape,0);
 }

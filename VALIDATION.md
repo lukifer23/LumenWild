@@ -1769,3 +1769,25 @@ Desktop and ARM tests also opened and cancelled the new-island preview,
 checked recent-island selection, switched between independent recipe
 pins and destinations, protected a pending write and ignored damaged
 or out-of-range notebook entries.
+
+### Building and material selection
+
+On two newly generated Haven islands, the workshop test gathered cedar
+and used the plan and crafting menus. It climbed the four-rung lookout
+and reopened the world on the platform. It extended the original jetty
+with a Light Pier, verified 15 intact water cells, caught a sunfin and
+reopened that save with the fish and pier intact. All 11 screen captures
+matched between desktop and ARM emulation.
+
+A separate flat test site covered each of the 22 plans in four rotations.
+The test withheld each required material in turn and placed a second
+player and a grazer in the footprint. Failed attempts left the terrain
+unchanged. Successful commands matched each cell and used the exact
+displayed stock. Picking covered existing and depleted belt slots,
+front glass, NPCs, a protected hearth, a missing recipe and crew rally.
+
+Wire revision 24 carries the quarter turn with the use edge, including
+a release that arrives before the next tick. Four simultaneous lookouts
+at different orientations applied 100 edits on the host. The receiving
+world matched after both stream delivery and save recovery. The island
+format remains 7.

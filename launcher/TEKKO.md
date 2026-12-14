@@ -63,6 +63,10 @@ just the drawing work. The default matches the panel refresh rate.
   the beacon guide and Right shows the journal. In Glowdeep use
   **Select → X** to follow the lights to ore and **Select → A** for the
   exit. Use **Start → Save and Leave**.
+* **Start → L1** opens the building plans. **X** turns a plan,
+  **L1/R1** change basic materials and **Y** finds supplies. Press
+  **A** to select, then **L2** to build. In solo play, click the right
+  stick to match a block. In co-op that click rallies your crew.
 * The default is **160×120**, range **36**, **Native Sync**. This follows
   the panel at about 55 frames per second. **Half Sync** targets one
   frame every two display refreshes. World time stays at 30 ticks per
@@ -80,7 +84,7 @@ just the drawing work. The default matches the panel refresh rate.
 
 ## Save compatibility and rollback
 
-Use 2.0 on the host and every guest. The game reads save formats 4–7.
+Use 2.0 on the host and every guest. Rotated plans use wire revision 24. The game reads save formats 4–7.
 It keeps the original terrain and altars on existing islands. New
 landscapes, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the

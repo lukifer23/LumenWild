@@ -14,9 +14,16 @@ static void build_site(int i,int shape) {
     if(blocked(p->pos) || get(p->pos)==SEA) continue;
     Hit h=aim(p);
     if(h.prev!=idx(x,y,z+3) || victim(p,fminf(4,h.t))>=0) continue;
-    Plan b=plan_build(p,h,shape);
+    int turns=shape==LOOKOUT ? i : 0;
+    Plan b=facing_plan(p,h,shape,turns);
     if(b.error || !b.n) continue;
-    in[i]=(Cmd){.slot=-1,.bits=USE|(shape<<SHAPE_SHIFT)};
+    Cmd c={.slot=-1,.bits=USE|plan_bits(shape,turns)},release={.slot=-1};
+    if (i) {
+      Peer sender={.id=i};
+      assert(handle(&sender,2,(U *)&c,sizeof c));
+      assert(handle(&sender,2,(U *)&release,sizeof release));
+      assert((in[i].bits&BUILD_MASK)==plan_bits(shape,turns));
+    } else in[i]=c;
     return;
   }
   assert(0);
@@ -41,8 +48,8 @@ static void run(const char *base,int id) {
     assert(s.seals==i+1);
   }
   int k=id==2 ? face(p,64,64,HEART) : face(p,px[0],pz[0],RELIC);
-  if(id==3) {
-    for(int i=0;i<N;i++) build_site(i,GABLE);
+  if(id>=3) {
+    for(int i=0;i<N;i++) build_site(i,id==3 ? GABLE : LOOKOUT);
   } else {
     build_site(0,INN);
     build_site(1,GREENHOUSE);
@@ -54,9 +61,9 @@ static void run(const char *base,int id) {
   State initial=s;
   step();
   printf("Edits %d seals %d won %d target %s\n",nc,s.seals,s.won,names[world[k]]);
-  int expected=id==3 ? RELIC : id==2 ? BEAM : LAMP;
-  assert(world[k]==expected && nc==(id==3 ? 100 : 65));
-  assert(s.seals==(id==3 ? 0 : id==2 ? 3 : 1));
+  int expected=id>=3 ? RELIC : id==2 ? BEAM : LAMP;
+  assert(world[k]==expected && nc==(id>=3 ? 100 : 65));
+  assert(s.seals==(id>=3 ? 0 : id==2 ? 3 : 1));
   assert(s.won==(id==2));
   State after=s;
   D terrain=digest(world,SZ);
@@ -89,6 +96,8 @@ int main(int argc,char **argv) {
   run(argv[1],1);
   run(argv[1],2);
   run(argv[1],3);
+  run(argv[1],4);
+  puts("PASS four rotated lookouts and 100 stream edits with host command merging");
   puts("PASS four simultaneous gables with 100 edits");
   puts("PASS simultaneous inn, greenhouse, pavilion and quest action across stream and reload");
 }

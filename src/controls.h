@@ -152,7 +152,8 @@ static void pad_panel(void) {
     box(u-2+21*rx,v-2+21*ry,5,5,move.x || move.y ? TEAL : WHITE);
     text(x+67,y+27,WHITE,1,"X %4d%%",(int)roundf(rx*100));
     text(x+67,y+40,WHITE,1,"Y %4d%%",(int)roundf(ry*100));
-    text(x+67,y+57,btn(j+7) ? GOLD : DIM,1,"%s",j ? "R3 RALLY" : "L3 SPRINT");
+    text(x+67,y+57,btn(j+7) ? GOLD : DIM,1,"%s",j ?
+         (client || listenfd>=0 ? "R3 RALLY" : "R3 PICK") : "L3 SPRINT");
     float fire=limit(axis(4+j),0,1);
     D c=fire>=.44f ? GOLD : TEAL;
     text(x+2,126,WHITE,1,"%s",j ? "R2 ATTACK / MINE" : "L2 USE / PLACE");

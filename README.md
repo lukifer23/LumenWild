@@ -62,6 +62,31 @@ star core from three more copper and three sunstone.
 
 ![Glowdeep stairs, underground atlas, copper, drill, sunstone and the marked route to the surface](measurements/glowdeep-2.0.png)
 
+### Build at camp or on the water
+
+**Start → L1** opens 22 plans. Up and Down move one row. Left and
+Right skip four. **L1/R1** cycle your materials on basic shapes. **X**
+turns the layout a quarter turn. The numbers show how much you have
+and how much you need. **Y** finds a missing recipe or shows where to
+look for supplies. Press **B** in that recipe to return to the same
+plan and angle. **A** selects the plan. Check the outline, then press
+**L2** to place. A pink outline explains what needs attention.
+
+| New plan | Supplies | How to use it |
+| --- | --- | --- |
+| Trail Post | 2 planks, 1 lantern | Mark a turn in the road on a single tile. |
+| Lookout | 20 planks, 4 ladder blocks, 1 lantern | Aim at the near edge of a flat 3×3 lot. Hold A on the ladder and step onto the deck. |
+| Light Pier | 15 planks, 4 cedar, 2 lanterns | Aim at the water just beyond the shore. Walk onto the 3×5 deck, equip seeds and cast past the end. |
+
+**Click the right stick** to match a block in solo play. A matching
+item already on the belt is selected first. If you need to make it,
+the recipe opens without spending anything. Matching an ordinary block
+returns to Single. Matching a door, oven, bookshelf, clock or music box
+selects its plan. The right stick still rallies the crew in co-op.
+Update every player to 2.0 for rotated plans.
+
+![Selecting supplies, a ready lookout, the deck above camp and fishing from a light pier](measurements/workshop-2.0.png)
+
 [See the Tekko timing comparison](VALIDATION.md#sky-trails-20).
 
 ## Native Sync · 1.9
@@ -903,7 +928,10 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Belt slot in pack, store / take one in vault | L1 / R1 | [ / ] |
 | Talk to a resident or eat a snack | Y | Q |
 | Atlas and journal | Select then right | M then right |
-| Rally marker | Right stick click | P |
+| Match a block in solo play | Right stick click | Middle mouse |
+| Crew rally | Right stick click | P or middle mouse |
+| Open plans | Start, then L1 | Escape, then left bracket |
+| Rotate, find supplies | X, Y in plans | E, Q |
 | Toggle unlocked flight | D-pad up | F |
 | Pause or save | Start | Escape |
 | Switch view | Start → X | V |

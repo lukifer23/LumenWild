@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=8 };
+enum { GUIDE_PAGES=9 };
 enum {
   TITLE,
   CREATE,
@@ -21,8 +21,12 @@ enum {
   PLANS,
   ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP
 };
-static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR", "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE", "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR"};
+static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
+  "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
+  "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER"};
+_Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
+static int buildTurns,previewTurns,planItem,planReturn=-1;
 static int pinnedRecipe=-1,lastIsland;
 static bool remember_route(void);
 static bool keeper_available(void);
@@ -67,8 +71,10 @@ static void openpage(int i) {
   sprintOn=false;
   idleTracking=false;
   if (i==MAP) open_chart();
+  if (i!=BOOK) planReturn=-1;
+  if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
   if (i == TITLE) {
-    pattern = tracking = 0;
+    pattern = tracking = buildTurns = 0;
     pinnedRecipe=-1;
     lastShownDeath=-1;
   }
@@ -77,7 +83,7 @@ static void openpage(int i) {
   filtered=false;
   // A quick tab change or return to play must not discard a queued co-op action.
   bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==STYLE || page==TALK) &&
-                (i==PLAY || i==GEAR || i==STYLE || (i>=BAG && i<=VAULT));
+                (i==PLAY || i==GEAR || i==STYLE || i==PLANS || (i>=BAG && i<=VAULT));
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
         i==BOOK ? bench_focus(self()) : 0;
@@ -221,6 +227,7 @@ static void sendop(int op, int item) {
 #include "chart.h"
 #include "notebook.h"
 #include "airtrail.h"
+#include "workshop.h"
 #include "talk.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static void prefs(bool save) {
@@ -282,16 +289,8 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       cur=(cur+dy+4*dx+LEN(shapes))%LEN(shapes);
       notice[0]=0;
     }
-    if (ok) {
-      if (!unlocked(cur)) { warn("EARN TRUST IN ONE VILLAGE"); return; }
-      pattern=cur;
-      openpage(PLAY);
-      freeze=1;
-      int item=pattern==KILN ? BRICK :
-               pattern>=GARDEN ? lead_item(pattern) :
-               pattern==ENTRY || pattern==LIBRARY || pattern==CHIMES || pattern==CLOCKWORK ? BOARD : 0;
-      if (item && self()->inv[item]) sendop(EQUIP,item);
-    }
+    if (tab) { previewTurns=(previewTurns+1)%4; notice[0]=0; }
+    if (ok) select_plan();
     return;
   }
   if (page==MAP && !cur && (marking || ok || dy || tab)) {
@@ -341,6 +340,12 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == BAG || page == BOOK || page == VAULT) {
     if (back) {
+      if (page==BOOK && planReturn>=0) {
+        int id=planReturn,angle=previewTurns,material=planItem;
+        openpage(PLANS);
+        cur=id; previewTurns=angle; planItem=material;
+        return;
+      }
       openpage(PLAY);
       freeze = 1;
       return;
@@ -555,50 +560,6 @@ static void row(int i, int y, const char *label, const char *value) {
   text(54, y, cur == i ? GOLD : WHITE, 1, "%s", label);
   text(266 - 6 * strlen(value), y, cur == i ? TEAL : DIM, 1, "%s", value);
 }
-static void plans_panel(void) {
-  int first=min(LEN(shapes)-9,max(0,cur-4));
-  for (int i=first;i<first+9;i++) {
-    int y=50+(i-first)*16;
-    if (i==cur) box(46,y-3,89,13,0x27485e);
-    text(51,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
-    if (!unlocked(i)) text(122,y,PINK,1,"%d",i-GARDEN+1);
-  }
-  text(146,50,TEAL,1,"%02d / %02d",cur+1,LEN(shapes));
-  if (cur>=GARDEN) {
-    Blueprint b=blueprint(cur);
-    // Project the same bill of blocks from the side nearest the builder.
-    for (int depth=3;depth>=-1;depth--)
-      for (int y=0;y<=3;y++)
-        for (int i=0;i<b.n;i++) {
-          int x=b.parts[i].x,z=b.parts[i].z;
-          if (x+z!=depth || b.parts[i].y!=y) continue;
-          int u=218+(x-z)*15,v=113-depth*6-y*13;
-          D c=tint[b.parts[i].block];
-          for (int j=-14;j<=14;j++) {
-            int top=v+abs(j)*6/15;
-            box(u+j,top,1,13,lit(c,j<0 ? 160 : 210));
-            box(u+j,v-6+abs(j)*6/15,1,12-2*(abs(j)*6/15),c);
-          }
-        }
-    int y=135;
-    for (int i=1;i<ITEMS;i++) if (b.cost[i]) {
-      int have=self()->inv[i];
-      text(146,y,have>=b.cost[i] || s.mode==2 ? WHITE : PINK,1,"%s",names[i]);
-      text(218,y,GOLD,1,"%3d/%d",have,b.cost[i]);
-      y+=12;
-    }
-    text(146,186,unlocked(cur)?TEAL:PINK,1,unlocked(cur) ? "3X3 LEVEL SITE" : "NEEDS TRUST %d",cur-GARDEN+1);
-  } else {
-    const char *description[]={"ONE BLOCK","3 WIDE","3 WIDE  2 HIGH","3X3 FLOOR","3 STEPS","5X5 ROOF",
-      "L2 OPEN OR CLOSE","L2 READ TIPS","L2 BAKE PIES","5 WIDE  4 HIGH","5 LONG WITH RAILS","L2 FORECAST","L2 PLAY OR STOP"};
-    int count[]={1,3,6,9,6,25,2,1,1,13,25,1,1};
-    text(146,84,GOLD,1,"%s",shapes[cur]);
-    text(146,106,WHITE,1,"%s",description[cur]);
-    text(146,134,TEAL,1,"%d %s",count[cur],cur==KILN ? "BRICK" :
-      cur==ENTRY || cur==LIBRARY || cur==CLOCKWORK || cur==CHIMES ? "PLANKS" : "BLOCKS");
-    text(146,178,DIM,1,"LEFT RIGHT SKIP 4");
-  }
-}
 static void trail(Player *p) {
   int i=court_at(fl(p->pos.x),fl(p->pos.z));
   if (i>=0 && !boon(i) && !s.loss) {
@@ -754,7 +715,9 @@ static void hud(bool external) {
       label=action;
     }
     if (target<0 && h.k>=0 && !dig_limit(p,h.k)) {
-      snprintf(action,sizeof action,"R2 MINE %s",names[world[h.k]]);
+      bool pick=!training && !client && listenfd<0 && !p->mine && construction(world[h.k]) &&
+                (pattern!=SINGLE || p->belt[p->slot]!=world[h.k]);
+      snprintf(action,sizeof action,"R2 MINE %s%s",names[world[h.k]],pick ? "   R3 PICK" : "");
       label=action;
     }
     if (target<0 && door(world[h.k]))
@@ -765,6 +728,7 @@ static void hud(bool external) {
       if (a==RELIC) label=locked_court(court_at(h.k%W,h.k/W%W)) ? "LOCKED - RING THE PINK BELL" : "L2 TAKE SKY SEAL";
       if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
           a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
+      if (a==STEPS) label="A CLIMB   B DOWN   R2 MINE";
       if (a==BED) label="L2 SET RESPAWN";
       if (a==PARCEL) label="L2 OPEN LOST PARCEL";
       if (a==CHEST) label="L2 OPEN VAULT   B AND L2 BUILD";
@@ -872,7 +836,13 @@ static void guide(void) {
        "R1 OR A RISE   L1 OR B DIVE","Y HEIGHT ASSIST WHILE FLYING",
        "START PAUSE   X RETRY   B COURSES","SELECT ON COURSE PAGE   BEST GHOST",
        "FINISH ALL FOUR FOR PRISM WINGS","SIX DEEDS OR CREATIVE   SOLO ONLY",
-       "SELECT LEFT Y   FLY KEEPER CIRCUIT"}};
+       "SELECT LEFT Y   FLY KEEPER CIRCUIT"},
+      {"START THEN L1   OPEN BUILD PLANS","UP DOWN CHOOSE   LEFT RIGHT SKIP 4",
+       "L1 R1   CHANGE MATERIAL ON BASIC PLANS","X ROTATE   A SELECT   B BACK",
+       "Y FIND A MISSING RECIPE   B TO RETURN","TEAL OUTLINE READY   PINK BLOCKED",
+       "R3 MATCH BLOCK SOLO   R3 RALLY ONLINE","L2 PLACE   R2 MINE TO CHANGE IT",
+       "LOOKOUT   HOLD A ON THE LADDER","LIGHT PIER   AIM AT OPEN WATER",
+       "TRAIL POST   TWO PLANKS AND A LANTERN"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -986,7 +956,6 @@ static void menuart(void) {
   dim(152);
   panel(37, 12, 246, 215);
   text(-1, 22, GOLD, 2, "%s", labels[page]);
-  if (page==PLANS) plans_panel();
   if (page == HELP)
     guide();
   if (page == MAP)
@@ -1103,7 +1072,6 @@ static void menuart(void) {
   }
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
-       : page == PLANS ? "A SELECT    ARROWS MOVE    B BACK"
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
        : page == CREATE ? (occupied>0 ? "Y ISLANDS   X COPY   A SELECT   B BACK" : "Y ISLANDS   A SELECT   B BACK")
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")

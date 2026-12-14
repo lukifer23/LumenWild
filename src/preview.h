@@ -42,10 +42,11 @@ static void preview(Player *cam) {
   if (s.mode!=2 && !p->inv[p->belt[p->slot]] && pattern==SINGLE) return;
   if (p->mine || s.loss || p->cool || stroke.intent)
     return;
-  Hit h = aim(p);
+  Hit h = build_hit(p,aim(p),pattern);
   if (cast_cell(p,h)>=0 || aimed_mob(p,h)>=0 || (mining && punch)) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
-  Plan plan = plan_build(p,h,pattern);
+  Plan plan = facing_plan(p,h,pattern,buildTurns);
+  if (!plan.n && h.k>=0 && world[h.k]==STEPS && plan.shape>=GARDEN) return;
   if (!plan.n && !plan.error)
     return;
   // A close wall is still a valid mining target. A red preview of
@@ -75,12 +76,14 @@ static void preview(Player *cam) {
   }
   if (plan.error || plan.shape) {
     char label[44];
-    if (plan.error)
+    if (plan.missing)
+      snprintf(label,sizeof label,"NEED %d MORE %s",plan.shortage,names[plan.missing]);
+    else if (plan.error)
       snprintf(label,sizeof label,"L2 BUILD   %s",plan.error);
     else if (plan.shape>=GARDEN)
-      snprintf(label,sizeof label,"%s  %d BLOCKS",shapes[plan.shape],plan.n);
+      snprintf(label,sizeof label,"L2 %s  %d BLOCKS",shapes[plan.shape],plan.n);
     else
-      snprintf(label,sizeof label,"%s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
+      snprintf(label,sizeof label,"L2 %s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
     int w = 10 + 6 * strlen(label);
     // Save status, food, air and bait share the first row. Do not
     // draw a building error under one of them or a route / wave banner.

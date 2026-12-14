@@ -244,7 +244,7 @@ static void grove_panels(const char *base) {
   openpage(MAP);
   paint(); grab(base,"grove-map");
   openpage(PLANS);
-  button(11);
+  for (int i=ARBOR;i<PLAN_COUNT;i++) button(11);
   assert(cur==ARBOR);
   paint(); grab(base,"arbor-plan");
   openpage(PLAY);

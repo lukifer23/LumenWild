@@ -70,6 +70,7 @@ static void rain(Player *cam) {
 static void paint(void) {
   bool external=false;
   if (page==SKY_MAP) { sky_chart(); return; }
+  if (page==PLANS) { plans_panel(); return; }
   if (page==PAD) { pad_panel(); return; }
   if (page==ISLANDS) { island_library(); return; }
   if (page==MAP && !cur) { chart(); return; }
@@ -269,6 +270,7 @@ static int verify(SDL_Renderer *r, SDL_Texture *tex0, const char *dir) {
   assert(page==PLAY && pattern==ARBOR);
   openpage(PLANS);
   cur=pattern;
+  for (int j=ARBOR;j<PLAN_COUNT-1;j++) menu(1,0,0,0,0);
   menu(0,1,0,0,0);
   assert(cur==DECK);
   menu(0,0,1,0,0);
@@ -376,6 +378,12 @@ static void button(int b) {
     return;
   }
   if (page != PLAY) {
+    if (page==PLANS && (b==9 || b==10 || b==3)) {
+      if (b==3) plan_supplies();
+      else cycle_material(b==9 ? -1 : 1);
+      cue(FXTurn,.42f,1,0);
+      return;
+    }
     if (inventory_page() && b==4) {
       filtered=!filtered;
       inventory_move(0);
@@ -397,6 +405,7 @@ static void button(int b) {
     }
     if (page == PAUSED && b == 3) {
       do pattern=(pattern+1)%LEN(shapes); while (!unlocked(pattern));
+      buildTurns=0;
       cue(FXTurn,.45f,1,0);
       return;
     }
@@ -474,7 +483,9 @@ static void button(int b) {
     if (toggleSprint) { sprintOn=!sprintOn; sprintMoved=false; }
     break;
   case 8:
-    next.bits |= PING;
+    if (client || listenfd>=0) next.bits |= PING;
+    else if (match_block()) cue(FXClick,.52f,1.3f,0);
+    else cue(FXBack,.35f,.8f,0);
     break;
   case 13:
     next.bits |= USE;
@@ -777,6 +788,7 @@ static int game(int argc, char **argv) {
           next.bits |= USE;
         else if (e.button.button==SDL_BUTTON_LEFT)
           start_dig();
+        else if (e.button.button==SDL_BUTTON_MIDDLE) button(8);
       }
       if (e.type == SDL_MOUSEWHEEL && page == PLAY && !freeze)
         button(e.wheel.y < 0 ? 10 : 9);
@@ -910,7 +922,7 @@ static int game(int argc, char **argv) {
       }
       digging = hit;
       if (page == PLAY && (c.bits & USE)) {
-        Hit focus=aim(p);
+        Hit focus=build_hit(p,aim(p),pattern);
         int npc=aimed_mob(p,focus);
         if (npc<0 && focus.k>=0 && world[focus.k]==CHEST && !(c.bits&DOWN) &&
             !s.anglers[me].timer && cast_cell(p,focus)<0) {
@@ -948,7 +960,7 @@ static int game(int argc, char **argv) {
 
 
       if (c.bits & USE)
-        c.bits |= pattern << SHAPE_SHIFT;
+        c.bits |= plan_bits(pattern,buildTurns);
       if (client)
         transmit(c);
       else {

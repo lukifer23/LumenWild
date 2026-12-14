@@ -1,0 +1,227 @@
+// Build through the controls on two unmodified Haven islands. Then use
+// a flat test site to inspect every possible plan and rotation.
+#define main lumenwild_entry
+#include "main.c"
+#undef main
+static void shot(const char *name) { paint(); grab(basepath,name); assert(!done); }
+static void plan_page(int shape) {
+  button(6); button(9);
+  assert(page==PLANS);
+  for (int i=0;i<PLAN_COUNT && cur!=shape;i++) button(11);
+  assert(cur==shape);
+}
+static void place_plan(int shape) {
+  assert(page==PLAY && shape==pattern);
+  Player *p=self();
+  Hit h=build_hit(p,aim(p),pattern);
+  Plan plan=facing_plan(p,h,shape,buildTurns);
+  if (plan.error) printf("Plan %d failed: %s at %d,%.2f\n",shape,plan.error,h.prev,h.t);
+  assert(!plan.error && plan.n>0);
+  button(13);
+  assert(next.bits==USE);
+  next.bits|=plan_bits(pattern,buildTurns);
+  act_tick(next); next=(Cmd){.slot=-1};
+  assert(nc==plan.n);
+  for (int i=0;i<plan.n;i++) assert(world[plan.cells[i]]==plan.blocks[i]);
+}
+static void fresh_island(void) {
+  seed=11790;
+  button(10); button(14); choose_row(3);
+  assert(page==PLAY && s.mode==1 && s.seed==11790);
+  walk_to(60.5f,65.5f);
+  harvest(59,21,65,.5f);
+  for(int y=18;y<22;y++) harvest(58,y,65,.5f);
+  assert(self()->inv[LOG]==4);
+  walk_to(64.5f,65.5f);
+}
+static void lookout_walk(void) {
+  fresh_island();
+  Player *p=self();
+  plan_page(LOOKOUT);
+  shot("lookout");
+  button(2);
+  shot("turn");
+  button(3); assert(page==BOOK && cur==MAKE_BOARD);
+  button(0); button(0); button(1);
+  assert(page==PLANS && cur==LOOKOUT && previewTurns==1 && p->inv[BOARD]==26);
+  button(3); assert(page==BOOK && recipes[cur].out==STEPS);
+  button(0); button(1);
+  assert(page==PLANS && cur==LOOKOUT && p->inv[STEPS]==6 && p->inv[BOARD]==24);
+  for(int i=0;i<3;i++) button(2);
+  shot("ready");
+  button(0);
+  assert(!buildTurns && pattern==LOOKOUT && p->belt[p->slot]==BOARD);
+  Hit h=look_at(v(64.5f,17.99f,68.5f));
+  assert(h.prev==idx(64,18,68));
+  shot("outline");
+  place_plan(LOOKOUT);
+  assert(p->inv[BOARD]==4 && p->inv[LAMP]==2 && p->inv[STEPS]==2);
+  assert(at(64,18,68)==STEPS && at(64,22,70)==LAMP);
+  look_at(v(64.5f,20.75f,68.5f));
+  shot("built");
+  D before=digest(world,SZ);
+  int ladders=p->inv[STEPS];
+  button(8);
+  assert(!s.pinTime && pattern==SINGLE && p->belt[p->slot]==STEPS && p->inv[STEPS]==ladders);
+  assert(before==digest(world,SZ));
+  walk_to(69.5f,65.5f);
+  walk_to(69.5f,68.9f);
+  look_at(v(64.5f,20.12f,69.5f));
+  shot("tower");
+  walk_to(69.5f,65.5f);
+  walk_to(64.5f,65.5f);
+  walk_to(64.5f,68.5f);
+  for (int i=0;i<42 && p->pos.y<22;i++) act_tick((Cmd){.bits=JUMP,.slot=-1});
+  assert(p->pos.y>=22);
+  walk_to(64.5f,69.5f);
+  await_ground();
+  assert(p->pos.y>=21.99f && !blocked(p->pos));
+  look_at(v(64.5f,17.99f,62.5f));
+  shot("vista");
+  leave_island();
+  button(6); button(0);
+  assert(page==PLAY && digest(world,SZ)==before && p->pos.y>=21.99f && !movedOnLoad);
+  leave_island();
+  puts("PASS harvest, supplies, plan angle, build, R3, climb four rungs and resume on the lookout");
+}
+static void pier_walkthrough(void) {
+  fresh_island();
+  Player *p=self();
+  pier_walk();
+  plan_page(WHARF); shot("pier");
+  button(0);
+  look_at(v(64.5f,18,84.5f));
+  Hit h=build_hit(p,aim(p),WHARF);
+  assert(h.k==idx(64,17,84) && world[h.k]==SEA);
+  shot("pier-outline");
+  place_plan(WHARF);
+  assert(p->inv[BOARD]==1 && !p->inv[LOG] && p->inv[LAMP]==1);
+  for (int z=84;z<=88;z++) for (int x=63;x<=65;x++)
+    assert(at(x,17,z)==SEA && at(x,18,z)==BOARD);
+  button(8); assert(pattern==SINGLE);
+  walk_to(64.5f,84.5f);
+  look_at(v(64.5f,19.2f,88));
+  shot("pier-built");
+  walk_to(64.5f,88.3f);
+  assert(p->pos.y>=18.99f);
+  act_tick((Cmd){.slot=6});
+  look_at(v(64.5f,18,90.5f));
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(s.anglers[0].timer>REEL_TICKS);
+  while (s.anglers[0].timer>REEL_TICKS) act_tick((Cmd){.slot=-1});
+  shot("pier-bite");
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(s.anglers[0].fish==1);
+  leave_island();
+  button(6); button(0);
+  assert(s.anglers[0].fish==1 && at(64,18,87)==BOARD);
+  leave_island();
+  puts("PASS harvest, target water, build over 15 water cells, walk deck, catch sunfin and reload");
+}
+static Hit clear_site(void) {
+  generate(1701,1);
+  for (int i=0;i<N;i++) in[i]=(Cmd){.slot=-1};
+  s.trust[0]=3;
+  for (int z=58;z<78;z++) for (int x=55;x<75;x++)
+    for (int y=29;y<H;y++) put(x,y,z,y==29 ? ROCK : AIR);
+  refresh_sky();
+  Player *p=self();
+  p->pos=v(64.5f,30,73.5f);
+  p->yaw=0; p->pitch=-atan2f(1.57f,5.f); p->ground=1;
+  Hit h=aim(p);
+  assert(h.prev==idx(64,30,68));
+  nc=0;
+  openpage(PLAY);
+  return h;
+}
+static void plans(void) {
+  Player *p=self();
+  for (int i=0;i<PLAN_COUNT;i++) for (int t=0;t<4;t++) {
+    Hit h=clear_site();
+    int item=required_material(i);
+    if (!item) item=BOARD;
+    p->belt[0]=item;
+    Blueprint b=layout(i,item);
+    assert(b.n>0 && b.n<=PLAN_CELLS);
+    for (int j=1;j<ITEMS;j++) p->inv[j]=b.cost[j];
+    Plan a=facing_plan(p,h,i,t);
+    assert(a.n==b.n && !a.error);
+    for (int j=0;j<a.n;j++) {
+      assert(a.blocks[j]==b.parts[j].block && !world[a.cells[j]]);
+      for(int k=0;k<j;k++) assert(a.cells[j]!=a.cells[k]);
+    }
+    D before=digest(world,SZ);
+    for (int j=1;j<ITEMS;j++) if (b.cost[j]) {
+      p->inv[j]--;
+      build_or_use(p,h,i,t);
+      assert(!nc && before==digest(world,SZ) && p->inv[j]+1==b.cost[j]);
+      p->inv[j]++;
+    }
+    int k=a.cells[0];
+    s.p[1].active=1;
+    s.p[1].pos=v(k%W+.5f,k/(W*W),k/W%W+.5f);
+    build_or_use(p,h,i,t);
+    assert(!nc && before==digest(world,SZ));
+    s.p[1].active=0;
+    Mob *m=&s.crit[0];
+    V old=m->pos;
+    m->pos=s.p[1].pos;
+    build_or_use(p,h,i,t);
+    assert(!nc && before==digest(world,SZ));
+    m->pos=old;
+    merge(in,(Cmd){.slot=-1,.bits=USE|plan_bits(i,t)});
+    merge(in,(Cmd){.slot=-1});
+    assert(in->bits==(USE|plan_bits(i,t)));
+    step();
+    assert(nc==a.n && !(in->bits&BUILD_MASK));
+    for (int j=0;j<a.n;j++) assert(world[a.cells[j]]==a.blocks[j]);
+    for (int j=1;j<ITEMS;j++) assert(!p->inv[j]);
+  }
+  puts("PASS 22 plans at four rotations, every shortage, player and NPC exclusion, merged input and exact costs");
+}
+static void picking(void) {
+  Hit h=clear_site();
+  Player *p=self();
+  pattern=BRIDGE; buildTurns=3;
+  p->inv[ROCK]=1;
+  U belt[8]; memcpy(belt,p->belt,sizeof belt);
+  button(8);
+  assert(!memcmp(belt,p->belt,sizeof belt) && p->slot==2 && !buildTurns && !pattern);
+  put(64,29,68,GLASS);
+  button(8);
+  assert(page==BOOK && recipes[cur].out==GLASS && !p->inv[GLASS]);
+  button(1);
+  p->inv[GLASS]=2;
+  put(64,29,67,LOG);
+  button(8);
+  assert(p->belt[p->slot]==GLASS && p->inv[GLASS]==2 && p->belt[2]==ROCK);
+  put(64,29,68,DOOR);
+  button(8);
+  assert(p->slot==0 && pattern==ENTRY);
+  put(64,29,68,HEART);
+  D before=digest(world,SZ);
+  button(8);
+  assert(pattern==ENTRY && before==digest(world,SZ));
+  s.crit[0].pos=v(64.5f,30,70.5f);
+  put(64,29,68,ROCK);
+  assert(in_sight(p,h,6)>=0);
+  assert(!match_block() && p->slot==0);
+  listenfd=123;
+  button(8); assert(next.bits==PING);
+  listenfd=-1; next=(Cmd){.slot=-1};
+  plan_page(WALL);
+  button(10); assert(planItem==GLASS);
+  button(2); button(0);
+  assert(pattern==WALL && buildTurns==1 && p->belt[p->slot]==GLASS);
+  puts("PASS R3 selects existing slots, finds missing recipe, respects front glass, NPC and protected heart, keeps crew rally");
+}
+int main(int argc,char **argv) {
+  assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
+  strcpy(basepath,argv[1]);
+  for (int i=0;i<N;i++) peers[i].fd=-1;
+  textures(); front();
+  lookout_walk();
+  pier_walkthrough();
+  plans();
+  picking();
+}
