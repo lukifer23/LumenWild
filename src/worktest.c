@@ -208,6 +208,10 @@ static void picking(void) {
   assert(!match_block() && p->slot==0);
   listenfd=123;
   button(8); assert(next.bits==PING);
+  act_tick(next);
+  assert(s.pinTime==900 && s.pinX==64 && s.pinZ==73);
+  act_tick((Cmd){.slot=-1});
+  assert(s.pinTime==899);
   listenfd=-1; next=(Cmd){.slot=-1};
   plan_page(WALL);
   button(10); assert(planItem==GLASS);

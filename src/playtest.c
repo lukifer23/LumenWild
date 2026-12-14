@@ -81,7 +81,7 @@ static int play_session(void *user) {
     press(11); press(0);
     return 0;
   }
-  int keys[] = {0,  12, 12, 12, 0,  4,  14, 1, 2,  14, 1, 8, 6,
+  int keys[] = {0,  12, 12, 12, 0,  4,  14, 1, 2,  14, 1, 6,
                 11, 0,  0,  12, 12, 12, 0,  6, 11, 0,  1, 0};
   for (int i = 0; i < LEN(keys); i++) {
     if (i == 5) {
@@ -115,6 +115,10 @@ static int play_session(void *user) {
       for (int j=INN;j<LEN(shapes);j++) press(12);
       press(0);
       SDL_Delay(320);
+      // R1 switches to dirt. R3 must match the plank in the crosshair
+      // before mining it, or the rebuilt wall below will be wrong.
+      press(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+      press(SDL_CONTROLLER_BUTTON_RIGHTSTICK);
       pad_event(14,true);
       wait_edit(2);
       pad_event(14,false);
@@ -167,8 +171,9 @@ int main(int argc, char **argv) {
     puts("PASS live drill, audio, shoulder walk and reload");
     return 0;
   }
-  assert(!rc && openworld(argv[1], 1, 0, 1701) == 1 && s.pinTime > 0 &&
-         !badmain);
+  assert(!rc);
+  assert(openworld(argv[1], 1, 0, 1701) == 1 && !badmain);
+  assert(!s.pinTime && self()->belt[self()->slot]==BOARD);
   assert(s.deeds[0] == 7 && self()->inv[BOARD] == 10 && emitted >= 117);
   assert(third);
   if (audio) {
@@ -284,7 +289,7 @@ int main(int argc, char **argv) {
   slotinfo();
   assert(occupied == -1);
   printf("PASS live placement, %u particles, %u sounds, verified backup preview and corruption warning\n", emitted, voiceIndex);
-  puts("PASS SDL button events, map and journal, pack, workbench, rally "
-       "marker, save, reopen and leave");
+  puts("PASS SDL button events, map and journal, pack, workbench, R3 plank "
+       "match, save, reopen and leave");
   return 0;
 }
