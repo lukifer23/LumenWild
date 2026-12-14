@@ -179,7 +179,8 @@ static void inventory_panel(void) {
        page==BOOK ? (pinnedRecipe==cur ? "A CRAFT   Y BATCH   X UNPIN RECIPE" : "A CRAFT   Y BATCH   X PIN RECIPE") :
        "A MOVE ALL   Y TAKE ALL   L1 STORE 1   R1 TAKE 1");
   text(-1,222,DIM,1,"UP DOWN BROWSE   SELECT FILTER   B %s",
-       page==BOOK && planReturn>=0 ? "BACK TO PLANS" : "BACK");
+       page==BOOK && planReturn>=0 ? "BACK TO PLANS" :
+       page==BOOK && tradeReturn>=0 ? "BACK TO TRADE" : "BACK");
 }
 
 static void gear_panel(void) {

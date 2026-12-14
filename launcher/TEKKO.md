@@ -63,6 +63,11 @@ just the drawing work. The default matches the panel refresh rate.
   the beacon guide and Right shows the journal. In Glowdeep use
   **Select → X** to follow the lights to ore and **Select → A** for the
   exit. Use **Start → Save and Leave**.
+* In a conversation, **X** tracks the village request or Pip's trail.
+  A gold diamond marks the next resident. A teal diamond with a white
+  center means you have enough supplies. **Y** shows tips and **A**
+  opens a recipe when available. **B** returns to the list. **A** on
+  an offer completes the trade.
 * **Start → L1** opens the building plans. **X** turns a plan,
   **L1/R1** change basic materials and **Y** finds supplies. Press
   **A** to select, then **L2** to build. In solo play, click the right

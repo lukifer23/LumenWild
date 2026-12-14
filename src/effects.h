@@ -361,6 +361,16 @@ static void animate_crew(void) {
   }
 }
 
+// Short resident motifs share the gameplay sound bank. The samples and
+// pitch variation are independent of terrain and simulation randomness.
+static void greeting(int id) {
+  int n=id>=6 && id<=9 ? id-6 : 4;
+  enum Cue texture=((enum Cue[]){FXSoft,FXDeck,FXRustle,FXSetGlass,FXTurn})[n];
+  float root=((float[]){.91f,.75f,1.15f,1.32f,1.05f})[n];
+  cue(texture,.40f,1.12f,0);
+  cue(FXChink,.34f,root,50);
+  cue(FXChink,.27f,root*(n%2 ? .84f : 1.26f),160);
+}
 static D lastHit[N],lastPain;
 static unsigned hitCues,hurtCues,swingCues;
 static void swing_sound(void) {

@@ -79,7 +79,7 @@ static void paint(void) {
   if (inventory_page()) { inventory_panel(); return; }
   if (page==GEAR) { gear_panel(); return; }
   if (page==STYLE) { style_panel(); return; }
-  if (page==TALK) { conversation(); return; }
+  if (page==TALK) { conversation(liveEffects ? millis()/33u : s.tick); return; }
   if (page == TITLE || page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
@@ -105,6 +105,7 @@ static void paint(void) {
       beacon_light(&cam);
       if (sky.active) flight_scene(&cam);
       else if (!training && !s.loss && !down(me)) {
+        village_marker(&cam);
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
       }
@@ -378,6 +379,23 @@ static void button(int b) {
     return;
   }
   if (page != PLAY) {
+    if (page==TALK && b==3) {
+      talkTips=!talkTips;
+      cue(FXTurn,.40f,talkTips ? 1.1f : .85f,0);
+      return;
+    }
+    if (page==TALK && b==0 && !talkTips && dealCount) {
+      // Only confirm a sale after the host has actually handed over stock.
+      int product=(deals[cur]>>15)&63;
+      int before=self()->inv[product];
+      talk_menu(0,1,0,0);
+      if (client || listenfd>=0) cue(FXClick,.36f,1,0);
+      else if (self()->inv[product]>before) {
+        cue(FXPack,.51f,1.2f,0);
+        cue(FXChink,.47f,1.22f,82);
+      } else cue(FXBack,.43f,.72f,0);
+      return;
+    }
     if (page==PLANS && (b==9 || b==10 || b==3)) {
       if (b==3) plan_supplies();
       else cycle_material(b==9 ? -1 : 1);
@@ -474,9 +492,10 @@ static void button(int b) {
     speaker=talk_target();
     if (speaker>=0) {
       openpage(TALK);
+      talkTips=false;
       self()->ttl=0;
       list_deals();
-      cue(FXTurn,.51f,1.18f,0);
+      greeting(speaker);
     } else next.bits |= ACT;
     break;
   case 7:

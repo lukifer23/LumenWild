@@ -26,7 +26,7 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
-static int buildTurns,previewTurns,planItem,planReturn=-1;
+static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1;
 static int pinnedRecipe=-1,lastIsland;
 static bool remember_route(void);
 static bool keeper_available(void);
@@ -71,7 +71,7 @@ static void openpage(int i) {
   sprintOn=false;
   idleTracking=false;
   if (i==MAP) open_chart();
-  if (i!=BOOK) planReturn=-1;
+  if (i!=BOOK) planReturn=tradeReturn=-1;
   if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
   if (i == TITLE) {
     pattern = tracking = buildTurns = 0;
@@ -316,7 +316,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       openpage(returnto);
     return;
   }
-  if (page==TALK) { talk_menu(dy,ok,back); return; }
+  if (page==TALK) { talk_menu(dy,ok,back,tab); return; }
   if (page==STYLE) {
     if (back) { openpage(GEAR); cur=gearRow; }
     else if (ok) sendop(DRESS,cur);
@@ -340,6 +340,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   }
   if (page == BAG || page == BOOK || page == VAULT) {
     if (back) {
+      if (page==BOOK && tradeReturn>=0) { back_to_trade(); return; }
       if (page==BOOK && planReturn>=0) {
         int id=planReturn,angle=previewTurns,material=planItem;
         openpage(PLANS);
@@ -802,7 +803,7 @@ static void guide(void) {
        "USE A COT TO SET RESPAWN", "PLANT SEEDS ON MEADOW OR DIRT",
        "DOWN CRAFT   X PIN RECIPE TO HUD"},
       {"VILLAGES ON THE CAMP ROAD", "WEST 43 64     EAST 85 64",
-       "MOSS TRADES BERRIES FOR SEEDS", "PLANT BESIDE WATER FOR FAST GROWTH",
+       "Y TALK   X TRACK THE CURRENT JOB", "Y IN TRADES FOR TIPS AND RECIPES",
        "L2 HARVEST GOLD SUNFRUIT", "MOSS BUYS FRUIT FOR PLANKS",
        "OVEN L2   1 FRUIT AND 1 PLANK", "TAKE TWO PIES WHEN GOLD",
        "SOL BUYS PIES FOR COPPER", "SOL TRADES STONE FOR BRICKS",

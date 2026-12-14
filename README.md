@@ -87,6 +87,22 @@ Update every player to 2.0 for rotated plans.
 
 ![Selecting supplies, a ready lookout, the deck above camp and fishing from a light pier](measurements/workshop-2.0.png)
 
+### Meet the neighbors
+
+Face a resident and press **Y**. Press **X** to follow the village's
+current request. A gold diamond marks who needs help. It turns teal
+with a white center when you're carrying enough. At camp, Pip can
+point you toward lost parcels.
+
+Try visiting Ivy in the east. Collect three stone for the canal repair.
+Highlight the request and press **Y** for tips, then **A** to see how
+to make four cut stone. Press **A** to craft, **B** to return to Ivy
+and **A** on the offer to trade. Follow the marker to Kio for the next
+job. Each village has four projects. Finish the last one and return on
+a dry night for the market.
+
+![Pip, Moss and Sol at their stalls, Ivy's request, the marker beside Kio and the next project](measurements/residents-2.0.png)
+
 [See the Tekko timing comparison](VALIDATION.md#sky-trails-20).
 
 ## Native Sync · 1.9

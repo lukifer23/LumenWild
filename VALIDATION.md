@@ -1791,3 +1791,19 @@ a release that arrives before the next tick. Four simultaneous lookouts
 at different orientations applied 100 edits on the host. The receiving
 world matched after both stream delivery and save recovery. The island
 format remains 7.
+
+### Village requests and movement
+
+The village test followed Pip's parcel trail in the menu, traded for
+sand, mined stone and took the east road. From Ivy's and Kio's requests
+it opened the corresponding recipes, crafted supplies and returned to
+the same offers. Both rewards, the two trust levels earned in the east
+and the tracked request survived a save and resume. Changing the offer
+while the recipe was open required a fresh selection. All five animated
+portraits left simulation state unchanged. The 14 screen captures were
+identical on desktop and in Cortex-A7 emulation.
+
+All four walking residents navigated around a grazer. With side paths
+blocked, each stopped at a closed door, crossed after it opened and
+stayed back when a floor block was removed. The test checked collisions
+and step length on every move.

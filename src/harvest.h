@@ -167,7 +167,8 @@ static void tend_world(void) {
 // Search only the five columns around this cottage, from porch to garden.
 static bool worker_tile(int x,int z) {
   return solid(at(x,17,z)) && !door(at(x,17,z)) &&
-         at(x,18,z)==AIR && at(x,19,z)==AIR;
+         (at(x,18,z)==AIR || open_door(at(x,18,z))) &&
+         (at(x,19,z)==AIR || open_door(at(x,19,z)));
 }
 static void walk_lane(Mob *m,int lane,int dest) {
   enum { WIDTH=5, ROWS=10, SIZE=WIDTH*ROWS };
@@ -183,7 +184,12 @@ static void walk_lane(Mob *m,int lane,int dest) {
       int k=cell+offset[j];
       if ((unsigned)k>=SIZE || parent[k] ||
           (k/WIDTH!=row && k%WIDTH!=col)) continue;
-      if (!worker_tile(left+k%WIDTH,62+k/WIDTH)) continue;
+      int u=left+k%WIDTH,vz=62+k/WIDTH;
+      if (!worker_tile(u,vz)) continue;
+      // A stopped grazer can occupy the direct lane for several seconds.
+      // Route around its actual body and wait if no safe path remains.
+      V tile=v(u+.5f,m->pos.y,vz+.5f);
+      if (actor_collision(tile,body(m),NULL,m)) continue;
       parent[k]=cell+1;
       queue[n++]=k;
     }
@@ -200,7 +206,7 @@ static void walk_lane(Mob *m,int lane,int dest) {
   V q=add(m->pos,v(limit(dx,-.043f,.043f),0,limit(dz,-.043f,.043f)));
   if (mob_blocked(m,q)) return;
   for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2)
-    if (!worker_tile(fl(q.x+i*.28f),fl(q.z+j*.28f))) return;
+    if (!worker_tile(fl(q.x+i*body(m).radius),fl(q.z+j*body(m).radius))) return;
   m->a=atan2f(dx,-dz);
   m->pos=q;
 }

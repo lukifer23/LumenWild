@@ -353,7 +353,7 @@ static void fair_lanterns(Player *cam) {
     }
   }
 }
-static void trader(Player *cam,Mob m,int id) {
+static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
   Lens l=lens(cam);
   Joint root=upright(m.pos,m.a);
   bool farmer=m.kind==FARMER, baker=m.kind==BAKER;
@@ -362,19 +362,19 @@ static void trader(Player *cam,Mob m,int id) {
   D apron=ivy ? 0xb8d868 : kio ? 0x233d58 : baker ? WHITE : 0xb96a37;
   D skin=ivy ? 0x81422e : kio ? 0xe9a765 : farmer ? 0xb9744a : 0xab5b3b;
   bool fair=(farmer || baker) && night_market(id>=8);
-  bool dancing=fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f;
-  float sway=dancing ? sinf(s.tick*.17453f+id*PI) : 0;
+  bool dancing=!portrait && fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f;
+  float sway=dancing ? sinf(beat*.17453f+id*PI) : 0;
   root.pos=add(root.pos,mul(root.right,.079f*sway));
   root.pos.y+=.06f*sway*sway;
-  float breath=.018f*sinf(s.tick*.11f+m.pos.x);
+  float breath=.018f*sinf(beat*.11f+m.pos.x);
   root.pos.y+=breath;
   // A footfall per tile, including side trips around player construction.
-  float step=(farmer || baker) && !m.wait ? sinf((m.pos.x+m.pos.z)*PI)*.51f : 0;
-  bool onDuty=(farmer || baker) && !m.wait && !market_hours() &&
+  float step=!portrait && (farmer || baker) && !m.wait ? sinf((m.pos.x+m.pos.z)*PI)*.51f : 0;
+  bool onDuty=!portrait && (farmer || baker) && !m.wait && !market_hours() &&
               !showers() && sun()>=.36f && fabsf(m.a+PI*.5f)<.001f &&
-              fabsf(m.pos.z-(farmer ? 65.5f+(s.tick/180)%6 : 66.5f))<.01f &&
+              fabsf(m.pos.z-(farmer ? 65.5f+(beat/180)%6 : 66.5f))<.01f &&
               fabsf(m.pos.x-(fl(m.pos.x)+.5f))<.01f;
-  float reach=onDuty ? .5f-.5f*cosf((s.tick%90)*(2*PI/90)) : 0;
+  float reach=onDuty ? .5f-.5f*cosf((beat%90)*(2*PI/90)) : 0;
   root.pos.y+=.12f*step*step;
   root=pivot(root,0,0,0,-reach*(farmer ? .28f : .12f));
   cube(l,root,0,.82f,0,.60f,.76f,.44f,cloth);
@@ -389,12 +389,13 @@ static void trader(Player *cam,Mob m,int id) {
   for (int i=-1;i<=1;i+=2) {
     Joint leg=pivot(root,i*.16f,.49f,0,step*i);
     cube(l,leg,0,-.21f,0,.24f,.46f,.30f,0x483347);
-    float wave=m.wait && i==1 ? 1.7f+.4f*sinf(s.tick*.36f) : .43f;
-    bool selling=!m.wait && i==1 && (farmer || baker) && (market_hours() || fair) &&
+    float wave=m.wait && i==1 ? 1.7f+.4f*sinf(beat*.36f) : .43f;
+    bool selling=!portrait && !m.wait && i==1 && (farmer || baker) && (market_hours() || fair) &&
                  fabsf(m.pos.z-64.5f)<.1f;
+    if (portrait) wave=i==1 ? 1.22f+.25f*sinf(beat*.22f) : .56f;
     if (onDuty && (baker || i==1)) wave+=reach*(farmer ? .91f : .72f);
     if (dancing && i==-1) wave=1.4f+.7f*sway;
-    if (selling) wave=1.24f+.13f*sinf(s.tick*.12f+m.pos.x);
+    if (selling) wave=1.24f+.13f*sinf(beat*.12f+m.pos.x);
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,lit(cloth,310));
     cube(l,arm,0,-.44f,0,.17f,.16f,.18f,skin);
@@ -403,7 +404,7 @@ static void trader(Player *cam,Mob m,int id) {
       cube(l,arm,0,-.55f,.12f,.055f,.25f,.25f,farmer ? TEAL : GOLD);
     }
   }
-  Joint head=pivot(root,0,1.43f,0,.05f*sinf(s.tick*.09f)-.18f*reach);
+  Joint head=pivot(root,0,1.43f,0,.05f*sinf(beat*.09f)-.18f*reach);
   cube(l,head,0,0,0,.5f,.47f,.47f,skin);
   cube(l,head,0,.23f,0,kio ? .58f : .86f,.09f,kio ? .56f : .8f,ivy ? 0x47784d : GOLD);
   cube(l,head,0,.33f,0,.5f,.17f,.49f,kio ? 0x293650 : baker ? WHITE : farmer ? 0x228755 : 0xeb9238);
@@ -420,9 +421,15 @@ static void trader(Player *cam,Mob m,int id) {
       cube(l,head,i*.126f,.042f,.245f,.239f,.178f,.06f,0x482c39);
       cube(l,head,i*.126f,.042f,.278f,.171f,.117f,.06f,TEAL);
       cube(l,head,i*.15f,.059f,.31f,.073f,.038f,.015f,WHITE);
-    } else cube(l,head,i*.12f,.02f,.24f,.063f,.083f,.045f,INK);
+    } else {
+      float blink=(beat+id*37)%119<4 ? .021f : .083f;
+      cube(l,head,i*.12f,.02f,.24f,.063f,blink,.045f,INK);
+    }
     if (ivy) cube(l,head,i*.238f,-.052f,-.011f,.114f,.397f,.396f,0x30223c);
   }
+}
+static void trader(Player *cam,Mob m,int id) {
+  draw_resident(cam,m,id,s.tick,false);
 }
 static void grazer(Player *cam, Mob m, int id) {
   Lens l = lens(cam);
