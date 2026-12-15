@@ -1002,36 +1002,6 @@ static const char *saved_area(const State *state) {
 }
 static void menuart(void) {
   char a[90];
-  if (page == TITLE) {
-    dim(56);
-    box(31, 18, 258, 44, INK);
-    box(31, 18, 258, 2, GOLD);
-    box(31, 60, 258, 2, TEAL);
-    text(-1, 25, 0x995534, 3, "LUMENWILD");
-    text(-1, 23, GOLD, 3, "LUMENWILD");
-    text(-1, 49, TEAL, 1, "THE LANTERN ISLES");
-    for (int j = 0; j < 2; j++) {
-      int x = j ? 259 : 48;
-      icon(x, 30, LAMP, 2);
-      box(x + 4, 26, 8, 3, GOLD);
-      box(x + 5, 46, 6, 2, TEAL);
-    }
-    panel(72, 77, 176, 120);
-    for (int i = 0; i < 6; i++) {
-      if (i == cur) {
-        box(78, 83 + 18 * i, 164, 17, 0x28435b);
-        box(78, 83 + 18 * i, 3, 17, TEAL);
-        text(86, 88 + i * 18, GOLD, 1, ">");
-      }
-      text(-1, 88 + i * 18, i == cur ? GOLD : WHITE, 1, "%s", title[i]);
-    }
-    box(0,204,SW,36,INK);
-    if (notice[0]) text(-1,211,PINK,1,"%s",notice);
-    else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
-    else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
-    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.4");
-    return;
-  }
   if (page==MAP && cur==0) { chart(); return; }
   dim(152);
   panel(37, 12, 246, 215);

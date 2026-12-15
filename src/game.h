@@ -1,4 +1,5 @@
 #pragma once
+#define LUMENWILD_VERSION "3.5"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -74,7 +75,9 @@ static void rain(Player *cam) {
 }
 #include "fieldlens.h"
 #include "fieldpages.h"
+#include "harbor.h"
 static void paint(void) {
+  if (page==TITLE) { harbor_menu(liveEffects ? millis() : 0); return; }
   if (page==FIELD_LENS) { field_page(); return; }
   bool external=false;
   if (page==REST) { rest_panel(millis()); return; }
@@ -97,10 +100,10 @@ static void paint(void) {
   if (page==GEAR) { gear_panel(); return; }
   if (page==STYLE) { style_panel(); return; }
   if (page==TALK) { conversation(liveEffects ? millis()/33u : s.tick); return; }
-  if (page == TITLE || page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
+  if (page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
-    // The title panorama is static until the view settings change.
+    // The menu background is static until the view settings change.
     static D panorama[SH][SW];
     static int cached_detail = -1, cached_range;
     if (cached_detail != hd || cached_range != farclip) {
@@ -758,7 +761,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 3.4 SDL video=%s renderer=%s\n",
+  printf("Lumenwild " LUMENWILD_VERSION " SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
