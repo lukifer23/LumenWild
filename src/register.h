@@ -154,7 +154,7 @@ static void world_select(void) {
         fresh ? "CREATE YOUR ISLAND" : saved ? "CONTINUE A JOURNEY" : "UNREADABLE SAVE");
   box(10,31,300,1,0x3b5771);
   text(12,37,saved || fresh ? WHITE : PINK,1,"%s",!fresh && !saved ? "SLOT PROTECTED" :
-       *name ? name : island_name(key));
+       *name ? name : saved ? home_name(&info) : island_name(key));
   if (fresh || saved) text(157,37,DIM,1,"%s   %s",group ? "256 X 256" : "128 X 128",
                            group ? isles[group-1] : "ONE ISLAND");
   if (saved) {
@@ -197,9 +197,9 @@ static void world_select(void) {
     text(152,182,TEAL,1,"X WORLD SIZE AND RULES");
   } else text(155,152,PINK,1,"CHOOSE A DIFFERENT SLOT");
   box(0,204,SW,36,0x112941);
-  if (notice[0]) text(-1,210,PINK,1,"%s",notice);
+  if (notice[0]) text(-1,210,!strcmp(notice,"COPIED - ORIGINAL UNCHANGED") ? TEAL : PINK,1,"%s",notice);
   else if (fresh) text(-1,210,GOLD,1,"SELECT NAME / SEED   Y ISLANDS");
-  else text(-1,210,GOLD,1,"%s",saved ? "Y ISLANDS   X COPY   RENAME IN CREW" : "Y BROWSE ISLANDS");
+  else text(-1,210,GOLD,1,"%s",saved ? available_trails(&info) ? "Y ISLANDS   X COPY AND ADD TRAILS" : "Y ISLANDS   X COPY   RENAME IN CREW" : "Y BROWSE ISLANDS");
   text(-1,225,WHITE,1,"%s",fresh ? "LEFT RIGHT CHANGE    A SELECT    B BACK" :
                                   "LEFT RIGHT SLOT    A SELECT    B BACK");
 }

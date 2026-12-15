@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -77,6 +77,7 @@ static D seed = 1701;
 static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
+static D copyTrails;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -506,7 +507,8 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      const char *error = copyLine ?
+      const char *error = copyTrails ?
+        copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,copyTrails) : copyLine ?
         copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
         copy_slot_as(basepath,slot,destination,occupied,preview_sum,copyLayout) :
         copy_slot(basepath,slot,destination,occupied,preview_sum);
@@ -524,7 +526,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyLine=false; copyLayout=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -1221,23 +1223,6 @@ static void menuart(void) {
     guide();
   if (page == MAP)
     atlas();
-  if (page == COPY_SLOT) {
-    text(-1, 56, GOLD, 1, "FROM SLOT %02d   %s", slot, slot_state());
-    text(-1, 75, WHITE, 1, "%s   DAY %d", modes[info.mode], info.days + 1);
-    snprintf(a, sizeof a, "< %02d >", destination);
-    row(0, 104, "COPY TO SLOT", a);
-    int free_slot = empty_slot(basepath, destination);
-    text(-1, 137, free_slot ? TEAL : PINK, 1, "%s", free_slot ? "EMPTY SLOT" : "PROTECTED - CHOOSE AN EMPTY SLOT");
-    if (info.far.layout && !info.cloud.site[0])
-      text(-1,157,TEAL,1,"%s",copyLayout ? "ADD SKY PORTS TO COPY   X UNDO" : "X ADD SKY PORTS TO THIS COPY");
-    else if (info.far.layout) text(-1,157,TEAL,1,"256 X 256   %s",isles[info.far.layout-1]);
-    else text(-1,157,GOLD,1,copyLayout ? "EXPAND TO 256   %s   X EDIT" : "128 X 128   X EXPAND THIS COPY",
-              copyLayout ? isles[copyLayout-1] : "");
-    if (!has_line(&info) && info.crit[WEST_MOTH].kind==MOTH)
-      text(-1,171,copyLine ? GOLD : TEAL,1,"%s",copyLine ? "ADD LANTERN LINE   Y UNDO" : "Y ADD LANTERN LINE TO COPY");
-    else text(-1,171,DIM,1,"%s",has_line(&info) ? "INCLUDES THE LANTERN LINE" : "INCLUDES CREW PACKS AND VAULT");
-    text(-1, 183, DIM, 1, "ORIGINAL WILL STAY IN PLACE");
-  }
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" :
@@ -1319,7 +1304,6 @@ static void menuart(void) {
   }
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
-       : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
        : page==PAUSED && riding(me) ? "LEFT RAIL MAP    X CAMERA    B RESUME"
        : page==PAUSED && aloft(me) ? "X CAMERA   B RESUME"
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")

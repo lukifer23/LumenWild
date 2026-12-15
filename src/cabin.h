@@ -789,6 +789,13 @@ static void visit_shrine(int i) {
   Hit h=look_at(v(x+.5f,self()->pos.y+.5f,z+.5f));
   assert(h.k>=0 && world[h.k]==RELIC);
   if (locked_court(i)) solve_court(i);
-  use_shape(SINGLE,1);
-  assert(world[h.k]==LAMP);
+  // An outer farm can ripen on this very tick. The seal must be the
+  // first edit and the crew must earn exactly one, even on a wide map.
+  int seals=s.seals;
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(nc>=1 && changes[0]==h.k && world[h.k]==LAMP && s.seals==seals+1);
+  for(int n=1;n<nc;n++) {
+    int m=world[changes[n]];
+    assert(changes[n]!=h.k && (m==BLOOM || m==FRUIT || m==BUD || m==RIPE));
+  }
 }

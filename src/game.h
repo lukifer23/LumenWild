@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.1"
+#define LUMENWILD_VERSION "4.2"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -81,6 +81,7 @@ static void rain(Player *cam) {
 #include "fieldpages.h"
 #include "harbor.h"
 #include "register.h"
+#include "renewal.h"
 #include "drafting.h"
 #include "draftview.h"
 #include "draftscene.h"
@@ -115,6 +116,8 @@ static void paint(void) {
   if (page==PORT_LOG) { port_log(liveEffects ? millis()/33 : s.tick); return; }
   if (page==NAME_ENTRY) { inscription_panel(); return; }
   if (page==CREATE) { world_select(); return; }
+  if (page==COPY_SLOT) { copy_panel(); return; }
+  if (page==NEW_TRAILS) { trails_panel(); return; }
   if (page==TITLE) { harbor_menu(liveEffects ? millis() : 0); return; }
   if (page==FIELD_LENS) { field_page(); return; }
   bool external=false;
@@ -138,7 +141,7 @@ static void paint(void) {
   if (page==GEAR) { gear_panel(); return; }
   if (page==STYLE) { style_panel(); return; }
   if (page==TALK) { conversation(liveEffects ? millis()/33u : s.tick); return; }
-  if (page == COPY_SLOT || page == CONNECT || page == WAITING ||
+  if (page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
     // The menu background is static until the view settings change.
@@ -497,7 +500,9 @@ static void button(int b) {
     return;
   }
   if (page==MAP_SETUP) { setup_button(b); return; }
-  if (page==COPY_SLOT && b==3 && !has_line(&info) && info.crit[WEST_MOTH].kind==MOTH) {
+  if (page==NEW_TRAILS) { trails_button(b); return; }
+  if (page==COPY_SLOT && b==4 && available_trails(&info)) { examine_island();return; }
+  if (page==COPY_SLOT && b==3 && line_choice()) {
     copyLine=!copyLine;
     notice[0]=0;
     cue(FXPack,.42f,1,0);

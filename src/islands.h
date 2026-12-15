@@ -54,10 +54,10 @@ static void read_card(int row) {
   if (c->version<=0) return;
   survey_slot(&c->state,c->map);
 }
-static void survey_slot(const State *saved,D map[HOME_SIDE][HOME_SIDE]) {
+static void survey_map(const State *saved,D map[HOME_SIDE][HOME_SIDE],int scale) {
   // read_slot leaves the validated, unpacked terrain in work.
   // Browsing a different size must not switch the live world's stride.
-  int side=side_of(saved),scale=side/HOME_SIDE;
+  int side=side_of(saved);
   int north[HOME_SIDE]={0};
   for (int z=0;z<HOME_SIDE;z++) {
     int west=0;
@@ -71,6 +71,9 @@ static void survey_slot(const State *saved,D map[HOME_SIDE][HOME_SIDE]) {
       north[x]=west=y;
     }
   }
+}
+static void survey_slot(const State *saved,D map[HOME_SIDE][HOME_SIDE]) {
+  survey_map(saved,map,side_of(saved)/HOME_SIDE);
 }
 static void island_library(void) {
   int selected=cur%ISLAND_ROWS, first=cur-selected;

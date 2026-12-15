@@ -167,7 +167,7 @@ static void crew_panel(void) {
   text(12,10,GOLD,2,"CREW");
   text(73,14,heldWorld ? PINK : WHITE,1,"%s",heldWorld ? "OFFLINE" : client ? "GUEST" : listenfd>=0 ? "HOSTING" : "SOLO");
   if (!client) text(141,14,TEAL,1,"SLOT %02d",slot);
-  text(206,14,DIM,1,"%s",*s.name ? s.name : island_name(s.seed));
+  text(206,14,DIM,1,"%s",*s.name ? s.name : home_name(&s));
   panel(10,34,300,99);
   text(19,42,DIM,1,"SEAT      STATUS    HP   X   Z      PLANKS");
   for (int i=0;i<N;i++) {

@@ -15,8 +15,10 @@
 #define TIDE_MAGIC 0x454e574cU
 #define HERD_MAGIC 0x464e574cU
 #define RAIL_MAGIC 0x474e574cU
-#define MAGIC 0x484e574cU
-_Static_assert(offsetof(State,cook)==3220 && sizeof(State)==3272,"preserve v16 body");
+#define COOK_MAGIC 0x484e574cU
+#define MAGIC 0x494e574cU
+_Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
+_Static_assert(offsetof(State,trails)==3272 && sizeof(State)==3276,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
 _Static_assert(offsetof(State,herd)==2848,"preserve v14 body");
 _Static_assert(offsetof(State,tides)==2704,"preserve v13 body");
@@ -25,7 +27,7 @@ _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 38
+#define WIRE_REV 39
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
@@ -74,20 +76,35 @@ static int wrap(int kind, int n) {
   memcpy(packet, &h, 16);
   return n + 16;
 }
+// A saved state is a prefix of State followed by compressed terrain.
+// Keep recognition, length and the upgrade archive suffix together.
+// Pre-1.8 islands retain an independent copy on their first normal save.
+typedef struct { D magic; int bytes; const char *upgrade; } SaveFormat;
+static const SaveFormat save_formats[]={
+  {PREVIOUS_MAGIC,offsetof(State,trust),NULL},
+  {GLOW_MAGIC,    offsetof(State,anglers),NULL},
+  {ISLAND_MAGIC,  offsetof(State,court),NULL},
+  {SKY_MAGIC,     offsetof(State,far),NULL},
+  {COAST_MAGIC,   offsetof(State,journey),NULL},
+  {CHARM_MAGIC,   offsetof(State,hunt),"31"},
+  {HUNT_MAGIC,    offsetof(State,book),"33"},
+  {FIELD_MAGIC,   offsetof(State,name),"34"},
+  {NAME_MAGIC,    offsetof(State,cloud),"35"},
+  {HARBOR_MAGIC,  offsetof(State,tides),"35"},
+  {TIDE_MAGIC,    offsetof(State,herd),"37"},
+  {HERD_MAGIC,    offsetof(State,railway),"38"},
+  {RAIL_MAGIC,    offsetof(State,cook),"40"},
+  {COOK_MAGIC,    offsetof(State,trails),"41"},
+  {MAGIC,         sizeof(State),"42"}
+};
+static const SaveFormat *save_format(D magic) {
+  for(int i=LEN(save_formats)-1;i>=0;i--)
+    if(save_formats[i].magic==magic) return save_formats+i;
+  return NULL;
+}
 static int state_size(D magic) {
-  return magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
-            magic==GLOW_MAGIC ? offsetof(State,anglers) :
-            magic==ISLAND_MAGIC ? offsetof(State,court) :
-            magic==SKY_MAGIC ? offsetof(State,far) :
-            magic==COAST_MAGIC ? offsetof(State,journey) :
-            magic==CHARM_MAGIC ? offsetof(State,hunt) :
-            magic==HUNT_MAGIC ? offsetof(State,book) :
-            magic==FIELD_MAGIC ? offsetof(State,name) :
-            magic==NAME_MAGIC ? offsetof(State,cloud) :
-            magic==HARBOR_MAGIC ? offsetof(State,tides) :
-            magic==TIDE_MAGIC ? offsetof(State,herd) :
-            magic==HERD_MAGIC ? offsetof(State,railway) :
-            magic==RAIL_MAGIC ? offsetof(State,cook) : sizeof(State);
+  const SaveFormat *f=save_format(magic);
+  return f ? f->bytes : 0;
 }
 typedef int (*TerrainEncoder)(U *,const U *,int);
 static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEncoder encode) {
@@ -103,7 +120,11 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=dishes_served(state) ? MAGIC : state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC : angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  D magic=state->trails ? MAGIC : dishes_served(state) ? COOK_MAGIC :
+          state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
+          angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
+          fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC :
+          state->far.layout ? COAST_MAGIC : SKY_MAGIC;
   int bytes=state_size(magic);
   memcpy(out+16,state,bytes);
   int n=bytes+encode(out+16+bytes,blocks,volume_of(state));
@@ -217,7 +238,7 @@ static bool valid(State *t) {
         (t->outfit[i]==PASTRY_CHEF && dishes_served(t)!=DISHES) ||
         (t->outfit[i]==MARINER && tide_count(t)<4) || (t->outfit[i]==CONDUCTOR && !line_complete(t)) ||
         t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
-  if ((unsigned)t->lagoon>1) return false;
+  if ((unsigned)t->lagoon>1 || !valid_trails(t)) return false;
   for (int i=0;i<N;i++) {
     const Charm *c=&t->journey.charm[i];
     if (c->known>7 || c->equipped>=FOCUS_COUNT ||
@@ -278,7 +299,7 @@ static bool valid(State *t) {
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
   int bytes=state_size(magic);
-  if (n <= bytes)
+  if (!bytes || n <= bytes)
     return false;
   memcpy(&t, a, bytes);
   int cells=volume_of(&t);
@@ -370,7 +391,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == RAIL_MAGIC || h.magic == HERD_MAGIC || h.magic == TIDE_MAGIC || h.magic == HARBOR_MAGIC || h.magic == NAME_MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h,1,sizeof h,f)==sizeof h && save_format(h.magic) && h.type==10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -500,7 +521,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
 #ifndef HEADLESS
     prime_world();
 #endif
-    if (h.magic!=MAGIC && h.magic!=RAIL_MAGIC && h.magic!=HERD_MAGIC && h.magic!=TIDE_MAGIC && h.magic!=HARBOR_MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
+    if (h.magic<SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -538,9 +559,11 @@ static int openworld(const char *base, int slot, int mode, D seed) {
 // extended feature, even after a plain autosave earlier in this session.
 static bool archive_upgrade(const char *path,D target) {
   Head h=committedHeader;
-  // File tags increase from ASCII 7 through 9, A through H. Earlier
+  // Tags increase from ASCII 7 through 9 and then A onward. Earlier
   // islands use the pre-1.8 archive retained by open_snapshot.
   if (h.magic<SKY_MAGIC || h.magic>=target) return true;
+  const SaveFormat *format=save_format(target);
+  if(!format || !format->upgrade) return false;
   FILE *f=fopen(path,"rb");
   if (!f) return false;
   Archive a={.bytes=(int)(sizeof h+h.len)};
@@ -549,7 +572,7 @@ static bool archive_upgrade(const char *path,D target) {
           fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
           digest(a.data+sizeof h,h.len)==h.sum;
   fclose(f);
-  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target>=MAGIC ? "41" : target==RAIL_MAGIC ? "40" : target==HERD_MAGIC ? "38" : target==TIDE_MAGIC ? "37" : target>=NAME_MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
+  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,format->upgrade,h.sum);
   ok=ok && keep_original(a);
   free(a.data);
   return ok;

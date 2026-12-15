@@ -1,4 +1,5 @@
 #pragma once
+#include "restore.h"
 enum { ISLAND_ROWS=9, SLOT_GROUP=2*ISLAND_ROWS, SLOTS=5*SLOT_GROUP };
 // Preserve left/right wrap and the +9 shortcut within each 18-slot group.
 static int adjacent_slot(int id,int delta) {
@@ -61,7 +62,7 @@ static const char *publish_copy(const char *base,int to,Head h) {
   return error;
 }
 enum { COPY_PORTS=-1 };
-static const char *copy_options(const char *base,int from,int to,int version,D sum,int layout,bool line) {
+static const char *copy_projects(const char *base,int from,int to,int version,D sum,int layout,bool line,D projects) {
   if (from == to || from < 1 || from > SLOTS || to < 1 || to > SLOTS ||
       (version < PRIMARY || version > PENDING) || !*base || strlen(base) > 590)
     return "INVALID SAVE SLOT";
@@ -85,6 +86,10 @@ static const char *copy_options(const char *base,int from,int to,int version,D s
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
+  if(projects) {
+    error=restore_trails(&preview,work,projects,NULL);
+    if(error) goto end;
+  }
   if(line) {
     error=restore_line(&preview,work);
     if(error) goto end;
@@ -95,7 +100,7 @@ static const char *copy_options(const char *base,int from,int to,int version,D s
     error="PORT NEEDS OPEN SKY AND A CLEAR PIER";
     if (!raise_ports(&preview,work) || !valid(&preview)) goto end;
   }
-  if (line || layout) {
+  if (line || layout || projects) {
     error="COPY VALIDATION FAILED";
     if (!valid(&preview) || !valid_line_blocks(&preview,work) ||
         !valid_tanks(&preview,work) || !checkpoint_bytes(packet,&preview,work)) goto end;
@@ -109,6 +114,9 @@ end:
   return error;
 }
 
+static const char *copy_options(const char *base,int from,int to,int version,D sum,int layout,bool line) {
+  return copy_projects(base,from,to,version,sum,layout,line,0);
+}
 static const char *copy_slot_as(const char *base,int from,int to,int version,D sum,int layout) {
   return copy_options(base,from,to,version,sum,layout,false);
 }

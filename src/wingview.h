@@ -57,7 +57,7 @@ static void sky_chart(void) {
   }
   text(159,40,route->color,1,"%s",route->name);
   text(159,55,WHITE,1,"%s",route->feature);
-  text(159,69,DIM,1,"%s   %d GATES",island_name(s.seed),route->gates);
+  text(159,69,DIM,1,"%s   %d GATES",home_name(&s),route->gates);
   box(159,83,148,1,0x364a65);
   text(159,93,GOLD,1,"GOLD    %d SEC",route->gold);
   text(159,105,metal[2],1,"SILVER  %d SEC",route->silver);

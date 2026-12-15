@@ -230,7 +230,7 @@ static void chart(void) {
   D c=marking ? PINK : pt.color;
   box(0,0,SW,SH,0x091423);
   text(14,10,GOLD,2,"ATLAS");
-  text(98,14,DIM,1,"%s  %06u",s.court[0] ? island_name(s.seed) : "CLASSIC",s.seed);
+  text(98,14,DIM,1,"%s  %06u",home_name(&s),s.seed);
   text(252,14,TEAL,1,"SEALS %d/4",s.seals);
   atlas_relief(x,z,chartZoom);
   if (selectedPlace>=FISH_ROUTE) map_dot(pt.x,pt.z,pt.color);

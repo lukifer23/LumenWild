@@ -103,7 +103,7 @@ static void crossing_panel(void) {
       next_lens(i)==TOWER ? "L2 ON THE ORANGE LAMP TO LIGHT THE TOWER" :
       "COLLECT THREE LENSES FOR THIS LIGHTHOUSE");
   } else {
-    text(136,58,PINK,1,"%s   CAMP",island_name(s.seed));
+    text(136,58,PINK,1,"%s   CAMP",home_name(&s));
     text(136,77,WHITE,1,"SHARED REWARDS");
     text(136,95,n>=1 ? TEAL : DIM,1,"1   FASTER SKIFF");
     text(136,112,n>=2 ? TEAL : DIM,1,"2   HOLD A TO GLIDE");

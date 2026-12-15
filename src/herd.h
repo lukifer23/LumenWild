@@ -10,9 +10,11 @@ static bool companion(int id) {
 static int grazer_rank(const Bond *b) { return 1+(b->finds>=1)+(b->finds>=3); }
 // A location is the tile the animal stands in, one above the surface.
 // Coordinates stay valid when a 128-wide home is copied and expanded.
+static D paw_id(int x,int y,int z) {
+  return y>0 && y<=H-2 ? (D)x | ((D)z<<8) | ((D)y<<16) : 0;
+}
 static D paw_tile(int x,int y,int z) {
-  return (unsigned)x<(unsigned)W && (unsigned)z<(unsigned)W && y>0 && y<=H-2 ?
-    (D)x | ((D)z<<8) | ((D)y<<16) : 0;
+  return (unsigned)x<(unsigned)W && (unsigned)z<(unsigned)W ? paw_id(x,y,z) : 0;
 }
 static V paw_center(D tile) { return v((tile&255)+.5f,(int)(tile>>16),((tile>>8)&255)+.5f); }
 static bool paw_inside(D tile,int width) {

@@ -2,13 +2,37 @@
 // Adjacent seeds cycle between four terrains. All keep a flat central
 // approach to the villages, the mine entrance and the first campsite.
 enum { VALE, KEYS, PINES, WOOD };
+// A file may have been resaved many times after its island was made.
+// Use its surviving landmark records to identify the starting layout.
+static D home_projects(const State *t) {
+  return (t->crit[6].kind==FARMER ? ADD_TOWNS : 0) |
+         (t->crit[WEST_MOTH].kind==MOTH ? ADD_ROOSTS : 0) |
+         (t->lagoon ? ADD_LAGOON : 0) |
+         (t->crit[FERN].kind==1 && t->crit[FERN].hp>=WAITING_FERN ? ADD_GROVE : 0) |
+         (t->court[0] ? ADD_COURTS : 0);
+}
+static bool valid_trails(const State *t) {
+  if (!t->trails) return true;
+  if (t->trails & ~home_projects(t)) return false;
+  if (t->trails&ADD_TOWNS) {
+    for(int i=6;i<=9;i++) if(t->crit[i].kind!=(i%2 ? BAKER : FARMER)) return false;
+    if(t->crit[10].kind!=TRADER) return false;
+  }
+  if ((t->trails&ADD_ROOSTS) && t->crit[EAST_MOTH].kind!=MOTH) return false;
+  for(int i=0;i<4;i++)
+    if (!!(t->trails&ADD_COURTS)!=!!t->court[i] || !!t->court[i]!=!!t->parcel[i]) return false;
+  return true;
+}
 static int landform(D seed) { return (seed+3u)%4; }
 static int terrain_style(const State *state) {
-  return state->court[0] ? landform(state->seed) : VALE;
+  return state->court[0] && !state->trails ? landform(state->seed) : VALE;
 }
 static const char *island_name(D seed) {
   const char *names[]={"LANTERN VALE","TIDE KEYS","CLOUDPINE","COPPERWOOD"};
   return names[landform(seed)];
+}
+static const char *home_name(const State *t) {
+  return t->trails || !t->court[0] ? "CLASSIC VALE" : island_name(t->seed);
 }
 static int elevation(int style,int x,int z,int edge,float a,float b) {
   float h=9+12*a+5*b+max(0,37-z)*.24f-max(0,11-edge)*1.36f;

@@ -412,7 +412,10 @@ typedef struct {
   Railway railway;
   Cook cook[N];
   D favors; // One shared recipe plan per neighbor, earned by any seat.
+  D trails; // Landmarks added to an independent copy of a classic island.
 } State;
+enum { ADD_TOWNS=1, ADD_ROOSTS=2, ADD_LAGOON=4, ADD_GROVE=8, ADD_COURTS=16,
+       ALL_TRAILS=31 };
 static State s;
 static bool nourished(int id,int dish) {
   return s.cook[id].meal==dish+1 && s.cook[id].left;
@@ -478,23 +481,58 @@ static int top(int x, int z) {
   return y + 1;
 }
 static int ground[WIDE_SIDE*WIDE_SIDE];
-static void settle(int x, int z, int a) {
-  int h = ground[x + z * W];
+// All home landmarks use the compact stride, including a proposed
+// addition previewed while a completely different island is loaded.
+// Generation rebuilds the lighting and page tables once, at the end.
+enum { HOME_AREA=HOME_SIDE*HOME_SIDE, HOME_CELLS=HOME_AREA*H };
+typedef struct {
+  U *blocks;
+  int *height;
+  U *claimed; // Keep new saplings off the finished landmarks.
+  State *state;
+  U *touch; // Optional owner of each proposed change in a copy.
+  U owner;
+} HomeSite;
+static int home_cell(int x,int y,int z) {
+  return x+z*HOME_SIDE+y*HOME_AREA;
+}
+static void home_put(HomeSite *site,int x,int y,int z,int block) {
+  if ((unsigned)x>=HOME_SIDE || (unsigned)z>=HOME_SIDE || (unsigned)y>=H) return;
+  int k=home_cell(x,y,z);
+  site->blocks[k]=block;
+  if (site->touch) site->touch[k]|=site->owner;
+  if (block && site->claimed) site->claimed[x+z*HOME_SIDE]=1;
+}
+static int home_top(const HomeSite *site,int x,int z) {
+  int y=H-1;
+  while(y>0 && !solid(site->blocks[home_cell(x,y,z)])) y--;
+  return y+1;
+}
+static void settle(HomeSite *site,int x, int z, int a) {
+  int h = site->height[x + z * HOME_SIDE];
   for (int i = x - 3; i <= x + 3; i++)
     for (int j = z - 3; j <= z + 3; j++) {
       int r = abs(i - x) + abs(j - z);
       for (int y = 1; y < H; y++)
-        put(i, y, j,
+        home_put(site,i, y, j,
             y < h - 1    ? ROCK
             : y == h - 1 ? (r <= 3 ? TILES : GRASS)
                          : 0);
       if (abs(i - x) == 2 && abs(j - z) == 2) {
         for (int y = 0; y < 3; y++)
-          put(i, h + y, j, BLOCK);
-        put(i, h + 3, j, LAMP);
+          home_put(site,i, h + y, j, BLOCK);
+        home_put(site,i, h + 3, j, LAMP);
       }
     }
-  put(x, h, z, a);
+  home_put(site,x, h, z, a);
+}
+static void shrines(HomeSite *site) {
+  for (int i=0;i<4;i++) {
+    int c=px[i]+pz[i]*HOME_SIDE;
+    site->height[c]=max(17,site->height[c]);
+    settle(site,px[i],pz[i],RELIC);
+  }
+  settle(site,64,64,HEART);
 }
 static V spawn_position(Player *p);
 static void spawn(Player *p) {
@@ -623,18 +661,15 @@ static void generate_world(D seed,int mode,bool line) {
   // During this pass skyline records only columns used by landmarks.
   // The completed terrain gets its full height map below.
   memset(skyline,0,sizeof skyline);
-  for (int i = 0; i < 4; i++) {
-    ground[px[i] + pz[i] * W] = max(17, ground[px[i] + pz[i] * W]);
-    settle(px[i], pz[i], RELIC);
-  }
-  settle(64, 64, HEART);
-  villages();
-  lagoon();
-  grove();
-  seal_roads();
-  for (int i=0;i<4;i++) build_court(i);
-  for (int i=0;i<4;i++) waystation(i);
-  carve_roosts();
+  HomeSite site={.blocks=world,.height=ground,.claimed=skyline,.state=&s};
+  shrines(&site);
+  villages(&site,true);
+  lagoon(&site);
+  grove(&site);
+  seal_roads(&site);
+  for (int i=0;i<4;i++) build_court(&site,i,false);
+  for (int i=0;i<4;i++) waystation(&site,i);
+  carve_roosts(&site,true);
   // Grow the canopy only if the whole crown fits. Cutting a road
   // through a finished forest would leave unsupported leaves in the air.
   for(int c=0;c<W*W;c++) if (sapling[c]) {

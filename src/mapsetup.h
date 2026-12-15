@@ -47,8 +47,10 @@ static void setup_button(int b) {
 static void shoreline_preview(int left,int top,D key,int layout) {
   enum { EDGE=104 };
   static D colors[EDGE][EDGE], lastKey;
-  static int lastLayout=-1;
-  if (key!=lastKey || layout!=lastLayout) {
+  static int lastLayout=-1,lastStyle=-1;
+  int style=page==MAP_SETUP && setupFrom==COPY_SLOT ? terrain_style(&info) : landform(key);
+  if (key!=lastKey || layout!=lastLayout || style!=lastStyle) {
+    lastStyle=style;
     lastKey=key;
     lastLayout=layout;
     int w=layout ? WIDE_SIDE : HOME_SIDE;
@@ -58,7 +60,7 @@ static void shoreline_preview(int left,int top,D key,int layout) {
       D color;
       if (n<0) {
         int edge=min(min(x,z),min(127-x,127-z));
-        h=elevation(landform(key),x,z,edge,field(x,z,18,key),field(x,z,7,key+52));
+        h=elevation(style,x,z,edge,field(x,z,18,key),field(x,z,7,key+52));
         if (max(abs(x-64),abs(z-64))<8) h=18;
         color=h>25 ? 0xa8ce9c : 0x8cbe6a;
       } else {
@@ -101,7 +103,7 @@ static void setup_panel(void) {
   text(196,14,TEAL,1,"SLOT %02d   %06u",copy ? destination : slot,key);
   box(10,32,300,1,0x2b465d);
   shoreline_preview(17,46,key,draftLayout);
-  text(17,161,GOLD,1,"%s",island_name(key));
+  text(17,161,GOLD,1,"%s",copy ? home_name(&info) : island_name(key));
   if (draftLayout) {
     for (int i=0;i<3;i++) {
       Coast t=coasts[coast_kind(draftLayout,i)];

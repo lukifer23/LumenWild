@@ -159,7 +159,7 @@ static void check_progression(bool wide) {
   assert(!outfit_ready(PASTRY_CHEF));
   command(self(),DRESS,PASTRY_CHEF);
   assert(!s.outfit[0] && strstr(self()->note,"SERVE"));
-  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==MAGIC);
+  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==COOK_MAGIC);
   char path[700];
   snprintf(path,sizeof path,"%s.pre41-%08x",savefile,old.sum);
   State prior;

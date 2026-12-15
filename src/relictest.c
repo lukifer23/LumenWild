@@ -1,6 +1,9 @@
 #define main lumenwild_entry
 #include "main.c"
 #undef main
+static void lay(int i,int x,int y,int z,int m) {
+  put(px[i]+x,s.court[i]+y,pz[i]+outward(i)*z,m);
+}
 // The road test earns every relic through play. These fixtures isolate
 // boundary cases that are hard to reproduce on an untouched island.
 static void deck(int i) {
