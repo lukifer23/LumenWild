@@ -2587,3 +2587,115 @@ Desktop tests covered planning, building, fishing, outings and the
 Rime Stag fight, including controller replays and saving. After
 the offscreen checks the temporary test folder was removed from
 the handheld. All 15 profile checksums matched the previous record.
+
+## The Lantern Line 4.0
+
+The [controller replay](measurements/lantern-line-4.0.mp4) starts from a
+saved Haven character at the Glowdeep fork. Everything from opening
+the route book to stepping off after a gold run goes through the SDL
+event loop. The [six views](measurements/lantern-line-4.0.png) come
+from that recording. It contains 33.8 seconds of 15 fps video and the
+game's own music and effects. The first-person and chase cameras share
+the same 30 Hz cart simulation. The clip shows the driver's controls,
+a stop on the way out, the three letters, the camera change and an
+18.93-second finish on seed 1701.
+
+### Island and route checks
+
+* On desktop and ARM emulation, `railtest` walked from camp to the
+  depot, delivered in 727 and 547 simulation ticks, saved and reloaded
+  mid-curve and earned the coat. The same 19 captures and 18 save,
+  archive and lock files matched byte for byte. The tests cover
+  construction, cost, recovery, steering, danger, the walk out and
+  12,300 reversible positions. A cart touching a wall can pass. Its
+  next move into the wall, ceiling, water or an occupied tile fails.
+  A guest validates the whole cart against the final contents of
+  every tile in a packet before applying any edits.
+* The chase camera passed a full turn at the depot and 342
+  silhouette comparisons under the station arches in both directions.
+  Raising the beam left the entire rider visible. Each of the eight
+  approaches to an outside bend has a chevron board that disappears
+  when its support is mined.
+* A generation sweep compared 16,384 fresh railways with the result
+  of adding the line to untouched copies, including a four-island
+  expansion in every eleventh case. The terrain matched on every
+  pair. An earlier comparison with `f31742b` checked the original
+  generation path on 1,024 seeds. New lines need a new island or an
+  explicit copy. Changed tunnels and occupied sites remain protected.
+* Save checks used a disposable local copy of the handheld profile.
+  All nine primaries and both backups loaded. All nine ordinary copies
+  reopened with the original terrain and no player relocation.
+  Both eligible copies accepted an optional line. One wild grazer
+  needed a dry landing clear of other bodies. Two test caves also
+  verified that excavation cannot remove the floor beneath the player,
+  a guest, a companion or Fern on either map size.
+* Two processes with separate profiles exchanged real TCP commands,
+  changes and checkpoint confirmations. The guest disconnected on a
+  delivery. The host saved, reopened and occupied the parking spot.
+  The guest rejoined nearby with the original letter, finished the
+  route and kept an independent copy. A separate fragmented-input
+  check exercises the 250 ms brake. A held throttle cannot restart
+  the cart without another Go action. The network test used a local
+  host and guest. A direct two-handheld cable was not tested.
+* The headless `railsoak` paired two drivers across 96 islands for
+  230,400 ticks. No cart passed through a rider or tunnel wall. The
+  simulation exercised 8,901 reversals and 43,764 top-speed samples.
+  All 2,016 sampled state messages decoded byte for byte. Add
+  `--sweep` to run the full generation check described above.
+* AddressSanitizer and UndefinedBehaviorSanitizer with leak detection
+  passed the railway, controller ride, crew, field, terrain, camera
+  comparison, play session and general polish tests. Earlier runs
+  covered construction, outings and fishing as well.
+
+### Presentation and play on the Tekko
+
+The [display traces](measurements/display-4.0.csv) cover 12,336
+intervals on the physical 55.13 Hz panel with standard detail, range
+36, two terrain threads, the live score and a quiet mixer. The game
+requests a background checkpoint during each scene. The temporary
+profiles are on the handheld's RAM filesystem. They measure frame
+pacing and simulation cost, not SD card write speed. The two railway
+passes bracket the change to protect and relocate wildlife during an
+optional island copy.
+
+| Run | Gameplay intervals | One scan | Two scans |
+|---|---:|---:|---:|
+| Railway and viaduct, first pass | 3,108 | 3,107 | 1 |
+| Glass and lamps | 1,440 | 1,439 | 1 |
+| Fishing and underwater | 1,260 | 1,259 | 1 |
+| Grazers and dens | 1,260 | 1,260 | 0 |
+| Cloud Harbors | 1,440 | 1,439 | 1 |
+| Railway and viaduct, final pass | 3,108 | 3,104 | 4 |
+| All moving scenes | 11,616 | 11,608 | 8 |
+
+No gameplay interval spanned three scans. The other 720 intervals
+come from the timetable, Tide Log and care screens at 20 fps. The
+median gameplay presentation interval was 18.140 ms and the 95th
+percentile was 18.839 ms. The 95th percentile of CPU work before
+presentation was 14.019 ms. The [release survey](measurements/tekko-4.0.csv)
+checks eight scenes at ranges 24 and 36. Peak resident memory reached
+27,128 KiB. The separate 180-frame detail test measured median
+intervals of 18 ms at standard detail and 31 ms at high detail.
+
+* The controller route on the console earned gold, stayed stopped
+  with R2 held, whistled, stepped off and reopened the world. It
+  recorded 1,471 gameplay intervals with none over 1.5 refreshes.
+  The music and effect peaks were 14,500 and 9,726. Controller tests
+  inject SDL events. They exercise the game, driver, display and
+  mixer, leaving physical button feel and perceived volume for
+  hands-on play.
+* Both held and quick-tap duels landed three hits, took two hits,
+  triggered the defeat screen, respawned with A and reopened with
+  the expected vault contents and return marker. The Chorus Owl
+  run finished in 13.17 seconds, registered 40 hits, averaged
+  54.98 fps with two long intervals in 725 and reopened with the
+  Echo Glove. The packaged playtest verified building, mining,
+  crafting, equipment, backup selection, three copper breaks and
+  drill audio in both camera modes.
+* The [offscreen drawing run](measurements/rail-walk-4.0.csv)
+  covers 22 routes of 64 frames. On desktop the full set matched
+  color and depth with one and two threads. The new light field
+  includes stationary lamps beyond the old emitter list. Desktop
+  and ARM checks covered both map sizes, seams, dense lamps, edited
+  regions, removal of the last lamp, 36,000 isolated light samples,
+  544,000 emitter samples and 8,110,080 terrain rays.

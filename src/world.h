@@ -73,7 +73,8 @@ enum {
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
   DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, RUNE, CHORD1, CHORD2, CHORD3, AWAKENED, PARCEL,
-  QUAY, LENS, SOCKET, PRISM, GLEAM, LIGHTHOUSE, SUNLIT, VEIN, SKY_PAD, MIRROR, SUN_CUP, VENT, MATERIALS
+  QUAY, LENS, SOCKET, PRISM, GLEAM, LIGHTHOUSE, SUNLIT, VEIN, SKY_PAD, MIRROR, SUN_CUP, VENT,
+  RAIL, SUN_RAIL, BELL_STOP, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -84,15 +85,18 @@ static const char *names[] = {
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
     "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS", "STAR BELL", "ONE", "TWO", "THREE", "LIT BELL", "PARCEL",
-    "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST","SKY MARK","SUN MIRROR","SUN CUP","FIRE VENT"};
+    "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST","SKY MARK","SUN MIRROR","SUN CUP","FIRE VENT",
+    "CEDAR RAIL","SUN RAIL","BELL STOP"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5,0xffb13f,0x70fcff,0xffdc72,0xd85338};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5,0xffb13f,0x70fcff,0xffdc72,0xd85338,
+    0xc28b58,0x46cfd1,0xf2b442};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
+static bool rail(int m) { return m>=RAIL && m<=BELL_STOP; }
 static bool landmark(int m) { return m>=QUAY && m<=SUNLIT; }
 static bool rune(int m) { return m>=RUNE && m<=AWAKENED; }
 static bool oven(int m) { return m>=OVEN && m<=READY; }
@@ -347,6 +351,28 @@ typedef struct {
   U retry,gait,stride,joy;
 } Bond;
 _Static_assert(sizeof(Bond)==40,"grazer record");
+// The guide blocks are terrain. Only vehicles, delivery records and
+// the existence of the protected line need extra space in a save.
+// Each address stores X, Z, Y in three bytes, independent of map size.
+typedef struct {
+  D tie,clock;
+  uint16_t phase,speed;
+  U enter,exit,turn,cruise;
+  U charge,look,stuck,mail;
+  U bell,whistle,spin,flash;
+} Cart;
+typedef struct {
+  D best;
+  uint16_t trips;
+  U medals,dispatches;
+} RailLog;
+enum { NO_RAIL, CUSTOM_RAIL, LANTERN_LINE };
+typedef struct {
+  D kind;
+  Cart cart[N];
+  RailLog log[N];
+} Railway;
+_Static_assert(sizeof(Cart)==24 && sizeof(RailLog)==8 && sizeof(Railway)==132,"railway save layout");
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -373,8 +399,11 @@ typedef struct {
   Harbors cloud;
   Tides tides;
   Bond herd[HERD];
+  Railway railway;
 } State;
 static State s;
+static bool riding(int id) { return s.railway.cart[id].tie!=0; }
+static void stow_cart(int id) { s.railway.cart[id]=(Cart){0}; }
 static bool harbors(void) { return s.cloud.site[0]!=0; }
 static inline bool aloft(int id) { return s.cloud.run[id].isle!=0; }
 static bool guardian_id(int j) { return s.hunt.area && j==GUARDIAN; }
@@ -417,10 +446,11 @@ static int me;
 static bool down(int id) { return s.p[id].hp<=0 && s.impact[id].cause; }
 static Player *self(void) { return &s.p[me]; }
 static int px[] = {22, 101, 97, 26}, pz[] = {16, 27, 107, 96};
-static D rnd(void) {
-  s.rng = s.rng * 1664525 + 1013904223;
-  return s.rng;
+static D advance_random(D *state) {
+  *state = *state * 1664525 + 1013904223;
+  return *state;
 }
+static D rnd(void) { return advance_random(&s.rng); }
 static int top(int x, int z) {
   int y = H - 1;
   while (y > 0 && !solid(at(x, y, z)))
@@ -448,6 +478,7 @@ static void settle(int x, int z, int a) {
 }
 static V spawn_position(Player *p);
 static void spawn(Player *p) {
+  stow_cart(p-s.p);
   p->pos=spawn_position(p);
   p->vy = 0;
   p->hp = p->food = 10;
@@ -488,26 +519,21 @@ static void first(Player *p) {
 #include "courts.h"
 #include "parcels.h"
 #include "landforms.h"
-static void settle_wildlife(void);
-static void generate(D seed, int mode) {
-  W=HOME_SIDE;
-  memset(&s, 0, sizeof s);
-  memset(world, 0, SZ);
-  memset(skyline, 0, sizeof skyline);
-  s.mode = mode;
-  s.rng = s.seed = seed;
-  s.tick = 1100;
-  int style=landform(seed);
-  for (int z = 0; z < W; z++)
-    for (int x = 0; x < W; x++) {
-      int d = min(min(x, z), min(W - 1 - x, W - 1 - z));
+// The copy screen can reconstruct the untouched rock without replacing
+// a running world, changing the active stride or advancing its RNG.
+// The caller supplies a zero-filled home-sized volume.
+static void geology(U *blocks,int *levels,D seed,int style,D *seq) {
+  enum { side=HOME_SIDE };
+  for (int z = 0; z < side; z++)
+    for (int x = 0; x < side; x++) {
+      int d = min(min(x, z), min(side - 1 - x, side - 1 - z));
       float a = field(x, z, 18, seed), b = field(x, z, 7, seed + 52);
       int h=elevation(style,x,z,d,a,b);
       if (abs(x - 64) < 11 && abs(z - 64) < 11)
         h = 18 + max(0, max(abs(x - 64), abs(z - 64)) - 6) * (h - 18) / 5;
       if (abs(x - 64) <= 4 && abs(z - 64) <= 4)
         h = 18;
-      ground[x + z * W] = h;
+      if (levels) levels[x+z*side]=h;
       int surface = h >= 23            ? SNOW
                     : h <= 15          ? SAND
                     : x > 82 && z > 72 ? ROSE
@@ -522,28 +548,41 @@ static void generate(D seed, int mode) {
                 : r % 23 == 0            ? COPPER
                 : y < 5                  ? CHAR
                                          : ROCK;
-        put(x, y, z, m);
+        blocks[x+z*side+y*side*side]=m;
       }
     }
   // Elliptic tunnels and open shafts.
   for (int i = 0; i < 30; i++) {
-    float x = 5 + rnd() % 118, z = 5 + rnd() % 118,
-          y = i % 3 ? 5 + rnd() % 7 : 19, dir = rnd() % 63 * .1f;
+    float x = 5 + advance_random(seq) % 118, z = 5 + advance_random(seq) % 118,
+          y = i % 3 ? 5 + advance_random(seq) % 7 : 19, dir = advance_random(seq) % 63 * .1f;
     for (int j = 0; j < 49; j++) {
       for (int a = -2; a <= 2; a++)
         for (int b = -2; b <= 2; b++)
           for (int c = -2; c <= 2; c++) {
             int u = (int)x + a, t = (int)y + b, w = (int)z + c;
-            if (a * a + b * b + c * c <= 6 && t > 1 && inside(u, t, w) &&
-                (abs(u - 64) > 10 || abs(w - 64) > 10) && at(u, t, w) != SEA)
-              put(u, t, w, AIR);
+            if (a * a + b * b + c * c <= 6 && t > 1 && (unsigned)u<side && (unsigned)t<H && (unsigned)w<side &&
+                (abs(u - 64) > 10 || abs(w - 64) > 10) && blocks[u+w*side+t*side*side]!=SEA)
+              blocks[u+w*side+t*side*side]=AIR;
           }
-      dir += (int)(rnd() % 13) * .036f - .216f;
+      dir += (int)(advance_random(seq) % 13) * .036f - .216f;
       x += cosf(dir);
       z += sinf(dir);
-      y = limit(y + (int)(rnd() % 9) * .1f - .49f, 4, 23);
+      y = limit(y + (int)(advance_random(seq) % 9) * .1f - .49f, 4, 23);
     }
   }
+}
+static void settle_wildlife(void);
+static void new_line(void);
+static void generate_world(D seed,int mode,bool line) {
+  W=HOME_SIDE;
+  memset(&s, 0, sizeof s);
+  memset(world, 0, SZ);
+  memset(skyline, 0, sizeof skyline);
+  s.mode = mode;
+  s.rng = s.seed = seed;
+  s.tick = 1100;
+  int style=landform(seed);
+  geology(world,ground,seed,style,&s.rng);
   U sapling[HOME_SIDE*HOME_SIDE]={0};
   for (int z = 3; z < W - 3; z++)
     for (int x = 3; x < W - 3; x++) {
@@ -586,6 +625,7 @@ static void generate(D seed, int mode) {
     int x=c%W,z=c/W;
     cedar(style,x,ground[c],z,sapling[c],noise(x,z,seed+19));
   }
+  if (line) new_line();
   refresh_sky();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);
@@ -622,6 +662,9 @@ static void generate(D seed, int mode) {
   }
   settle_wildlife();
 }
+// Practice courses, menu scenes and legacy fixtures use the same
+// geography without adding the protected route or upgrading the save.
+static void generate(D seed,int mode) { generate_world(seed,mode,false); }
 typedef struct {
   int k, prev, side;
   float t;
@@ -646,6 +689,7 @@ static const U optics[MATERIALS]={
   [GLASS]=CUTOUT,[STEPS]=CUTOUT,[SPROUT]=CUTOUT,[BLOOM]=CUTOUT,
   [OPEN_DOOR]=CUTOUT,[OPEN_TOP]=CUTOUT,
   [LENS]=FULLBRIGHT|LIGHT_SOURCE,[GLEAM]=FULLBRIGHT|LIGHT_SOURCE,
+  [SUN_RAIL]=FULLBRIGHT,[BELL_STOP]=FULLBRIGHT|LIGHT_SOURCE,
   [SKY_PAD]=FULLBRIGHT,[MIRROR]=FULLBRIGHT,[SUN_CUP]=FULLBRIGHT|LIGHT_SOURCE,
   [LIGHTHOUSE]=FULLBRIGHT,[SUNLIT]=FULLBRIGHT|LIGHT_SOURCE,
   [RELIC]=FULLBRIGHT,[STAR]=FULLBRIGHT,[RUNE]=FULLBRIGHT,[PARCEL]=FULLBRIGHT,
@@ -728,9 +772,10 @@ static V dir(Player *p) {
   return v(sinf(p->yaw) * f, sinf(p->pitch), -cosf(p->yaw) * f);
 }
 static Hit aim(Player *p) { return trace(eyes(p), dir(p), 6, USE_RAY); }
-static float sun(void) {
-  return limit(.43f + .85f * sinf((solar_tick() % DAY) * 2 * PI / DAY), .06f, 1);
+static float sun_at(D tick) {
+  return limit(.43f + .85f * sinf((tick % DAY) * 2 * PI / DAY), .06f, 1);
 }
+static float sun(void) { return sun_at(solar_tick()); }
 static void msg(Player *p, const char *t) {
   snprintf(p->note, sizeof p->note, "%s", t);
   p->ttl = 72;
@@ -751,3 +796,5 @@ static bool blocked(V a) {
 }
 #include "tides.h"
 #include "herd.h"
+#include "railway.h"
+#include "linegen.h"

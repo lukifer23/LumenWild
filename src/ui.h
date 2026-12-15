@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=19 };
+enum { GUIDE_PAGES=20 };
 enum {
   TITLE,
   CREATE,
@@ -19,13 +19,14 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
   "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
-  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN", "TRAIL TENT", "GLASS SPIRE"};
+  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN", "TRAIL TENT", "GLASS SPIRE",
+  "CEDAR RAIL", "RAIL RUN", "SUN RAIL", "BELL STOP"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot;
@@ -34,7 +35,7 @@ static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 // Reserve the top half of a local route byte for the moving targets.
 // The beacon keeps its original code so its Atlas toggle is shared.
-enum { TRIP_ROUTE=128 };
+enum { LINE_ROUTE=127, TRIP_ROUTE=128 };
 static int trip_route(int i) { return i==TRIP_DAWN ? 3 : TRIP_ROUTE+i; }
 static bool outing_route(int n) { return (unsigned)(n-TRIP_ROUTE)<TRIP_DAWN; }
 static int tracked_trip(void) {
@@ -74,6 +75,7 @@ static char basepath[600], notice[44];
 static D seed = 1701;
 static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
+static bool copyLine;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -173,7 +175,7 @@ static int entries(void) {
     return ITEMS - 1;
   case CHARMS: return FOCUS_COUNT;
   case GEAR: return LEN(gear);
-  case STYLE: return LEN(outfits);
+  case STYLE: return style_count();
   case BOOK:
     return LEN(recipes);
   case CONNECT:
@@ -239,7 +241,7 @@ static void launch(void) {
       return;
     }
   }
-  int r = open_snapshot(basepath,slot,mode,seed,occupied,preview_sum);
+  int r = open_snapshot(basepath,slot,mode,seed,occupied,preview_sum,true);
   if (r < 0) {
     closeworld();
     netreset();
@@ -280,6 +282,7 @@ static void sendop(int op, int item) {
 }
 #include "beacon.h"
 #include "chart.h"
+#include "linepath.h"
 #include "crossings.h"
 #include "notebook.h"
 #include "planbook.h"
@@ -491,7 +494,8 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      const char *error = copyLayout ?
+      const char *error = copyLine ?
+        copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
         copy_slot_as(basepath,slot,destination,occupied,preview_sum,copyLayout) :
         copy_slot(basepath,slot,destination,occupied,preview_sum);
       if (error)
@@ -508,7 +512,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyLayout=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyLine=false; copyLayout=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -659,6 +663,15 @@ static void trail(Player *p) {
       else if (i==WEIR) route_line(GOLD,"CEDAR WEIR   PLANK BLUE TILES %d/3",deck_count());
       else route_line(GOLD,"%s   %s",courts[i],trials[i]);
     } else route_line(TEAL,"%s   L2 TAKE GOLD SEAL",courts[i]);
+    return;
+  }
+  if ((tracking==LINE_ROUTE || line_way_out()) && by_line(p)) {
+    line_bearing(p);
+    return;
+  }
+  if (tracking==LINE_ROUTE && has_line(&s)) {
+    if(mine_here(p)>=0) mine_bearing(p,WANT_DEPOT);
+    else bearing(p,(Place){MOUTH,59,GOLD,"GLOWDEEP STAIRS"});
     return;
   }
   if (outing_bearing(p)) return;
@@ -912,6 +925,8 @@ static void hud(bool external) {
     note="UP LAUNCH SKIFF   B DIVE";
   if (guardian_id(target) && challenging(me) && !p->ttl)
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
+  if (!builder.on && track_under(p) && !p->ttl && !a.timer)
+    note=at_depot(track_under(p)) ? "Y BOARD CART   SELECT GUIDE" : "Y RIDE CART   SELECT RAILS";
   if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   // Keep a close-up clear for the face and collar. The selected
@@ -919,7 +934,7 @@ static void hud(bool external) {
   if (busy && !external && grazer_id(target) && note==names[p->belt[p->slot]]) {
     plate(40,185,14+6*(int)strlen(note),13,0x445a70);
     text(47,188,WHITE,1,"%s",note);
-  } else if (busy || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
+  } else if (busy || track_under(p) || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
     caption(185,p->ttl ? TEAL : WHITE,note);
   if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
     box(94,168,132,13,INK);
@@ -1060,7 +1075,13 @@ static void guide(void) {
        "A ON THE SAME ROUTE TO STOP TRACKING","PLAY ANY ORDER   YOU CAN EARN STAMPS",
        "EVEN WHEN NOT FOLLOWING A ROUTE","Y REWARDS   A INSPECT THE PLAN",
        "3 TRAIL TENT   6 GLASS SPIRE","8 GOLD CREST ON YOUR PACK AND WRIST",
-       "THE FIELD LENS REQUIRES LOCAL PLAY"}};
+       "THE FIELD LENS REQUIRES LOCAL PLAY"},
+      {"RAIL GUIDE   START THEN LEFT","A TRACK THE GLOWDEEP DEPOT   X PLANS",
+       "L2 LAY RAILS   TWO BLOCKS OF HEADROOM","EXIT BUILDER   STAND ON TRACK   Y RIDE",
+       "A GO   R2 FAST   L2 BRAKE   B OFF","L1 LEFT   UP STRAIGHT   R1 RIGHT",
+       "CHOOSE BEFORE THE NEXT SWITCH","X REVERSE   Y WHISTLE   SELECT GUIDE",
+       "START AT THE DEPOT AND FIND THE MAIL","PASS ALL THREE LETTERS THEN GO HOME",
+       "EARN THE CONDUCTOR SUIT FOR YOUR CREW"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1145,7 +1166,11 @@ static void menuart(void) {
   if (page==MAP && cur==0) { chart(); return; }
   dim(152);
   panel(37, 12, 246, 215);
-  if (page==PAUSED && !aloft(me) && !s.loss && !down(me)) {
+  if (page==PAUSED && riding(me)) {
+    text(50,22,GOLD,2,"RAILWAY");
+    plate(164,20,108,18,TEAL);
+    text(172,25,WHITE,1,"LEFT  RAIL GUIDE");
+  } else if (page==PAUSED && !aloft(me) && !s.loss && !down(me)) {
     text(50,22,GOLD,2,"CAMP MENU");
     plate(164,20,108,18,TEAL);
     text(170,25,WHITE,1,"RIGHT OUTINGS");
@@ -1167,28 +1192,34 @@ static void menuart(void) {
     else if (info.far.layout) text(-1,157,TEAL,1,"256 X 256   %s",isles[info.far.layout-1]);
     else text(-1,157,GOLD,1,copyLayout ? "EXPAND TO 256   %s   X EDIT" : "128 X 128   X EXPAND THIS COPY",
               copyLayout ? isles[copyLayout-1] : "");
-    text(-1, 171, DIM, 1, "INCLUDES CREW PACKS AND VAULT");
+    if (!has_line(&info) && info.crit[WEST_MOTH].kind==MOTH)
+      text(-1,171,copyLine ? GOLD : TEAL,1,"%s",copyLine ? "ADD LANTERN LINE   Y UNDO" : "Y ADD LANTERN LINE TO COPY");
+    else text(-1,171,DIM,1,"%s",has_line(&info) ? "INCLUDES THE LANTERN LINE" : "INCLUDES CREW PACKS AND VAULT");
     text(-1, 183, DIM, 1, "ORIGINAL WILL STAY IN PLACE");
   }
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" :
-          i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
-          !i && !aloft(me) && !client && listenfd<0 ? "L3 FIELD LENS" :
-          i==1 && !aloft(me) ? "SELECT TIDE LOG" : "");
-    if (aloft(me))
+          i==1 && riding(me) ? "RAIL GUIDE" : i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
+          i==1 && riding(me) ? "SELECT" : i==2 && !aloft(me) && !riding(me) ? "LEFT RAILS" :
+          !i && !aloft(me) && !riding(me) && !client && listenfd<0 ? "L3 FIELD LENS" :
+          i==1 && !aloft(me) && !riding(me) ? "SELECT TIDE LOG" : "");
+    if (riding(me)) text(-1,184,GOLD,1,"LANTERN LINE   R1 CREW   X CAMERA");
+    else if (aloft(me))
       text(-1,184,TEAL,1,"IN COURSE   SELECT TO RETRY OR RETURN");
     else if (!client && listenfd<0)
       text(-1,184,TEAL,1,"R3 %s   Y %s   R1 CREW",builder.on ? "EXIT" : "BUILD",shapes[pattern]);
     else text(-1,184,TEAL,1,"Y CYCLE  < %s >    R1 CREW",shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
+         riding(me) ? "SAVE TO KEEP YOUR CART AND DELIVERY TIME" :
          aloft(me) ? "SAVE TO KEEP YOUR TIME AND PROGRESS" :
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
          pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :
          stamp_cost(pattern) ? "AIM AT NEAR EDGE OF LEVEL 3X4" :
-         floats(pattern) ? "AIM AT LEVEL SHORE OR WATER" :
+         floats(pattern) && !rail_plan(pattern) ? "AIM AT LEVEL SHORE OR WATER" :
          pattern==WAYGATE ? "AIM AT MIDDLE OF LEVEL 3 WIDE" :
          pattern==TRAIL_POST ? "AIM AT GROUND   1X1" :
+         rail_plan(pattern) ? "L2 LAY TRACK   Y RIDE FROM ON TOP" :
          pattern>=GARDEN ? "AIM AT NEAR EDGE OF LEVEL 3X3" :
          pattern==CLOCKWORK ? "1 PLANK   L2 FORECAST" :
          pattern==CHIMES ? "1 PLANK   L2 PLAY OR STOP" :
@@ -1248,6 +1279,7 @@ static void menuart(void) {
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
+       : page==PAUSED && riding(me) ? "LEFT RAIL MAP    X CAMERA    B RESUME"
        : page==PAUSED && aloft(me) ? "X CAMERA   B RESUME"
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"

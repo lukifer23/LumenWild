@@ -5,7 +5,7 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR,
        TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL,
        JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, GRAZER_DEN,
-       TRAIL_TENT, GLASS_SPIRE, PLAN_COUNT };
+       TRAIL_TENT, GLASS_SPIRE, RAIL_TIE, RAIL_RUN, RAIL_BOOST, RAIL_HALT, PLAN_COUNT };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 63 << SHAPE_SHIFT,
        TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK | PERSONAL_PLAN | FLIP_PLAN };
 _Static_assert(PLAN_COUNT<=64,"plan id on the wire");
@@ -31,6 +31,7 @@ static void plan_problem(const Plan *plan,char *out,size_t size) {
              what,k%W,k/(W*W),k/W%W);
   } else snprintf(out,size,"%s",plan->error);
 }
+static bool rail_plan(int shape) { return shape>=RAIL_TIE && shape<=RAIL_HALT; }
 static bool construction(int item) {
   switch (item) {
   case DIRT: case GRASS: case ROCK: case LOG: case LEAF: case SAND:
@@ -64,7 +65,7 @@ static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
 static const char *reserved_site(int x,int y,int z) {
   if (port_of(&s,x,y,z)>=0) return "SKY PORT - KEEP CLEAR";
   if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
-  return NULL;
+  return line_reservation(x,y,z);
 }
 static const char *occupied_by(int x,int y,int z) {
   const char *reason=reserved_site(x,y,z);
@@ -84,13 +85,21 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
   b->parts[i].y=y;
   b->parts[i].z=z;
   b->parts[i].block=block;
+  if (rail(block)) {
+    b->cost[BOARD]++;
+    if (block!=RAIL) b->cost[block==BELL_STOP ? LAMP : STAR]++;
+    return;
+  }
   int item=block==OVEN ? BRICK : bramble(block) ? BUSH : block==SPROUT ? BEAN :
            block==TRELLIS || door(block) || block==SHELF || block==CLOCK_BLOCK || block==MUSIC_BOX ? BOARD : block;
   if (item!=SEA && (unsigned)item<ITEMS) b->cost[item]++;
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==TRAIL_TENT) {
+  if (rail_plan(shape)) {
+    int a=shape==RAIL_BOOST ? SUN_RAIL : shape==RAIL_HALT ? BELL_STOP : RAIL;
+    for(int i=0;i<(shape==RAIL_RUN ? 5 : 1);i++) component(&b,0,0,i,a);
+  } else if (shape==TRAIL_TENT) {
     // A fleece ridge marks the cot from a distance. Keep the entrance
     // high to see out when standing on the cot. A bookcase and a side
     // window sit at eye level on either side of the pillow.
@@ -306,7 +315,7 @@ static void turn_plan(int *dx,int *dz,int turns) {
 }
 // The pier sits above the surface, preserving the water below the deck.
 // Other shapes still let a diver select blocks on the seabed.
-static bool floats(int shape) { return shape==WHARF || shape==TIDE_HUT; }
+static bool floats(int shape) { return shape==WHARF || shape==TIDE_HUT || rail_plan(shape); }
 static Hit build_hit(Player *p,Hit h,int shape) {
   if (floats(shape) && construction(p->belt[p->slot]) && get(eyes(p))!=SEA) {
     Hit surface=trace(eyes(p),dir(p),6,false);
@@ -321,7 +330,7 @@ static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static int stamp_cost(int shape) { return shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 6 : 0; }
 static bool unlocked(int shape) {
   if (stamp_cost(shape)) return s.mode==2 || stamp_count()>=stamp_cost(shape);
-  if (shape==GRAZER_DEN) return true;
+  if (shape==GRAZER_DEN || rail_plan(shape)) return true;
   if (shape>=JAY_ROOST) return shape<PLAN_COUNT && (s.mode==2 || studied(&s.book)>=research_cost(shape));
   return shape<GARDEN || shape>INN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
 }
@@ -332,15 +341,22 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
     plan.error=plan.item==DIRT ? "SELECT EARTH" : "SELECT PLANKS";
     return plan;
   }
-  if (h.prev!=h.k+W*W) { plan.error="AIM AT GROUND"; return plan; }
+  bool track=rail_plan(shape);
+  bool extend=track && rail(world[h.k]) && h.side!=1;
+  if (h.prev!=h.k+W*W && !extend) { plan.error="AIM AT GROUND"; return plan; }
   int cx=h.prev%W,cy=h.prev/(W*W),cz=h.prev/W%W;
   bool south=fabsf(cosf(p->yaw))>=fabsf(sinf(p->yaw));
   int sign=(south ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
   int dx=south ? 0 : sign,dz=south ? sign : 0;
+  if (extend) {
+    dx=cx-h.k%W;
+    dz=cz-h.k/W%W;
+  }
   turn_plan(&dx,&dz,turns);
   int high=shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 8 : shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
            (shape==GRAZER_DEN || shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
-  int half=shape==TRAIL_POST ? 0 : 1, length=(shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
+  int half=shape==TRAIL_POST || track ? 0 : 1;
+  int length=track ? (shape==RAIL_RUN ? 5 : 1) : (shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
              shape==TRAIL_TENT || shape==GLASS_SPIRE ? 4 : 3;
   // A quarter-turn never skews a rectangular site. Test each actor
   // against that whole box once, including the ladder and deck clearance.
@@ -357,12 +373,12 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {
     int x=cx+j*dx-i*dz,z=cz+j*dz+i*dx;
     int floor=at(x,cy-1,z);
-    if (!obstacle && ((!solid(floor) && !(floats(shape) && floor==SEA)) || door(floor)))
+    if (!obstacle && !(track && (j || extend)) && ((!solid(floor) && !(floats(shape) && floor==SEA)) || door(floor)))
       obstacle=-1-idx(x,cy-1,z);
     if (floats(shape) && floor==SEA && dive_well(x,z)) plan.error="RING THE DIVE BELL FIRST";
     for (int y=cy;y<=cy+high;y++) {
       if (!obstacle && at(x,y,z)!=AIR) obstacle=1+idx(x,y,z);
-      if (shore && !plan.error) plan.error=reserved_site(x,y,z);
+      if ((shore || has_line(&s)) && !plan.error) plan.error=reserved_site(x,y,z);
     }
   }
   if (obstacle && !plan.error) {
@@ -434,7 +450,7 @@ static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
     if (solid(b.parts[i].block)) {
       const char *reason=occupied_by(x,y,z);
       if (reason) plan.error=reason;
-    }
+    } else if (!plan.error) plan.error=line_reservation(x,y,z);
   }
   if (a == BEAN && ((face != GRASS && face != DIRT) || h.prev != h.k + W * W))
     plan.error = "PLANT ON EARTH OR MEADOW";

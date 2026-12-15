@@ -129,11 +129,12 @@ static int serve(const char *base, int slot, int mode, D seed, const char *ip,
     perror("listen");
     return 3;
   }
-  int opened = openworld(base, slot, mode, seed);
+  int opened = open_snapshot(base,slot,mode,seed,-1,0,true);
   if (opened < 0 || (!opened && layout && !expand_world(layout,rules)) || (!opened && !savegame())) {
     fprintf(stderr, "%s\n", opened == -2 ? "Save slot already open" : "Cannot open or save world");
     return 2;
   }
+  stow_cart(0);
   s.p[0].active = 0;
   printf("Lumenwild server %s:%d seed %u mode %d\n", ip, port, s.seed, s.mode);
   fflush(stdout);

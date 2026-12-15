@@ -143,7 +143,7 @@ static void treasure(void) {
   assert(b->leg && valid(&s));
   Bond prior=*b;
   Mob prev=s.crit[0];
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==HERD_MAGIC);
   assert(openworld(basepath,1,1,0)==1 && !memcmp(b,&prior,sizeof prior) &&
          !memcmp(s.crit,&prev,sizeof prev));
   for(int i=0;i<130 && b->order!=POINTING;i++) move_check();

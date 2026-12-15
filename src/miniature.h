@@ -2,7 +2,7 @@
 // A common view for the workshop, rewards and personal drawings. Give
 // the front face twice the width of the side, so one-block doorways,
 // ladders and windows stay legible. All three faces use the island art.
-static void miniature_block(int x,int y,int k,int tile,int shade) {
+static void miniature_block(int x,int y,int k,int tile,int shade,int ways) {
   int a=k/3,b=max(2,2*k/3),den=2*b+a;
   for (int j=-k;j<2*k;j++) {
     int lip=j<0 ? (k/2-j*b)/k : (j*a+k)/(2*k);
@@ -24,7 +24,7 @@ static void miniature_block(int x,int y,int k,int tile,int shade) {
     for(int r=lip;r<back;r++) {
       int tx=min(7,max(0,(k*r+b*j)*8/(k*den)));
       int tz=min(7,max(0,(2*k*r-a*j)*8/(k*den)));
-      D c=tex[tile][1][tx+8*tz];
+      D c=rail(tile) ? railTops[tile-RAIL][ways][tx+8*tz] : tex[tile][1][tx+8*tz];
       if (tile==GLASS) c=mix(pixels[y-1-r][x+j],c,184);
       if (r==lip || r==back-1) c=mix(c,tile==GLASS ? WHITE : GOLD,65);
       pixels[y-1-r][x+j]=c;
@@ -54,9 +54,12 @@ static void miniature(const Blueprint *b,int face,bool personal,int cx,int cy,in
   }
   // Shade recesses and inner walls without darkening an open door.
   // Derive the two facades from the nearest walls at each height.
-  U shade[PLAN_CELLS]={0};
+  U shade[PLAN_CELLS]={0},joins[PLAN_CELLS]={0};
   for(int i=0;i<b->n;i++) for(int j=0;j<b->n;j++) {
     if (b->parts[i].y!=b->parts[j].y || b->parts[j].block==GLASS) continue;
+    if(rail(b->parts[i].block) && rail(b->parts[j].block))
+      for(int d=0;d<4;d++)
+        if(x[j]-x[i]==railX[d] && z[j]-z[i]==railZ[d]) joins[i]|=1<<d;
     if (x[j]<x[i] && z[j]==z[i]) shade[i]|=1;
     if (z[j]<z[i] && x[j]==x[i]) shade[i]|=2;
   }
@@ -84,7 +87,7 @@ static void miniature(const Blueprint *b,int face,bool personal,int cx,int cy,in
     }
     for(int j=0;j<b->n;j++) {
       int i=order[j];
-      miniature_block(x[i],z[i],k,b->parts[i].block,shade[i]);
+      miniature_block(x[i],z[i],k,b->parts[i].block,shade[i],joins[i] ? joins[i] : face&1 ? 10 : 5);
     }
     return;
   }

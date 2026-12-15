@@ -13,7 +13,9 @@
 #define NAME_MAGIC 0x434e574cU
 #define HARBOR_MAGIC 0x444e574cU
 #define TIDE_MAGIC 0x454e574cU
-#define MAGIC 0x464e574cU
+#define HERD_MAGIC 0x464e574cU
+#define MAGIC 0x474e574cU
+_Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
 _Static_assert(offsetof(State,herd)==2848,"preserve v14 body");
 _Static_assert(offsetof(State,tides)==2704,"preserve v13 body");
 _Static_assert(offsetof(State,cloud)==2516,"preserve v12 body");
@@ -21,7 +23,7 @@ _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 36
+#define WIRE_REV 37
 enum { BASIC_CMD=offsetof(Cmd,surface) };
 _Static_assert(BASIC_CMD==32 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
@@ -81,7 +83,8 @@ static int state_size(D magic) {
             magic==FIELD_MAGIC ? offsetof(State,name) :
             magic==NAME_MAGIC ? offsetof(State,cloud) :
             magic==HARBOR_MAGIC ? offsetof(State,tides) :
-            magic==TIDE_MAGIC ? offsetof(State,herd) : sizeof(State);
+            magic==TIDE_MAGIC ? offsetof(State,herd) :
+            magic==HERD_MAGIC ? offsetof(State,railway) : sizeof(State);
 }
 typedef int (*TerrainEncoder)(U *,const U *,int);
 static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEncoder encode) {
@@ -97,7 +100,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=companions ? MAGIC : angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  D magic=state->railway.kind ? MAGIC : companions ? HERD_MAGIC : angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
   int bytes=state_size(magic);
   memcpy(out+16,state,bytes);
   int n=bytes+encode(out+16+bytes,blocks,volume_of(state));
@@ -208,7 +211,7 @@ static bool valid(State *t) {
     if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
   for (int i=0;i<N;i++)
     if (t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
-        (t->outfit[i]==MARINER && tide_count(t)<4) ||
+        (t->outfit[i]==MARINER && tide_count(t)<4) || (t->outfit[i]==CONDUCTOR && !line_complete(t)) ||
         t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
   if ((unsigned)t->lagoon>1) return false;
   for (int i=0;i<N;i++) {
@@ -266,7 +269,7 @@ static bool valid(State *t) {
       (guide->hp>FOUND_ORE || guide->pos.x!=GROVE_X+.5f ||
        guide->pos.y!=GROVE_Y || guide->pos.z<dig_stop ||
        guide->pos.z>TRAIL_HEAD+.5f || (unsigned)guide->wait>90)) return false;
-  return valid_tides(t) && valid_herd(t);
+  return valid_tides(t) && valid_herd(t) && valid_railway(t);
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
@@ -275,10 +278,10 @@ static bool decode(U *a, int n, State *preview, D magic) {
     return false;
   memcpy(&t, a, bytes);
   int cells=volume_of(&t);
-  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work))
+  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work))
     return false;
   for (int i = 0; i < cells; i++)
-    if (!valid_block(work[i]))
+    if (!valid_block(work[i]) || (rail(work[i]) && !t.railway.kind))
       return false;
   if (preview) {
     *preview = t;
@@ -363,7 +366,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == TIDE_MAGIC || h.magic == HARBOR_MAGIC || h.magic == NAME_MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == HERD_MAGIC || h.magic == TIDE_MAGIC || h.magic == HARBOR_MAGIC || h.magic == NAME_MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -435,6 +438,7 @@ static bool clear_arrival(int id) {
     safe=spawn_position(p);
   } else if (!landing(p,fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),&safe))
     safe=spawn_position(p);
+  stow_cart(id);
   p->pos=safe;
   p->vy=0;
   p->mine=p->ground=0;
@@ -445,7 +449,7 @@ static bool clear_arrival(int id) {
   return true;
 }
 static int open_snapshot(const char *base, int slot, int mode, D seed,
-                         int expected, D checksum) {
+                         int expected, D checksum, bool line) {
   closeworld();
   if (!base[0] || strlen(base) > 590)
     return -1;
@@ -484,7 +488,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   badmain=version==BACKUP;
   int r=version!=0;
   committedHeader=(Head){0};
-  if (!r) generate(seed,mode);
+  if (!r) generate_world(seed,mode,line);
   else {
     Head h;
     memcpy(&h,packet,sizeof h);
@@ -492,7 +496,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
 #ifndef HEADLESS
     prime_world();
 #endif
-    if (h.magic!=MAGIC && h.magic!=TIDE_MAGIC && h.magic!=HARBOR_MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
+    if (h.magic!=MAGIC && h.magic!=HERD_MAGIC && h.magic!=TIDE_MAGIC && h.magic!=HARBOR_MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -507,7 +511,14 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   // Offline seats cannot continue a fight or be targeted while their
   // owner plays a local copy. The returning player's own turn survives.
   bool absent=(s.hunt.party&~1)!=0;
-  for (int j=1;j<N;j++) if (challenging(j)) leave_hunt(j,NULL);
+  for (int j=1;j<N;j++) {
+    if(challenging(j)) leave_hunt(j,NULL);
+    if(riding(j)) {
+      Cart parked=s.railway.cart[j];
+      park_cart(j);
+      if(memcmp(&parked,s.railway.cart+j,sizeof parked)) absent=true;
+    }
+  }
   movedOnLoad=clear_arrival(0);
   dirty = !r || badmain || movedOnLoad || absent;
   stamp=(SaveStamp){.tick=r ? s.tick : 0};
@@ -516,14 +527,14 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   return r;
 }
 static int openworld(const char *base, int slot, int mode, D seed) {
-  return open_snapshot(base,slot,mode,seed,-1,0);
+  return open_snapshot(base,slot,mode,seed,-1,0,false);
 }
 // An old island can still produce v7 or v8 saves for many sessions.
 // Archive the last *committed* file immediately before it first uses an
 // extended feature, even after a plain autosave earlier in this session.
 static bool archive_upgrade(const char *path,D target) {
   Head h=committedHeader;
-  // File tags increase from ASCII 7 through 9, A through F. Earlier
+  // File tags increase from ASCII 7 through 9, A through G. Earlier
   // islands use the pre-1.8 archive retained by open_snapshot.
   if (h.magic<SKY_MAGIC || h.magic>=target) return true;
   FILE *f=fopen(path,"rb");
@@ -534,7 +545,7 @@ static bool archive_upgrade(const char *path,D target) {
           fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
           digest(a.data+sizeof h,h.len)==h.sum;
   fclose(f);
-  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target>=MAGIC ? "38" : target==TIDE_MAGIC ? "37" : target>=NAME_MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
+  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target>=MAGIC ? "40" : target==HERD_MAGIC ? "38" : target==TIDE_MAGIC ? "37" : target>=NAME_MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
   ok=ok && keep_original(a);
   free(a.data);
   return ok;
@@ -735,7 +746,7 @@ static int begin_autosave(void) {
 // per-tick changes and a bounded nonblocking queue for each player.
 typedef struct {
   int fd, used, start, end, id, waiting;
-  D last,askAt;
+  D last,askAt,controlsAt;
   int rxCap,txCap;
   U *rx,*tx;
 } Peer;
@@ -779,6 +790,7 @@ static void release(Peer *p) {
     close(p->fd);
   if (!client && p->id > 0) {
     if (challenging(p->id)) leave_hunt(p->id,NULL);
+    park_cart(p->id);
     s.p[p->id].active = 0;
     // A departing guest may have just placed a build. Schedule the
     // checkpoint here even for a same-tick replacement or cable drop.
@@ -826,7 +838,7 @@ static void setup(Peer *p, int fd) {
   p->used = p->start = p->end = p->waiting = p->id = 0;
   p->fd = fd;
   p->askAt=0;
-  p->last = millis();
+  p->last = p->controlsAt = millis();
   tcp(fd);
 }
 static void flushout(Peer *p) {
@@ -895,6 +907,7 @@ static void merge(Cmd *d, Cmd c) {
   }
   if (c.slot == -1)
     c.slot = d->slot;
+  if (c.op==DRIVE_CART && d->op==DRIVE_CART) c.item=combine_cart_keys(d->item,c.item);
   if (!c.op) {
     c.op = d->op;
     c.item = d->item;
@@ -908,7 +921,13 @@ static void merge(Cmd *d, Cmd c) {
 // original position unless another explorer actually occupies it.
 static void space_arrival(int id) {
   Player *p=s.p+id;
-  if (down(id) || !actor_collision(p->pos,person,p,NULL)) return;
+  if (down(id) || !actor_collision(p->pos,traveler(id),p,NULL)) return;
+  if (riding(id)) {
+    if(reboard_nearby(id)) return;
+    stow_cart(id);
+    msg(p,"TRACK BUSY   RETURNED ON FOOT");
+    if(!actor_collision(p->pos,person,p,NULL)) return;
+  }
   if (aloft(id)) {
     V q;
     if (berth_at(p,s.cloud.run[id].isle-1,&q)) {
@@ -972,6 +991,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     if (!(fabsf(c.dx) <= 1.01f && fabsf(c.dz) <= 1.01f && fabsf(c.yaw) <= 4 &&
           fabsf(c.pit) <= 4))
       return false;
+    p->controlsAt=millis();
     merge(in + p->id, c);
     return true;
   }
@@ -1010,24 +1030,22 @@ static bool handle(Peer *p, int kind, U *a, int n) {
   if (status.flags>WRITE_FAULT ||
       !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t) || side_of(&t)!=W ||
       t.seed!=s.seed || t.mode!=s.mode || t.far.layout!=s.far.layout ||
-      t.far.rules!=s.far.rules || !t.p[me].active) return false;
+      t.far.rules!=s.far.rules || has_line(&t)!=has_line(&s) || t.railway.kind<s.railway.kind || !t.p[me].active) return false;
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
   D indexes[WIRE_EDITS];
   for (int i=0;i<count;i++) {
     memcpy(indexes+i,a+5*i,4);
-    if (indexes[i]>=(D)SZ || !valid_block(a[5*i+4])) return false;
+    if (indexes[i]>=(D)SZ || !valid_block(a[5*i+4]) || (rail(a[5*i+4]) && !t.railway.kind)) return false;
+    int k=indexes[i];
+    if (line_reservation(k%W,k/(W*W),k/W%W) && world[k]!=a[5*i+4]) return false;
   }
-  // The tank and its support can both arrive in this very packet.
-  // Resolve the final value of each cell without touching live terrain.
+  // Supports, occupants and edits may all arrive in the same tick.
+  BlockRead pending={world,indexes,a,count};
+  if(!valid_carriages(&t,pending)) return false;
   for (int j=0;j<TANK_LIMIT;j++) if (t.tides.tank[j]) {
     int k=t.tides.tank[j]&TANK_CELL;
-    int top=world[k],base=world[k-W*W];
-    for(int i=0;i<count;i++) {
-      if (indexes[i]==(D)k) top=a[5*i+4];
-      if (indexes[i]==(D)(k-W*W)) base=a[5*i+4];
-    }
-    if (top!=GLASS || base!=LAMP) return false;
+    if (final_block(pending,k)!=GLASS || final_block(pending,k-W*W)!=LAMP) return false;
   }
   effect_group(count);
   for (int i=0;i<count;i++) {
@@ -1075,13 +1093,16 @@ static void pump(void) {
     flushout(p);
     if (p->fd < 0)
       continue;
-    int n = recv(p->fd, p->rx + p->used, p->rxCap - p->used, 0);
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
-      // Do not let a stalled cable keep a traveller running or digging
-      // for the full disconnect timeout.
-      if (!client && p->id && silent>250) in[p->id]=(Cmd){.slot=-1};
-      continue;
+    // Only a complete control frame proves the driver is still here.
+    // A partial packet, name or checkpoint request can't extend a stale
+    // movement command. Brake before merging any delayed input so a
+    // held throttle alone cannot silently restart the cart.
+    if (!client && p->id && millis()-p->controlsAt>250) {
+      in[p->id]=(Cmd){.slot=-1};
+      if(riding(p->id)) park_cart(p->id);
     }
+    int n = recv(p->fd, p->rx + p->used, p->rxCap - p->used, 0);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) continue;
     if (n <= 0) {
       release(p);
       continue;

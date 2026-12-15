@@ -37,7 +37,9 @@ static D terrain_tint(int style,int block) {
   if (block==LEAF && style==PINES) return 0x236869;
   return tint[block];
 }
+#include "railtiles.h"
 static void textures(void) {
+  rail_textures();
   textureStyle=terrain_style(&s);
   for (int i = 0; i < MATERIALS; i++)
     for (int side = 0; side < 3; side++)
@@ -125,6 +127,16 @@ static void textures(void) {
             if (i==SUN_CUP && v==1 && u>1) col=0xff9b43;
             break;
           }
+          case RAIL: case SUN_RAIL: case BELL_STOP:
+            if(side==1) col=railTops[i-RAIL][5][t];
+            else if(!y) col=x==1 || x==6 ? WHITE : 0x413644;
+            else if(y==1 || y==5) col=0xc5844a;
+            else if(!x || x==7) col=0x50323a;
+            else if(y==6 || y==7) col=(x==1 || x==6) && y==6 ? 0xb8afb2 : 0x332b41;
+            else if(i==RAIL) col=y==3 ? 0x704031 : 0x955437;
+            else if(i==BELL_STOP) col=x==3 || x==4 ? GOLD : 0xcc502e;
+            else col=(y==3 && x%3) ? 0x65ffe9 : 0x1c647a;
+            break;
           case VENT:
             col=x%3==0 || !x || x==7 || !y || y==7 ? 0x713242 : y%3 ? 0x251b33 : 0xe46240;
             break;
@@ -409,14 +421,8 @@ static void collect_lights(Player *p) {
   V o=eyes(p);
   int count = 0;
   if ((p->pos.y<13 && glow_rank()) || (s.fitted[me]&HEADLAMP)) lights[count++]=eyes(self());
-  int ox = fl(o.x), oy = fl(o.y), oz = fl(o.z);
-  for (int y = max(1, oy - 5); y <= min(H - 1, oy + 5); y++)
-    for (int z = max(0, oz - 6); z <= min(W - 1, oz + 6); z++)
-      for (int x = max(0, ox - 6); x <= min(W - 1, ox + 6); x++) {
-        int m = at(x, y, z);
-        if ((optics[m]&LIGHT_SOURCE) && count<LEN(lights))
-          lights[count++] = v(x + .5f, y + .5f, z + .5f);
-      }
+  // Only lights which move independently of terrain need point tests.
+  int ox=fl(o.x),oz=fl(o.z);
   for (int town=0;town<2;town++) {
     if (abs(oz-64)>7 || abs(ox-village_x(6+2*town))>12 || !night_market(town)) continue;
     for (int i=0;i<9 && count<LEN(lights);i+=2) {
@@ -532,6 +538,12 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
         if (m == SEA)
           tx = (tx + s.tick / 12) % 8;
         col = tex[m][a.side][tx + 8 * ty];
+        if (rail(m) && a.side==1 && d.y<0) {
+          const U *tile=renderGrid+a.k;
+          int ways=rail(tile[-ROW_STRIDE]) | (rail(tile[1])<<1) |
+                   (rail(tile[ROW_STRIDE])<<2) | (rail(tile[-1])<<3);
+          col=railTops[m-RAIL][ways][tx+8*ty];
+        }
         if ((m==BAKING || m==BROWNING) && ty>=3 && ty<=6 && tx>1 && tx<6 &&
             (hash(s.tick/3+tx*19+ty)%4)==0) col=GOLD;
         int light = 64 + day * 3 / 4;
@@ -541,7 +553,10 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           light = light * 3 / 4;
         if (optics[m]&FULLBRIGHT)
           light = 315;
-        if (light < 220 && a.t < 11) light=local_light(light,pt,count);
+        if (light<220) {
+          if (lampGroups) light=surface_light(light,pt,a.side);
+          if (count && a.t<11) light=local_light(light,pt,count);
+        }
         if (wet) {
           // Moving bands cross the reef in world coordinates.
           int x=(int)(pt.x*12),z=(int)(pt.z*12),t=s.tick/2;

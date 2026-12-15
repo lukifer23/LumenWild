@@ -4,7 +4,7 @@
 enum {
   MINE_X=MOUTH-15, MINE_Z=FORK_Z-5, MINE_W=31, MINE_H=23,
   MINE_N=MINE_W*MINE_H, WANT_COPPER=1, WANT_STAR=2, WANT_EXIT=4,
-  WANT_WEST=8, WANT_EAST=16, WANT_MOTHS=WANT_WEST|WANT_EAST
+  WANT_WEST=8, WANT_EAST=16, WANT_DEPOT=32, WANT_MOTHS=WANT_WEST|WANT_EAST
 };
 typedef struct {
   int start, wants, ore, count, roost;
@@ -92,8 +92,8 @@ static MinePlan *mine_plan(int start,int wants) {
     }
   }
   int best=100000,end=-1;
-  if (wants==WANT_EXIT) {
-    int exit=mine_cell(MOUTH,59);
+  if (wants==WANT_EXIT || wants==WANT_DEPOT) {
+    int exit=wants==WANT_EXIT ? mine_cell(MOUTH,59) : mine_cell(LINE_X,FORK_Z-1);
     if (steps[exit]>=0) end=exit;
   }
   // Prefer a reachable approach two tiles back from each roost, with
@@ -189,6 +189,7 @@ static void mine_bearing(Player *p,int wants) {
   MinePlan *m=mine_plan(mine_here(p),wants);
   if (!m->count) {
     route_line(GOLD,"%s",wants&WANT_MOTHS ? "ROOST BLOCKED   CLEAR TUNNEL AT Z43" :
+      wants==WANT_DEPOT ? "CLEAR A PATH TO THE LAMPS AT 70 42" :
       wants==WANT_EXIT ? "EXIT BLOCKED   CLEAR STAIRS AT X68" :
       wants==WANT_STAR ? "SEEK BLUE ORE OR DEFEAT WISPS" :
       "NO CLEAR ROUTE   CHECK MAP OR DIG");
@@ -217,5 +218,6 @@ static void mine_bearing(Player *p,int wants) {
     } else {
       route_line(color,"%s %d/%d   %s   %d AWAY",names[world[m->ore]],p->inv[world[m->ore]],tracked_trip()==TRIP_HOME ? 1 : 3,turn,m->count);
     }
-  } else route_line(color,"EXIT STAIRS   %s   %d AWAY",turn,m->count-1);
+  } else if (wants==WANT_DEPOT) route_line(GOLD,"TO DEPOT   %s   %d AWAY",turn,m->count-1+FORK_Z-1-LINE_Z);
+  else route_line(color,"EXIT STAIRS   %s   %d AWAY",turn,m->count-1);
 }

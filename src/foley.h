@@ -74,6 +74,7 @@ static void surface(int m, int action, float level) {
   switch (m) {
   case MUSIC_BOX: case MUSIC_ON: case CLOCK_BLOCK: case SHELF: case DOOR: case DOOR_TOP: case OPEN_DOOR: case OPEN_TOP:
   case TRELLIS: case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
+  case RAIL: case SUN_RAIL: case BELL_STOP:
   case COPPER: case CORE: family=8; break;
   case STAR: case JADE: case BEAM: case RELIC: family=9; break;
   case SAND: family=10; break;

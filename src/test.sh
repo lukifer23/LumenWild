@@ -3,6 +3,8 @@
 set -eu
 cd "$(dirname "$0")"
 unset OUT LW_SINGLE LW_HALF_TEST LW_TAP_TEST LW_GHOST_TEST LW_CAPTURE LW_GUARD_WIDE LW_COURT
+jobs=${LW_TEST_JOBS:-1}
+case "$jobs" in [1-8]) ;; *) echo "LW_TEST_JOBS must be 1 through 8" >&2; exit 2 ;; esac
 sh build.sh desktop
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS cavetest.c -lm -o build/cavetest
 ./build/cavetest
@@ -26,11 +28,31 @@ sh build.sh desktop
 SDL_AUDIODRIVER=dummy ./build/foleytest
 root=$(mktemp -d build/check.XXXXXXXX)
 echo "Test data: $root"
-for name in renderwalk polishtest minetest notetest worktest buildertest designtest planpad anglertest anglerpad herdtest herdpad outingtest outingpad contacttest palmtest resttest hunttest relictest hudtest fieldtest fieldpad navpad nametest charttest porttest cloudtest portpad cachetest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest flighttest flightpad dueltest ringtest guardpad standbytest; do
+# Only the compilers can run concurrently. Controller timing, profile
+# writes and the TCP tests must still run in their original order.
+pending=
+batch=
+size=0
+run_batch() {
+  failed=0
+  for pid in $pending; do wait "$pid" || failed=1; done
+  [ "$failed" = 0 ] || return 1
+  for test_name in $batch; do
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "build/$test_name" "$root/$test_name"
+  done
+  pending=
+  batch=
+  size=0
+}
+for name in renderwalk polishtest minetest notetest worktest buildertest designtest planpad anglertest anglerpad herdtest herdpad outingtest outingpad railtest railpad contacttest palmtest resttest hunttest relictest hudtest fieldtest fieldpad navpad nametest charttest porttest cloudtest portpad cachetest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest flighttest flightpad dueltest ringtest guardpad standbytest; do
   "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) "$name.c" \
-    $(pkg-config --libs sdl2) -lm -o "build/$name"
-  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "build/$name" "$root/$name"
+    $(pkg-config --libs sdl2) -lm -o "build/$name" &
+  pending="$pending $!"
+  batch="$batch $name"
+  size=$((size+1))
+  if [ "$size" = "$jobs" ]; then run_batch; fi
 done
+run_batch
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy LW_HALF_TEST=1 ./build/dueltest "$root/half"
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy LW_TAP_TEST=1 ./build/dueltest "$root/taps"
 "${CC:-cc}" -O2 -std=c11 -DHEADLESS bursttest.c -lm -o build/bursttest

@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "3.9"
+#define LUMENWILD_VERSION "4.0"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -7,6 +7,7 @@
 #ifdef LW_PAD_TEST
 #include "record.h"
 static SDL_atomic_t input_ready;
+static SDL_Thread *input_script;
 #endif
 #ifdef LW_DUEL_TEST
 static void duel_frame(double hz);
@@ -73,6 +74,9 @@ static void rain(Player *cam) {
     }
   }
 }
+#include "railguide.h"
+#include "cabview.h"
+#include "railstage.h"
 #include "fieldlens.h"
 #include "fieldpages.h"
 #include "harbor.h"
@@ -83,6 +87,7 @@ static void rain(Player *cam) {
 #include "portlog.h"
 #include "portview.h"
 #include "portaudio.h"
+#include "railaudio.h"
 #include "outtrail.h"
 #include "grazerbook.h"
 #include "pastureview.h"
@@ -94,6 +99,7 @@ static void rain(Player *cam) {
 #include "postcards.h"
 #include "outingview.h"
 static void paint(void) {
+  if (page==RAIL_BOOK) { rail_guide();return; }
   if (page==OUTINGS) { outing_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==MY_PLANS) { desk_panel(); return; }
   if (page==COMPANIONS) { grazer_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
@@ -154,6 +160,17 @@ static void paint(void) {
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
+    if(page==PLAY && !sky.active && !training) rail_scene(&cam);
+    if(page==PLAY && riding(me) && !s.loss && !down(me)) {
+      draw_motes(&cam);
+      if(!external) {
+        handStep=hd ? 1 : 2;
+        driver_view();
+        handStep=0;
+      }
+      rail_hud();
+      return;
+    }
     if (page == PLAY && aloft(me) && !s.loss && !down(me)) {
       port_scene(&cam);
       if(!external && !s.cloud.run[me].finished) {
@@ -176,9 +193,10 @@ static void paint(void) {
         gate_scene(&cam,liveEffects ? renderFraction : 1);
         if (s.hunt.entered) hunt_scene(&cam,liveEffects ? renderFraction : 1);
         village_marker(&cam);
+        if (tracking==LINE_ROUTE && !by_line(self()) && mine_here(self())>=0) mine_lights(&cam,WANT_DEPOT);
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
         if (outing_route(tracking)) mine_lights(&cam,outing_mine(self()));
-        if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
+        if (line_way_out() && !by_line(self())) mine_lights(&cam,WANT_EXIT);
       }
       if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
       if (liveEffects && raising.n) raise_light(&cam);
@@ -402,13 +420,16 @@ static void sleep_controls(bool sleeping) {
   freeze=1;
   if (audio) SDL_PauseAudioDevice(audio,sleeping);
 }
+#include "railinput.h"
 static void trigger_edge(int t) {
   if (freeze) return;
   if (!t && page==MAP) { atlas_herd(); return; }
   if (page!=PLAY) return;
+  if(riding(me)) { cart_key(t ? CART_GO|CART_FAST : CART_BRAKE); return; }
   if (t) start_dig(); else next.bits|=USE;
 }
 static void button(int b) {
+  if (tram_button(b)) return;
   if (page==NAME_ENTRY) { inscription_button(b); return; }
   if (drafting_button(b)) {
     if (page!=MY_PLANS || (!notice[0] && desk.screen==BROWSE_PLANS)) cue(FXTurn,.38f,1.04f,0);
@@ -441,6 +462,12 @@ static void button(int b) {
     return;
   }
   if (page==MAP_SETUP) { setup_button(b); return; }
+  if (page==COPY_SLOT && b==3 && !has_line(&info) && info.crit[WEST_MOTH].kind==MOTH) {
+    copyLine=!copyLine;
+    notice[0]=0;
+    cue(FXPack,.42f,1,0);
+    return;
+  }
   if (page==COPY_SLOT && b==2 && info.far.layout && !info.cloud.site[0]) {
     copyLayout=copyLayout ? 0 : COPY_PORTS;
     notice[0]=0;
@@ -697,7 +724,7 @@ static void key(SDL_Scancode k) {
   }
   if (k==SDL_SCANCODE_ESCAPE && ((sky.active && (sky.paused || sky.over)) ||
       (training && (arena.paused || ring_over())))) { button(1); return; }
-  if (page==PLAY && aloft(me) && (k==SDL_SCANCODE_G || k==SDL_SCANCODE_C || k==SDL_SCANCODE_F)) return;
+  if (page==PLAY && (aloft(me) || riding(me)) && (k==SDL_SCANCODE_G || k==SDL_SCANCODE_C || k==SDL_SCANCODE_F)) return;
   if ((training || sky.active) && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
       k==SDL_SCANCODE_V || (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) return;
   if (page==PLAY && down(me) && !s.loss) {
@@ -778,10 +805,10 @@ static void key(SDL_Scancode k) {
       next.bits |= USE;
     break;
   case SDL_SCANCODE_T:
-    if (page==PLAY && !freeze) start_dig();
+    if (page==PLAY && !freeze) trigger_edge(1);
     break;
   case SDL_SCANCODE_C:
-    if (page == PLAY && !s.loss)
+    if (page == PLAY && !s.loss && !riding(me))
       openpage(BOOK);
     break;
   default:
@@ -971,7 +998,7 @@ static int game(int argc, char **argv) {
 #endif
       if (e.type == SDL_CONTROLLERBUTTONUP && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = false;
-      if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze && !builder.on && !draftMode &&
+      if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze && !builder.on && !draftMode && !riding(me) &&
           e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = true;
       if (e.type == SDL_KEYUP || e.type == SDL_KEYDOWN) {
@@ -982,7 +1009,7 @@ static int game(int argc, char **argv) {
       if (e.type == SDL_CONTROLLERBUTTONDOWN && !freeze)
         button(e.cbutton.button);
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !freeze) {
-        if (page != PLAY || draftMode==BOX_MARK || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
+        if (page != PLAY || riding(me) || draftMode==BOX_MARK || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
             e.key.keysym.scancode > SDL_SCANCODE_UP)
           key(e.key.keysym.scancode);
       }
@@ -999,7 +1026,7 @@ static int game(int argc, char **argv) {
         if (e.button.button == SDL_BUTTON_RIGHT)
           next.bits |= USE;
         else if (e.button.button==SDL_BUTTON_LEFT)
-          start_dig();
+          trigger_edge(1);
         else if (e.button.button==SDL_BUTTON_MIDDLE) button(8);
       }
       if (e.type == SDL_MOUSEWHEEL && page == PLAY && !freeze)
@@ -1085,11 +1112,11 @@ static int game(int argc, char **argv) {
           c.dz /= l;
         }
         c.yaw = limit(
-            c.yaw + (look.x + (draftMode!=BOX_MARK ? k[SDL_SCANCODE_RIGHT]-k[SDL_SCANCODE_LEFT] : 0)) *
+            c.yaw + (look.x + (!riding(me) && draftMode!=BOX_MARK ? k[SDL_SCANCODE_RIGHT]-k[SDL_SCANCODE_LEFT] : 0)) *
                         .015f * sense,
             -1, 1);
         c.pit = limit(
-            c.pit + ((invertLook ? look.y : -look.y) + (draftMode!=BOX_MARK ? k[SDL_SCANCODE_UP]-k[SDL_SCANCODE_DOWN] : 0)) *
+            c.pit + ((invertLook ? look.y : -look.y) + (!riding(me) && draftMode!=BOX_MARK ? k[SDL_SCANCODE_UP]-k[SDL_SCANCODE_DOWN] : 0)) *
                         .012f * sense,
             -1, 1);
         if (btn(0) || k[SDL_SCANCODE_SPACE])
@@ -1100,7 +1127,7 @@ static int game(int argc, char **argv) {
           c.bits |= SPRINT;
         if (builder.on && !draftMode) builder.held=trigger[0] || k[SDL_SCANCODE_R] ||
           (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK);
-        if ((!builder.on && !draftMode && (digHeld || btn(14))) || trigger[1] || k[SDL_SCANCODE_T] ||
+        if ((!builder.on && !draftMode && !riding(me) && (digHeld || btn(14))) || trigger[1] || k[SDL_SCANCODE_T] ||
             (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK))
           c.bits |= DIG;
       }
@@ -1119,6 +1146,7 @@ static int game(int argc, char **argv) {
       if (idle_pause(now,c)) continue;
       if (training && !arena.ticks && !(c.bits&DIG)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
+      cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
       if (c.bits&USE) c.bits&=~DIG;
       bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0;
       Hit target=hit ? aim(p) : (Hit){.k=-1};
@@ -1221,6 +1249,7 @@ static int game(int argc, char **argv) {
     if (savefile[0] || joined) {
       if ((down(me) || s.loss) && page!=PLAY && page!=FAILSAVE && page!=CONFIRM) openpage(PLAY);
     }
+    rail_feedback(page==PLAY);
     port_feedback(page==PLAY || client || listenfd>=0);
     gate_feedback(page==PLAY || client || listenfd>=0);
     combat_feedback(page==PLAY || client || listenfd>=0);
@@ -1351,6 +1380,10 @@ static int game(int argc, char **argv) {
   if (!rc && !remember_route()) fprintf(stderr,"Could not save guide preferences\n");
   if (!flush_times()) fprintf(stderr,"Could not save Sky Trails times\n");
   liveEffects = false;
+#ifdef LW_PAD_TEST
+  // An event producer must finish before SDL tears down its thread list.
+  if (input_script) { SDL_WaitThread(input_script,NULL); input_script=NULL; }
+#endif
   stop_worker();
   netreset();
   closeworld();

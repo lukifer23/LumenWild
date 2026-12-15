@@ -10,6 +10,8 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(p);
   TRADE_SEATS(anglers);
   TRADE_SEATS(tides.bag);
+  TRADE_SEATS(railway.cart);
+  TRADE_SEATS(railway.log);
   for(int i=0;i<HERD;i++) {
     U *leader=&t->herd[i].keeper;
     if (*leader==1) *leader=id+1;

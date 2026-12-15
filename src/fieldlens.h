@@ -107,6 +107,7 @@ static void develop_photo(void) {
   if (film.portrait && !film.blocked) explorer(&cam,self(),me);
   rain(&cam);
   beacon_light(&cam);
+  rail_scene(&cam);
   if (s.far.layout) voyage_scene(&cam);
   gate_scene(&cam,1);
   if (s.hunt.entered) hunt_scene(&cam,1);

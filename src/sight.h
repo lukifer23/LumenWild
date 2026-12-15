@@ -12,20 +12,26 @@ static inline int picture_cell(int x,int y,int z) {
 static int picture_index(int k) {
   return !valid_cell(k) ? -1 : picture_cell(k%W,k/(W*W),k/W%W);
 }
+#include "lightfield.h"
 static void prepare_landscape(void) {
   static int width;
   static D version;
   if (width!=W) {
     memset(renderGrid,OUTSIDE,sizeof renderGrid);
+    clear_lamps();
     memset(redraw,1,sizeof redraw);
     width=W;
   } else if (version==terrainRevision) return;
   for(int i=0;i<SZ/SAVE_PAGE;i++) if(redraw[i]) {
     int start=i*SAVE_PAGE;
-    for(int k=start;k<start+SAVE_PAGE;k+=W)
-      memcpy(renderGrid+picture_cell(0,k/(W*W),k/W%W),world+k,W);
+    for(int k=start;k<start+SAVE_PAGE;k+=W) {
+      int y=k/(W*W),z=k/W%W;
+      index_lamps(world+k,y,z);
+      memcpy(renderGrid+picture_cell(0,y,z),world+k,W);
+    }
     redraw[i]=0;
   }
+  relight();
   version=terrainRevision;
 }
 // For non-negative binary32 distances the bit pattern has the same

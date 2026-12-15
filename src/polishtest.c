@@ -626,7 +626,9 @@ static void keeper(const char *base) {
   checkpoint();
   assert(s.seals==4 && fl(self()->pos.x)==px[3]);
   button(2); button(2); button(3);
-  assert(page==STYLE);
+  assert(page==STYLE && has_line(&s));
+  button(11); assert(cur==CONDUCTOR && !outfit_ready(cur));
+  button(0); assert(!s.outfit[0] && cur==CONDUCTOR);
   button(11); assert(cur==MARINER);
   for(int i=0;i<4;i++) {
     button(11); button(0);
@@ -732,7 +734,7 @@ static void merged_input(void) {
   in[1]=(Cmd){.slot=1,.dz=1,.bits=DIG|JUMP};
   pump();
   assert(in[1].bits && in[1].dz==1);
-  peers[1].last=millis()-251;
+  peers[1].controlsAt=peers[1].last=millis()-251;
   pump();
   assert(!in[1].bits && in[1].slot==-1 && !in[1].dz && peers[1].fd>=0);
   close(fd[1]); pump();

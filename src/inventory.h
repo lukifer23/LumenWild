@@ -222,7 +222,7 @@ static int gearRow,outfitTurn;
 static void style_panel(void) {
   box(0,0,SW,SH,0x091423);
   text(13,10,GOLD,2,"OUTFITS");
-  text(176,14,TEAL,1,"PLAYER %d   %d / %d",me+1,cur+1,LEN(outfits));
+  text(176,14,TEAL,1,"PLAYER %d   %d / %d",me+1,cur+1,style_count());
   panel(12,34,155,156);
   // Use the actual in-world model and its equipment, with a private
   // camera and pose. The preview does not touch the player's inventory.
@@ -245,17 +245,19 @@ static void style_panel(void) {
   pose.mine=0;
   pose.ground=1;
   draw_explorer(&cam,&pose,me,cur);
-  for(int i=0;i<LEN(outfits);i++) {
-    int y=35+i*17;
-    box(176,y,131,16,cur==i ? 0x28465f : INK);
-    if (cur==i) box(176,y,3,16,GOLD);
+  int gap=style_count()==10 ? 16 : 17;
+  for(int i=0;i<style_count();i++) {
+    int y=35+i*gap;
+    box(176,y,131,gap-1,cur==i ? 0x28465f : INK);
+    if (cur==i) box(176,y,3,gap-1,GOLD);
     box(184,y+3,12,11,jacket(i,me));
     box(184,y+11,12,3,outfits[i].scarf);
     text(202,y+5,cur==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
     if (s.outfit[me]==i) text(282,y+5,TEAL,1,"ON");
     else if (!outfit_ready(i)) icon(284,y+4,RELIC,1);
   }
-  if (cur==MARINER && !outfit_ready(cur)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
+  if (cur==CONDUCTOR && !outfit_ready(cur)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
+  else if (cur==MARINER && !outfit_ready(cur)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
   else if (!outfit_ready(cur)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[cur-4]);
   else text(-1,198,TEAL,1,"%s",self()->ttl ? self()->note :
             s.outfit[me]==cur ? "CURRENT OUTFIT" : "PREVIEW WITH YOUR GEAR");

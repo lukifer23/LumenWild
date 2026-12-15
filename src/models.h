@@ -227,15 +227,19 @@ static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
     cube(l,hull,.275f*side,.03f,-.482f,.148f,.12f,.027f,boost ? GOLD : TEAL);
   }
 }
+#include "carriage.h"
 static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   Lens l = lens(cam);
-  V offset = add(p->pos,mul(l.eye,-1));
-  float z = dot(l.forward,offset);
-  if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > view_span(z)+1)
-    return;
   bool portrait=sample>=0;
   bool mine=id==me && !portrait;
   Motion m=portrait ? (Motion){0} : pose_at(id);
+  bool tram=!portrait && riding(id);
+  bool moving=tram && m.aboard && m.valid && m.tick==s.tick;
+  V feet=moving && !mine ? m.pos : p->pos;
+  V offset=add(feet,mul(l.eye,-1));
+  float z=dot(l.forward,offset);
+  if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > view_span(z)+1)
+    return;
   float stride=sinf(m.phase)*m.forward;
   float action=mine ? swing : m.arm;
   Impact impact=portrait ? (Impact){0} : s.impact[id];
@@ -253,6 +257,16 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   D coat=jacket(outfit,id),scarfColor=outfits[outfit].scarf;
   float twist=action*.24f+(mine ? -.14f*windup : 0);
   Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw+twist);
+  RailPose ride={0};
+  if(tram) {
+    ride=moving ? m.chassis : chassis_pose(s.railway.cart+id);
+    float speed=ride.throttle;
+    float bounce=.017f*speed*sinf(.83f*(s.tick%4096+poseFraction));
+    Joint chassis=upright(feet,ride.yaw);
+    rail_wagon(l,chassis,id,z,coat,ride.spin);
+    root=pivot(chassis,0,-.081f+bounce,-.083f,-.09f*speed);
+    root=bank(root,.076f*ride.roll+.036f*speed*sinf(.295f*(s.tick%4096+poseFraction)));
+  }
   if (boating) {
     Joint hull=upright(add(p->pos,v(0,.026f*sinf(s.tick*.23f),0)),p->yaw);
     hull=bank(hull,.044f*sinf(s.tick*.15f));
@@ -286,6 +300,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
                m.wing>.1f ? .38f : .62f+side*.22f;
     float thigh=boating ? .15f*side : wet ? .28f+side*.45f*kick : p->ground ? phase*.66f :
                 m.wing>.1f ? -.24f+.10f*side*sinf(s.tick*.17f) : side*.43f;
+    if(tram) { bend=1.29f;thigh=.645f; }
     Joint leg=pivot(root,side*.132f,.64f,0,thigh+bend*.5f);
     if (!wet) leg=bank(leg,side*(.06f+m.wing*.13f+sinf(m.phase)*m.side*.45f));
     Joint shin=pivot(leg,0,-.26f,0,-bend);
@@ -321,7 +336,11 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
       elbow=.58f+.047f*sinf(stroke*2);
       phase=0;
     }
-    Joint upper=pivot(root,side*.37f,1.18f,0,reach-phase*.57f);
+    if(tram) {
+      float push=side<0 ? ride.brake : ride.throttle;
+      phase=0;reach=.46f+.17f*push;elbow=1.35f-.21f*push;
+    }
+    Joint upper=pivot(root,side*(tram ? .272f : .37f),1.18f,0,reach-phase*.57f);
     if (!wet) upper=bank(upper,side*(.065f+.38f*crouch+.78f*m.wing*(1-action))
                         -side*sinf(m.phase)*m.side*.21f);
     Joint arm=pivot(upper,0,-.265f,0,elbow);
@@ -331,7 +350,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,arm,0,-.37f,0,.2f,.09f,.25f,relic_on(id,ECHO) ? keepers[ECHO].trim : GOLD);
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
-    if (mine && racing) continue;
+    if (tram || (mine && racing)) continue;
     Charm *charm=s.journey.charm+id;
     if (side<0 && charm->equipped) {
       float active=charm->flash/12.f;
@@ -384,13 +403,20 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
       cube(l,root,side*.155f,1.075f,-.354f,.043f,.065f,.022f,GOLD);
       cube(l,root,side*.19f,1,.18f,.071f,.46f,.045f,0x543237);
     }
-    Joint scarf=pivot(root,-.218f,1.28f,-.24f,-.55f-.35f*m.speed-.20f*sinf(s.tick*.14f));
+    Joint scarf=pivot(root,-.218f,1.28f,-.24f,-.55f-.35f*m.speed-.61f*ride.throttle-.20f*sinf((s.tick%8192+poseFraction-1)*.14f));
     cube(l,scarf,0,-.139f,0,.148f,.293f,.047f,lit(scarfColor,193));
     Joint end=pivot(scarf,0,-.28f,0,-.35f+.27f*cosf(s.tick*.2f));
     cube(l,end,0,-.09f,0,.139f,.19f,.04f,scarfColor);
     cube(l,end,0,-.148f,0,.146f,.035f,.045f,GOLD);
   }
-  Joint head = pivot(root,0,1.52f,0,p->pitch*.55f+(diving ? .86f : 0));
+  Joint head=pivot(root,0,1.52f,0,0);
+  if (tram) {
+    float glance=limit(remainderf(p->yaw-ride.yaw,2*PI),-.94f,.94f);
+    V axis=head.right;
+    head.right=add(mul(axis,cosf(glance)),mul(head.forward,-sinf(glance)));
+    head.forward=add(mul(head.forward,cosf(glance)),mul(axis,sinf(glance)));
+  }
+  head=pivot(head,0,0,0,p->pitch*.55f+(diving ? .86f : 0));
   cube(l,head,0,0,0,.55f,.46f,.5f,0x292941);
   cube(l,head,0,-.025f,.205f,.46f,.31f,.12f,0xf1b577);
   for (int i=-1;i<=1;i+=2) {
@@ -427,7 +453,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if (outfit==MARINER) {
+  if (outfit==CONDUCTOR) conductor(l,head,root,id,coat);
+  else if (outfit==MARINER) {
     // A white sailor's crown, a double stripe and a compass brooch.
     cube(l,head,0,.231f,0,.658f,.111f,.614f,WHITE);
     cube(l,head,0,.181f,0,.666f,.041f,.622f,0x168e94);

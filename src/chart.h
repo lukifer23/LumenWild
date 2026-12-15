@@ -3,7 +3,7 @@
 // is sent to the host. Keep map controls independent of the journal tabs.
 enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, PLACES=HERD_ROUTE+HERD };
 typedef struct { int x,z; D color; const char *name; } Place;
-_Static_assert(TRACK_PLACE+PLACES<=TRIP_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
+_Static_assert(TRACK_PLACE+PLACES<=LINE_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
 static bool marking, mineMap, chartZoom;
 static int chartX,chartZ,chartScale=1;
@@ -127,7 +127,7 @@ static void change_place(int dir) {
 static void open_chart(void) {
   marking=chartZoom=false;
   mineMap=mine_here(self())>=0;
-  selectedPlace=outing_route(tracking) ? trip_place(tracked_trip()) : tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
+  selectedPlace=tracking==LINE_ROUTE ? CAVES : outing_route(tracking) ? trip_place(tracked_trip()) : tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
   // Offer the return trip once. Leave the current route untouched until X.
   if (s.lastFall[me].cause && lastShownDeath!=self()->deaths) {
     mineMap=false;

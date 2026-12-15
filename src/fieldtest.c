@@ -240,7 +240,14 @@ static void remaining_subjects(void) {
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<540 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
-  strcpy(basepath,argv[1]); textures(); front(); new_mode(0);
+  strcpy(basepath,argv[1]); textures(); front();
+  // This path verifies a pre-Field Lens v7 file and its untouched
+  // archive. A newly created menu island now has a v16 railway.
+  slot=1;
+  assert(!openworld(basepath,slot,0,1701) && savegame());
+  closeworld();
+  resume_island();
+  assert(!has_line(&s));
   assert(savegame() && committedHeader.magic==SKY_MAGIC);
   char archive[700];
   snprintf(archive,sizeof archive,"%s.pre34-%08x",savefile,committedHeader.sum);

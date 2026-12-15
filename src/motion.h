@@ -2,10 +2,19 @@
 // Presentation history stays outside saves and network snapshots. Sample
 // displacement once per observed simulation tick, even at high frame rates.
 typedef struct {
+  float yaw,spin,roll,throttle,brake;
+} RailPose;
+static RailPose chassis_pose(const Cart *c) {
+  float turn=c->enter==c->exit ? 0 : ((c->enter+1)&3)==c->exit ? -1 : 1;
+  return (RailPose){cart_yaw(c),c->spin,turn*sinf(c->phase*(PI/CART_STEP)),
+                    c->speed*(1.f/CART_TOP),c->cruise ? 0 : 1};
+}
+typedef struct {
+  RailPose chassis;
   V pos;
   D tick;
   float phase, speed, forward, side, landing, wing, arm;
-  bool valid, grounded, wet, rising;
+  bool valid, grounded, wet, rising, aboard;
 } Motion;
 static Motion motion[N],lastMotion[N];
 static float poseFraction=1;
@@ -21,6 +30,15 @@ static Motion pose_at(int id) {
   out.landing+=(prev.landing-out.landing)*f;
   out.wing+=(prev.wing-out.wing)*f;
   out.arm+=(prev.arm-out.arm)*f;
+  if(out.aboard && prev.aboard) {
+    out.pos=add(out.pos,mul(add(prev.pos,mul(out.pos,-1)),f));
+    RailPose *a=&out.chassis,b=prev.chassis;
+    a->yaw+=remainderf(b.yaw-a->yaw,2*PI)*f;
+    a->spin+=remainderf(b.spin-a->spin,CART_SPIN)*f;
+    a->roll+=(b.roll-a->roll)*f;
+    a->throttle+=(b.throttle-a->throttle)*f;
+    a->brake+=(b.brake-a->brake)*f;
+  }
   return out;
 }
 enum { STEP_SOUND=1, LAND_SOUND=2, SPLASH_SOUND=4, SAIL_SOUND=8, JUMP_SOUND=16 };
@@ -33,6 +51,25 @@ static int observe(Motion *m, Player *p) {
   V d=add(p->pos,mul(m->pos,-1));
   float travel=hypotf(d.x,d.z);
   D dt=s.tick-m->tick;
+  int id=p-s.p;
+  if(riding(id)) {
+    // Preserve the full booster stride. A reversal changes the logical
+    // direction instantly, but the seat turns with the rider. Skip the
+    // sweep for a new boarding, a teleport or a long network gap.
+    RailPose a=chassis_pose(s.railway.cart+id);
+    if(m->valid && m->aboard && dt<=8 && travel<=dt*.42f+.02f) {
+      if(!dt) return 0;
+      RailPose b=m->chassis;
+      float delta=remainderf(a.yaw-b.yaw,2*PI);
+      if(fabsf(delta)>3.1f) delta=copysignf(fabsf(delta),remainderf(p->yaw-b.yaw,2*PI));
+      float step=(a.throttle>0 ? .30f : .18f)*dt;
+      a.yaw=remainderf(b.yaw+limit(delta,-step,step),2*PI);
+      a.brake=b.brake+limit(a.brake-b.brake,-.25f*dt,dt*.25f);
+    }
+    *m=(Motion){.valid=true,.aboard=true,.chassis=a,.pos=p->pos,.tick=s.tick};
+    return 0;
+  }
+  if(m->aboard) m->valid=false;
   bool wet=get(p->pos)==SEA, wing=sailing(p);
   bool rising=!wet && !p->fly && p->vy>.18f;
   if (!m->valid || dt>8 || travel>(s.far.sailing[p-s.p] ? .71f : p->fly ? .56f : .36f)*dt+.02f || fabsf(d.y)>1.1f*dt+.02f) {

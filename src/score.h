@@ -4,7 +4,7 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
-enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, REGIONS=HARBOR_SONG+THEMES };
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, RAIL_SONG=HARBOR_SONG+THEMES, REGIONS };
 static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
@@ -56,6 +56,30 @@ static void play_beat(int step) {
   // letting sustained notes from the last bar decay through the same room.
   static int scene;
   if (!beat) scene=region;
+  // "Night Mail". Alternating bass and offbeat chords, with a
+  // low reed call answered by two little station bells. The second
+  // strain runs the call backwards above the same 16-bar changes.
+  if(scene==RAIL_SONG) {
+    static const U route[]={0,0,3,0,2,5,3,7,4,1,2,3,5,7,0,0};
+    static const int call[][8]={
+      {1,0,3,2,1,0,2,0}, {3,0,2,1,0,2,3,0},
+      {1,2,0,3,2,0,1,0}, {2,1,0,3,0,0,2,1}
+    };
+    const int *c=chords[route[bar]];
+    if (!(beat&1)) {
+      note(3,c[0]+(beat&2 ? 7 : 0),2*EIGHTH,100,3140,1);
+      note(11,51,3380,63,1350,4);
+    } else {
+      note(0,c[1],EIGHTH,65,2060,3);
+      note(1,c[2],EIGHTH,68,1480,3);
+      note(2,c[3],EIGHTH,73,1690,3);
+    }
+    int degree=call[(bar+(reprise ? 2 : 0))%4][second ? 7-beat : beat];
+    if(degree) note(4+step%4,c[degree]+(reprise ? 0 : 12),3*EIGHTH,275,4720,6);
+    if(beat==5 || beat==7)
+      note(8+step%3,c[beat==5 ? 1 : 3]+(afterDark ? 0 : 12),2*EIGHTH,71,2160,5);
+    return;
+  }
   if (scene>=HARBOR_SONG) { wind_charts(scene-HARBOR_SONG,step); return; }
   // Circle of Bells. A broken fifth under a three-against-two drum
   // accent. Keep the island tempo so a return to the road is in time.

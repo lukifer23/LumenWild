@@ -1,4 +1,4 @@
-# Lumenwild 3.9 for Tekko One
+# Lumenwild 4.0 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -81,6 +81,43 @@ the ferry outdoors on dry land.
 To add harbors to an older four-island world, use **X** on its slot,
 choose an empty destination and press **X** to add Sky Ports to the
 copy. Confirm with **A**. Keep the original slot for rollback.
+
+## Ride the Lantern Line
+
+1. Start a fresh Haven island. In play, press **Start**, release it,
+   then press **D-pad Left**. Press **A** to track the depot. Follow
+   the compass to Glowdeep and take the lit stairs down. At the fork
+   follow the lights to the wooden platform.
+2. Stand still on the stop and tap **Y** to board. Tap **L1** to set
+   the first turn. **A** sets off at cruising speed. Hold **R2** to
+   go faster. Tap **L2** to stop. Press **A** to set off again.
+3. Drive through the three flying letters and return to the depot
+   in one trip. At successive switches try **L1 → R1 → L1 → L1 → Up**.
+   Wait for the previous choice to clear before setting the next.
+   Orange arrows mark bends that the cart takes on its own.
+   Check **Set** against **Mail Route** if you take a wrong turn.
+4. **X** stops and reverses, **Y** sounds the whistle and **B** steps
+   off, ending an unfinished run. Use the right stick to look around
+   and **R3** to center. Try **Start → X** for the chase camera.
+   **Select** on the rails opens the map. **Y** turns the page.
+5. After finishing, look for the Conductor outfit and your medal.
+   To walk back up, step off with **B**, stand on the line and press
+   **Select → L1**. Follow the lights through the mine to daylight.
+
+**Returning players** can keep building in their existing islands.
+For the mail route on an older Glowdeep island, select the occupied
+slot in World Select. Press **X** to copy, **Y** to add the Lantern
+Line and **A** on an empty destination. In the new copy a wild grazer
+in the way can move to open pasture and a sleeping wisp to a dry perch.
+If a tunnel would disturb a build, a player, a companion or a quest
+character, the copy stops. The original stays unchanged. Use a new
+island or turn the option off to copy as usual.
+
+**Build your own line** on any island. On foot, open **Start → Left
+→ X**. Cedar Rail uses one plank, Rail Run uses five, Sun Rail adds a
+sunstone for a boost, and Bell Stop adds a lamp for an automatic
+stop. Connect track at the same height with two free blocks above.
+Leave build mode before boarding.
 
 ## Try an outing
 
@@ -192,7 +229,7 @@ fight or **Y** on a completed entry to stow or wear your relic.
 ## Build a base
 
 Press **Start → R3** on a solo island. Choose a block with the D-pad.
-**Y** shows its recipe or where to find it. **X** opens the 35 plans.
+**Y** shows its recipe or where to find it. **X** opens the 39 plans.
 Choose one with **A**. Walk while holding **L2** to place a line of
 single blocks on the same plane. For a plan, tap **Y** to rotate it.
 **Left / Right** undo and redo unchanged placements. **X** reopens the
@@ -230,13 +267,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.9. The host saves the building with the world. Names and the rest of
+4.0. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.9**.
+* Start **Games → Lumenwild**. The title should show **4.0**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -324,11 +361,15 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.9 on the host and every guest. Shared checkpoints use wire revision
-36. The game reads formats 4–15. The first companion uses format 15.
+Use 4.0 on the host and every guest. Shared checkpoints use wire revision
+37. The game reads formats 4–16. New islands with the Lantern Line and
+islands where you lay your own rails need format 16. On the first upgrade
+in place from 7–15 to 16 the old save is kept as
+`isleN.lw.pre40-<checksum>`. Keep that archive with your other backups.
+An island with companions and no rails uses format 15.
 An upgrade from formats 7–14 to 15 saves the prior island as
 `isleN.lw.pre38-<checksum>`. Keep that archive with the profile.
-Islands without companions, Tide Log records, journal entries,
+Islands without rails, companions, Tide Log records, journal entries,
 charms or guardian progress can still use compact format 7 or expanded format 8. Charms
 use format 9. Starting a guardian challenge upgrades a slot to format
 10. Recording a subject uses format 11. The first journal upgrade keeps
@@ -351,7 +392,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.9 profile
+save. To roll back, close the game, archive the current 4.0 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.9.
+the backup. Keep the new profile for later use with 4.0.

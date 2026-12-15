@@ -4,7 +4,8 @@
 enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT, CHIME_ALARM, CHIME_ICE, CHIME_OWL,
        CHIME_SPRAY, CHIME_BARK, CHIME_ARMOR, CHIME_SHUTTER, CHIME_JAY, CHIME_BEE, CHIME_GLINT, CHIME_ENTRY,
        CHIME_SAIL, CHIME_GLASS, CHIME_RINK, CHIME_DIVE, CHIME_STEAM, CHIME_LIGHT,
-       CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR, CHIME_COUNT };
+       CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR,
+       CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -19,6 +20,9 @@ static void tune_samples(void) {
     // partials bend together so coats can have different voices.
     float throat=(236+130*t-253*t*t)*u+1.56f*sinf(8*u);
     float call=expf(-8*fabsf(t-.145f))*(.88f+.12f*sinf(9*u));
+    float steam=limit(t*23,0,1)*limit((.42f-t)*10,0,1);
+    float pipe=(439-19*expf(-48*t))*u+.22f*sinf(6*u);
+    float rail=a*expf(-41*t);
     float notes[CHIME_COUNT]={
       tin*(.7f*sinf(523*u)+.41f*sinf(1064*u)+.24f*sinf(1618*u))+
         .13f*grain*crisp,
@@ -56,7 +60,16 @@ static void tune_samples(void) {
       a*(.72f*expf(-27*fabsf(t-.067f))*sinf((833+537*t)*u)+
          .78f*expf(-16*fabsf(t-.223f))*sinf((1373-380*t)*u+.33f*sinf(7*u))),
       tin*(.59f*sinf(928*u)+.31f*sinf(1434*u))+
-          crisp*(.27f*sinf(2258*u)+.15f*sinf(3117*u)+.11f*grain)
+          crisp*(.27f*sinf(2258*u)+.15f*sinf(3117*u)+.11f*grain),
+      // Steel on cedar, struck bell, a two-pipe steam whistle and
+      // the brief rising scrape as the brake shoes engage.
+      rail*(.37f*grain+.51f*sinf(491*u)+.32f*sinf(1258*u))+
+        crisp*(.52f*sinf((194-86*t)*u)+.39f*sinf(117*u)),
+      a*expf(-5.9f*t)*(.61f*sinf(587.33f*u)+.3f*sinf(1186*u))+
+        crisp*(.22f*sinf(1548*u)+.17f*sinf(2381*u)+.18f*grain),
+      steam*(.53f*sinf(pipe)+.31f*sinf(pipe*1.335f)+.13f*sinf(pipe*2.007f)+.087f*grain),
+      tin*(.22f*sinf((532+531*t)*u+1.1f*sinf(67*u))+.42f*grain+
+           .25f*sinf((239+332*t)*u))
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

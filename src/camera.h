@@ -5,13 +5,18 @@ static bool shoulder_view(Player *camera, const Player *player) {
   Player p = *player;
   V origin = eyes(&p), forward = dir(&p);
   V right = v(cosf(p.yaw), 0, sinf(p.yaw));
+  // Keep the driver's silhouette low in the middle, so it stays
+  // clear of the two sides of a junction. Both modes share the same
+  // obstruction sweep, including when backing under a low bridge.
+  bool driving=riding(me);
+  V heading=v(right.z,0,-right.x);
   // Aiming at a fishing surface needs the near surface, not the sea
   // bed several blocks behind it. Lift the view over the jetty posts.
-  Hit aimAt=aim(&p);
-  int id=aimed_mob(&p,aimAt);
-  int cast=id<0 ? cast_cell(&p,aimAt) : -1;
+  Hit aimAt=driving ? (Hit){.k=-1} : aim(&p);
+  int id=driving ? -1 : aimed_mob(&p,aimAt);
+  int cast=!driving && id<0 ? cast_cell(&p,aimAt) : -1;
   bool fishing=cast>=0 || s.anglers[me].timer;
-  V offset = add(mul(forward, fishing ? -2.87f : -3.3f),
+  V offset = driving ? add(mul(heading,-2.96f),v(0,.98f,0)) : add(mul(forward, fishing ? -2.87f : -3.3f),
                  add(mul(right, 1.42f), v(0,fishing ? 1.56f : .69f,0)));
   float length = sqrtf(dot(offset, offset));
   V ray = mul(offset, 1 / length);
@@ -36,9 +41,13 @@ static bool shoulder_view(Player *camera, const Player *player) {
     float range=target_range(origin,forward,m,4);
     target=range<0 ? center : add(origin,mul(forward,range));
   }
-  for (; reach > 1.55f; reach -= .25f) {
+  if (driving) {
+    target=add(origin,add(mul(heading,1.5f),v(0,-.32f+limit(p.pitch-DRIVER_PITCH,-.8f,.36f),0)));
+  }
+  for (; reach > (driving ? 1.4f : 1.55f); reach -= .25f) {
     V eye = add(origin, mul(ray, reach));
-    if (!finiteV(eye,W) || solid(get(eye)))
+    if (!finiteV(eye,W) || solid(get(eye)) ||
+        (driving && terrain_overlap(eye,(Body){.125f,-.125f,.125f})))
       continue;
     V to = add(target, mul(eye,-1));
     float distance = sqrtf(dot(to,to));
@@ -244,7 +253,7 @@ static Player smooth_view(Player *p,D now,float fraction) {
   // corner. Raise to the higher floor or snap back in a low doorway.
   if (blocked(out.pos)) out.pos.y=fmaxf(p->pos.y,t->from.pos.y);
   if (blocked(out.pos) || get(eyes(&out))!=get(eyes(p))) out.pos=p->pos;
-  if (sky.active) return out;
+  if (sky.active || riding(me)) return out;
   // Keep the reticle over the exact face or creature that USE will hit.
   Hit a=aim(p),b=aim(&out);
   if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&out,b))

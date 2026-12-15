@@ -52,6 +52,64 @@ static void check_border(void) {
   }
   puts("PASS six borders, signed zero, corner ties, changing sizes and independent save and display edits");
 }
+// Independent direct walk from every source to all affected vertices.
+// Check the actual values, including the last vertices at x/z==W and y==H.
+static void lamp_reference(void) {
+  static U direct[H+1][WIDE_SIDE+1][WIDE_SIDE+1];
+  memset(direct,DARK_CORNER,sizeof direct);
+  prepare_landscape();
+  int groups=0;
+  for(int y=0;y<H;y++) for(int z=0;z<W;z++) for(int x=0;x<W;x++) {
+    if(x%8==0 && lampBits[y][z][x/8+1]) groups++;
+    if(!(optics[at(x,y,z)]&LIGHT_SOURCE)) continue;
+    for(int j=max(y-7,0);j<=min(y+8,H);j++)
+      for(int k=max(z-7,0);k<=min(z+8,W);k++)
+        for(int i=max(x-7,0);i<=min(x+8,W);i++) {
+          V d=v(i-x-.5f,j-y-.5f,k-z-.5f);
+          direct[j][k][i]=min(direct[j][k][i],(int)dot(d,d));
+        }
+  }
+  assert(groups==lampGroups);
+  for(int y=0;y<=H;y++) for(int z=0;z<=W;z++)
+    assert(!memcmp(direct[y][z],lampCorners[y][z],W+1));
+}
+static void stationary_lights(void) {
+  for(int large=0;large<=1;large++) {
+    generate_world(1701,1,true);
+    if(large) assert(expand_world(6,0));
+    lamp_reference();
+    for(int i=0;i<8;i++) put(i%2 ? W-1 : 0,i&2 ? H-1 : 0,i&4 ? W-1 : 0,LAMP);
+    for(int i=0;i<104;i++)
+      put(W-16+i%13,35+i/13,8,LAMP);
+    for(int j=0;j<64;j++)
+      put(W/2+j%2-1,28+j%8,W/2-32+j,(j%3) ? BEAM : SUNLIT);
+    stage_world();
+    lamp_reference();
+    for(int i=0;i<8;i++) put(i%2 ? W-1 : 0,i&2 ? H-1 : 0,i&4 ? W-1 : 0,ROCK);
+    for(int i=0;i<104;i+=2) put(W-16+i%13,35+i/13,8,AIR);
+    for(int j=0;j<64;j++) put(W/2+j%2-1,28+j%8,W/2-32+j,GLASS);
+    lamp_reference();
+    for(int j=0;j<4096;j++) put(hash(j)%W,hash(j+17)%H,hash(j+419)%W,LAMP);
+    lamp_reference();
+  }
+  generate(1701,1);
+  memset(world,AIR,SZ);
+  put(64,25,71,LAMP);refresh_sky();
+  lamp_reference();
+  for(int side=0;side<3;side++) for(int i=0;i<12000;i++) {
+    V q=v(58+(i*13%212)*.0625f,19+(i*59%213)*.0625f,65+(i*29%218)*.0625f);
+    if(side==0) q.x=roundf(q.x);
+    if(side==1) q.y=roundf(q.y);
+    if(side==2) q.z=roundf(q.z);
+    V d=add(q,v(-64.5f,-25.5f,-71.5f));
+    int ref=max(40,290-(int)(9*dot(d,d)));
+    assert(surface_light(40,q,side)==ref);
+  }
+  put(64,25,71,AIR);
+  lamp_reference();
+  assert(!lampGroups);
+  puts("PASS nearest lamp at every corner, both world sizes, seams, dense walls, edited rows, last removal and 36000 isolated samples");
+}
 static void compare_light(void) {
   for (lightCount=0;lightCount<=LEN(lights);lightCount++) {
     for (int i=0;i<lightCount;i++) lights[i]=v(1.5f+i*.4f,18.5f+i%3,66.5f+i%7);
@@ -227,6 +285,7 @@ static void check_drafts(void) {
 }
 int main(void) {
   compare_light();
+  stationary_lights();
   check_border();
   still_views();
   start_worker(); assert(worker);

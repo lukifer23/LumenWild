@@ -24,7 +24,31 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#outings-39)
+[Validation record](VALIDATION.md#the-lantern-line-40)
+
+## What to try in 4.0
+
+[Watch a gold delivery](measurements/lantern-line-4.0.mp4) or use the
+[railway controls](README.md#the-lantern-line--40) for your first trip.
+
+In a new Haven island, open **Start → Left → A** and walk to the
+depot. Board with **Y**. Set **L1** while stopped and tap **A**.
+Watch the switch indicator change from Set to Auto as you turn.
+Brake with **L2**, release, then hold **R2**. Check that each of
+the three flying letters fills a different window on the dashboard.
+Finish the run, keep R2 held and make sure you stay at the platform.
+Compare your time with the island's gold time in **Select**.
+
+Try a second run in chase view with **Start → X**. Save on a bend,
+leave and resume. Try **X** to reverse and **A** to continue.
+Stop at a station and use **B → Select → L1** to find daylight on
+foot. In the pack use **X → Y** to try on the Conductor suit.
+
+On an older Glowdeep island, try the optional **X → Y** copy in
+World Select. Confirm the destination is empty. Inspect both slots.
+A custom track can be built on either. Place a Cedar Rail, a Rail Run,
+a Sun Rail and a Bell Stop. Ride both ways, add a spur, try to close
+the route through a parked player and recover materials in the builder.
 
 ## What to try in 3.9
 
@@ -163,6 +187,9 @@ without opening a menu.
 | Select | Atlas | Left for beacon, Right for journal, X to track. Select filters inventory lists |
 | Start | Pause, save and leave | X changes camera, L1 opens building plans |
 
+On a rail, **Y** boards a cart and **Select** opens the guide. In
+the cart, **L2** brakes and **R2** accelerates. **B** gets off.
+
 These are SDL names. **Settings → Y** shows both stick positions, trigger
 thresholds and the button map. **A** tests the hurt sound. Stick response
 uses a circular 16% dead zone and lower sensitivity near center for aiming.
@@ -227,15 +254,15 @@ it extensively. There is no chunk streaming or flowing-water simulation.
   steer around simple obstacles. These are local movement rules. A maze
   or a one-block chokepoint can still stall an NPC.
 * The construction preview and simulation share the placement checks.
-  The 35 stock plans and custom plans check materials, build limits, occupied cells and site
+  The 39 stock plans and custom plans check materials, build limits, occupied cells and site
   clearance. The plan menu shares the same component list. X rotates
   the plan and Y finds missing materials. Light Pier builds above water.
   Open doors allow passage and cannot close through an actor. The Pearl
   pool stays protected from infill until you ring its submerged bell.
 * An eight-slot belt, a stocked-items filter and one-item vault transfers
   keep resource handling quick. Drill, boots and cloak work while in the
-  pack. A headlamp and reef fins are individually fitted. Nine clothing
-  options can be previewed from multiple angles.
+  pack. A headlamp and reef fins are individually fitted. Ten clothing
+  options on a Lantern Line island can be previewed from multiple angles.
 * The camera can interpolate between simulation ticks. It uses the
   current pose when blending would change the target. Shoulder view
   retreats from walls or returns to first person. The glove and sleeve
@@ -247,20 +274,20 @@ it extensively. There is no chunk streaming or flowing-water simulation.
 
 ## Console constraints
 
-Keep **Native Sync, standard detail, range 36** on this Tekko. The
-[2.0 display run](measurements/pacing-2.0.csv) averaged 55.01 fps
-in five short views. The panel displayed 898 of 900 frames on the
-next scan. Half Sync averaged 27.57 fps and used two scans for all
-450 frames. Try range 24 if a dense build slows down. The
-[scene survey](measurements/tekko-2.0.csv) includes both ranges.
-See [2.0 validation](VALIDATION.md#sky-trails-20) for the gameplay
-tests and [the storage report](VALIDATION.md#tekko-one-and-native-sync-19)
-for the FAT repair and backup checks.
+Keep **Native Sync, standard detail, range 36** on this Tekko.
+The [4.0 scene survey](measurements/tekko-4.0.csv) measured median
+intervals of 18.13–18.16 ms across both ranges. Try range 24 if a
+dense build slows down. The [display traces](measurements/display-4.0.csv)
+include the two railway cameras. The original [Half Sync
+measurement](measurements/pacing-2.0.csv) averaged 27.57 fps and
+used two scans for all 450 frames. See the [storage
+report](VALIDATION.md#tekko-one-and-native-sync-19) for the FAT
+repair and backup checks.
 
 | Observed hardware or budget | Consequence for the game |
 | --- | --- |
 | GA36-MB A23 Panel 2, ARMv7 Linux, Cortex-A7 build, SDL 2.32.10 | Keep the native SDL2 runtime. The unit reported goodluckOS 0.0.1 with a supervisor matching 0.1.0. |
-| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 3.9 scene survey peaked at 23,040 KiB for the process. |
+| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 4.0 scene survey peaked at 27,128 KiB for the process. |
 | 640 × 480 at about 55.13 Hz | About 18.14 ms per refresh or 36.28 ms at half rate. The simulation stays at 30 ticks per second. |
 | CPU terrain renderer, two workers including the main thread | Use 160 × 120 terrain and 320 × 240 UI. High detail casts four times as many rays. Keep range 36 initially, then try 24. |
 | 14 logical buttons, six axes, triggers mapped to buttons 6 and 7 | Verify the printed labels, analog travel and speaker on the physical unit. |
@@ -274,8 +301,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–15. The first save after befriending
-a grazer uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)
+The 90-slot library reads formats 4–16. An island with rails uses
+format 16. One with companions and no rails uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)
 with your profile. Existing buildings and altars stay where they were.
 Original islands without home courts and parcels keep their old layout.
 Play a fresh slot for those activities. Autosave snapshots the players

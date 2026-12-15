@@ -6,13 +6,14 @@ static int render_entry(int,char **) __attribute__((unused));
 #include "main.c"
 #undef main
 #include "framesetup.h"
+#include "railstress.h"
 
 enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RIDGE_VIEW,
        TANKS, TANK_NIGHT, TANK_NEAR, TANK_FAR, BUILDER, FACADE, DEN_VIEW, PIER_VIEW,
-       CLOUD_VIEW, VIEW_COUNT, FRAMES=64 };
+       CLOUD_VIEW, MAIL_DRIVER, MAIL_CHASE, MAIL_PAIR, MAIL_SURFACE, MAIL_SKY_PAIR, VIEW_COUNT, FRAMES=64 };
 static const char *cases[]={
   "camp","market","descent","ascent","dusk","reef","storm","flight",
-  "glass","night","near","far","wide","plan","den","pier","harbor"};
+  "glass","night","near","far","wide","plan","den","pier","harbor","driver","chase","pair","viaduct","sky-pair"};
 _Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
 
 static void enter_scene(int i) {
@@ -23,7 +24,8 @@ static void enter_scene(int i) {
   set_projection(195);
   third=i==MARKET || i==STORM_VIEW || i==RIDGE_VIEW;
   pattern=SINGLE;
-  if (i>=TANKS && i<=TANK_FAR) tide_setup(3);
+  if(i>=MAIL_DRIVER) line_setup(i-MAIL_DRIVER);
+  else if (i>=TANKS && i<=TANK_FAR) tide_setup(3);
   else if (i==BUILDER || i==FACADE) {
     tide_setup(6);
     if (i==FACADE) { desk.wide=false;desk.widen=0; }
@@ -37,6 +39,10 @@ static void enter_scene(int i) {
   }
 }
 static void move_camera(int scene,int frame) {
+  if(scene>=MAIL_DRIVER) {
+    for(int j=0;j<8;j++) line_step();
+    return;
+  }
   Player *p=self();
   float f=frame/(float)FRAMES;
   float a=f*2*PI;
@@ -128,5 +134,5 @@ int main(int argc,char **argv) {
   if(report!=stdout) assert(!fclose(report));
   stop_worker();
   SDL_Quit();
-  if(check)printf("PASS %d views including stairs, flight, storm, aquariums and all plan angles, matching color and depth\n",VIEW_COUNT*FRAMES);
+  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans and railways, matching color and depth\n",VIEW_COUNT*FRAMES);
 }

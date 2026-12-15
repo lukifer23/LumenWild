@@ -3,7 +3,7 @@
 // cooking, switch state, stock and player identity stay in the world.
 enum { DESIGN_VOLUME=DESIGN_SIDE*DESIGN_SIDE*DESIGN_SIDE };
 static bool building_part(int a) {
-  return (placeable(a) && a!=BUSH) || a==SPROUT || a==DOOR || a==DOOR_TOP ||
+  return rail(a) || (placeable(a) && a!=BUSH) || a==SPROUT || a==DOOR || a==DOOR_TOP ||
          a==SHELF || a==OVEN || a==CLOCK_BLOCK || a==MUSIC_BOX || a==CANE || a==TRELLIS;
 }
 static int tile_offset(int x,int y,int z) { return x+8*z+64*y; }
@@ -112,7 +112,7 @@ static Plan design_site(Player *p,Hit h,const Design *d,int facing,Blueprint *b)
     if (!obstacle && world[k]!=AIR && world[k]!=SEA) obstacle=k+1;
     if (world[k]==SEA && dive_well(x,z) && y>=s.court[PEARL]-6 && y<s.court[PEARL])
       r.error="RING THE DIVE BELL FIRST";
-    if (port_of(&s,x,y,z)>=0 || port_clearance(x,y,z)) r.error="KEEP DOCK OR TRIAL CLEAR";
+    if (!r.error) r.error=reserved_site(x,y,z);
     if (a==DOOR || a==SPROUT || a==CANE) {
       int floor=designed_floor(&r,k-W*W);
       if (a==DOOR && (!solid(floor) || door(floor))) r.error="DOOR NEEDS SOLID GROUND";

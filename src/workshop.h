@@ -94,7 +94,8 @@ static bool match_block(void) {
   if (s.anglers[me].timer) { msg(p,"REEL IN YOUR LINE FIRST"); return false; }
   if (h.k<0 || in_sight(p,h,6)>=0) { msg(p,"AIM AT A BUILDING BLOCK"); return false; }
   int block=world[h.k],shape=SINGLE,item=block;
-  if (door(block)) shape=ENTRY;
+  if (rail(block)) shape=block==BELL_STOP ? RAIL_HALT : block==SUN_RAIL ? RAIL_BOOST : RAIL_TIE;
+  else if (door(block)) shape=ENTRY;
   else if (oven(block)) shape=KILN;
   else if (block==SHELF) shape=LIBRARY;
   else if (block==CLOCK_BLOCK) shape=CLOCKWORK;
@@ -135,7 +136,8 @@ static void plans_panel(void) {
     "3X3 L2 PLAY THE MUSIC BOX", "3X3 DOOR AND LIT CANOPY", "3X3 EIGHT STEPS UP",
     "3X3 JAYS AND BERRIES", "3X3 BEES AT BLOOM", "3X3 BED AND OVEN ON WATER",
     "3X3 CLIMB ABOVE THE CHIMES", "3X3 STAND ON MAT   Y CARE",
-    "3X4  L2 ON COT TO REST", "3X4  HOLD A TO CLIMB"
+    "3X4  L2 ON COT TO REST", "3X4  HOLD A TO CLIMB",
+    "ON RAIL   Y RIDE", "5 AHEAD   JOIN AT ENDS", "RIDE OVER FOR A BOOST", "AUTO STOP   A DEPART"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);

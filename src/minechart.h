@@ -7,9 +7,9 @@ static void mine_chart(void) {
   int here=mine_here(p);
   bool exit=tracking==TRACK_PLACE+CAVES && here>=0 && !at_mine_exit(p);
   int outing=outing_mine(p);
-  int wants=exit ? WANT_EXIT : outing ? outing : mine_needs(p);
+  int wants=tracking==LINE_ROUTE ? WANT_DEPOT : exit ? WANT_EXIT : outing ? outing : mine_needs(p);
   MinePlan *m=mine_plan(here,wants);
-  bool guide=exit || outing || tracking==3;
+  bool guide=exit || outing || tracking==3 || tracking==LINE_ROUTE;
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"GLOWDEEP");
   text(147,14,DIM,1,"WEST AND EAST ROOSTS");

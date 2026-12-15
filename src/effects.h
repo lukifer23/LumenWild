@@ -18,7 +18,7 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page==OUTINGS || page==COMPANIONS || page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
+  bool atCamp = page==RAIL_BOOK || page==OUTINGS || page==COMPANIONS || page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
                 (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
@@ -35,6 +35,7 @@ static void soundtrack(void) {
     track=nearby(self(),MUSIC_ON) ? CARILLON : place;
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
     if (challenging(me)) track=COURT_SONG;
+    if (riding(me)) track=RAIL_SONG;
     volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (sky.active && sky.boost) wind+=sound*8;
@@ -431,7 +432,7 @@ static void animate_crew(void) {
     Motion *m=&motion[i];
     if (m->tick!=s.tick || !m->valid) lastMotion[i]=*m;
     int events=observe(m,p);
-    if (!events || !liveEffects || s.loss) continue;
+    if (!events || !liveEffects || s.loss || riding(i)) continue;
     float volume=i==me ? 1.f : .6f*limit(1-dist(p->pos,self()->pos)/10,0,1);
     if (volume<.04f) continue;
     int floor=get(add(p->pos,v(0,-.1f,0)));

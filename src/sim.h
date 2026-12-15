@@ -41,7 +41,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -101,10 +101,20 @@ static int editSpan;
 static bool change(int k, int m) {
   if (!valid_cell(k) || nc == LEN(changes))
     return false;
+  if (m!=world[k] && s.railway.kind) {
+    int x=k%W,y=k/(W*W),z=k/W%W;
+    if(line_reservation(x,y,z)) return false;
+    // An offline rider never reserves a building site. If the crew
+    // dismantles this siding, the guest will return on foot instead.
+    for(int id=1;id<N;id++) if (!s.p[id].active && riding(id) &&
+       ((!rail(m) && k==tie_index(s.railway.cart[id].tie,W)) ||
+        ((solid(m) || m==SEA) && in_cell(s.p[id].pos,cartBody,x,y,z)))) stow_cart(id);
+  }
 #ifndef HEADLESS
   if (m!=world[k]) build_changed(k);
 #endif
   edit_effect(k, world[k], m);
+  if (rail(m) && !s.railway.kind) s.railway.kind=CUSTOM_RAIL;
   world[k] = m;
   refresh_column(k);
   changes[nc++] = k;
@@ -156,6 +166,7 @@ static int craft_batches(Player *p,int i,bool kiln) {
 }
 #include "voyage.h"
 #include "skiff.h"
+#include "tram.h"
 #include "placement.h"
 #include "design.h"
 #include "bells.h"
@@ -168,6 +179,7 @@ static int victim(Player *p,float range);
 static void tend_tank(Player *p,int request);
 static void care_for(Player *p,int request);
 static void command(Player *p, int op, int a) {
+  if (riding(p-s.p) && op!=RECALL) { if(op) msg(p,"B STEP OFF FIRST"); return; }
   if (op==SKY_TRIP) { sail_sky(p,a); return; }
   if (aloft(p-s.p)) {
     if(op==RECALL) sail_sky(p,0);
@@ -182,7 +194,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -563,7 +575,11 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     } else if (s.mode!=2) p->inv[a]-=plan.n;
 #ifndef HEADLESS
     if (record) placed_build(stamp);
+#else
+    bool record=false;
 #endif
+    if (rail_plan(plan.shape))
+      msg(p,record ? "SELECT END BUILD   THEN Y ON TRACK" : "STAND ON TRACK   Y RIDE   B LEAVE");
     if (plan.shape==GRAZER_DEN) msg(p,"STAND ON FLEECE   Y AT GRAZER   SET MAT");
     return;
   }
@@ -613,6 +629,13 @@ static const char *dig_limit(Player *p,int k) {
     return "Y AT GRAZER   FREE ITS MAT FIRST";
   if (tank_block(k)) return "Y AT GLASS   REMOVE THE FISH FIRST";
   if (a==ROOT) return "BEDROCK";
+  const char *reserved=line_reservation(k%W,k/(W*W),k/W%W);
+  if (reserved) return reserved;
+  if (rail(a)) for(int id=0;id<N;id++) {
+    Cart *c=s.railway.cart+id;
+    if(s.p[id].active && c->tie && (tie_index(c->tie,W)==k ||
+       in_cell(add(s.p[id].pos,v(0,-.06f,0)),cartBody,k%W,k/(W*W),k/W%W))) return "CART ON TRACK";
+  }
   if (a==HEART || a==BEAM || a==RELIC) return "USE THE SHRINE";
   if (a==STAR && !p->inv[PICK]) return "MAKE A DRILL FOR SUNSTONE";
   if (oven(a) && a!=OVEN) return "COLLECT THE PIES FIRST";
@@ -675,6 +698,21 @@ static void dig_action(Player *p, Hit h, int intent) {
     return;
   }
   if (nc==LEN(changes)) return;
+  if (rail(a)) {
+    int other=a==BELL_STOP ? LAMP : a==SUN_RAIL ? STAR : 0;
+    if (s.mode!=2 && (p->inv[BOARD]>=999 || (other && p->inv[other]>=999))) {
+      msg(p,"FREE PACK SPACE FOR TRACK PARTS");
+      return;
+    }
+    if (!change(h.k,AIR)) return;
+    if(s.mode!=2) {
+      give(p,BOARD,1);
+      if(other) give(p,other,1);
+      msg(p,other==STAR ? "+1 PLANK   +1 SUNSTONE" : other==LAMP ? "+1 PLANK   +1 LANTERN" : "+1 PLANK");
+    }
+    p->score++;
+    return;
+  }
   int drop = a==VEIN ? GLASS : bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
   int amount = a == BUSH ? 3 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
@@ -708,6 +746,7 @@ static void damage(Player *p, int n,int cause) {
     p->deaths++;
     s.journey.charm[p-s.p].flight=0;
     disembark(p-s.p);
+    stow_cart(p-s.p);
     s.lastFall[p-s.p]=(FallSite){fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),cause};
     hit->lost=min(30,p->score);
     p->score-=hit->lost;
@@ -858,6 +897,32 @@ static void walk_or_swim(Player *p,Cmd c) {
     p->vy=0;
   }
 }
+static void survival(Player *p) {
+  Angler *angler=s.anglers+(p-s.p);
+  if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL)) angler->airUsed=0;
+  else if (s.mode==0 || s.mode==3) {
+    if (angler->airUsed<AIR_TICKS) { if (!boon(PEARL) || s.tick%2) angler->airUsed++; }
+    else if (s.tick%60==0) damage(p,1,DROWN);
+  }
+  if (!p->hp) return;
+  if (s.mode == 0 || s.mode == 3) {
+    if (storm() && s.tick%300==0 && !p->inv[COAT] &&
+        outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
+      p->food=max(0,p->food-1);
+      msg(p,"COLD - FIND COVER OR WEAR A CLOAK");
+    }
+    if (s.tick%1050==0 && (s.tick%2100==0 ||
+        !(p->pos.y<13 ? glow_rank()==2 : parcel_count()==4)))
+      p->food = max(0, p->food - 1);
+    if (s.tick % 135 == 0) {
+      if (p->food >= 7 && !p->hurt && angler->airUsed<AIR_TICKS)
+        p->hp = min(10, p->hp + 1);
+      if (!p->food)
+        damage(p,1,HUNGER);
+    }
+
+  }
+}
 static void player(Player *p, Cmd c) {
   if (down(p-s.p)) {
     if (c.op==RESPAWN) {
@@ -878,6 +943,12 @@ static void player(Player *p, Cmd c) {
   if ((unsigned)c.slot < 8)
     p->slot = c.slot;
   if (s.cloud.spent[p-s.p]) s.cloud.spent[p-s.p]--;
+  if (riding(p-s.p) && c.op==RECALL) stow_cart(p-s.p);
+  else if(riding(p-s.p) || (!aloft(p-s.p) && (c.op==BOARD_CART || c.op==DRIVE_CART))) {
+    drive_cart(p,c);
+    survival(p);
+    return;
+  }
   if (c.op==SKY_TRIP) { sail_sky(p,c.item); return; }
   if (aloft(p-s.p)) {
     if (c.op==RECALL) sail_sky(p,0);
@@ -931,30 +1002,7 @@ static void player(Player *p, Cmd c) {
     } else
       msg(p, "GATHER BERRY BUSHES");
   }
-  Angler *angler=s.anglers+(p-s.p);
-  if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL)) angler->airUsed=0;
-  else if (s.mode==0 || s.mode==3) {
-    if (angler->airUsed<AIR_TICKS) { if (!boon(PEARL) || s.tick%2) angler->airUsed++; }
-    else if (s.tick%60==0) damage(p,1,DROWN);
-  }
-  if (!p->hp) return;
-  if (s.mode == 0 || s.mode == 3) {
-    if (storm() && s.tick%300==0 && !p->inv[COAT] &&
-        outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
-      p->food=max(0,p->food-1);
-      msg(p,"COLD - FIND COVER OR WEAR A CLOAK");
-    }
-    if (s.tick%1050==0 && (s.tick%2100==0 ||
-        !(p->pos.y<13 ? glow_rank()==2 : parcel_count()==4)))
-      p->food = max(0, p->food - 1);
-    if (s.tick % 135 == 0) {
-      if (p->food >= 7 && !p->hurt && angler->airUsed<AIR_TICKS)
-        p->hp = min(10, p->hp + 1);
-      if (!p->food)
-        damage(p,1,HUNGER);
-    }
-
-  }
+  survival(p);
 }
 static bool hearth_shelter(V pos) {
   return fabsf(pos.x-64.5f)<3.5f && fabsf(pos.z-64.5f)<3.5f &&

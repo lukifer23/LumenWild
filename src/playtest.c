@@ -155,11 +155,11 @@ int main(int argc, char **argv) {
     assert(movie);
   }
   if (drill_run) prepare_drill(argv[1]);
-  SDL_Thread *t = SDL_CreateThread(play_session, "pad", NULL);
-  assert(t);
+  input_script = SDL_CreateThread(play_session, "pad", NULL);
+  assert(input_script);
   char *args[] = {"lumenwild", "--play", argv[1], NULL};
   int rc = lumenwild_entry(3, args);
-  SDL_WaitThread(t, NULL);
+  assert(!input_script);
   write_clip(argv[1]);
   if (drill_run) {
     assert(!rc && openworld(argv[1],1,0,1701)==1 && !badmain);

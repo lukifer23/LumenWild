@@ -3,8 +3,9 @@
 // sits one unit above its orbit. Touching a face is not penetration.
 typedef struct { float radius,low,high; } Body;
 static const Body person={.28f,0,1.74f},boardBody={.47f,-.13f,1.77f};
+static const Body cartBody={.375f,0,1.84f};
 static const Body guardianBody={.46f,.01f,1.73f};
-static Body traveler(int id) { return s.far.sailing[id] ? boardBody : person; }
+static Body traveler(int id) { return riding(id) ? cartBody : s.far.sailing[id] ? boardBody : person; }
 static Body body(const Mob *m) {
   if (m->kind==MOTH) return (Body){.29f,.76f,1.24f};
   if (m->kind==1) return (Body){.40f,0,1.12f};

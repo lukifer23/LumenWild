@@ -75,6 +75,7 @@ static void restore_route(bool fresh) {
   if (!b.used || b.seed!=s.seed || b.mode!=s.mode || !p->active) return;
   if (b.recipe<=LEN(recipes)) pinnedRecipe=(int)b.recipe-1;
   if (b.route>0 && b.route<3 && s.crit[6].kind!=FARMER) return;
+  if (b.route==LINE_ROUTE && has_line(&s)) { tracking=b.route; return; }
   if (outing_route(b.route)) {
     tracking=trip_done(b.route-TRIP_ROUTE) ? 0 : b.route;
     return;

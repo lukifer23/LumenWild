@@ -11,7 +11,69 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Console measurements](VALIDATION.md#outings-39)
+[Console measurements](VALIDATION.md#the-lantern-line-40)
+
+## The Lantern Line · 4.0
+
+![Leaving the depot, three underground stations and a gold mail run](measurements/lantern-line-4.0.png)
+
+[Watch a 34-second run with game audio](measurements/lantern-line-4.0.mp4).
+This traveler starts at the Glowdeep fork, uses the switches to reach
+all three letters and gets back to the depot in 18.93 seconds.
+
+**Start a fresh Haven island** for a quiet first trip. In play, press
+**Start → D-pad Left → A**. Follow the compass to Glowdeep and the
+lights down to the depot. Stand on the track and press **Y**. Set
+**L1** before departure and tap **A**. The cart takes bends by itself.
+Switches remember the last choice you set before reaching them.
+
+| Action | Tekko | Desktop |
+|---|---|---|
+| Open the rail guide | Start → Left, or Select on track | Esc → Left, or M on track |
+| Board or whistle | Y | Q |
+| Go, then hold for speed | A to cruise, hold R2 for speed | Space to cruise, hold T for speed |
+| Brake to a stop | L2 or Down | R or Down |
+| Choose the next switch | L1, Up, R1 or Left/Right | Left, Up or Right |
+| Stop and reverse | X | E |
+| Change the camera | Start → X | V |
+| Step off | B | Left Ctrl |
+
+The three mail stops are **Lily Pools**, **Snow Bells** and **Copper
+Kiln**. Pick up a letter by passing through its arch. Come back to the
+depot with all three in one ride. The first finish earns 200 points
+and unlocks the Conductor outfit for the crew. A personal best earns
+80 points and a repeat finish earns 20. Check the guide for this
+island's silver and gold times.
+
+* For a quick lap try **Left → Right → Left → Left → Up**. Set the
+  next direction when the last choice clears. The lower left shows
+  your choice. The lower right suggests a route for the mail you
+  still need. On a free ride it helps you get back to the depot.
+* Stay seated to keep a delivery active. You can save during a turn.
+  An interrupted guest parks until rejoining the same seat. A fresh
+  press of **A** or **R2** sets off again. A guest's clock pauses
+  while disconnected. Shared worlds keep running in menus.
+* Want to walk back? Stand on a rail, use **Select → L1** and follow
+  the lights to the stairs. At the junction the cave guide takes over.
+
+### Build a railway or bring one to an older world
+
+Open **Start → Left → X** on foot to go straight to the rail plans.
+A **Cedar Rail** costs a plank. **Rail Run** lays five for five planks.
+A **Sun Rail** needs a plank and a sunstone to give a speed boost.
+A **Bell Stop** needs a plank and a lamp. The cart stops there even
+with R2 held. Release and press again to depart. Rails join at the
+same height. Leave two clear blocks above the track. Finish building
+before you board. Your spurs can join the public line on free rides.
+Timed deliveries stay on the public track.
+
+World Select keeps existing islands intact. On an older Glowdeep
+island choose **X** to copy, **Y** to include the Lantern Line, then
+**A** on an empty destination. A wild grazer caught in the new tunnel
+can move to nearby pasture in the copy. A sleeping wisp can move to
+a dry perch. An edited site, player, companion or quest character
+blocks construction. Turn off the option for a normal copy. You can
+still build a private railway on the original island.
 
 ## Outings · 3.9
 
@@ -185,7 +247,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.9. The host saves the building with the world. Names and the rest of
+4.0. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -342,7 +404,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **35 plans** include a planted nursery, a workshed with an oven,
+The **39 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -446,7 +508,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.9 with wire revision 36. Use only a
+and waypoint. Keep all peers on 4.0 with wire revision 37. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -689,7 +751,10 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–15. The first companion uses format 15.
+The game reads formats 4–16. The Lantern Line and player-built tracks
+use format 16. On a 7–15 island, the first in-place upgrade to 16 keeps
+the previous island as `isleN.lw.pre40-<checksum>`. Without rails, the
+first companion uses format 15.
 An upgrade from 7–14 to 15 keeps the previous island as
 `isleN.lw.pre38-<checksum>`. Keep it with your other backups.
 Old baskets keep their fish as Sunfin.
@@ -1381,10 +1446,10 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 
 ## Local development
 
-See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
+See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.9-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.0-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1392,9 +1457,19 @@ See [the development record](VALIDATION.md) for verified builds and remaining ha
 
 The updated verifier also writes `route.csv` with presentation intervals, CPU paint times, peak process RSS and world generation time. It samples eight scenes at two distances, including underwater and shoulder views. A verification run never opens the game saves. Allow the full route to finish before launching another run.
 
+To check the railways separately, run the following from the repository
+root after building. This uses no save directory, controller or display.
+The default compares 128 islands and runs two carts for 230,400 ticks.
+Pass `--sweep` to compare 16,384 islands.
+
+```sh
+cc -std=c11 -O2 -DHEADLESS src/railsoak.c -lm -o src/build/railsoak
+./src/build/railsoak
+```
+
 For a repeatable offscreen comparison, run `./src/build/renderwalk`
 after the host suite. It checks the color and depth of each frame on
-17 camera paths with one and two render threads. Use
+22 camera paths with one and two render threads. Use
 `./src/build/renderwalk --time > walk.csv` to time only the two-thread
 pass. The measurements cover drawing and the HUD, excluding display
 sync, simulation, sound and disk writes. The test builds its islands
@@ -1414,7 +1489,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.9 ZIP and the existing three-game launcher, follow the
+For the 4.0 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
