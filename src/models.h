@@ -928,13 +928,20 @@ static void bell_lights(Player *cam) {
   }
 }
 
+#include "wispdance.h"
 static void wisp(Player *cam,Mob m,int id) {
   Lens l=lens(cam);
+  float hit=wisp_pose(l,&m,id);
   bool flare=wisp_flare(id);
-  float t=s.tick*.18f+id;
+  float t=(s.tick%35+poseFraction-1)*(2*PI/35)+id;
   D glow=flare ? WHITE : id%2 ? 0xe990ff : 0xffab4b;
   D shell=flare ? PINK : id%2 ? 0x804ac4 : 0xb94150;
+  if (hit && !flare) {
+    glow=mix(glow,WHITE,(int)(hit*256));
+    shell=mix(shell,GOLD,(int)(hit*hit*215));
+  }
   Joint root=upright(add(m.pos,v(0,.62f+.065f*sinf(t),0)),m.a);
+  if (hit) root=bank(root,(id%2 ? 1 : -1)*hit*.39f*cosf((1-hit)*6));
   // Tip toward a nearby explorer. At contact the player is looking
   // down from almost a block above the wisp's face.
   float nearest;
@@ -951,12 +958,12 @@ static void wisp(Player *cam,Mob m,int id) {
   cube(l,root,0,0,.25f,.44f,.26f,.05f,INK);
   for(int j=-1;j<=1;j+=2) {
     cube(l,root,j*.11f,.03f,.285f,.085f,flare ? .18f : .09f,.04f,glow);
-    Joint fin=bank(pivot(root,j*.24f,.23f,0,0),-j*(.6f+.28f*sinf(t)));
+    Joint fin=bank(pivot(root,j*.24f,.23f,0,0),-j*(.6f+.28f*sinf(t)+.7f*hit));
     cube(l,fin,0,.08f,0,.1f,.23f,.13f,glow);
     cube(l,root,j*.16f,-.31f,.05f,.11f,.18f,.14f,glow);
   }
   for(int j=0;j<3;j++) {
-    float a=t+j*2*PI/3,r=flare ? .52f : .37f;
+    float a=t+j*2*PI/3,r=flare ? .52f : .37f+.2f*hit;
     cube(l,root,r*cosf(a),.12f*sinf(t+j*2.f),r*sinf(a),.07f,.07f,.07f,glow);
   }
 }

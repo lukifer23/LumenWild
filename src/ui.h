@@ -94,6 +94,7 @@ static void load_kit_pin(void);
 static bool remember_route(void);
 static bool keeper_available(void);
 static void reset_flight(void);
+static void resume_combat(void);
 static void restore_route(bool fresh);
 static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE","GUARDIAN"};
 enum { FPS_NATIVE, FPS_HALF, FPS_COUNT };
@@ -238,6 +239,7 @@ static void front(void) {
   bool noteOk=page==CONFIRM || remember_route();
   reset_flight();
   training=false;
+  watchRun=(LanternWatch){0};
   memset(motion,0,sizeof motion);
   memset(pawPoses,0,sizeof pawPoses);
   swing=windup=followThrough=equipDip=offering=0;
@@ -303,6 +305,7 @@ static void launch(void) {
     return;
   }
   restore_route(!r);
+  resume_combat();
   if (!movedOnLoad) msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
               : s.far.layout ? "SELECT ATLAS   START R1 CREW SAVES"
@@ -333,6 +336,7 @@ static void sendop(int op, int item) {
 #include "planbook.h"
 #include "kitprefs.h"
 #include "trialbook.h"
+#include "watchbook.h"
 #include "toolbelts.h"
 #include "recordcase.h"
 #include "airtrail.h"
@@ -806,6 +810,7 @@ static void trail(Player *p) {
 #include "feedback.h"
 #include "instruments.h"
 #include "mirrorhud.h"
+#include "watchhud.h"
 #include "belt.h"
 #include "runhud.h"
 static void gather_brackets(AimPixel cursor);
@@ -1006,8 +1011,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
       label="SELECT  RIGHT  Y  JOIN CHALLENGE";
     } else if (target>=0 && s.crit[target].kind==2 && s.journey.charm[me].equipped) {
       Charm f=s.journey.charm[me];
-      snprintf(action,sizeof action,"%s  %s  %dM",wisp_flare(target) ? "DODGE" : "R2",
-               focusBook[f.equipped].name,(int)ceilf(dist(s.crit[target].pos,p->pos)));
+      int range=(int)ceilf(dist(s.crit[target].pos,p->pos));
+      const char *key=wisp_flare(target) && !brace_free(p) ? "DODGE" : "R2";
+      if(on_watch() && guard_row(target)) {
+        bool ember=!(target&1);
+        const char *who=!ember ? "VIOLET" : watchRun.taunt[target-FIRST_WISP] ? "EMBER LURED" : "EMBER";
+        snprintf(action,sizeof action,"%s  %s %s  %dM",who,key,focusBook[f.equipped].name,range);
+      } else snprintf(action,sizeof action,"%s  %s  %dM",key,focusBook[f.equipped].name,range);
       label=action;
     }
     if (target<0 && h.k>=0 && !dig_limit(p,h.k)) {
@@ -1161,6 +1171,12 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
           (label==generic || world[h.k]==RUN_BELL || world[h.k]==SPRING_MAT ||
            (world[h.k]==RUN_CLOCK && s.runs.run[me].mode==RUN_LIVE));
     bool placementTip=use.action==Y_COURSE && !clockModifier && p->ttl && !strcmp(p->note,clockPlaced);
+    if (on_watch() && target<0 && h.k>=0 && world[h.k]!=BOARD) {
+      bool lamp=h.k==idx(RING_X,RING_Y,RING_Z) || h.k==idx(RING_X,RING_Y+1,RING_Z);
+      if (lamp) label=watchRun.health==WATCH_HEALTH ? "LAMP FULL" :
+                       beside_lamp() ? "X MEND   4 SUNSTONE" : "MOVE CLOSER TO MEND";
+      else placementTip=true;
+    }
     if (!placementTip && !wall && !racing && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
       caption(y,signId>=0 ? postHue[s.posts[signId].color] : fern(target) ? GOLD : WHITE,label);
   }
@@ -1192,7 +1208,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     const char *line=foot_prompt(p);
     if(line) note=line;
   }
-  if (training && !arena.ticks) note=focusBook[ringLoadout].action;
+  if (on_watch()) note=p->ttl ? p->note : "";
+  else if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   // Keep a close-up clear for the face and collar. The selected
   // item still has a label, aligned with the left end of the belt.
@@ -1203,7 +1220,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     text(47,188,WHITE,1,"%s",note);
   } else if (!reading && (busy || use.action==Y_BOARD || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))) {
     if(!below_roost(p) || (p->ttl && strcmp(note,needle.line)) || a.timer || builder.on || s.far.sailing[me])
-      caption(185,p->ttl ? TEAL : WHITE,note);
+      if(*note) caption(185,p->ttl ? TEAL : WHITE,note);
   }
   if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
     box(94,168,132,13,INK);
@@ -1477,7 +1494,31 @@ static void guide(void) {
        "TO TRY A NEW BUILD ON A COPY","CHOOSE LOCAL WORLD AND YOUR OLD SLOT",
        "X COPY WORLD   LEFT RIGHT EMPTY SLOT","A TO COPY   B TO CANCEL",
        "A COPY KEEPS YOUR ORIGINAL IN ITS SLOT","PLAY THE NEW COPY OR HOST IT FOR TWO",
-       "CHECK THE SLOT NUMBER BEFORE YOU START"}};
+       "CHECK THE SLOT NUMBER BEFORE YOU START"},
+      {"TITLE X THEN Y   DEFEND THE LAMP","LEFT RIGHT PICK A COURT   L1 R1 CHARM",
+       "A STARTS YOUR BUILD COUNTDOWN","L2 PLACE COVER   R2 MINE OR ATTACK",
+       "UP STARTS THE NEXT WAVE EARLY","R1 FACE WISP   L1 FACE LAMP",
+       "EMBER SEEKS THE LAMP   VIOLET SEEKS YOU","HIT AN EMBER TO DRAW IT AWAY",
+       "B CATCH ON THE FLASH   Y EAT BERRIES","X AT THE LAMP   4 SUNSTONE MEND 2 LIGHTS",
+       "START PAUSE   CLEAR ALL 3 WAVES TO WIN"},
+      {"NIGHT WISPS   EXPEDITION AND DUSK RUSH","EMBER SLOWS THEN RUSHES STRAIGHT IN",
+       "VIOLET WEAVES BEFORE IT CLOSES","PINK EYES WARN OF THE NEXT STRIKE",
+       "FACE THE WISP   HOLD R2 TO ATTACK","THE CROSS FLASH AND HP BAR CONFIRM A HIT",
+       "WATCH THE TEAL BAR FOR THE NEXT STRIKE","RELEASE R2 BEFORE MINING AGAIN",
+       "X X THEN R1   CHOOSE A CHARM","A BELL SWEEP HITS A GROUP IN FRONT",
+       "THE STAR ROD CAN REACH TWELVE BLOCKS"},
+      {"NIGHT SHELTERS   WALLS AND LIGHTS","R2 GATHER WOOD   DOWN CRAFT PLANKS",
+       "L2 STACK PLANKS TO SEAL A PASSAGE","A LOW WALL CAN BE CLIMBED",
+       "WISPS FOLLOW OPENINGS AROUND CORNERS","GLASS BLOCKS ATTACKS IN BOTH DIRECTIONS",
+       "LEAVE TWO BLOCKS OF HEADROOM IN A HALL","KEEP THE FLOOR DRY AND GIVE WALKERS SPACE",
+       "A ROOM AT THE SIDE LETS TWO PEOPLE PASS","IN LANTERN WATCH PLANKS CAN BREAK",
+       "USE COVER TO BUY TIME TO MEND THE LAMP"},
+      {"WIN A WATCH TO OPEN ECLIPSE THERE","TITLE X THEN Y   CHOOSE YOUR COURT",
+       "Y CHANGES BETWEEN NORMAL AND ECLIPSE","EXPECT TWELVE WISPS AND A DOUBLE GATE",
+       "THE LAMP LOSES TWO LIGHTS PER HIT","R2 HIT AN EMBER BEFORE IT REACHES HOME",
+       "GOLD   NO DAMAGE TO THE LAMP","SILVER   KEEP AT LEAST FOUR LIGHTS",
+       "BRONZE   KEEP THE LAMP LIT","BEST RESULTS STAY HERE FOR EACH CHARM",
+       "WATCH ROUNDS LEAVE ISLAND SAVES ALONE"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   if(indexCursor>=0) { guide_index(cur);return; }
   guide_title(contents+guide_position(cur));

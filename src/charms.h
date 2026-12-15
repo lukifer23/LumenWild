@@ -35,6 +35,9 @@ static void reward_spirit(Player *p,Mob *m) {
   else snprintf(reward,sizeof reward,"+20 SCORE   %s",fruit ? "+1 BERRY" : "PACK FULL");
   msg(p,reward);
 }
+static bool push_blocked(Mob *m,V q) {
+  return mob_blocked(m,q) || get(q)==SEA || (m->kind==2 && hearth_shelter(q));
+}
 static void land_blow(Player *p,int j,int points,int push,float angle) {
   Mob *m=&s.crit[j];
   if (!visible_mob(m) || m->kind>2 || fern(j) || companion(j)) return;
@@ -49,12 +52,17 @@ static void land_blow(Player *p,int j,int points,int push,float angle) {
   hit->target=j+1;
   hit->hitTick=s.tick;
   m->hp=max(0,m->hp-points);
+  if (on_watch() && guard_row(j)) watchRun.taunt[j-FIRST_WISP]=72;
   if (!guardian_id(j)) m->a=angle;
   m->wait=8;
   V move=v(.105f*sinf(angle),0,-.105f*cosf(angle));
   for (int n=0;n<push;n++) {
     V q=add(m->pos,move);
-    if (mob_blocked(m,q) || get(q)==SEA || (m->kind==2 && hearth_shelter(q))) break;
+    // The endpoints can straddle a corner while both are clear.
+    // The horizontal step is narrower than any collider. Its two
+    // other corners complete the swept box for this short impulse.
+    if (push_blocked(m,q) || ((q.x!=m->pos.x && q.z!=m->pos.z) &&
+        (push_blocked(m,v(q.x,q.y,m->pos.z)) || push_blocked(m,v(m->pos.x,q.y,q.z))))) break;
     m->pos=q;
   }
   if (m->hp<=0) {
@@ -79,10 +87,19 @@ static float light_path(int owner,V eye,V delta,int skip,float end,int *contact)
   }
   return limitD;
 }
+// Recovery is shared by the authoritative action and both combat meters.
+// The Bell, Rod and Echo upgrades only affect spirits.
+static int strike_period(int id,bool spirit) {
+  if (!spirit) return 10;
+  int skill=s.journey.charm[id].equipped;
+  return skill==STAR_ROD ? 15 : skill==GALE_BELL ? 13 : relic_on(id,ECHO) ? 7 : 10;
+}
 static void spirit_strike(Player *p,int target) {
   int id=p-s.p;
   Charm *f=s.journey.charm+id;
-  int skill=s.crit[target].kind==2 ? f->equipped : PLAIN;
+  bool spirit=s.crit[target].kind==2;
+  int skill=spirit ? f->equipped : PLAIN;
+  int period=strike_period(id,spirit);
   if (skill==STAR_ROD) {
     if (f->flight) return;
     if (!strncmp(p->note,"SPARK ",6)) p->ttl=0;
@@ -91,13 +108,12 @@ static void spirit_strike(Player *p,int target) {
     f->flight=SPARK_TICKS;
     f->burst=0;
     f->flash=12;
-    p->cool=15;
+    p->cool=period;
     return;
   }
-  p->cool=10;
+  p->cool=period;
   if (skill==GALE_BELL) {
     f->flash=12;
-    p->cool=13;
     V o=eyes(p),forward=dir(p);
     // Decide the full fan before moving any creature. A second target
     // behind the first one or around a corner stays out of reach.
@@ -123,11 +139,8 @@ static void spirit_strike(Player *p,int target) {
     }
     return;
   }
-  bool echo=relic_on(id,ECHO) && s.crit[target].kind==2;
-  if (echo) {
-    p->cool=7;
-    s.hunt.relic[id].echo=12;
-  }
+  bool echo=relic_on(id,ECHO) && spirit;
+  if (echo) s.hunt.relic[id].echo=12;
   land_blow(p,target,(p->inv[PICK] ? 3 : 1)+echo,4,p->yaw);
 }
 static bool repel(Player *p) {

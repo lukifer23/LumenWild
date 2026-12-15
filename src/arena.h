@@ -2,7 +2,7 @@
 // A self-contained warm-up on the title screen. Use the same input,
 // simulation, damage, sound and rendering paths as a normal island, with
 // no save slot or network peer. Time only runs after the first strike.
-enum { RING_X=92, RING_Z=40, RING_TIME=90*30, FIRST_WISP=11 };
+enum { RING_TIME=90*30 };
 typedef struct {
   int wave,cleared,ticks,delay;
   bool paused,mirror,ready,newBest,recordError,turning;
@@ -13,10 +13,24 @@ static Ring arena;
 static int bestRing,ringBests[FOCUS_COUNT],ringLoadout;
 typedef struct { D version,best[FOCUS_COUNT],ticks,perfect,misses,sum; } TrialBook;
 static TrialBook ringBook;
+typedef struct { D ticks,flame,lost,hp; } WatchScore;
+typedef struct { D version,revision; WatchScore best[2*WATCH_SITES][FOCUS_COUNT]; D sum; } WatchBook;
+static WatchBook watchBook;
+static int watch_medal(WatchScore r);
+static int watch_row(void) { return watchRun.site+(watchRun.eclipse ? WATCH_SITES : 0); }
+static int watch_total(void) { return watchRun.eclipse ? 12 : 9; }
+static bool watch_open(int site) {
+  for(int i=0;i<FOCUS_COUNT;i++) if(watchBook.best[site][i].ticks) return true;
+  return false;
+}
+static void watch_load(void);
+static void watch_finish(void);
 static void practice_cue(bool begin,float pitch);
 static void read_ring_records(void);
 static void finish_ring_record(void);
+static void watch_hud(void);
 static bool ring_over(void) {
+  if(on_watch()) return watch_over();
   return arena.cleared>=6 || down(me) || arena.ticks>=RING_TIME;
 }
 static void ring_wave(void) {
@@ -105,10 +119,12 @@ static void start_practice(bool mirror) {
   openpage(PLAY);
   freeze=1;
 }
+#include "watchplay.h"
 static void begin_ring(void) { start_practice(false); }
 static bool mirror_trial(void) { return training && arena.mirror; }
 static bool practice_input(Cmd *c) {
   if(!training) return true;
+  if(on_watch()) return watch_input(c);
   if(!arena.mirror) return arena.ticks || (c->bits&DIG);
   // A fixed stance on the gold tile keeps each run comparable.
   // Use the same look, button edges, telegraphs and catches as the island.
@@ -130,6 +146,7 @@ static bool practice_input(Cmd *c) {
   return arena.ready;
 }
 static void ring_progress(void) {
+  if (on_watch()) { watch_tick();return; }
   ++arena.ticks;
   if(arena.mirror) {
     if(arena.delay) {
@@ -159,6 +176,50 @@ static void ring_progress(void) {
 }
 // B never exits while moving. Start pauses, so an accidental press is safe.
 static bool ring_button(int b) {
+  if (on_watch()) {
+    LanternWatch *w=&watchRun;
+    if (w->choosing && !arena.paused) {
+      if (b==13 || b==14) {
+        w->site=(w->site+(b==14 ? 1 : WATCH_SITES-1))%WATCH_SITES;
+        if (!watch_open(w->site)) w->eclipse=false;
+      } else if (b==3) {
+        if (!watch_open(w->site)) { practice_cue(false,.54f);return true; }
+        w->eclipse=!w->eclipse;
+      } else if (b==9 || b==10) w->focus=(w->focus+(b==10 ? 1 : FOCUS_COUNT-1))%FOCUS_COUNT;
+      else if (b==0 || b==6) {
+        open_watch(watch_row(),w->focus,false);
+        practice_cue(true,1.18f);
+        return true;
+      } else if (b==2) begin_ring();
+      else if (b==1) front();
+      else return true;
+      practice_cue(false,.94f);
+    } else if (watch_over()) {
+      if (b==0) open_watch(watch_row(),w->focus,false);
+      else if (b==3) open_watch(watch_row(),w->focus,true);
+      else if (b==2 && w->won) open_watch((w->site+1)%WATCH_SITES,w->focus,true);
+      else if (b==1 || b==6) front();
+    } else if (arena.paused) {
+      if (b==0 || b==6 || (w->choosing && b==3)) { arena.paused=false;freeze=1; }
+      else if (b==1) front();
+      else if (b==3) open_watch(watch_row(),w->focus,true);
+    } else if (b==6) {
+      arena.paused=true;
+      w->look=0;
+      w->mend=false;
+      next=(Cmd){.slot=-1};
+    } else if (b==2) w->mend=true;
+    else if (b==9 || b==10) watch_look(b==10);
+    else if (b==11 && w->delay>1) w->delay=1;
+    else if (b==3) next.bits|=ACT;
+    else return b!=0 && b!=1 && b!=7 && b!=13 && b!=14;
+    return true;
+  }
+  if (!arena.ticks && !arena.paused && !arena.ready && b==3) {
+    open_watch(0,ringLoadout ? ringLoadout : GALE_BELL,true);
+    practice_cue(true,1);
+    return true;
+  }
   if(!arena.ticks && !arena.paused && !arena.ready && b==2) {
     start_practice(!arena.mirror);
     practice_cue(false,arena.mirror ? 1.19f : .87f);
@@ -186,6 +247,7 @@ static bool ring_button(int b) {
   return true;
 }
 static void ring_hud(void) {
+  if(on_watch()) { watch_hud();return; }
   Player *p=self();
   if (arena.paused || ring_over()) {
     dim(165);
@@ -217,7 +279,7 @@ static void ring_hud(void) {
     box(30,38,260,47,INK);
     text(-1,44,GOLD,1,"HOLD R2 OR D PAD RIGHT TO START");
     text(-1,58,focusBook[ringLoadout].color,1,"L1 R1 CHARM   < %s >",focusBook[ringLoadout].name);
-    text(-1,71,TEAL,1,"X   SUNBRACE TRIAL");
+    text(-1,71,TEAL,1,"X SUNBRACE   Y LANTERN WATCH");
   } else if (arena.delay) {
     box(50,43,220,16,INK);
     text(-1,47,GOLD,1,"WAVE %d IN %d   Y EAT   L2 BUILD",arena.wave+1,(arena.delay+29)/30);

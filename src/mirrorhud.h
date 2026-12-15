@@ -49,7 +49,7 @@ static void mirror_hud(void) {
     text(-1,164,WHITE,1,"RIGHT STICK   TURN ON THE GOLD TILE");
     text(-1,179,TEAL,1,"TAP B ON FLASH    RELEASE TO REARM");
     text(-1,193,GOLD,1,"A GOLD CATCH RESTORES ONE HEART");
-    text(-1,215,WHITE,1,"A BEGIN   X RING   START PAUSE");
+    text(-1,215,WHITE,1,"A BEGIN   X RING   Y LANTERN WATCH");
     return;
   }
   vitals(p);

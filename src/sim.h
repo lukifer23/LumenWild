@@ -67,6 +67,7 @@ static bool dirty;
 static bool milestone;
 static bool training;
 enum { RING_Y=18 };
+#include "watchstate.h"
 static const int goals[] = {12, 3, 1, 3, 1, 1};
 static const char *quests[] = {"PLACE 12 BLOCKS", "HARVEST 3 SUNFRUIT CROPS",
                                "MAKE A DRILL",    "FIND 3 SKY SEALS",
@@ -719,7 +720,7 @@ static int victim(Player *p, float limitD) {
 static const char *dig_limit(Player *p,int k) {
   int a=world[k];
   if(in_halls(k%W,k/(W*W),k/W%W)) return "PRISM VAULTS   L2 TURN THE CRYSTALS";
-  if (training && a!=BOARD) return "RING FLOOR - L2 PLACE PLANKS";
+  if (training && a!=BOARD) return on_watch() ? "R2 BREAKS PLANKS   L2 BUILD COVER" : "RING FLOOR - L2 PLACE PLANKS";
   if (port_of(&s,k%W,k/(W*W),k/W%W)>=0) return "SKY PORT - PROTECTED";
   if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
   if (rune(a)) return "L2 RING THE BELL";
@@ -741,9 +742,13 @@ static const char *dig_limit(Player *p,int k) {
   if (oven(a) && a!=OVEN) return "COLLECT THE PIES FIRST";
   for (int i=0;i<M;i++) {
     Mob *m=s.crit+i;
+    // A resident crossing a seam needs both tiles. Removing the
+    // trailing one before the feet are clear can strand the walker.
     if ((fern(i) || (m->kind>=TRADER && m->kind!=MOTH)) &&
-        idx(fl(m->pos.x),fl(m->pos.y)-1,fl(m->pos.z))==k)
-      return fern(i) ? "FERN IS STANDING HERE" : "TRADER STAND";
+        k/(W*W)==fl(m->pos.y)-1 &&
+        in_cell(add(m->pos,v(0,-.1f,0)),body(m),k%W,k/(W*W),k/W%W))
+      return fern(i) ? "FERN IS STANDING HERE" :
+             m->kind==TRADER ? "PIP IS STANDING HERE" : "WAIT FOR THE RESIDENT TO PASS";
   }
   return NULL;
 }
@@ -1201,6 +1206,7 @@ static bool hearth_shelter(V pos) {
          fabsf(pos.y-18)<3 && at(64,18,64)==HEART;
 }
 #include "wildlife.h"
+#include "watchguard.h"
 // A wild grazer outside the player's lane can be the only thing
 // preventing another animal from stepping aside. Let it make room by
 // taking its own grounded sidestep. Never move a second body during
@@ -1230,6 +1236,31 @@ static bool make_room(Mob *m,Player *p,Cmd *c) {
     m->a=atan2f(p->pos.x-q.x,q.z-p->pos.z);
     m->pos=q;
     return true;
+  }
+  return false;
+}
+// A stationary player looking at the baker should not prevent them
+// from stepping aside for someone approaching from the other side.
+// Try the nearest moving traveller first. Both bodies still constrain
+// every candidate step, including the one we move away from.
+static bool make_lane(Mob *m,int id) {
+  int order[N],count=0;
+  float nearby[N];
+  for(int j=0;j<N;j++) {
+    if(!present_player(j) || fabsf(in[j].dx)+fabsf(in[j].dz)<.05f) continue;
+    Player *p=s.p+j;
+    V offset=add(p->pos,mul(m->pos,-1));
+    float d=dot(offset,offset);
+    if(d>=1.55f*1.55f || trace(add(m->pos,v(0,.82f,0)),offset,1,BODY_RAY).k>=0) continue;
+    int at=count++;
+    while(at>0 && nearby[at-1]>d) {
+      nearby[at]=nearby[at-1];order[at]=order[at-1];at--;
+    }
+    nearby[at]=d;order[at]=j;
+  }
+  for(int i=0;i<count;i++) {
+    int j=order[i];
+    if(yield_path(m,id,s.p+j,in[j].dx,in[j].dz)) return true;
   }
   return false;
 }
@@ -1269,11 +1300,7 @@ static void mobs(void) {
     int bad = m->kind == 2;
     if (m->hp <= 0) {
       if (training) continue; // A cleared gate stays cleared until retry.
-      if (--m->wait <= 0) {
-        int x=5+rnd()%117,z=5+rnd()%117;
-        if (relocate(m,x,z)) m->hp=3;
-        else m->wait=60;
-      }
+      if (--m->wait<=0) return_wild(m);
       continue;
     }
     if (bad && (!night || s.mode == 1 || s.mode == 2 || s.won))
@@ -1282,6 +1309,7 @@ static void mobs(void) {
         (terrain_overlap(m->pos,body(m)) || get(m->pos)==SEA ||
          (bad && solar_tick()%DAY>DAY/2 && actor_collision(m->pos,body(m),NULL,m)))) {
       if (!relocate(m,fl(m->pos.x),fl(m->pos.z))) { m->hp=0; m->wait=60; }
+      else if (bad) m->wait=max(16,m->wait);
       continue;
     }
     Player *p = NULL;
@@ -1318,9 +1346,12 @@ static void mobs(void) {
       if (!on_paws(m)) continue;
       if (d<3 && make_room(m,p,in+(p-s.p))) continue;
     }
-    if (!bad && m->kind!=TRADER && (d<1.55f || grazer_over_step(m,p)) &&
+    if (lane_walker(m)) {
+      if(d>=1.55f || !make_lane(m,i)) workday(m,i,p,d);
+      continue;
+    }
+    if (m->kind==1 && (d<1.55f || grazer_over_step(m,p)) &&
         yield_path(m,i,p,in[p-s.p].dx,in[p-s.p].dz)) continue;
-    if (m->kind>TRADER) { workday(m,i,p,d); continue; }
     if (m->kind==TRADER) {
       m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
       continue;
@@ -1338,7 +1369,11 @@ static void mobs(void) {
       m->a = atan2f(p->pos.x - m->pos.x, m->pos.z - p->pos.z);
     else if (rnd() % 77 == 0)
       m->a += rnd() % 61 * .09f;
-    if (bad) { haunt(m,i,p,d); continue; }
+    if (bad) {
+      if (on_watch() && guard_row(i)) watch_approach(m,i,p,d);
+      else haunt(m,i,p,d);
+      continue;
+    }
     float sp=.023f;
     V q = add(m->pos, v(sinf(m->a) * sp, 0, -cosf(m->a) * sp));
     if (q.x < 1 || q.z < 1 || q.x >= W-1 || q.z >= W-1) {

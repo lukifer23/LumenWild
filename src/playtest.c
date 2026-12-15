@@ -15,11 +15,12 @@ static void press(int b) {
   SDL_Delay(110);
 }
 static void strafe(SDL_Scancode key, int ms) {
-  SDL_Event e = {.type = SDL_KEYDOWN};
+  SDL_Event e = {.key = {.type = SDL_KEYDOWN, .state = SDL_PRESSED}};
   e.key.keysym.scancode = key;
   SDL_PushEvent(&e);
   SDL_Delay(ms);
   e.type = SDL_KEYUP;
+  e.key.state = SDL_RELEASED;
   SDL_PushEvent(&e);
 }
 static void wait_edit(int stage) {

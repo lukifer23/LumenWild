@@ -331,7 +331,7 @@ static void harbor_menu(D ms) {
     if (lastIsland) harbor_button(215,208,"START",recent,GOLD);
     else harbor_button(215,208,"B","GO TO EXIT",DIM);
   }
-  harbor_button(12,224,"X","TRAINING RING",0x86c6ff);
+  harbor_button(12,224,"X","RING + WATCH",0x86c6ff);
   harbor_button(120,224,"Y","SKY TRAILS",GOLD);
   text(208,226,DIM,1,"LUMENWILD  " LUMENWILD_VERSION);
 }

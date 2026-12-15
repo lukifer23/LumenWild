@@ -71,6 +71,16 @@ static void eat(void) {
   act_tick(next);
   assert(self()->hp==10 && self()->food==10);
   begin_ring();
+  // Y opens the Watch selector until the first swing. Return to the
+  // ring and start it with the same R2 command used by the game.
+  button(3);
+  assert(on_watch() && watchRun.choosing && !(next.bits&ACT));
+  button(2);
+  assert(training && !on_watch() && !arena.ticks);
+  Cmd strike={.slot=-1,.bits=DIG};
+  assert(practice_input(&strike));
+  act_tick(strike);ring_progress();
+  assert(arena.ticks==1);
   self()->hp=6;self()->food=6;
   int before=self()->inv[BUSH];
   button(3);assert(next.bits&ACT);

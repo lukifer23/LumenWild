@@ -242,10 +242,73 @@ static bool grazer_over_step(const Mob *m,const Player *p) {
   q.y=up.y;
   return overlaps(q,person,m->pos,b) && !blocked(q);
 }
+static bool worker_tile(int x,int z) {
+  return solid(at(x,17,z)) && !door(at(x,17,z)) &&
+         (at(x,18,z)==AIR || open_door(at(x,18,z))) &&
+         (at(x,19,z)==AIR || open_door(at(x,19,z)));
+}
+static bool lane_walker(const Mob *m) { return m->kind==FARMER || m->kind==BAKER; }
+static bool on_lane(int id,V q) {
+  return fabsf(q.x-lane_x(id)-.5f)<=2 && q.z>=62.5f && q.z<=71.5f;
+}
 static bool lane_support(Mob *m,V q,bool edge) {
-  if (mob_blocked(m,q) || get(q)!=AIR) return false;
+  if (mob_blocked(m,q)) return false;
+  if (lane_walker(m)) {
+    float r=body(m).radius;
+    for(int a=-1;a<=1;a+=2) for(int b=-1;b<=1;b+=2)
+      if(!worker_tile(fl(q.x+r*a),fl(q.z+r*b))) return false;
+    return true;
+  }
+  if(get(q)!=AIR) return false;
   q.y-=.1f;
   return solid(get(q)) || (edge && terrain_overlap(q,body(m)));
+}
+static V lane_offset(V q,bool across,float delta) {
+  if(across) q.x+=delta;else q.z+=delta;
+  return q;
+}
+// Check the whole sidestep. A plank, crop or another traveller beside
+// the path should never cause the resident to turn back at every tick.
+static bool passing_space(Mob *m,Player *p,V from,bool across,float step,bool edge) {
+  for(int n=1;n<=21;n++) {
+    V q=lane_offset(from,across,n*step);
+    if(lane_walker(m) && !on_lane(m-s.crit,q)) return false;
+    if(!lane_support(m,q,edge)) return false;
+    if(fabsf(across ? q.x-p->pos.x : q.z-p->pos.z)>.79f) return true;
+  }
+  return false;
+}
+// In a narrow hall back up to the nearest passing place in the
+// direction the explorer is walking. Never force someone down a blind
+// alley. Recheck the doors and bodies on every step so closing a gap,
+// removing the floor or another player arriving can stop the retreat.
+static bool step_aside(Mob *m,Player *p,bool across,float forward) {
+  if(!lane_walker(m) || fabsf(forward)<.05f) return false;
+  int id=m-s.crit;
+  float along=across ? m->pos.z : m->pos.x;
+  float direction=forward>0 ? 1 : -1;
+  float next=fl(along)+.5f;
+  if((next-along)*direction<.001f) next+=direction;
+  float checked=0;
+  for(int i=0;i<5;i++,next+=direction) {
+    float distance=direction*(next-along);
+    V test=lane_offset(m->pos,!across,next-along);
+    if(!on_lane(id,test)) break;
+    // Quarter-block samples cover both sides of each grid line and
+    // every intervening body, even when the lane starts off center.
+    do {
+      checked=fminf(checked+.25f,distance);
+      if(!lane_support(m,lane_offset(m->pos,!across,direction*checked),false)) return false;
+    } while(checked<distance);
+    if(!passing_space(m,p,test,across,.085f,false) &&
+       !passing_space(m,p,test,across,-.085f,false)) continue;
+    V q=lane_offset(m->pos,!across,direction*fminf(.083f,distance));
+    if(!lane_support(m,q,false)) return false;
+    m->a=atan2f(p->pos.x-q.x,q.z-p->pos.z);
+    m->pos=q;
+    return true;
+  }
+  return false;
 }
 // When a traveller actually walks towards a resident, clear a narrow
 // lane across their path. Never shove a villager through a wall or into
@@ -278,27 +341,14 @@ static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
   if (fabsf(d)>.79f) return false;
   float step=d>0 ? .085f : -.085f;
   for (int pass=0;pass<2;pass++,step=-step) {
-    V q=m->pos;
-    // Check the whole sidestep so a crop beside the lane cannot make
-    // the resident reverse direction every other tick.
-    bool clear=true;
-    for (int n=1;n<=21;n++) {
-      q=m->pos;
-      if (across) q.x+=step*n;
-      else q.z+=step*n;
-      if (!lane_support(m,q,edge)) { clear=false; break; }
-      if (fabsf(d+step*n)>.79f) break;
-    }
-    if (!clear) continue;
-    q=m->pos;
-    if (across) q.x+=step;
-    else q.z+=step;
-    if (m->kind>=TRADER && (fabsf(q.x-lane_x(id)-.5f)>2 || q.z<62.5f || q.z>71.5f)) continue;
-    if (!lane_support(m,q,edge)) continue;
+    if(!passing_space(m,p,m->pos,across,step,edge)) continue;
+    V q=lane_offset(m->pos,across,step);
+    if(m->kind>=TRADER && !on_lane(id,q)) continue;
     m->a=atan2f(-x,z);
     m->pos=q;
     return true;
   }
+  if(lane_walker(m) && x*vx+z*vz>0) return step_aside(m,p,across,across ? vz : vx);
   // Single-width bridges still exist in older islands and player builds.
   // Walk to the next passing place without going over an edge.
   if (m->kind==1 && !fern(id)) {

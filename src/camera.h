@@ -157,6 +157,13 @@ static void draw_hand(Player *p) {
   bob-=m.wing*.041f;
   if(s.brace[me].worn && brace_free(p)) raise_sunbrace(l,s.brace[me],bob);
   if (strike) bob+=.031f*swing-.015f*windup;
+  // Let the grip dip below the belt between building and fighting.
+  // During combat the weapon stays in hand across misses and turns.
+  bool armed=on_watch() && watchRun.draw>=4;
+  if(on_watch() && !mining && !p->cool) {
+    float t=watchRun.draw*.125f;
+    bob-=.19f*(1-fabsf(2*t-1))*(1-swing);
+  }
   D since=s.tick-s.impact[me].hurtTick;
   if (s.impact[me].cause && since<8) bob-=.034f*(1-since/8.f);
   float push=swing*(strike ? .115f : mining ? .105f : .072f)-.03f*windup;
@@ -281,11 +288,11 @@ static void draw_hand(Player *p) {
   }
   int item = p->belt[p->slot];
   Charm *charm=&s.journey.charm[me];
-  int aimed=charm->equipped && !mining && !dive ? attack_target(p,aim(p)) : -1;
+  int aimed=charm->equipped && !armed && !mining && !dive ? attack_target(p,aim(p)) : -1;
   if (item==BEAN && !mining && !dive && s.anglers[me].timer) {
     Joint rod={local_point(arm,.012f,.04f,.214f),v(.976f,0,-.218f),v(0,1,0),v(.218f,0,.976f)};
     lineTip=fish_rod(l,rod,me,1,-.18f*swing+.22f*windup);
-  } else if (charm->equipped && (strike || charm->flash || (training && !arena.ticks) ||
+  } else if (charm->equipped && (strike || charm->flash || (armed && !mining) || (training && !on_watch() && !arena.ticks) ||
       (!mining && !dive && p->cool && s.impact[me].target) ||
       (aimed>=0 && s.crit[aimed].kind==2))) {
     float active=charm->flash/12.f;
@@ -299,7 +306,7 @@ static void draw_hand(Player *p) {
     float turn = time*1.1f;
     for (int i=-1;i<=1;i+=2)
       cube(l,arm,i*.021f*cosf(turn),.04f+i*.021f*sinf(turn),.45f,.027f,.027f,.065f,WHITE);
-  } else if (!mining && (!dive || swing>.01f) && p->inv[item]) {
+  } else if (!armed && !mining && (!dive || swing>.01f) && p->inv[item]) {
     Joint prop = pivot(arm,.013f,.082f,.241f,-.32f);
     prop.up=mul(prop.up,.70f);
     prop.right=mul(prop.right,.70f);

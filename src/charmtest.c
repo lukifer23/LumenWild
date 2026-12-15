@@ -164,12 +164,14 @@ static void ward(void) {
   p->hurt=0; damage(p,2,WISP); assert(p->hp==6 && f->guard==WARD_TICKS);
   puts("PASS ward absorbs one wisp strike, recharges over time, changing gear cannot bypass timer, no fall protection");
 }
+#include "wispchecks.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<540 && !mkdir(argv[1],0700));
   strcpy(basepath,argv[1]);
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures(); front();
   through_menu(); spark(); sweep(); ward();
+  push_corners(); afterglow(); glide_check(); rhythm_check();
   front(); button(2); assert(training);
   for(int i=1;i<=3;i++) {
     button(10); assert(s.journey.charm[0].equipped==i && !arena.ticks);

@@ -30,7 +30,7 @@ static void charm_meter(void) {
   int choice=f.equipped;
   D hue=focusBook[choice].color;
   bool ward=choice==TIDE_WARD;
-  int total=ward ? WARD_TICKS : choice==STAR_ROD ? 15 : 13;
+  int total=ward ? WARD_TICKS : strike_period(me,true);
   int wait=ward ? f.guard : self()->cool;
   int x=5,y=204;
   plate(x,y,26,32,hue);
@@ -117,8 +117,7 @@ static void combat_hud(int target,AimPixel cursor) {
       text(175,109,GOLD,1,"-%d",s.hunt.points[me]);
     }
     if (p->cool>0 && challenging(me)) {
-      int f=s.journey.charm[me].equipped;
-      int ticks=f==GALE_BELL ? 13 : f==STAR_ROD ? 15 : relic_on(me,ECHO) ? 7 : 10;
+      int ticks=strike_period(me,true);
       box(142,130,37,3,INK);
       box(143,131,35*(ticks-min(ticks,p->cool))/ticks,1,TEAL);
     }
@@ -129,8 +128,7 @@ static void combat_hud(int target,AimPixel cursor) {
   text(124,97,hit ? GOLD : WHITE,1,"%s",m->hp<=0 ? "CLEAR" : hit ? "HIT" : stroke.following ? "AIM" : "R2");
   for(int j=0;j<3;j++) box(158+13*j,98,11,6,j<m->hp ? PINK : 0x443450);
   if (p->cool>0 && m->hp>0) {
-    int focus=s.journey.charm[me].equipped;
-    int ticks=focus==GALE_BELL ? 13 : focus==STAR_ROD ? 15 : 10;
+    int ticks=strike_period(me,m->kind==2);
     box(121,106,78*(ticks-min(ticks,p->cool))/ticks,2,TEAL);
   }
 }

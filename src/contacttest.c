@@ -291,10 +291,15 @@ static void spring_contacts(int x) {
   s.mode=1;fixture(x);s.runs=(RunBook){0};
 }
 #include "viewtest.h"
+#include "passagechecks.h"
+#include "doorchecks.h"
+#include "wildchecks.h"
 int main(int argc,char **argv) {
   (void)argc; (void)argv;
   camera_checks();
   generate(7739,1);
+  passing_test();changing_passage();shared_passing();
+  door_checks(92);
   faces(64); walls(64); stairs(); residents(); lamp_corner(); stair_grazers(); visual_step();
   ledge_recovery(64);spring_contacts(64);
   generate(7302,1);
@@ -303,6 +308,8 @@ int main(int argc,char **argv) {
   spring_contacts(128);spring_contacts(220);
   puts("PASS 2304 spring jumps, walls and ceilings, edge takeoffs, hard falls, soft wool, damped rebound and B catch");
   puts("PASS guarded retreat from 1296 edge and corner overhangs with and without boots");
+  door_checks(128);door_checks(220);
   faces(128); walls(128); faces(220); walls(220);
+  return_checks();
   puts("PASS all six body types, signed face contact and 0.001 penetration, slide, step, headroom, full-speed landing and co-op separation on 128 and 256");
 }

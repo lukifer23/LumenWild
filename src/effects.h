@@ -72,6 +72,11 @@ static void soundtrack(void) {
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
     if (challenging(me)) track=COURT_SONG;
     if (riding(me)) track=RAIL_SONG;
+    if(on_watch()) {
+      bool calm=arena.paused || watchRun.choosing || watch_over();
+      track=calm || watchRun.delay ? WATCH_BUILD : watchRun.health<=2 ? WATCH_DANGER : WATCH_PATROL;
+      if(calm) level=(music+1)/2;
+    }
     volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (sky.active && sky.boost) wind+=sound*8;
@@ -627,8 +632,48 @@ static void garden_calls(void) {
     return;
   }
 }
+// Adopt saved/host state before accepting input. The last swing, hit
+// and hurt indicators can still be visible without replaying their sound
+// or carrying particles across islands with the same world clock.
+static void resume_combat(void) {
+  memset(motes,0,sizeof motes);
+  memset(wispPoses,0,sizeof wispPoses);
+  watch_wisps(true);
+  for (int i=0;i<N;i++) {
+    charm_audio(i,false);
+    brace_feedback(i,false);
+    lastHit[i]=s.impact[i].hitTick;
+  }
+  lastPain=s.impact[me].hurtTick;
+}
+static void hit_sparks(Mob *m) {
+  for(int j=0;j<(m->hp<=0 ? 26 : 12);j++) {
+    float a=2.4f*j;
+    V vel=v(cosf(a)*.08f,.09f+.019f*(j%5),sinf(a)*.08f);
+    motes[emitted++%LEN(motes)]=(Mote){add(m->pos,v(0,.72f,0)),vel,s.tick,
+        j%2 ? GOLD : m->kind==2 ? 0xd795ff : WHITE,true};
+  }
+}
+#include "watchfx.h"
 static void combat_feedback(bool playing) {
+  watch_feedback();
   garden_calls();
+  unsigned others=watch_wisps(playing && !sky.active);
+  if (others) {
+    float volume=0;
+    int hits=0;
+    for (int j=0;j<M;j++) if (others & (1u<<j)) {
+      Mob *m=s.crit+j;
+      float gain=limit(1-dist(m->pos,self()->pos)/10,0,1);
+      if (!gain) continue;
+      hit_sparks(m);
+      volume=fmaxf(gain,volume);
+      hits++;
+    }
+    // One answering overtone for the whole fan. A crowded room
+    // shouldn't steal voices from a hurt cue or clip the mixer.
+    if (hits) cue(FXChink,.44f*volume,1.54f+.11f*min(3,hits),82);
+  }
   court_feedback(playing);
   for(int i=0;i<N;i++) {
     charm_audio(i,playing || page==CHARMS);
@@ -648,12 +693,7 @@ static void combat_feedback(bool playing) {
           cue(FXChink,.61f*vol,1.26f,115);
           cue(FXChink,.43f*vol,1.67f,226);
         }
-        for(int j=0;j<(m->hp<=0 ? 26 : 12);j++) {
-          float a=2.4f*j;
-          V vel=v(cosf(a)*.08f,.09f+.019f*(j%5),sinf(a)*.08f);
-          motes[emitted++%LEN(motes)]=(Mote){add(m->pos,v(0,.72f,0)),vel,s.tick,
-              j%2 ? GOLD : wisp ? 0xd795ff : WHITE,true};
-        }
+        hit_sparks(m);
       }
     }
     lastHit[i]=h.hitTick;

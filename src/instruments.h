@@ -131,8 +131,9 @@ static void side_readout(void) {
   else if (n) snprintf(right,sizeof right,"CREW %d  P%d",n,me);
   else if (showfps) snprintf(right,sizeof right,"%d FPS",min(fps,9999));
   if (*right) {
-    plate(246,32,69,13,0x425973);
-    text(251,35,GOLD,1,"%s",right);
+    int row=on_watch() ? 84 : 32;
+    plate(246,row,69,13,0x425973);
+    text(251,row+3,GOLD,1,"%s",right);
   }
   const Cook *c=s.cook+me;
   if (c->left && !training && !writer.thread && !diskFault) {

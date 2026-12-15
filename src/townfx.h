@@ -27,6 +27,35 @@ static void project_music(int town,int rank) {
     }
   }
 }
+// Each planted foot passes through a straight leg twice per stride.
+// Read distance actually covered by the worker, including a sidestep.
+// Snapping to a new world or a stale network pose has zero stride.
+static void lane_footfalls(void) {
+  V ear=eyes(self());
+  if(get(ear)==SEA) return;
+  for(int i=0;i<LEN(workerGaits);i++) {
+    WorkerGait *g=workerGaits+i;
+    if(!g->valid || g->tick!=s.tick || !visible_mob(s.crit+6+i)) continue;
+    Footfall a=g->from,b=g->to;
+    if((a.stride<0)==(b.stride<0) || b.pace<.2f) continue;
+    float range=dist(b.pos,self()->pos);
+    if(range>=8.f) continue;
+    float side=b.stride<0 ? .14f : -.14f;
+    V foot=add(b.pos,v(cosf(b.yaw)*side,.08f,sinf(b.yaw)*side));
+    if(trace(ear,add(foot,mul(ear,-1)),.99f,BODY_RAY).k>=0) continue;
+    int ground=get(add(foot,v(0,-.18f,0)));
+    if(!solid(ground)) continue;
+    surface(ground,WALK_ON,.196f*b.pace*(1-range/8.f));
+    if(range<5.5f && (ground==GRASS || ground==SNOW || ground==DIRT || ground==SAND)) {
+      V kick=mul(add(a.pos,mul(b.pos,-1)),.35f);
+      for(int n=-1;n<=1;n+=2) {
+        V drift=add(kick,v(.009f*n,.042f+.009f*n,.017f*n));
+        D color=lit(tint[ground],n<0 ? 217 : 300);
+        motes[emitted++%LEN(motes)]=(Mote){foot,drift,s.tick,color,false};
+      }
+    }
+  }
+}
 static void town_feedback(TownEvents *e) {
   bool playing=page==PLAY && !s.loss && !down(me) && !sky.active && !training;
   bool listening=playing || page==COOKBOOK || page==TALK || (page==BOOK && tradeReturn>=0);
@@ -34,6 +63,7 @@ static void town_feedback(TownEvents *e) {
   if (page==PLANS && gift_plan(cur)) listening=true;
   bool fresh=listening && e->ready && s.seed==e->seed;
   bool ambient=playing && e->walking && fresh && e->last!=s.tick && s.tick-e->last<10;
+  if(ambient) lane_footfalls();
   // A menu confirmation by a guest can fail at the host. The steam,
   // clink and star shower follow a real serving in the island snapshot.
   for(int i=0;i<N;i++) {

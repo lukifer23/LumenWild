@@ -9,6 +9,67 @@ static void render(FILE *file,int ms) {
   mix_audio(NULL,(Uint8 *)samples,count*2);
   if(file) assert(fwrite(samples,2,count,file)==count);
 }
+static void neighbor_samples(void) {
+  generate(271,1);
+  openpage(PLAY);
+  sound=6;
+  int lane=lane_x(6);
+  for(int x=lane-2;x<=lane+9;x++) for(int z=63;z<68;z++)
+    for(int y=17;y<=21;y++) put(x,y,z,y==17 ? BOARD : AIR);
+  Player *p=self();
+  Mob *m=s.crit+6;
+  assert(m->kind==FARMER);
+  int floor[]={BOARD,ROCK,GRASS,SNOW,DIRT};
+  int types[]={FXDeck,FXHard,FXMeadow,FXSnow,FXSoil};
+  int peak=0;
+  for(int k=0;k<8;k++) {
+    TownEvents e={0};
+    memset(voices,0,sizeof voices);
+    p->pos=v(lane+(k==6 ? 9.5f : 3.5f),18,65.5f);
+    m->pos=v(lane+.5f,18,64.5f);m->a=PI;
+    int ground=floor[k%5];
+    for(int z=64;z<68;z++) {
+      put(lane,17,z,ground);
+      put(lane+1,18,z,k==5 ? BOARD : AIR);
+      put(lane+1,19,z,k==5 ? BOARD : AIR);
+    }
+    s.tick=600;
+    sound=k==7 ? 0 : 6;
+    town_feedback(&e);
+    unsigned voicesBefore=voiceIndex,beforeDust=emitted;
+    for(int j=0;j<45;j++) {
+      s.tick++;
+      m->pos.z+=.043f;
+      town_feedback(&e);
+      unsigned seen=voiceIndex;
+      town_feedback(&e);assert(voiceIndex==seen);
+    }
+    if(k<5) {
+      assert(voiceIndex==voicesBefore+2);
+      int group=types[k];
+      for(unsigned j=voicesBefore;j<voiceIndex;j++) {
+        Voice played=voices[j%LEN(voices)];
+        bool found=false;
+        for(int g=0;g<groups[group].count;g++)
+          found|=played.pcm==bankPCM+clips[groups[group].first+g].start;
+        assert(found);
+      }
+      assert(emitted==beforeDust+(k>=2 ? 4 : 0));
+      int16_t pcm[8192];
+      mix_audio(NULL,(Uint8 *)pcm,sizeof pcm);
+      int high=0;
+      for(int j=0;j<LEN(pcm);j++) high=max(high,abs(pcm[j]));
+      assert(high>90 && high<30000);peak=max(peak,high);
+    } else assert(voiceIndex==voicesBefore);
+    unsigned stopped=voiceIndex;
+    s.tick+=15;town_feedback(&e);
+    openpage(PAUSED);town_feedback(&e);
+    s.tick++;openpage(PLAY);town_feedback(&e);
+    assert(voiceIndex==stopped);
+  }
+  sound=6;
+  printf("PASS planted steps on five materials, particles, wall, distance, pause, mute and missing ticks, peak %d\n",peak);
+}
 static void charm_samples(void) {
   tune_samples();
   int16_t buffer[22050];
@@ -412,6 +473,7 @@ int main(int argc,char **argv) {
   combat_samples();
   charm_samples();
   arrival_sample();
+  neighbor_samples();
   relay_samples();
   project_samples();
   host_thanks();

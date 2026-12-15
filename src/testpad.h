@@ -30,7 +30,7 @@ static void test_axis(SDL_GameControllerAxis n,Sint16 value) {
 }
 static void test_pad_init(void) {
   assert(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER));
-#ifdef LW_EVENT_PAD
+#if defined(LW_EVENT_PAD) && !defined(LW_VIRTUAL_SOURCE)
   for(int j=0;!stick && j<SDL_NumJoysticks();j++)
     if(SDL_IsGameController(j)) stick=SDL_JoystickOpen(j);
   puts("QA controller event stream, no virtual driver required");

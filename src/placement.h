@@ -671,6 +671,11 @@ static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock
       continue;
     }
     if (training && y>RING_Y+2) { plan.error="COVER LIMIT 3 HIGH"; continue; }
+    if (on_watch() && ((x==RING_X && z==RING_Z) ||
+        gate_reserved(x-RING_X,z-RING_Z) || abs(x-RING_X)>=WATCH_WALL || abs(z-RING_Z)>=WATCH_WALL)) {
+      plan.error="KEEP GATES AND BEACON CLEAR";
+      continue;
+    }
     int k=idx(x,y,z);
     plan.cells[plan.n]=k;
     plan.blocks[plan.n++]=b.parts[i].block;

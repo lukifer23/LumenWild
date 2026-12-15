@@ -1,7 +1,7 @@
 #pragma once
 // Keep article numbers stable for shortcuts (e.g. the new-island tour).
 // The index arranges those articles by activity instead of release order.
-enum { GUIDE_ROWS=10, GUIDE_TABS=4, GUIDE_PAGES=GUIDE_ROWS*GUIDE_TABS };
+enum { GUIDE_ROWS=11, GUIDE_TABS=4, GUIDE_PAGES=GUIDE_ROWS*GUIDE_TABS };
 typedef struct { int id,art; const char *name,*tip; } Article;
 static const char *const chapters[]={"PLAY","EXPLORE","BUILD","ISLAND"};
 static const Article contents[]={
@@ -10,6 +10,7 @@ static const Article contents[]={
   {24,CHEST,"TOOL BELTS","X PACK THEN R2"},
   {25,PICK,"STICK TUNING","SETTINGS THEN Y X"},
   { 3,STAR,"NIGHT WISPS","R2 TO FIGHT"},
+  {40,BEAM,"LANTERN WATCH","X THEN Y AT TITLE"},
   {26,COPPER,"SUNBRACE","X X AT TITLE"},
   {10,BED,"REST AND RESPAWN","L2 ON A COT"},
   {13,GLASS,"FIELD LENS","START THEN L3"},
@@ -24,6 +25,7 @@ static const Article contents[]={
   {22,BEND_E,"PRISM VAULTS","WEST OF GLOWDEEP"},
   { 7,BEAM,"SKY TRAILS","Y AT TITLE"},
   {33,SEA,"SWIMMING","AIR AND WAVE DASH"},
+  {41,ROSE,"WISP TRAILS","READ THE FLASH"},
   {37,RUNE,"WAYPOINTS","A IN THE ATLAS"},
   { 8,BOARD,"BUILD PLANS","START THEN L1"},
   {30,BLOCK,"BUILD LISTS","L3 ON A PLAN"},
@@ -34,6 +36,7 @@ static const Article contents[]={
   {23,SUN_E,"LIGHTWORKS","LAMPS AND PRISMS"},
   {27,MUSIC_BOX,"MUSIC ROOM","WRITE A MELODY"},
   {35,GLASS,"BUILD UNDERWATER","OPEN A CHANNEL"},
+  {42,BRICK,"COVER AND DOORS","CLOSE THE GAPS"},
   {38,LAMP,"TRAIL POSTS","START THEN L2"},
   { 2,LOG,"VILLAGES","FOLLOW THE CAMP ROAD"},
   {18,LAMP,"OUTINGS","START THEN RIGHT"},
@@ -44,6 +47,7 @@ static const Article contents[]={
   {28,BLOOM,"LANTERN LODGE","Y AT A COT"},
   {29,RUN_BELL,"BELL RUN","BUILD A RACE"},
   {32,SEA,"TURTLE COVE","R3 IN THE TIDE LOG"},
+  {43,CHAR,"ECLIPSE","WIN A LANTERN WATCH"},
   {39,CHEST,"SAVE AND COPY","X IN WORLD SELECT"}
 };
 _Static_assert(LEN(contents)==GUIDE_PAGES && LEN(chapters)==GUIDE_TABS,"FIELD GUIDE INDEX");
@@ -77,11 +81,11 @@ static void guide_index(int article) {
     text(x+36-3*(int)strlen(chapters[i]),42,tab==i ? WHITE : DIM,1,"%s",chapters[i]);
   }
   for(int i=0;i<GUIDE_ROWS;i++) {
-    int row=tab*GUIDE_ROWS+i,y=58+i*15;
+    int row=tab*GUIDE_ROWS+i,y=57+i*14;
     const Article *a=contents+row;
     bool sel=row==indexCursor;
-    if(sel) box(10,y,300,15,0x304661);
-    if(a->id==article) box(10,y,2,15,TEAL);
+    if(sel) box(10,y,300,14,0x304661);
+    if(a->id==article) box(10,y,2,14,TEAL);
     icon(17,y+4,a->art,1);
     text(32,y+4,sel ? GOLD : WHITE,1,"%s",a->name);
     text(165,y+4,sel ? WHITE : DIM,1,"%s",a->tip);

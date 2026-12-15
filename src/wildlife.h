@@ -6,15 +6,34 @@ static bool settle_mob(Mob *m,int x,int z) {
   V q=v(x+.5f,top(x,z)+.001f,z+.5f);
   if (get(q)!=AIR || mob_blocked(m,q) || hearth_shelter(q)) return false;
   if (m->kind==1 && !natural_floor(paw_floor(paw_under(q)))) return false;
+  // Never let a wisp materialize in striking range, even if a second
+  // explorer stands directly on the requested column.
+  if (m->kind==2) for(int j=0;j<N;j++) if(present_player(j) && dist(q,s.p[j].pos)<5) return false;
   m->pos=q;
   return true;
 }
+static int island_origin(int axis) { return W>HOME_SIDE && axis>=HOME_SIDE ? HOME_SIDE : 0; }
 static bool relocate(Mob *m,int x,int z) {
-  for (int n=0;n<24;n++) {
+  if(settle_mob(m,x,z)) return true;
+  // Each shore occupies one HOME_SIDE square. Try this island first,
+  // then the whole archipelago if every local candidate was unsuitable.
+  int ox=island_origin(x),oz=island_origin(z);
+  int attempts=W==HOME_SIDE ? 24 : 32;
+  for (int n=1;n<attempts;n++) {
     D r=noise(x,z,s.seed+n);
-    if (settle_mob(m,n ? 2+(int)(r%124) : x,n ? 2+(int)((r>>8)%124) : z)) return true;
+    int span=(n<24 ? HOME_SIDE : W)-4;
+    if(settle_mob(m,(n<24 ? ox : 0)+2+(int)(r%span),
+                    (n<24 ? oz : 0)+2+(int)((r>>8)%span))) return true;
   }
   return false;
+}
+static void return_wild(Mob *m) {
+  // Two draws as on the original island. Keep the caller's RNG
+  // sequence even if a column requires further deterministic probes.
+  int x=island_origin(fl(m->pos.x))+5+rnd()%(HOME_SIDE-11);
+  int z=island_origin(fl(m->pos.z))+5+rnd()%(HOME_SIDE-11);
+  if (relocate(m,x,z)) { m->hp=3;m->wait=m->kind==2 ? 16 : 0; }
+  else m->wait=60;
 }
 // At generation time the original terrain heights are still available.
 // Search outwards from each grazing ground, below high cedar crowns.
@@ -61,16 +80,56 @@ static bool can_reach(Mob *m,Player *p) {
   V delta=add(to,mul(from,-1));
   return trace(from,delta,1,BODY_RAY).k<0;
 }
-static void haunt(Mob *m,int i,Player *p,float d) {
-  int beat=wisp_beat(i);
-  if (d<1.27f && beat==0 && !m->wait && wisp_lane(i,p)) {
-    if (!nearby(p,LAMP)) {
-      if(turn_wisp(p,i)) return;
-      damage(p,s.far.rules&TOUGH_NIGHTS ? 3 : 2,WISP);
-    }
-    m->wait=32;
+static bool wisp_clear(Mob *m,V q) {
+  return get(q)!=SEA && !hearth_shelter(q) && !mob_blocked(m,q);
+}
+// Look only along the face we actually touched. Re-evaluate next tick,
+// so closing a door or putting a block in a gap needs no path reset.
+// A probe suggests a direction. Every real move still fits the entire
+// wisp body, including against travelers and other creatures.
+static bool skirt_wall(Mob *m,V q,V goal,bool across,float delta,float speed,V *out) {
+  int sign=delta<0 ? -1 : 1;
+  float along=across ? q.x : q.z,side=across ? q.z : q.x;
+  float toward=(across ? goal.x : goal.z)-along;
+  if (toward*sign<.9f || fabsf(delta)<.0001f) return false;
+  V step=across ? v(sign,0,0) : v(0,0,sign);
+  V edge=across ? v(0,0,1) : v(1,0,0);
+  Body shape=body(m);
+  V touch=add(q,mul(step,fabsf(delta)));
+  if (!terrain_overlap(touch,shape)) return false;
+  V row=add(q,mul(step,(fl(along)+.5f-along)*sign+1));
+  // A one-block lip used to defeat the vertical correction when a
+  // violet wisp could still weave sideways. Rise off the old height.
+  V lift=add(m->pos,v(0,.09f,0));
+  if (lift.y<goal.y+2 && !terrain_overlap(add(row,v(0,1.01f,0)),shape)
+      && wisp_clear(m,lift)) {
+    V over=add(lift,mul(step,speed));
+    *out=wisp_clear(m,over) ? over : lift;
+    return true;
   }
-  // Amber wisps accelerate after a pause. Violet wisps weave, then
+  float best=100;
+  for(int dir=-1;dir<=1;dir+=2) {
+    V slide=add(q,mul(edge,dir*speed));
+    if(!wisp_clear(m,slide)) continue;
+    for(int k=0;k<=4;k++) {
+      float offset=fl(side)+.5f+dir*k-side;
+      if (dir*offset<=0) continue;
+      V approach=add(q,mul(edge,offset));
+      if (terrain_overlap(approach,shape) || get(approach)==SEA || hearth_shelter(approach)) break;
+      V gap=add(row,mul(edge,offset));
+      if (!wisp_clear(m,gap)) continue;
+      // Inside a narrow passage, the way back may be a fraction
+      // nearer. Favor a way out on the target's side if both fit.
+      float cost=.55f*fabsf(offset)+dist(gap,goal);
+      if(cost<best) { best=cost;*out=slide; }
+      break;
+    }
+  }
+  return best<100;
+}
+static void drift_wisp(Mob *m,int i,V target,float d) {
+  int beat=wisp_beat(i);
+  // Ember wisps accelerate after a pause. Violet wisps weave, then
   // approach directly. All have a bright warning before contact.
   float speed=i%2 ? .068f : beat<12 ? .027f : .084f;
   float heading=m->a;
@@ -81,16 +140,37 @@ static void haunt(Mob *m,int i,Player *p,float d) {
   V q=m->pos;
   // Resolve each component independently. A blocked side cannot
   // suppress vertical motion, or slide diagonally through a corner.
-  float dy=limit(p->pos.y+.12f-q.y,-.08f,.08f);
+  float dy=limit(target.y+.12f-q.y,-.08f,.08f);
   V up=add(q,v(0,dy,0));
-  if(!mob_blocked(m,up) && get(up)!=SEA && !hearth_shelter(up)) q=up;
-  V a=add(q,v(sinf(heading)*speed,0,0));
-  if(!mob_blocked(m,a) && get(a)!=SEA && !hearth_shelter(a)) q=a;
-  V b=add(q,v(0,0,-cosf(heading)*speed));
-  if(!mob_blocked(m,b) && get(b)!=SEA && !hearth_shelter(b)) q=b;
+  if(wisp_clear(m,up)) q=up;
+  V start=q;
+  float dx=sinf(heading)*speed,dz=-cosf(heading)*speed;
+  V a=add(q,v(dx,0,0));
+  bool moveX=wisp_clear(m,a);
+  if(moveX) q=a;
+  V b=add(q,v(0,0,dz));
+  bool moveZ=wisp_clear(m,b);
+  if(moveZ) q=b;
+  if ((!moveX || !moveZ) && d<14 && d>1.45f && m->wait<=19 && speed>0 &&
+      ((!moveX && skirt_wall(m,start,target,true,dx,speed,&q)) ||
+       (!moveZ && skirt_wall(m,start,target,false,dz,speed,&q)))) {
+    m->pos=q;
+    return;
+  }
   if (d>1.5f && q.x==m->pos.x && q.z==m->pos.z && speed>0) {
     V rise=add(m->pos,v(0,.09f,0));
-    if (rise.y<p->pos.y+2 && get(rise)!=SEA && !mob_blocked(m,rise) && !hearth_shelter(rise)) q=rise;
+    if (rise.y<target.y+2 && get(rise)!=SEA && !mob_blocked(m,rise) && !hearth_shelter(rise)) q=rise;
   }
   m->pos=q;
+}
+static void haunt(Mob *m,int i,Player *p,float d) {
+  int beat=wisp_beat(i);
+  if (d<1.27f && beat==0 && !m->wait && wisp_lane(i,p)) {
+    if (!nearby(p,LAMP)) {
+      if(turn_wisp(p,i)) return;
+      damage(p,s.far.rules&TOUGH_NIGHTS ? 3 : 2,WISP);
+    }
+    m->wait=32;
+  }
+  drift_wisp(m,i,p->pos,d);
 }

@@ -4,7 +4,7 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
-enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, RAIL_SONG=HARBOR_SONG+THEMES, REGIONS };
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, RAIL_SONG=HARBOR_SONG+THEMES, WATCH_BUILD, WATCH_PATROL, WATCH_DANGER, REGIONS };
 static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
@@ -56,6 +56,33 @@ static void play_beat(int step) {
   // letting sustained notes from the last bar decay through the same room.
   static int scene;
   if (!beat) scene=region;
+  // "Keep the Fire". A hollow fifth answers the struck brass motif.
+  // Share one harmony and clock so the preparation, chase and last
+  // two lights can change orchestration on any bar without a restart.
+  if(scene>=WATCH_BUILD && scene<=WATCH_DANGER) {
+    static const U roots[]={47,47,43,45,50,45,43,42,47,50,52,47,43,40,42,47};
+    static const U reply[][8]={
+      {12,0,19,15,0,14,0,7},{0,12,14,0,19,0,24,0},
+      {19,0,0,15,12,0,7,0},{14,12,0,7,0,14,12,0}
+    };
+    int root=roots[bar],level=scene-WATCH_BUILD;
+    int lead=reply[(bar+(reprise ? 2 : 0))%4][second ? 7-beat : beat];
+    if(!beat) {
+      note(0,root+12,8*EIGHTH,1570,1710,0);
+      note(1,root+19,7*EIGHTH,1270,1070,0);
+    }
+    if(beat==0 || beat==4 || (level && (beat==2 || beat==6)))
+      note(2,root+((beat&2) ? 7 : 0),level ? 2*EIGHTH : 4*EIGHTH,115,2670,1);
+    if(lead && (level || !(beat&1))) note(3+beat%4,root+lead+(reprise ? 0 : 12),3*EIGHTH,95,3450,5);
+    if(level && (beat==0 || beat==3 || beat==5 || beat==7))
+      note(7,beat==5 ? 55 : 47,3270,41,1670,4);
+    if(level && (beat&1)) note(8,root+19,4080,55,1820,3);
+    if(level==2) {
+      note(9,root+(beat&1 ? 19 : 12),EIGHTH,49,1810,6);
+      if(beat==1 || beat==4 || beat==6) note(10,63,1200,47,690,4);
+    }
+    return;
+  }
   // "Night Mail". Alternating bass and offbeat chords, with a
   // low reed call answered by two little station bells. The second
   // strain runs the call backwards above the same 16-bar changes.

@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.1"
+#define LUMENWILD_VERSION "5.2"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -34,6 +34,7 @@ static float axis(int n) {
 #include "wingview.h"
 #include "channelview.h"
 #include "charmfx.h"
+#include "watchlight.h"
 #include "huntfx.h"
 #include "gatefx.h"
 #include "dawn.h"
@@ -142,6 +143,7 @@ static void paint(void) {
   if (page==COPY_SLOT) { copy_panel(); return; }
   if (page==NEW_TRAILS) { trails_panel(); return; }
   if (page==TITLE) { harbor_menu(liveEffects ? millis() : 0); return; }
+  if (page==PLAY && on_watch() && watchRun.choosing && !arena.paused) { watch_selector();return; }
   if (page==FIELD_LENS) { field_page(); return; }
   bool external=false;
   if (page==REST) { rest_panel(millis()); return; }
@@ -246,6 +248,7 @@ static void paint(void) {
         if (needle.guided) walk_lights(lens(&cam),poseFraction);
         if (needle.focus) trail_focus(lens(&cam),needle.focus-1,poseFraction);
         if (liveEffects) trail_sound();
+        watch_light(lens(&cam));
         focus_scene(&cam,external,liveEffects ? renderFraction : 1);
       }
       if (liveEffects && raising.n) raise_light(&cam);
@@ -436,6 +439,10 @@ static void escapePlay(void) {
   }
   if (training) {
     if (!ring_over()) arena.paused=true;
+    if (on_watch()) {
+      watchRun.mend=false;
+      watchRun.look=0;
+    }
     next=(Cmd){.slot=-1};
     return;
   }
@@ -863,12 +870,13 @@ static void key(SDL_Scancode k) {
     if (k==SDL_SCANCODE_G) button(8);
     return;
   }
-  if (k==SDL_SCANCODE_ESCAPE && ((sky.active && (sky.paused || sky.over)) ||
+  if (k==SDL_SCANCODE_ESCAPE && ((on_watch() && watchRun.choosing) ||
+      (sky.active && (sky.paused || sky.over)) ||
       (training && (arena.paused || ring_over())))) { button(1); return; }
   if (page==PLAY && (aloft(me) || riding(me)) && (k==SDL_SCANCODE_G || k==SDL_SCANCODE_C || k==SDL_SCANCODE_F)) return;
   if ((training || sky.active) && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
       k==SDL_SCANCODE_V || (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) return;
-  if (page==PLAY && down(me) && !s.loss) {
+  if (page==PLAY && down(me) && !training && !s.loss) {
     if (k==SDL_SCANCODE_ESCAPE) button(6);
     if (k==SDL_SCANCODE_SPACE || k==SDL_SCANCODE_RETURN) button(0);
     return;
@@ -885,6 +893,7 @@ static void key(SDL_Scancode k) {
     if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
     break;
   case SDL_SCANCODE_TAB:
+    if(on_watch() && !watchRun.choosing) { button(11);break; }
     if (page==TITLE || page==STUDIO || page==GUESTBOOK || page==COURSE_CARD || page==COVE_LOG || page==PLANS || kitDesk.open) button(6);
     else if (page==MAP || page==CROSSINGS) button(8);
     break;
@@ -1164,7 +1173,8 @@ static int game(int argc, char **argv) {
       }
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !freeze) {
         cadence.changed=true;
-        if (page != PLAY || riding(me) || draftMode==BOX_MARK || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
+        if (page != PLAY || (on_watch() && watchRun.choosing) || riding(me) ||
+            draftMode==BOX_MARK || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
             e.key.keysym.scancode > SDL_SCANCODE_UP)
           key(e.key.keysym.scancode);
       }
@@ -1218,7 +1228,8 @@ static int game(int argc, char **argv) {
     bool tuning=page==PAD && padEdit.open;
     if(tuning && padEdit.sampling && !sleeping)
       center_read(millis(),pad!=NULL,(int)(axis(2*padEdit.which)*32768),(int)(axis(2*padEdit.which+1)*32768));
-    if (page==PLAY || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
+    bool selectingWatch=on_watch() && watchRun.choosing && !arena.paused;
+    if ((page==PLAY && !selectingWatch) || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
     else if (kitDesk.open) screen+=100*(1+!!kitDesk.quote);
     else if (catalogOrigin>=0 || indexCursor>=0) screen+=300;
     else if (page==BELTS) screen+=100*rack.page;
@@ -1252,6 +1263,7 @@ static int game(int argc, char **argv) {
       freeze=1;
     }
     if (joined && page == WAITING) {
+      resume_combat();
       memset(&journal,0,sizeof journal);
       openpage(PLAY);
       freeze = 1;
