@@ -24,7 +24,29 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#sunbrace-45)
+[Validation record](VALIDATION.md#music-room-46)
+
+## What to try in 4.6
+
+[Watch the controller route with audio](measurements/music-room-4.6.mp4) ·
+[See the new screens](measurements/music-room-4.6.png)
+
+1. In Haven leave the purple hearth to your left and use one plank to
+   put a Music Box on the mosaic near Pip. Test L2 on the original
+   tune. Aim at the box, press Y and open Tools with Y. Choose a
+   starter song. Change the rhythm while it plays.
+2. Try both triggers after changing a drum on the second page.
+   Store a named record. Start saves the grid. Carry a held R2 back
+   to the world and use L2 to play. Check that the box stays intact,
+   Pip moves to the beat, and opening the grid again shows both pages.
+3. Give a second box a glass floor. Try two different songs, then
+   put the boxes on the same material. Save, leave and reload. Listen
+   to your personal record on a different island and load it with A.
+4. With two players on the same version, edit adjacent notes before
+   either player saves. Save together, combine the two versions,
+   then save the result. Have the guest keep a copy. Reopen both
+   islands and check that the duet survives in both. Only the guest
+   should have a record they stored locally.
 
 ## What to try in 4.5
 
@@ -418,7 +440,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–20. A fitted Sunbrace uses format
+The 90-slot library reads formats 4–21. A song saved to an island
+uses format 21. Otherwise a fitted Sunbrace uses format
 20. Without one, light parts and the Prism
 Vaults use format 19. Without them, adding areas through New Trails
 uses format 18 on the copy. Elsewhere a cookbook meal uses format

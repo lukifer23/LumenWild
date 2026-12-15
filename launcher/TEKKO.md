@@ -1,4 +1,4 @@
-# Lumenwild 4.5 for Tekko One
+# Lumenwild 4.6 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,36 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Music Room
+
+Try Haven near Pip. Stand beside the hearth and point at an open
+patch of mosaic. Press **Start → L1** for Build Plans. From Single,
+tap **R2 twice** and move **Up** from Garden. Choose Music Box
+with **A** and place it with **L2**. It takes one plank.
+
+* **Y** at the box opens its song. In the grid press **Y** for
+  Tools. Move down three rows to Starter Song. Choose with Left
+  and Right, then A. Try changing the tempo, key and rhythm.
+* **D-pad** moves the cursor. **A** adds or changes a note and
+  A on the same pitch removes it. **L1 / R1** switch parts.
+  **X** plays or stops. **Select** adds or swaps pages. **L2 / R2**
+  undo or redo. **Start** in the grid saves to this island.
+  **B** backs out. In the world **L2** switches the box unless a
+  receiver above it controls the music.
+* Plank, glass and brick beneath the box have separate songs. All
+  other bases use Home. Stay within three blocks horizontally and
+  two vertically to hear the closest playing box. Music volume is
+  in Settings.
+* In **Tools → Record Case**, use **Y** to keep a draft on your
+  device. Name it and press Start. **X** listens, **A** loads a
+  record into the grid and **Select** asks before deleting. Back up
+  `records-a.lwm` and `records-b.lwm` with the profile when present.
+* In co-op, if somebody else saves first, **A** combines the edits.
+  For overlapping changes **A** favors yours and **Y** favors the
+  other player's. **X** loads the island version. **B** keeps your
+  draft. Review the grid and press **Start** to save. Time keeps
+  passing online, so edit in a safe spot.
 
 ## Sunbrace
 
@@ -412,13 +442,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.5. The host saves the building with the world. Names and the rest of
+4.6. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.5**.
+* Start **Games → Lumenwild**. The title should show **4.6**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -506,8 +536,12 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.5 on the host and every guest. Shared checkpoints use wire revision
-42. The game reads formats 4–20. Equipping the first Sunbrace on an
+Use 4.6 on the host and every guest. Shared checkpoints use wire revision
+43. The game reads formats 4–21. Saving an island song uses format 21,
+even if you later reset the music. The first upgrade in place from
+7–20 to 21 keeps `isleN.lw.pre46-<checksum>`. Keep the old checkpoint
+with the profile. Saving just a personal record leaves the island
+format unchanged. Otherwise, equipping the first Sunbrace on an
 island uses format 20. The first upgrade in place from 7–19 to 20
 keeps `isleN.lw.pre45-<checksum>`. Keep it with your profile.
 Without a Sunbrace, new islands, copies with Prism Vaults
@@ -549,7 +583,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.5 profile
+save. To roll back, close the game, archive the current 4.6 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.5.
+the backup. Keep the new profile for later use with 4.6.

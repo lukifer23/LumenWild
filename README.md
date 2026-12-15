@@ -11,8 +11,69 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#sunbrace-45) ·
-[Console measurements](VALIDATION.md#sunbrace-on-tekko)
+[Release checks](VALIDATION.md#music-room-46) ·
+[Console measurements](VALIDATION.md#music-room-on-tekko)
+
+## Music Room · 4.6
+
+![The Music Box plan, four instrument parts, rhythm controls, a drum pattern, a portable record and Pip dancing](measurements/music-room-4.6.png)
+
+[Hear Pip's first record](measurements/music-room-4.6.mp4). This clip
+uses the desktop game, its own audio mixer and SDL controller input.
+
+**Make a tune by the hearth.** Start in Haven with one plank. Step to
+the side of the purple hearth and face an empty patch of mosaic near
+Pip. Press **Start → L1** for Build Plans. From Single, squeeze and
+release **R2 twice**, then go **Up** from Garden to Music Box.
+Choose **A** and place it with **L2**.
+
+Aim at the box and press **Y**. Press **Y → Down three times → A** to
+play Lighthouse on a new Home track. Try **Left/Right** before A for
+Moss Walk, Sun Express or Tide Pool. Put a drum on the offbeat, take
+out a bell and hear the difference. Your edits play while the loop runs.
+
+| In the music room | Tekko | Keyboard |
+| --- | --- | --- |
+| Move in time and pitch | D-pad or stick | Arrows |
+| Add, replace or remove a note | A | Enter |
+| Bells, reed, bass or drums | L1 / R1 | Brackets |
+| Listen from the start or stop | X | E |
+| Add page two or swap pages | Select | M |
+| Undo / redo up to 32 edits | L2 / R2 | R / T |
+| Tools, tempo, key, swing and record case | Y | Q |
+| Save the island song from the grid | Start | Tab |
+| Go back, review unsaved changes | B | Escape |
+
+Each loop runs for **16 or 32 steps**. Pick a tempo from 75 to
+150 BPM. Transpose the three melodies together. The drum row has
+eight different hits. Tools lets you duplicate a page, erase just
+one part on one page, trim the second page or restore the original
+music. Confirm replacements with A. L2 can undo an entire replacement.
+Once back outside, **L2** starts or stops a box. A light receiver
+above it takes over that switch. Stand within three blocks horizontally
+and two vertically. The nearest playing box sets the music. Look for
+Pip keeping time and for the grazers' ears.
+
+**Four songs per island.** A box on a plank, glass or brick plays
+that material's song. All other bases share Home. Changing one song
+changes every box with that base. Moving a box or mining it leaves
+the music on the island. Unedited boxes still play the original
+score, including the festival music on a Moon Stage.
+
+**Eight personal records.** In Tools, open Record Case. **Y** stores
+your current draft in the selected slot. Enter a name and press
+**Start**. **X** previews a record without changing the draft.
+**A** loads it into the editor, **Select** asks before removing it,
+and **B** returns to Tools. Press Start from the grid to use it on
+this island. Keep both `records-a.lwm` and `records-b.lwm`, when
+present, with your profile. Guests keep their own cases.
+
+**Write a duet.** Two players can work on the same song. If someone
+saves first, combine the changes and listen before pressing Start
+again. Where both people changed the same note or setting, A favors
+your edit and Y favors theirs. X loads the current island song.
+B keeps your draft. Store it in your case if the box or its base
+changes. The world keeps running during an online session.
 
 ## Sunbrace · 4.5
 
@@ -547,7 +608,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.5. The host saves the building with the world. Names and the rest of
+4.6. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -808,7 +869,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.5 with wire revision 42. Use only a
+and waypoint. Keep all peers on 4.6 with wire revision 43. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1051,7 +1112,11 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–20. An island with a fitted Sunbrace uses
+The game reads formats 4–21. Saving your first island song uses
+format 21, even if you later restore the original tune. The first
+upgrade in place from 7–20 to 21 keeps the previous save as
+`isleN.lw.pre46-<checksum>`. Making a personal record alone leaves
+the island format alone. Otherwise, an island with a fitted Sunbrace uses
 format 20. On the first upgrade in place from 7–19 to 20, the game
 keeps the previous save as `isleN.lw.pre45-<checksum>`. Without a
 Sunbrace, new islands with vaults, copies that add
@@ -1551,7 +1616,7 @@ Pause and cycle patterns with Y. Resume and aim at the ground.
 | Arch | 13 building blocks | Aim at the center of a five-wide, four-high gateway. |
 | Bridge | 25 building blocks | Aim at the middle of the near end. The deck extends five blocks ahead with side rails. |
 | Clock | 1 plank | L2 shows local time, rain outlook and market hours. |
-| Music box | 1 plank | L2 toggles a bell arrangement. Stand within three blocks horizontally and two vertically to hear it with music enabled. |
+| Music box | 1 plank | L2 toggles playback. Y edits one of four [island songs](#music-room--46) by floor material. Stand within three blocks horizontally and two vertically to hear it with music enabled. |
 
 To play the Creative crossing shown above, use a fresh directory, then
 open slot 8 in it.
@@ -1762,7 +1827,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.5-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.6-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1802,7 +1867,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.5 ZIP and the existing three-game launcher, follow the
+For the 4.6 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1851,6 +1916,8 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Change tabs | Left or right in pack | Left or right |
 | Filter current inventory tab | Select | M |
 | Belt slot in pack, store / take one in vault | L1 / R1 | [ / ] |
+| Edit a music box, open song tools | Y, then Y | Q, then Q |
+| Add a note, listen, save the grid | A, X, Start | Enter, E, Tab |
 | Talk to a resident or eat a snack | Y | Q |
 | Track a request, see tips in a conversation | X, Y | E, Q |
 | Show the recipe in Tips, return to the offer | A, B | Enter, Escape |

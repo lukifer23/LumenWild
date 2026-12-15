@@ -3128,3 +3128,65 @@ scratch profile and active ALSA output. It exited cleanly and the
 launcher returned. The final comparison covered all 491 game files
 including rollback copies. All 15 live profile files retained their
 checksums.
+
+## Music Room 4.6
+
+The release archive `Lumenwild-4.6-Tekko.zip` has SHA-256
+`7092337bcba18739818a624c1fbb79720795205f0cc3521d43627cfeff7f5b75`.
+Two packaging runs produced the same bytes. The package itself passed
+24 checks under ARM emulation. [Watch and hear the game](measurements/music-room-4.6.mp4)
+or [see the control sequence](README.md#music-room--46).
+
+The desktop suite reported 460 passes including all 21 identical captures.
+All 61 syntax checks treated warnings as errors. Song, controller, crew,
+light, Sunbrace, belt, polish and interaction tests ran under AddressSanitizer
+and UndefinedBehaviorSanitizer with leak checks. Six additional ARM programs
+ran under QEMU. The extended explorer walked from camp to vault and back
+on 64 islands using 1,391 interactions without a reset or a terrain edit.
+Across 25 seeds the first-night test gathered materials, made a Sunbrace,
+caught six wisps and reopened the world with Daybreak equipped.
+
+* Music tests ran all 60 key, feel and tempo combinations, checked 13,017,588
+  muted samples and exercised 32 voices. The dense 128-note pattern peaked at
+  20,506 in the mixer test. Both pattern pages survived 32 undos and redos.
+  All eight local records were exercised, including damaged and newer files.
+* Edits to different pitches in one byte merged. Overlapping changes exercised
+  both conflict choices, another late edit and retry. Local TCP tests checked
+  a simultaneous duet, disk confirmation, independent guest copy and rejoin.
+  Both players need revision 43. State is 3,616 bytes and Cmd is 160 bytes.
+  A score on disk uses version 21. The prior save is retained on upgrade.
+* A scalar reference agreed with 12,980,562 beam samples at five zooms.
+  Serial and two-worker renderers agreed on color and depth for 2,560 views,
+  including a crowded village and the 192-projector test scene.
+
+### Music Room on Tekko
+
+On GA36-MB Panel 2 the game opened KMSDRM, OpenGL ES 2, the controller
+and ALSA at native 55.13 Hz. All 21 handheld captures matched desktop.
+The [route](measurements/tekko-4.6.csv) covered 16 scenes and peaked
+at 27,744 KiB RSS. The [moving camera run](measurements/paint-4.6.csv)
+matched all 40 pairs of 4.5 color and depth hashes on this device.
+With 192 projectors, median paint fell from 17.393 to 14.161 ms.
+The 95th percentile fell from 19.501 to 16.345 ms, with a 21.280 ms peak.
+
+The [DRM trace](measurements/display-4.6.csv) from `src/roompace.c`
+tracks display scans separately from rendering. All 720 intervals across
+the playing box, editor and record case used one scan each. Their 95th
+percentile work times were 12.373, 1.186 and 1.238 ms respectively.
+In the 192-projector stress scene 234 intervals took one scan and six
+took two. A single scan takes about 18.14 ms.
+
+A 50-stage SDL run placed a box, edited two parts, undid and redid a
+note, named a record, held R2 through save, played it and reopened the
+island. Its PCM peak was 23,019. The staged package also passed building,
+mining, matching, map, journal, pack, workbench and save recovery on
+the handheld. These runs injected controller events and used isolated
+profiles. Physical button feel and sound from the speakers still need
+a player. All 15 update rehearsals passed, including interruption after
+each file replacement.
+
+The update preserved 4.5 in `pre-4.6`. The new title started from the
+installed folder under the launcher supervisor with a temporary profile.
+It produced 64,992 nonzero audio samples, exited with status zero and
+returned to the launcher. All 499 game files matched the expected hashes,
+including the rollback copies, and all 15 live profile hashes were unchanged.
