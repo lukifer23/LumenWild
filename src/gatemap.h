@@ -57,7 +57,7 @@ static void gate_panel(void) {
   text(13,9,GOLD,2,"WAYGATES");
   text(181,13,TEAL,1,"%d BUILT",gateCount);
   text(264,13,DIM,1,"B BACK");
-  if (shownGates!=gateRevision || (unsigned)k>=SZ) {
+  if (shownGates!=gateRevision || !valid_cell(k)) {
     panel(20,78,280,80);
     text(-1,100,GOLD,1,"GATES CHANGED WHILE YOU WERE HERE");
     text(-1,127,WHITE,1,"A REFRESH   B BACK");

@@ -477,6 +477,9 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     // Adding the horizontal camera vector cannot shorten the horizontal
     // projection. At least one axis covers 1/sqrt(2) of that projection.
     float speed=.706f*fabsf(base.z*rt.x-base.x*rt.z);
+    float width=-rayOffset[0];
+    float fastest=fmaxf(fabsf(base.x)+width*fabsf(rt.x),fabsf(base.z)+width*fabsf(rt.z));
+    const float *roof=wet || mode==REUSING ? NULL : sky_limits(base.y,fastest);
     AirRow air;
     if (aerial) air=clear_air(o,row,far,speed);
     // Horizontal offsets never change elevation. Shade the sky once per row.
@@ -491,8 +494,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
         RestRay sample=stillRays[hd ? j : j/2][hd ? i : i/2];
         a=(Hit){sample.face<0 ? -1 : sample.face/4,-1,sample.face&3,sample.distance};
       } else {
-        a=aerial ? render_hit(o,d,far,row,&air) :
-          above_horizon(d) ? (Hit){-1,-1,0,far} : sight_line(o,d,far,row,0);
+        a=render_hit(o,d,far,row,aerial ? &air : NULL,roof);
         if (mode==STORING) stillRays[hd ? j : j/2][hd ? i : i/2]=(RestRay){a.k*4+a.side,a.t};
       }
       D col;

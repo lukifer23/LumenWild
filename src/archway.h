@@ -3,7 +3,7 @@
 // from the map, even on old saves, manual builds and expanded islands.
 // k is the sunstone at the threshold. The returned stride runs across it.
 static int gate_stride(int k) {
-  if ((unsigned)k>=(unsigned)SZ || world[k]!=STAR) return 0;
+  if (!valid_cell(k) || world[k]!=STAR) return 0;
   int y=k/(W*W);
   if (y<1 || y+3>=H || world[k+3*W*W]!=BLOCK) return 0;
   for (int delta=1;delta<=W;delta*=W) {
@@ -58,7 +58,7 @@ static void gate_edit(int k) {
     int candidates[]={c-1,c+1,c-W,c+W,c};
     for (int i=0;i<(j==3 ? 5 : 4);i++) {
       int a=candidates[i];
-      if ((unsigned)a<SZ && world[a]==STAR) gate_update(a);
+      if (valid_cell(a) && world[a]==STAR) gate_update(a);
     }
   }
 }

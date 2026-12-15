@@ -10,7 +10,7 @@ static inline int picture_cell(int x,int y,int z) {
   return (x+1)+(z+1)*ROW_STRIDE+(y+1)*LAYER_STRIDE;
 }
 static int picture_index(int k) {
-  return (unsigned)k>=SZ ? -1 : picture_cell(k%W,k/(W*W),k/W%W);
+  return !valid_cell(k) ? -1 : picture_cell(k%W,k/(W*W),k/W%W);
 }
 static void prepare_landscape(void) {
   static int width;
@@ -36,7 +36,7 @@ static inline D distance_key(float f) {
   memcpy(&key,&f,sizeof key);
   return key;
 }
-static inline __attribute__((always_inline)) Hit sight_line(V o,V d,float range,RayRow row,float skip) {
+static inline __attribute__((always_inline)) Hit sight_line(V o,V d,float range,RayRow row,float skip,float end) {
   int x=row.x,y=row.y,z=row.z,sy=row.sy;
   if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
   int sx=d.x<0 ? -1 : 1,sz=d.z<0 ? -1 : 1;
@@ -53,7 +53,10 @@ static inline __attribute__((always_inline)) Hit sight_line(V o,V d,float range,
     if (!inside(x,y,z)) return (Hit){-1,-1,0,range};
   }
   int k=picture_cell(x,y,z);
-  while(t<range) {
+  // The caller has already rejected an empty interval. Preserve the
+  // original far plane on a miss, even if the sky ends the walk early.
+  D stop=distance_key(end);
+  do {
     int h=renderGrid[k];
     if (h==OUTSIDE) break;
     if (h && !(h==SEA && row.wet) &&
@@ -72,6 +75,6 @@ static inline __attribute__((always_inline)) Hit sight_line(V o,V d,float range,
       k+=sz*ROW_STRIDE;
       side=2; t=r; r+=c;
     }
-  }
+  } while(distance_key(t)<stop);
   return (Hit){-1,-1,0,range};
 }

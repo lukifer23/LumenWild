@@ -1,0 +1,132 @@
+// Offscreen playback with a moving camera. No window, audio or saves.
+// Compare one and two render threads on identical paths. With --time,
+// report the two-thread paint cost without the reference pass.
+static int render_entry(int,char **) __attribute__((unused));
+#define main render_entry
+#include "main.c"
+#undef main
+#include "framesetup.h"
+
+enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RIDGE_VIEW,
+       TANKS, TANK_NIGHT, TANK_NEAR, TANK_FAR, BUILDER, FACADE, DEN_VIEW, PIER_VIEW,
+       CLOUD_VIEW, VIEW_COUNT, FRAMES=64 };
+static const char *cases[]={
+  "camp","market","descent","ascent","dusk","reef","storm","flight",
+  "glass","night","near","far","wide","plan","den","pier","harbor"};
+_Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
+
+static void enter_scene(int i) {
+  openpage(PLAY);
+  close_builder();
+  draftMode=HAND_FREE;
+  memset(&desk,0,sizeof desk);
+  set_projection(195);
+  third=i==MARKET || i==STORM_VIEW || i==RIDGE_VIEW;
+  pattern=SINGLE;
+  if (i>=TANKS && i<=TANK_FAR) tide_setup(3);
+  else if (i==BUILDER || i==FACADE) {
+    tide_setup(6);
+    if (i==FACADE) { desk.wide=false;desk.widen=0; }
+  } else if (i==DEN_VIEW) pasture_setup(4);
+  else if (i==PIER_VIEW) tide_setup(0);
+  else if (i==LAGOON_VIEW) tide_setup(1);
+  else if (i==CLOUD_VIEW) visit_port(1);
+  else {
+    generate(1701,1);
+    assert(expand_world(1,0));
+  }
+}
+static void move_camera(int scene,int frame) {
+  Player *p=self();
+  float f=frame/(float)FRAMES;
+  float a=f*2*PI;
+  bool night=scene==HEARTH || scene==TANK_NIGHT || scene==DEN_VIEW;
+  s.tick=(scene==STORM_VIEW ? rain_start()+350 : night ? DAY*3/4 : 1800)+frame*30/55;
+  p->yaw=a;
+  p->pitch=.41f*sinf(a*2)-.12f;
+  switch(scene) {
+  case ROTATE: case HEARTH:
+    p->pos=v(64.5f,18,66.5f);break;
+  case MARKET: case STORM_VIEW:
+    p->pos=v(85.5f,18.05f,64.5f+4.f*sinf(a));
+    p->yaw=a*.52f-.9f; p->pitch=-.17f+.16f*cosf(a);break;
+  case DOWNSTAIRS: case UPSTAIRS: {
+    float z=scene==DOWNSTAIRS ? 59-15*f : 44+15*f;
+    p->pos=v(68.5f+.28f*sinf(a),limit(z+.32f-40,7,18),z);
+    p->pitch=(scene==UPSTAIRS ? .29f : -.48f)+.19f*sinf(a);
+    p->yaw=(scene==UPSTAIRS ? PI : 0)+.27f*cosf(a);
+    break;
+  }
+  case RIDGE_VIEW:
+    p->fly=1;
+    p->pos=v(192.5f+20*cosf(a),37.05f+1.5f*sinf(2*a),192.5f+20*sinf(a));
+    p->yaw+=PI;p->pitch=-.21f;break;
+  case TANKS: case TANK_NIGHT: case TANK_NEAR: case TANK_FAR:
+    p->yaw=.16f*sinf(a);
+    p->pos.z=scene==TANK_NEAR ? 68.9f : scene==TANK_FAR ? 73.f : 70.5f;
+    p->pitch=scene==TANK_NEAR ? .03f : scene==TANK_FAR ? .22f : .27f;
+    break;
+  case BUILDER: case FACADE:
+    p->pitch=-.342f;
+    p->yaw=.16f*sinf(a);
+    desk.face=frame/(FRAMES/8);
+    break;
+  case PIER_VIEW:
+    p->yaw=1.973f;p->pitch=-.288f;break;
+  case DEN_VIEW:
+    p->yaw=.31f*sinf(a);p->pitch=.026f;break;
+  }
+  assert(!blocked(p->pos));
+}
+typedef struct { D color,z; } Image;
+static Image reference[VIEW_COUNT][FRAMES];
+static void walk_scene(int scene,FILE *report,bool check) {
+  enter_scene(scene);
+  double times[FRAMES];
+  D color=0,z=0;
+  for(int i=-8;i<FRAMES;i++) {
+    move_camera(scene,(i+FRAMES)%FRAMES);
+    Uint64 start=SDL_GetPerformanceCounter();
+    paint();
+    double work=elapsed_ms(start,SDL_GetPerformanceCounter());
+    if(i<0) continue;
+    times[i]=work;
+    Image image={digest((U*)pixels,sizeof pixels),digest((U*)depth,sizeof depth)};
+    color=hash(color^image.color);
+    z=hash(z^image.z);
+    if (!report) reference[scene][i]=image;
+    if (check && memcmp(&reference[scene][i],&image,sizeof image)) {
+      fprintf(stderr,"Render mismatch at %s frame %d\n",cases[scene],i);
+      abort();
+    }
+  }
+  if(report) {
+    qsort(times,FRAMES,sizeof times[0],compare_ms);
+    fprintf(report,"%s,%d,%.3f,%.3f,%.3f,%08x,%08x\n",cases[scene],FRAMES,
+        (times[FRAMES/2-1]+times[FRAMES/2])*.5,times[FRAMES*95/100],times[FRAMES-1],color,z);
+  }
+}
+int main(int argc,char **argv) {
+  assert(argc==1 || argc==2);
+  bool check=argc==1 || strcmp(argv[1],"--time");
+  FILE *report=stdout;
+  if(check && argc==2) {
+    char path[660];
+    assert(strlen(argv[1])<600 && !mkdir(argv[1],0700));
+    snprintf(path,sizeof path,"%s/walk.csv",argv[1]);
+    report=fopen(path,"w");
+    assert(report);
+  }
+  setvbuf(report,NULL,_IONBF,0);
+  assert(!SDL_Init(SDL_INIT_TIMER));
+  for(int j=0;j<N;j++) peers[j].fd=-1;
+  textures();
+  fprintf(report,"scene,frames,median_ms,p95_ms,peak_ms,color,depth\n");
+  if(check) for(int i=0;i<VIEW_COUNT;i++) walk_scene(i,NULL,false);
+  start_worker();assert(worker);
+  for(int i=0;i<VIEW_COUNT;i++) walk_scene(i,report,check);
+  if(report!=stdout) assert(!fclose(report));
+  stop_worker();
+  SDL_Quit();
+  if(check)printf("PASS %d views including stairs, flight, storm, aquariums and all plan angles, matching color and depth\n",VIEW_COUNT*FRAMES);
+}

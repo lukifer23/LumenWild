@@ -125,6 +125,7 @@ static int inside(int x, int y, int z) {
 }
 static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
 static U world[MAX_CELLS];
+static bool valid_cell(int k) { return (unsigned)k<(unsigned)SZ; }
 #include "archway.h"
 // The game thread alone maintains this map of unsnapshotted edits. A
 // writer holds a private, immutable image until its join, including when

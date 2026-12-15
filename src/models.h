@@ -1,6 +1,6 @@
 #pragma once
 // Small jointed models share the terrain depth buffer. Local Z faces forward.
-typedef struct { int first,end,step; } Slice;
+typedef struct { int first,end,step; bool stamp; } Slice;
 typedef struct { V eye, right, up, forward; const Slice *slice; } Lens;
 typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
@@ -35,9 +35,32 @@ static Joint pivot(Joint base,float x,float y,float z,float angle) {
 static int handStep,actorStep;
 // Drafts may put many surfaces over one sample. Keep only the nearest
 // one at terrain resolution before blending it into the finished scene.
-static bool stampPass;
-static float stampZ[SH/2][SW/2];
-static D stampInk[SH/2][SW/2];
+typedef float StampDistance __attribute__((vector_size(16)));
+typedef D StampWord __attribute__((vector_size(16)));
+_Static_assert(SH%16==0,"two whole banks of four 2x2 samples");
+static StampDistance stampZ[SH/8][SW/2];
+static StampWord stampInk[SH/8][SW/2];
+// Process vertically adjacent samples together. This keeps the same
+// horizontal additions as the scalar rasterizer, including edge ties.
+static inline void ghost_face(Vertex a,float dx,float dy,float ex,float ey,float area,
+                              float du,float dw,int x0,int y0,int x1,int y1,D color) {
+  StampWord ink={color,color,color,color};
+  x0&=~1; y0&=~1;
+  float r=x0+1-a.x;
+  for(int j=y0&~7;j<=y1;j+=8) {
+    StampDistance y={j,j+2,j+4,j+6};
+    StampWord lanes=(StampWord)((y>=(float)y0)&(y<=(float)y1));
+    y+=1.f; y-=a.y;
+    StampDistance u=r*ey-y*ex,w=y*dx-r*dy;
+    for(int x=x0;x<=x1;x+=2,u+=ey*2.f,w-=dy*2.f) {
+      StampWord covered=lanes & (StampWord)((u>=0.f)&(w>=0.f)&(u+w<=area));
+      StampDistance iz=a.iz+du*u+dw*w,was=stampZ[j/8][x/2];
+      StampWord mask=covered & (StampWord)(iz>was);
+      stampZ[j/8][x/2]=(StampDistance)((mask & (StampWord)iz) | (~mask & (StampWord)was));
+      stampInk[j/8][x/2]=(mask & ink) | (~mask & stampInk[j/8][x/2]);
+    }
+  }
+}
 static void facet(Vertex a, Vertex b, Vertex c, D color,const Slice *slice) {
   float dx = b.x-a.x, dy = b.y-a.y, ex = c.x-a.x, ey = c.y-a.y;
   float area = dx*ey - dy*ex;
@@ -57,20 +80,8 @@ static void facet(Vertex a, Vertex b, Vertex c, D color,const Slice *slice) {
   }
   if (x0>x1 || y0>y1) return;
   float du=(b.iz-a.iz)/area,dw=(c.iz-a.iz)/area;
-  if (stampPass) {
-    x0&=~1;
-    for(int y=y0&~1;y<=y1;y+=2) {
-      float u=(x0+1-a.x)*ey-(y+1-a.y)*ex;
-      float w=(y+1-a.y)*dx-(x0+1-a.x)*dy;
-      for(int x=x0;x<=x1;x+=2,u+=ey*2,w-=dy*2) {
-        if (u<0 || w<0 || u+w>area) continue;
-        float iz=a.iz+du*u+dw*w;
-        if (iz>stampZ[y/2][x/2]) {
-          stampZ[y/2][x/2]=iz;
-          stampInk[y/2][x/2]=color;
-        }
-      }
-    }
+  if (slice && slice->stamp) {
+    ghost_face(a,dx,dy,ex,ey,area,du,dw,x0,y0,x1,y1,color);
     return;
   }
   if (handStep || stride) {

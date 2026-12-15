@@ -7,7 +7,6 @@ typedef struct { float start,end,top; } Band;
 typedef struct {
   int count;
   Ridge rises[H];
-  float slope;
   int bands;
   Band layer[32];
 } Horizon;
@@ -16,7 +15,10 @@ typedef struct {
 enum { SECTORS=24, SURVEY_MAX=131 };
 static float survey_speed(void) { return focal<195 ? 2.30f : 1.44f; }
 static Horizon horizonMap[SECTORS];
-static float slopes[SECTORS];
+// For upward rays, bucket the minimum rise per block across a whole
+// scanline. Store the highest roof each bucket could possibly reach.
+enum { GRADES=32 };
+static float slopes[SECTORS],ceilings[GRADES+1][SECTORS];
 static SDL_atomic_t nextRow;
 static SDL_Thread *worker;
 // Split each octant at slopes 1/3 and 2/3. A cell can touch more
@@ -86,14 +88,21 @@ static void survey(V o,int reach) {
   oldY=y0;
   for (int i=0;i<SECTORS;i++) {
     Horizon *a=horizonMap+i;
+    // Go from highest to lowest. For an equal-height column farther
+    // away, the ray can only be higher. A roof below the eye cannot
+    // hide a taller one since we always keep the first new height.
+    int filled=0;
     slopes[i]=0;
-    for (int j=0;j<a->count;j++) {
+    for (int j=a->count-1;j>=0;j--) {
       Ridge r=a->rises[j];
       float rise=r.top-y0*.0625f;
-      if (rise<=0) continue;
+      if (rise<=0) break;
       float bound=r.start<=0 ? 1e6f : rise/r.start;
       if (bound>slopes[i]) slopes[i]=bound;
+      int last=min(GRADES,(int)(bound*GRADES));
+      while (filled<=last) ceilings[filled++][i]=rise;
     }
+    while (filled<=GRADES) ceilings[filled++][i]=0;
   }
 }
 static inline void sky_bounds(V o) { survey(o,SURVEY_MAX); }
@@ -101,9 +110,14 @@ static inline int sector(V d) {
   float x=fabsf(d.x),z=fabsf(d.z),a=x>z ? x : z,b=3*(x>z ? z : x);
   return (d.x<0)+2*(d.z<0)+4*(z>x)+8*(b>a)+8*(b>2*a);
 }
-static inline bool above_horizon(V d) {
-  if (d.y<=0 || !worker || focal<97.f) return false;
-  float x=fabsf(d.x),z=fabsf(d.z),slope=slopes[sector(d)];
+static inline const float *sky_limits(float dy,float speed) {
+  if (dy<=0 || !worker || focal<97.f) return NULL;
+  // Round the angle down using an upper bound on horizontal speed.
+  // The survey rounds the eye down and pads every height and range.
+  return ceilings[min(GRADES,(int)(dy*GRADES/(speed+.001f)))];
+}
+static inline bool above_horizon(V d,int i) {
+  float x=fabsf(d.x),z=fabsf(d.z),slope=slopes[i];
   return slope<1e6f && d.y>slope*(x>z ? x : z);
 }
 // Ray vectors share their Y component across a row. Until a ray both
@@ -132,8 +146,16 @@ static inline AirRow clear_air(V o,RayRow row,float far,float speed) {
 }
 // Both moving and steady cameras invoke this inner loop. Outlining it
 // costs around a millisecond per aerial view on the Cortex-A7.
-static inline __attribute__((always_inline)) Hit render_hit(V o,V d,float far,RayRow row,AirRow *a) {
-  float skip=a->any ? a->start[sector(d)] : 0;
-  if (skip>=far || above_horizon(d)) return (Hit){-1,-1,0,far};
-  return sight_line(o,d,far,row,skip);
+static inline __attribute__((always_inline)) Hit render_hit(V o,V d,float far,RayRow row,
+                                                           const AirRow *a,const float *roof) {
+  float end=far;
+  if (roof) {
+    int i=sector(d);
+    if (above_horizon(d,i)) return (Hit){-1,-1,0,far};
+    float leave=roof[i]*row.b;
+    if (leave<end) end=leave;
+  }
+  float skip=a && a->any ? a->start[sector(d)] : 0;
+  if (skip>=end) return (Hit){-1,-1,0,far};
+  return sight_line(o,d,far,row,skip,end);
 }

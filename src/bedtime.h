@@ -10,7 +10,7 @@ static bool sleep_hour(void) {
          !s.loss && !down(me) && sun()<.36f;
 }
 static bool own_cot(Player *p,int k) {
-  return (unsigned)k<SZ && world[k]==BED && k%W==p->homeX &&
+  return valid_cell(k) && world[k]==BED && k%W==p->homeX &&
          k/(W*W)+1==p->homeY && k/W%W==p->homeZ;
 }
 static const char *rest_check(Player *p) {

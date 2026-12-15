@@ -99,7 +99,7 @@ static int editSpan;
 #define effect_group(n) ((void)0)
 #endif
 static bool change(int k, int m) {
-  if ((unsigned)k >= SZ || nc == LEN(changes))
+  if (!valid_cell(k) || nc == LEN(changes))
     return false;
 #ifndef HEADLESS
   if (m!=world[k]) build_changed(k);
@@ -196,7 +196,7 @@ static void command(Player *p, int op, int a) {
     milestone=true;
     return;
   }
-  if (op==MARK && (unsigned)a<=W*W) {
+  if (op==MARK && a>=0 && a<=W*W) {
     set_pin(&s,p-s.p,a);
     msg(p,a ? "WAYPOINT SAVED" : "WAYPOINT CLEARED");
     milestone=true;

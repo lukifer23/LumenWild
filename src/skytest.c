@@ -1,15 +1,17 @@
 #define main game_main
 #include "main.c"
 #undef main
-static int fast,miss,hits,rays;
+static int fast,miss,hits,rays,shortened;
 static void compare_ray(V o,V d,float far,RayRow row,AirRow *a) {
-  Hit h=render_hit(o,d,far,row,a),ref=trace(o,d,far,VISUAL_RAY);
+  const float *roof=sky_limits(d.y,fmaxf(fabsf(d.x),fabsf(d.z)));
+  Hit h=render_hit(o,d,far,row,a,roof),ref=trace(o,d,far,VISUAL_RAY);
   assert(h.k==picture_index(ref.k) && h.prev==picture_index(ref.prev) && h.side==ref.side && h.t==ref.t);
   if (a->start[sector(d)]>0) {
     fast++;
     if (h.k>=0) hits++;
   }
-  if (a->start[sector(d)]>=far || above_horizon(d)) miss++;
+  if (a->start[sector(d)]>=far || (roof && above_horizon(d,sector(d)))) miss++;
+  else if (roof && roof[sector(d)]*row.b<far) shortened++;
   rays++;
 }
 // The visual grid owns a sentinel on all six sides. Cross the wide-map
@@ -42,7 +44,7 @@ static void check_border(void) {
       V o=v(x?x+.99997f:-0.f,y?y+.99997f:-0.f,z?z+.99997f:-0.f);
       for(int dx=-1;dx<=1;dx++) for(int dy=-1;dy<=1;dy++) for(int dz=-1;dz<=1;dz++) {
         V d=v(dx,dy,dz);
-        Hit h=sight_line(o,d,56,ray_row(o,dy),0),ref=trace(o,d,56,VISUAL_RAY);
+        Hit h=sight_line(o,d,56,ray_row(o,dy),0,56),ref=trace(o,d,56,VISUAL_RAY);
         assert(h.k==picture_index(ref.k) && h.prev==picture_index(ref.prev) &&
                h.side==ref.side && h.t==ref.t);
       }
@@ -136,11 +138,100 @@ static void still_views(void) {
   hd=0;set_projection(195);
   puts("PASS steady views match full color and depth, lamps, glass beneath a roof, wave motion, mining, weather, turns, detail and zoom");
 }
+// Reference scan conversion of a single overlapping layer. The two
+// render paths must agree even on screen edges and exact depth ties.
+static void check_faces(void) {
+  static float nearest[SH/2][SW/2];
+  static D ink[SH/2][SW/2];
+  memset(stampZ,0,sizeof stampZ);
+  memset(stampInk,0,sizeof stampInk);
+  for(int i=0;i<2048;i++) {
+    float dx=1+hash(i+173)%91,ey=1+hash(i+457)%97;
+    float dy=hash(i+77)%77-38.f,ex=hash(i+64)%67-33.f;
+    float area=dx*ey-dy*ex;
+    if (area<1.f) continue;
+    int x0=hash(i+98)%SW,y0=hash(i+5)%SH;
+    int x1=min(SW-1,x0+105),y1=min(SH-1,y0+115);
+    Vertex a={x0+1.f+(i&1)*.81f,y0+.5f*(i%9),.2f+i*.001f};
+    float du=(i%5-2)*.03f/area,dw=(i%7-3)*.04f/area;
+    D code=hash(i);
+    ghost_face(a,dx,dy,ex,ey,area,du,dw,x0,y0,x1,y1,code);
+    x0&=~1;
+    for(int y=y0&~1;y<=y1;y+=2) {
+      float u=(x0+1-a.x)*ey-(y+1-a.y)*ex,w=(y+1-a.y)*dx-(x0+1-a.x)*dy;
+      for(int x=x0;x<=x1;x+=2,u+=2*ey,w-=2*dy) {
+        if (u<0 || w<0 || u+w>area) continue;
+        float iz=a.iz+du*u+dw*w;
+        if (iz>nearest[y/2][x/2]) {
+          nearest[y/2][x/2]=iz;
+          ink[y/2][x/2]=code;
+        }
+      }
+    }
+    for(int y=y0&~7;y<=y1+7 && y<SH;y+=2) for(int x=x0;x<=x1;x+=2) {
+      assert(stampZ[y/8][x/2][(y/2)&3]==nearest[y/2][x/2]);
+      assert(stampInk[y/8][x/2][(y/2)&3]==ink[y/2][x/2]);
+    }
+  }
+  puts("PASS four-row preview matches scalar color and inverse depth on clipped triangles");
+}
+// The ghost's outline can cross the split twice in one block. Paint
+// through an irregular mix of near and distant surfaces. The parallel
+// pass must reproduce every color and depth, including denial tints.
+static void check_drafts(void) {
+  generate(405,1);
+  static D base[SH][SW],serial[SH][SW];
+  static float fog[SH][SW],visible[SH][SW];
+  for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) {
+    D h=hash(x+SW*y);
+    base[y][x]=h&0xffffff;
+    fog[y][x]=.16f+(h%5741)*.002f;
+  }
+  Plan r={0};
+  for(int y=0;y<3;y++) for(int z=0;z<4;z++) for(int x=0;x<5;x++) {
+    r.cells[r.n]=idx(62+x,18+y,60+z);
+    r.blocks[r.n++]=x==2 && y==1 ? GLASS : z&1 ? BRICK : BOARD;
+  }
+  int overlap=0,directions=0;
+  for(int i=0;i<192;i++) {
+    int pivot=r.cells[i%r.n];
+    float a=(i%48)*(2*PI/48),d=.9f+i%17*.41f;
+    set_projection((float[]){97,123,168,195}[i/48]);
+    Player p={.pos={64.5f+sinf(a)*d,17.997f+sinf(2*a)*2,62+cosf(a)*d},.yaw=-a,.pitch=(i%9-4)*.106f};
+    Lens l=lens(&p);
+    r.error=i%3==1 ? "OCCUPIED" : NULL;
+    for(int pass=0;pass<2;pass++) {
+      memcpy(pixels,base,sizeof pixels);
+      memcpy(depth,fog,sizeof depth);
+      if (!pass) {
+        ghost_rows(l,&r,pivot,0,SH,NULL);
+        V q=v(pivot%W,pivot/(W*W),pivot/W%W);
+        outline_box(l,q,q,r.error ? PINK : GOLD);
+        memcpy(serial,pixels,sizeof pixels);
+        memcpy(visible,depth,sizeof depth);
+        int line=ghost_split(l,&r);
+        assert(line>=8 && line<=SH-8 && !(line&7));
+        for(int x=0;x<SW;x+=2) {
+          bool a=depth[line-2][x]!=fog[line-2][x],b=depth[line][x]!=fog[line][x];
+          if (a!=b) { overlap++; directions|=1<<a; }
+        }
+      } else {
+        ghost_build(l,&r,pivot);
+        assert(!memcmp(serial,pixels,sizeof pixels) && !memcmp(visible,depth,sizeof depth));
+      }
+    }
+  }
+  assert(overlap>900 && directions==3);
+  set_projection(195);
+  printf("PASS 192 draft views, exact color and depth across %d outline crossings\n",overlap);
+}
 int main(void) {
   compare_light();
   check_border();
   still_views();
   start_worker(); assert(worker);
+  check_faces();
+  check_drafts();
   still_views();
   for (int seed=1;seed<=5+GEOLOGIES;seed++) {
     generate(seed*1701,1);
@@ -181,6 +272,8 @@ int main(void) {
   }
   assert(miss>10000 && fast>miss/4 && hits>5000);
   stop_worker();
+  assert(shortened>5000);
+  printf("PASS %d upward rays ending above the last reachable roof\n",shortened);
   printf("PASS %d identical terrain rays including %d sky, %d fast starts and %d accelerated hits\n",
          rays,miss,fast,hits);
 }

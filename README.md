@@ -1392,6 +1392,14 @@ See [the development record](VALIDATION.md) for verified builds and remaining ha
 
 The updated verifier also writes `route.csv` with presentation intervals, CPU paint times, peak process RSS and world generation time. It samples eight scenes at two distances, including underwater and shoulder views. A verification run never opens the game saves. Allow the full route to finish before launching another run.
 
+For a repeatable offscreen comparison, run `./src/build/renderwalk`
+after the host suite. It checks the color and depth of each frame on
+17 camera paths with one and two render threads. Use
+`./src/build/renderwalk --time > walk.csv` to time only the two-thread
+pass. The measurements cover drawing and the HUD, excluding display
+sync, simulation, sound and disk writes. The test builds its islands
+in memory and never opens a player profile.
+
 ## First run on a Mac
 
 Unzip and open Terminal in the extracted Lumenwild folder. The ARM Linux target is for Tekko. Build locally on macOS with the Command Line Tools and SDL2 development files. Check for existing tools first. If needed, install Apple's command line tools with `xcode-select --install` and the missing packages with `brew install sdl2 pkgconf`.

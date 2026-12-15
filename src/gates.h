@@ -2,7 +2,7 @@
 // An address is the threshold's world index. The guest never supplies
 // a free-form position, and a disappearing gate can't reindex a journey.
 static int gate_for(int k) {
-  if (!gateCount || (unsigned)k>=SZ) return -1;
+  if (!gateCount || !valid_cell(k)) return -1;
   int a=world[k],plane=W*W;
   if (a==STAR) return gate_stride(k) ? k : -1;
   if (a!=LAMP && a!=BLOCK && a!=BOARD) return -1;

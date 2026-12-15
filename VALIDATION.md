@@ -2545,3 +2545,45 @@ script started the game with KMSDRM, GLES2, ALSA, GA36-MB input and
 55.13 Hz native sync. It returned from the title with status 0. All
 15 profile checksums stayed unchanged. The temporary console test
 directory was removed and storage synced.
+
+## Moving cameras after 3.9
+
+The [Tekko drawing comparison](measurements/paint-routes.csv) uses
+the 3.9 source at `0447acd` and the candidate renderer with the same
+`renderwalk.c` and `framesetup.h`. Runs 1 and 4 are the baseline.
+Runs 2 and 3 use the new renderer. Each route warms up for eight
+frames and measures 64 frames with two render threads. Run 3 also
+checks each color and depth buffer hash against a separate pass with
+one thread. The timed section covers `paint()` only. No display,
+audio, player profile or file writes are needed on the handheld.
+
+The hashes for all 17 routes agreed across the four runs. These
+are the means of the two runs' medians and p95 values in ms.
+
+| View | 3.9 median | Candidate median | 3.9 p95 | Candidate p95 |
+|---|---:|---:|---:|---:|
+| Camp turn | 8.43 | 7.95 | 12.26 | 9.42 |
+| Down the stairs | 7.70 | 7.77 | 9.50 | 9.53 |
+| Up the stairs | 9.07 | 8.50 | 12.98 | 9.53 |
+| Night tanks | 13.66 | 11.39 | 14.01 | 11.74 |
+| Nearest tanks | 10.08 | 10.29 | 10.32 | 10.59 |
+| Distant tanks | 13.73 | 11.05 | 14.14 | 11.38 |
+| Wide build preview | 11.05 | 9.26 | 15.39 | 12.57 |
+| Standard preview | 13.03 | 11.21 | 16.60 | 13.96 |
+| Pier at rest | 5.00 | 5.12 | 5.59 | 5.45 |
+| Equal weight per route, all 17 | 10.12 | 9.28 | 12.01 | 10.49 |
+
+Both preview routes rotate a 60-block plan eight times. The climbing
+view, tanks and previews gained the most at p95. Close glass and the
+descent cost slightly more. These measurements cannot predict missed
+scans during play.
+
+The terrain test passed on the physical unit, desktop and emulated
+Cortex-A7. It checked 8,110,080 rays against a full walk, including
+1,117,502 rays where the upward bound shortened the walk. The
+draft tests checked clipped triangles against the scalar version
+and 192 full views across 4,778 outline transitions at the split.
+Desktop tests covered planning, building, fishing, outings and the
+Rime Stag fight, including controller replays and saving. After
+the offscreen checks the temporary test folder was removed from
+the handheld. All 15 profile checksums matched the previous record.

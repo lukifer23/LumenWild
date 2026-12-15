@@ -73,7 +73,7 @@ static const char *copy_design(V one,V two,Design *out) {
 }
 #endif
 static D design_surface(Hit h) {
-  return (unsigned)h.k<SZ ? (D)(h.k+1) | ((D)world[h.k]<<24) : 0;
+  return valid_cell(h.k) ? (D)(h.k+1) | ((D)world[h.k]<<24) : 0;
 }
 static int design_anchor(const Blueprint *b,int width) {
   // Nearest bottom-row support to the center. This lets a bridge use

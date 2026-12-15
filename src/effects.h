@@ -25,7 +25,7 @@ static void soundtrack(void) {
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
   Player *p=self();
-  int motor=playingWorld && !s.loss && p->mine && p->inv[PICK] && (unsigned)p->aim<SZ ? sound : 0;
+  int motor=playingWorld && !s.loss && p->mine && p->inv[PICK] && valid_cell(p->aim) ? sound : 0;
   int load=motor && cost(p,world[p->aim])>=7;
   int wind=0, drops=0, place=ISLES, track=ISLES, volume=0;
   if (playingWorld) {

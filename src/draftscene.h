@@ -48,10 +48,10 @@ static void outline_box(Lens l,V a,V b,D color) {
 }
 // Composite the closest ghost surface only once. The model pass uses
 // the existing terrain and actor depth, before drawing the player's hand.
-static void ghost_build(Lens l,const Plan *r,int pivot) {
-  if (!r->n) return;
-  memset(stampZ,0,sizeof stampZ);
-  stampPass=true;
+static void ghost_rows(Lens l,const Plan *r,int pivot,int first,int end,bool *edge) {
+  Slice slice={.first=first,.end=end,.stamp=true};
+  l.slice=&slice;
+  memset(stampZ+first/8,0,(end-first)/8*sizeof stampZ[0]);
   for(int j=0;j<r->n;j++) {
     int k=r->cells[j];
     V center=v(k%W+.5f,k/(W*W)+.5f,k/W%W+.5f);
@@ -59,18 +59,17 @@ static void ghost_build(Lens l,const Plan *r,int pivot) {
     D color=r->error ? mix(m,PINK,181) : mix(m,k==pivot ? GOLD : TEAL,k==pivot ? 166 : 84);
     cube(l,upright(center,0),0,0,0,.958f,.958f,.958f,color);
   }
-  stampPass=false;
   D outline=r->error ? PINK : TEAL;
   // All ghost samples cover exactly 2x2 pixels. Outline the silhouette
   // even when terrain and the proposed part are the same material.
   bool row[SW/2]={0};
-  for(int y=0;y<SH;y+=2) {
+  for(int y=first;y<end;y+=2) {
     bool left=false;
     for(int x=0;x<SW;x+=2) {
-      float iz=stampZ[y/2][x/2];
+      float iz=stampZ[y/8][x/2][(y/2)&3];
       bool cover=iz*depth[y][x]>1;
       if(cover) {
-        D ink=stampInk[y/2][x/2];
+        D ink=stampInk[y/8][x/2][(y/2)&3];
         float t=1/iz;
         for(int i=y;i<=y+1;i++) for(int j=x;j<=x+1;j++) {
           pixels[i][j]=mix(pixels[i][j],ink,y&2 ? 139 : 175);
@@ -78,10 +77,53 @@ static void ghost_build(Lens l,const Plan *r,int pivot) {
         }
       }
       if(x && cover!=left) pixels[y][x-!cover]=pixels[y+1][x-!cover]=outline;
-      if(y && cover!=row[x/2]) pixels[y-!cover][x]=pixels[y-!cover][x+1]=outline;
+      if(y!=first && cover!=row[x/2]) pixels[y-!cover][x]=pixels[y-!cover][x+1]=outline;
       left=row[x/2]=cover;
     }
+    if (edge && y==(first ? first : end-2)) memcpy(edge,row,sizeof row);
   }
+}
+// The block under the crosshair sits at the base of a tall build.
+// Balance the bands using the projected areas of visible cells plus
+// a constant for compositing each row. No cells are culled here.
+static int ghost_split(Lens l,const Plan *r) {
+  float area=SW*SH*.5f,mid=area*(SH/2);
+  for(int j=0;j<r->n;j++) {
+    int k=r->cells[j];
+    V v0=v(k%W+.5f,k/(W*W)+.5f,k/W%W+.5f);
+    V d=add(v0,mul(l.eye,-1));
+    float z=dot(l.forward,d);
+    if (z<.5f) continue;
+    float w=focal/z,x=160+w*dot(l.right,d),y=120-w*dot(l.up,d),a=.65f*w;
+    float lo=limit(y-a,0,SH),hi=limit(y+a,0,SH);
+    float amount=(hi-lo)*(limit(x+a,0,SW)-limit(x-a,0,SW));
+    area+=amount;mid+=amount*.5f*(hi+lo);
+  }
+  return (int)limit(mid/area+4,8,SH-8)&~7;
+}
+// Each pass owns complete groups of four 2x2 samples. Only the outline
+// at the split needs coverage from both bands after the worker joins.
+static struct { Lens l; const Plan *plan; int pivot,split; bool edge[SW/2]; } stampJob;
+static void ghost_bottom(void) {
+  ghost_rows(stampJob.l,stampJob.plan,stampJob.pivot,stampJob.split,SH,stampJob.edge);
+}
+static void ghost_build(Lens l,const Plan *r,int pivot) {
+  if (!r->n) return;
+  if (worker && r->n>=8) {
+    bool above[SW/2];
+    int split=ghost_split(l,r);
+    stampJob.split=split;
+    stampJob.l=l; stampJob.plan=r; stampJob.pivot=pivot;
+    rowJob=ghost_bottom;
+    SDL_SemPost(begin_rows);
+    ghost_rows(l,r,pivot,0,split,above);
+    SDL_SemWait(rows_done);
+    rowJob=NULL;
+    for(int i=0;i<SW/2;i++) if (above[i]!=stampJob.edge[i]) {
+      int y=split-!stampJob.edge[i];
+      pixels[y][2*i]=pixels[y][2*i+1]=r->error ? PINK : TEAL;
+    }
+  } else ghost_rows(l,r,pivot,0,SH,NULL);
   V q=v(pivot%W,pivot/(W*W),pivot/W%W);
   outline_box(l,q,q,r->error ? PINK : GOLD);
 }

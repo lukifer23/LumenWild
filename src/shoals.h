@@ -159,7 +159,7 @@ static void reef_fish(Lens l,float t) {
 // original order and use their own sample size. Nothing in the upper
 // pass, including a 2x2 terrain sample, ever touches the lower rows.
 static void glass_rows(Lens l,float t,int first,int end) {
-  Slice slice={first,end,0};
+  Slice slice={.first=first,.end=end};
   l.slice=&slice;
   for(int i=0;i<TANK_LIMIT;i++) if (s.tides.tank[i]) {
     D slot=s.tides.tank[i];
