@@ -329,11 +329,9 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
   Blueprint b;
   Plan plan=design_site(p,h,&c->design,facing,&b);
   if (plan.error) {
-    if(plan.missing) {
-      char line[44];
-      snprintf(line,sizeof line,"NEED %d MORE %s",plan.shortage,names[plan.missing]);
-      msg(p,line);
-    } else msg(p,plan.error);
+    char line[44];
+    plan_problem(&plan,line,sizeof line);
+    msg(p,line);
     return;
   }
   if (nc+plan.n>LEN(changes)) { msg(p,"BUSY   TRY AGAIN"); return; }
@@ -501,7 +499,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     milestone=true;
     s.victoryTicks = 120;
     p->score += 500;
-    allmsg("DAWN RESTORED - ISLES UNITED");
+    allmsg("THE ISLES ARE SAFE FROM NIGHT WISPS");
     deed(5);
     return;
   }
@@ -544,11 +542,9 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   } else {
     Plan plan = facing_plan(p,h,pattern,turns);
     if (plan.error) {
-      if (plan.missing) {
-        char note[44];
-        snprintf(note,sizeof note,"NEED %d MORE %s",plan.shortage,names[plan.missing]);
-        msg(p,note);
-      } else msg(p, plan.error);
+      char note[44];
+      plan_problem(&plan,note,sizeof note);
+      msg(p,note);
       return;
     }
     if (!plan.n || nc + plan.n > LEN(changes))
@@ -965,6 +961,38 @@ static bool hearth_shelter(V pos) {
          fabsf(pos.y-18)<3 && at(64,18,64)==HEART;
 }
 #include "wildlife.h"
+// A wild grazer outside the player's lane can be the only thing
+// preventing another animal from stepping aside. Let it make room by
+// taking its own grounded sidestep. Never move a second body during
+// someone else's tick or override a companion's orders.
+static bool make_room(Mob *m,Player *p,Cmd *c) {
+  if (fabsf(c->dx)+fabsf(c->dz)<.05f) return false;
+  float sn=sinf(p->yaw),cs=cosf(p->yaw);
+  float vx=cs*c->dx+sn*c->dz,vz=sn*c->dx-cs*c->dz;
+  bool across=fabsf(vz)>fabsf(vx);
+  float d=across ? m->pos.x-p->pos.x : m->pos.z-p->pos.z;
+  if (fabsf(d)<=.79f || fabsf(d)>=1.68f) return false;
+  for(int i=0;i<HERD;i++) {
+    Mob *near=s.crit+i;
+    if (m==near || !grazer_id(i) || s.herd[i].order==POINTING) continue;
+    float x=near->pos.x-p->pos.x,z=near->pos.z-p->pos.z;
+    if (fabsf(across ? x : z)>.79f || x*vx+z*vz<-.01f ||
+        (dist(near->pos,p->pos)>=1.55f && !grazer_over_step(near,p))) continue;
+    V pass=near->pos;
+    if (across) pass.x=p->pos.x+copysignf(.88f,d);
+    else pass.z=p->pos.z+copysignf(.88f,d);
+    if (!overlaps(pass,body(near),m->pos,body(m))) continue;
+    V q=m->pos;
+    if (across) q.x+=copysignf(.085f,d);
+    else q.z+=copysignf(.085f,d);
+    bool edge=!solid(get(add(m->pos,v(0,-.1f,0))));
+    if (!lane_support(m,q,edge) || !paw_free(m,q)) return false;
+    m->a=atan2f(p->pos.x-q.x,q.z-p->pos.z);
+    m->pos=q;
+    return true;
+  }
+  return false;
+}
 static void mobs(void) {
   bool night = sun() < .36f;
   if (harbors()) dock_routine();
@@ -1050,6 +1078,7 @@ static void mobs(void) {
       // behaviour should suspend a grazer halfway down a stair.
       paw_land(m,.08f);
       if (!on_paws(m)) continue;
+      if (d<3 && make_room(m,p,in+(p-s.p))) continue;
     }
     if (!bad && m->kind!=TRADER && (d<1.55f || grazer_over_step(m,p)) &&
         yield_path(m,i,p,in[p-s.p].dx,in[p-s.p].dz)) continue;

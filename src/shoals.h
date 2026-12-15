@@ -168,8 +168,10 @@ static void glass_rows(Lens l,float t,int first,int end) {
     if (!fish_visible(l,center,12)) continue;
     if (first || end!=SH) {
       float y=dot(add(center,mul(l.eye,-1)),l.up);
-      // Half the diagonal of a unit cell bounds every moving part.
-      if (first ? y>.88f : y<-.88f) continue;
+      // Project the half-extents of the cell onto camera up. Include
+      // a small margin at the farthest face and split on an even row.
+      float bound=.506f*(fabsf(l.up.x)+fabsf(l.up.y)+fabsf(l.up.z));
+      if (first ? y>bound : y< -bound) continue;
     }
     float phase=t*(2*PI/217)+(k%239)*.055f;
     V q=add(center,v(.098f*cosf(phase),.037f+.055f*sinf(2*phase),.094f*sinf(phase)));

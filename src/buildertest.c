@@ -67,7 +67,12 @@ static Hit site(int shape,int turns) {
   Player *p=self();
   p->pos=v(64.5f,30,73.5f); p->yaw=0; p->pitch=-atan2f(1.57f,5.f); p->ground=1;
   s.trust[0]=3;
+  s.deeds[0]=goals[0]; s.deeds[4]=1;
+  s.tides.best[0]=shoal[0].small; s.tides.landed[0]=1;
+  s.herd[0].finds=1;
+  s.crit[WEST_MOTH].hp=s.crit[EAST_MOTH].hp=4;
   memset(s.book.best,80,sizeof s.book.best);
+  assert(stamp_count()>=6);
   for(int i=1;i<ITEMS;i++) p->inv[i]=50;
   p->belt[0]=required_material(shape) ? required_material(shape) : BOARD;
   Hit h=aim(p);

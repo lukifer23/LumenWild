@@ -99,7 +99,7 @@ static Plan design_site(Player *p,Hit h,const Design *d,int facing,Blueprint *b)
   }
   int cx=h.k%W,cy=h.k/(W*W)+1,cz=h.k/W%W;
   int x0=cx,x1=cx,y1=cy,z0=cz,z1=cz;
-  int anchor=design_anchor(b,d->width);
+  int anchor=design_anchor(b,d->width),obstacle=0;
   for(int j=0;j<b->n;j++) {
     int dx=b->parts[j].x-b->parts[anchor].x;
     int dz=b->parts[j].z-b->parts[anchor].z;
@@ -109,7 +109,7 @@ static Plan design_site(Player *p,Hit h,const Design *d,int facing,Blueprint *b)
     if (!inside(x,y,z) || y<1 || y>=H-2) { r.error="OUTSIDE BUILD AREA"; continue; }
     x0=min(x,x0); x1=max(x,x1); y1=max(y,y1); z0=min(z,z0); z1=max(z,z1);
     int k=idx(x,y,z),a=b->parts[j].block;
-    if (world[k]!=AIR && world[k]!=SEA) r.error="SPACE OCCUPIED";
+    if (!obstacle && world[k]!=AIR && world[k]!=SEA) obstacle=k+1;
     if (world[k]==SEA && dive_well(x,z) && y>=s.court[PEARL]-6 && y<s.court[PEARL])
       r.error="RING THE DIVE BELL FIRST";
     if (port_of(&s,x,y,z)>=0 || port_clearance(x,y,z)) r.error="KEEP DOCK OR TRIAL CLEAR";
@@ -124,11 +124,7 @@ static Plan design_site(Player *p,Hit h,const Design *d,int facing,Blueprint *b)
   // Keep people and creatures out of the whole box, even a hollow
   // room whose walls do not actually touch their bodies.
   if (!r.error) r.error=site_occupant(x0,cy,z0,x1,y1,z1);
-  if (!r.error && harbors() && cy<=17 && y1>=16)
-    for (int i=0;i<LEN(s.cloud.guide);i++) {
-      Mob *m=s.cloud.guide+i;
-      if (in_volume(m->pos,body(m),x0,cy,z0,x1,y1,z1)) r.error="PILOT IN THE WAY";
-    }
+  if (!r.error && obstacle) { r.error="SPACE OCCUPIED"; r.obstacle=obstacle; }
   if (s.mode!=2 && !r.error) for (int i=1;i<ITEMS;i++) if(p->inv[i]<b->cost[i]) {
     r.missing=i;
     r.shortage=b->cost[i]-p->inv[i];

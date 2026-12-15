@@ -1,48 +1,6 @@
 #pragma once
-// A textured miniature in the same compass orientation as a stamp.
-// Back-to-front diagonals, then lower to upper on each diagonal. Even a
-// tall, thin plan fits the 140 by 100 window without a second 3D pass.
-static void desk_block(int x,int y,int h,int m) {
-  int w=2*h;
-  for(int j=-w;j<w;j++) {
-    int half=(j<0 ? w+j : w-1-j)/2,lip=y+half;
-    int u=(j+w)%w*8/w;
-    for(int r=0;r<w;r++) {
-      D color=tex[m][j<0 ? 2 : 0][(j<0 ? u : 7-u)+8*(r*8/w)];
-      int light=j==-w || !j || r==w-1 ? 129 : j<0 ? 213 : 167;
-      pixels[lip+r][x+j]=lit(color,light);
-    }
-    for (int r=-half;r<=half;r++) {
-      int a=max(0,min(7,(2*r+j+w)*4/w)),b=max(0,min(7,(2*r-j+w)*4/w));
-      D c=tex[m][1][a+b*8];
-      pixels[y+r][x+j]=(r==half || r==-half) ? mix(c,GOLD,45) : c;
-    }
-  }
-}
 static void desk_model(const Blueprint *b,int face) {
-  int xx[PLAN_CELLS],zz[PLAN_CELLS];
-  int left=32,right=-32,top=32,bottom=-32;
-  for(int i=0;i<b->n;i++) {
-    int x=b->parts[i].x,z=b->parts[i].z;
-    if(face&4) x=-x;
-    turn_plan(&x,&z,face);
-    xx[i]=2*(x-z);
-    zz[i]=x+z;
-    int j=x+z-2*b->parts[i].y;
-    left=min(left,xx[i]-2); right=max(right,xx[i]+2);
-    top=min(top,j-1); bottom=max(bottom,j+3);
-  }
-  int h=min(12,min(140/(right-left),100/(bottom-top)));
-  int x=84-(left+right)*h/2,y=112-(top+bottom)*h/2;
-  for (int i=0;i<b->n;i++) if(!b->parts[i].y) {
-    for(int q=-h;q<=h;q++) {
-      int w=2*(h-abs(q));
-      box(x+xx[i]*h-w,y+(zz[i]+2)*h+q+3,2*w+1,1,0x091728);
-    }
-  }
-  for(int row=-14;row<=14;row++) for(int i=0;i<b->n;i++)
-    if (zz[i]==row)
-      desk_block(x+xx[i]*h,y+(row-2*b->parts[i].y)*h,h,b->parts[i].block);
+  miniature(b,face,true,84,112,140,102);
 }
 static void desk_panel(void) {
   bool review=desk.screen==REVIEW_PLAN,erase=desk.screen==ERASE_PLAN;

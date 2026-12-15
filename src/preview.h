@@ -57,8 +57,12 @@ static void preview(Player *cam) {
   D color = plan.error ? PINK : TEAL;
   V o = eyes(cam), f = dir(cam), r = v(cosf(cam->yaw),0,sinf(cam->yaw)),
     up = v(-r.z*sinf(cam->pitch),cosf(cam->pitch),r.x*sinf(cam->pitch));
-  for (int i = 0; i < plan.n; i++) {
-    int k = plan.cells[i];
+  for (int i = 0; i < plan.n+(plan.obstacle!=0); i++) {
+    // The blocked cell may be a low branch in a hollow room, outside
+    // the actual material list. Mark it last, clipped by normal depth.
+    int k=i==plan.n ? abs(plan.obstacle)-1 : plan.cells[i];
+    D edge=i==plan.n ? (s.tick%30<15 ? GOLD : WHITE) :
+           plan.shape>=GARDEN && !plan.error ? tint[plan.blocks[i]] : color;
     V base = v(k%W, k/(W*W), k/W%W);
     Corner corners[8];
     for (int n = 0; n < 8; n++) {
@@ -69,15 +73,12 @@ static void preview(Player *cam) {
           (Corner){160+195*dot(r,d)/z,120-195*dot(up,d)/z,z};
       for (int bit = 1; bit <= 4; bit *= 2)
         if (n & bit)
-          preview_edge(corners[n^bit], corners[n], plan.shape>=GARDEN && !plan.error ? tint[plan.blocks[i]] : color);
+          preview_edge(corners[n^bit], corners[n], edge);
     }
   }
   if (plan.error || plan.shape) {
     char label[44];
-    if (plan.missing)
-      snprintf(label,sizeof label,"NEED %d MORE %s",plan.shortage,names[plan.missing]);
-    else if (plan.error)
-      snprintf(label,sizeof label,"L2 BUILD   %s",plan.error);
+    if (plan.error) plan_problem(&plan,label,sizeof label);
     else if (plan.shape>=GARDEN)
       snprintf(label,sizeof label,"L2 %s  %d BLOCKS",shapes[plan.shape],plan.n);
     else

@@ -356,6 +356,14 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   cube(l,root,0,1,-.22f,.43f,.48f,.2f,0x854434);
   cube(l,root,0,1.13f,-.26f,.46f,.17f,.18f,0xd08143);
   cube(l,root,0,1.05f,-.36f,.095f,.12f,.025f,GOLD);
+  if (s.won && z<10 && stamp_count()==TRIP_COUNT) {
+    // Eight-point sun clasp, above the rolled blanket.
+    cube(l,root,0,1.056f,-.386f,.15f,.15f,.034f,0x173152);
+    cube(l,root,0,1.056f,-.411f,.196f,.056f,.024f,GOLD);
+    cube(l,root,0,1.056f,-.412f,.056f,.196f,.024f,GOLD);
+    cube(l,root,0,1.056f,-.418f,.102f,.102f,.028f,0xffb444);
+    cube(l,root,0,1.056f,-.44f,.059f,.059f,.023f,WHITE);
+  }
   // Bedroll, brass clasps and a scarf that trails behind the shoulders.
   cube(l,root,0,1.27f,0,.63f,.135f,.49f,scarfColor);
   if (z<10) {
@@ -582,7 +590,7 @@ static void trader(Player *cam,Mob m,int id) {
   draw_resident(cam,m,id,s.tick,false);
 }
 #include "pasturemodel.h"
-static void glowmoth(Player *cam,Mob m,int id) {
+static void moth_pose(Player *cam,Mob m,int id,float beat) {
   Lens l=lens(cam);
   Joint body=upright(add(m.pos,v(0,1,0)),m.a);
   D rim=bonded(&m) ? GOLD : id==WEST_MOTH ? 0xb78cff : 0xff8296;
@@ -592,7 +600,7 @@ static void glowmoth(Player *cam,Mob m,int id) {
   for (int side=-1;side<=1;side+=2) {
     cube(l,body,.073f*side,.045f,.33f,.054f,.08f,.027f,INK);
     cube(l,body,.10f*side,.18f,.21f,.032f,.15f,.04f,WHITE);
-    float a=side*(.28f+.72f*sinf(s.tick*.41f+id));
+    float a=side*(.28f+.72f*sinf(beat*.41f+id));
     Joint wing=body;
     wing.right=add(mul(body.right,cosf(a)),mul(body.up,sinf(a)));
     wing.up=add(mul(body.up,cosf(a)),mul(body.right,-sinf(a)));
@@ -604,6 +612,8 @@ static void glowmoth(Player *cam,Mob m,int id) {
     cube(l,wing,.47f*side,0,.09f,.085f,.087f,.085f,WHITE);
   }
 }
+
+static void glowmoth(Player *cam,Mob m,int id) { moth_pose(cam,m,id,s.tick); }
 
 #include "shoals.h"
 

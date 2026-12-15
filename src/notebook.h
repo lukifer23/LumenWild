@@ -65,6 +65,7 @@ static void find_recent(void) {
 }
 static void restore_route(bool fresh) {
   Player *p=self();
+  memset(&journal,0,sizeof journal);
   pinnedRecipe=-1;
   tracking=!s.won && !s.loss && (s.mode==0 || s.mode==3) ? 3 : 0;
   if (fresh || slot<1 || slot>SLOTS) return;
@@ -74,6 +75,10 @@ static void restore_route(bool fresh) {
   if (!b.used || b.seed!=s.seed || b.mode!=s.mode || !p->active) return;
   if (b.recipe<=LEN(recipes)) pinnedRecipe=(int)b.recipe-1;
   if (b.route>0 && b.route<3 && s.crit[6].kind!=FARMER) return;
+  if (outing_route(b.route)) {
+    tracking=trip_done(b.route-TRIP_ROUTE) ? 0 : b.route;
+    return;
+  }
   if (b.route>=TRACK_PLACE && (b.route>=TRACK_PLACE+PLACES || !place(b.route-TRACK_PLACE).name)) return;
   tracking=b.route;
 }

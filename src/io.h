@@ -21,7 +21,7 @@ _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 35
+#define WIRE_REV 36
 enum { BASIC_CMD=offsetof(Cmd,surface) };
 _Static_assert(BASIC_CMD==32 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");

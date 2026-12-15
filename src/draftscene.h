@@ -93,11 +93,10 @@ static void draft_scene(Player *cam) {
   if (draftMode==STAMP_PLAN) {
     Blueprint b;
     Plan r=design_site(p,h,&desk.copy.form,desk.face,&b);
-    if (design_obscured(p,h)) { r.error="SOMEONE IS IN THE WAY"; r.missing=0; }
+    if (design_obscured(p,h)) { r.error="SOMEONE IS IN THE WAY"; r.missing=r.obstacle=0; }
     if (r.error) draftColor=PINK;
     ghost_build(l,&r,h.prev);
-    if(r.missing) snprintf(draftHint,sizeof draftHint,"NEED %d MORE %s",r.shortage,names[r.missing]);
-    else if(r.error) snprintf(draftHint,sizeof draftHint,"%s",r.error);
+    if(r.error) plan_problem(&r,draftHint,sizeof draftHint);
     else snprintf(draftHint,sizeof draftHint,"L2 PLACE   %d BLOCK%s   %d DEG%s",r.n,r.n==1 ? "" : "S",(desk.face&3)*90,desk.face&4 ? "   MIRROR" : "");
     return;
   }

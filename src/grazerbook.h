@@ -4,13 +4,14 @@
 enum { SHOW_DEN=CARE_ACTIONS };
 typedef struct {
   int id,token,collar,count,op[CARE_ACTIONS];
-  bool remote,tips,zoom;
+  bool remote,tips,zoom,outing;
   char old[ISLE_NAME];
 } Paddock;
 static Paddock pasture;
 static void grazer_open(int i,bool remote) {
   const Bond *b=s.herd+i;
-  pasture=(Paddock){.id=i,.token=care_request(i,0,0),.remote=remote,
+  bool trip=page==OUTINGS || (page==COMPANIONS && pasture.outing);
+  pasture=(Paddock){.outing=trip,.id=i,.token=care_request(i,0,0),.remote=remote,
                      .collar=b->collar,.zoom=chartZoom};
   int *line=pasture.op;
   if (!remote && lead_free(me,i)) {
@@ -39,17 +40,19 @@ static void grazer_open(int i,bool remote) {
 static void atlas_herd(void) {
   if (page!=MAP || cur || marking || mineMap || s.loss || down(me)) return;
   int selected=selectedPlace-HERD_ROUTE;
-  if (!grazer_id(selected)) {
-    float best=4096;
-    for(int i=0;i<HERD;i++) if (grazer_id(i)) {
-      float cost=dist(self()->pos,s.crit[i].pos);
-      if (s.herd[i].keeper!=me+1) cost+=companion(i) ? 512 : 1024;
-      if (cost<best) { best=cost; selected=i; }
-    }
-  }
+  if (!grazer_id(selected)) selected=trip_grazer();
   if (grazer_id(selected)) grazer_open(selected,true);
 }
+static bool herd_outing(int i) {
+  return pasture.outing && !trip_done(TRIP_FRIEND) && trip_grazer()==i;
+}
 static void grazer_close(bool resume) {
+  if (!resume && pasture.outing) {
+    openpage(OUTINGS);
+    cur=TRIP_FRIEND;
+    freeze=1;
+    return;
+  }
   openpage(!resume && pasture.remote ? MAP : PLAY);
   if (page==MAP) {
     selectedPlace=grazer_id(pasture.id) ? HERD_ROUTE+pasture.id : CAMP;
@@ -114,7 +117,8 @@ static bool grazer_button(int key) {
       }
     } else if ((key==0 || key==2) && grazer_id(i)) {
       int route=TRACK_PLACE+HERD_ROUTE+i;
-      tracking=route==tracking ? 0 : route;
+      if (herd_outing(i)) select_outing(TRIP_FRIEND);
+      else tracking=route==tracking ? 0 : route;
       grazer_close(true);
       cue(FXChink,.45f,tracking ? 1.24f : .86f,0);
     }

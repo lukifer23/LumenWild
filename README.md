@@ -11,7 +11,64 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Console measurements](VALIDATION.md#trail-friends-38)
+[Console measurements](VALIDATION.md#outings-39)
+
+## Outings · 3.9
+
+![Two outings from the first trail to the gold crest](measurements/outings-3.9.png)
+
+[Watch a 42-second controller run with game audio](measurements/outings-3.9.mp4).
+A returning traveler starts at the pier with two stamps and materials
+for a shelter, catches a Sunfin and builds a home near camp.
+
+In a world, press **Start**, release it, then press **D-pad Right**.
+The album opens at an unfinished outing. **Up/Down** turn the pages.
+**A** starts or stops a compass route. **X** uses the shortcut shown
+at the bottom of the page. For example, it can equip berries, bring up
+a recipe or open the Field Lens. **Y** shows the rewards. **B** backs
+out and **Start** resumes play. On desktop use **Esc → Right**, then
+**Enter**, **E**, **Q** or **Esc** for A, X, Y and B.
+
+For a first trip, try **Twin Lights → X** on a fresh Haven island.
+Take two berries down the lit stairs. Follow the marker to a glowmoth
+and use **L2**. The trail switches to the other roost, then guides you
+back to daylight. If you need a break, save after the first moth.
+The album and your active route will be there next time.
+
+| Outing | How to earn a stamp |
+|---|---|
+| Trail Friend | Give a berry to a grazer with **Y → A**, choose **Search** in care and collect its find with **L2**. |
+| First Catch | Equip seeds. Aim at deep water, tap **L2** to cast and tap it again at the bite. |
+| Homestead | Build at least 12 blocks in total, including a vault. |
+| Canal Crew | Craft four cut stone from three stone. Equip the cut stone and offer it to Moss or Ivy with **L2**. |
+| Twin Lights | Feed both glowmoths in Glowdeep. |
+| Lost Mail | Find all four striped parcels and open them with **L2**. |
+| Field Lens | Save photos of three different kinds of subject in local play. |
+| First Dawn | Make a star core, collect three sky seals and use the camp hearth. |
+
+Stamps count even when the compass points somewhere else. They belong
+to the island. A co-op crew shares progress and permissions. For the
+Field Lens, save and reopen the host island in local play. The compass
+and recipe pin stay personal. On older islands the album offers a
+seal hunt, a sunfruit harvest or a first drill in place of activities
+missing from the original map.
+
+Open **Outings → Y**, pick a reward with the D-pad and press **A** to
+inspect the plan. Press **Y** there to find supplies, **X** to rotate
+or **A** to select. Aim at level ground. The outline marks an obstacle
+and gives its coordinates, even for a branch in the middle of a room.
+Tap **L2** to build. Both plans are free in Creative.
+
+* **Three stamps unlock the Trail Tent.** Set aside 25 planks, four
+  fleece, one lantern and a cot. The 3 × 4 shelter has a white ridge,
+  a reading nook and a window. Use **L2** on the cot to set your
+  return point. Come back at night to sleep.
+* **Six stamps unlock the Glass Spire.** Bring 28 planks, 24 glass,
+  five ladders and a lantern. Leave nine blocks clear above a 3 × 4
+  site. Hold **A** on the ladder to climb to the observation deck.
+  Use **L2** on the clock for the weather and market hours.
+* **Eight stamps earn the gold crest.** Look at your wrist, then use
+  **Start → X** to see the matching clasp on your pack.
 
 ## Trail Friends · 3.8
 
@@ -43,7 +100,7 @@ Fern, the grazer with the sprig, has a separate trail.
   use **Select → L2** to find your friend again.
 
 **Build a den.** On level ground, choose **Build a Den** from care or
-find the last plan under **Start → L1**. A 3 × 3 shelter costs 16
+choose Grazer Den under **Start → L1**. A 3 × 3 shelter costs 16
 planks, one lantern and one fleece outside Creative. Choose it with
 **A** and tap **L2** to build. Stand on the fleece in the middle,
 look at your friend, choose **Y → Set Mat** and walk out the other end.
@@ -128,7 +185,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.8. The host saves the building with the world. Names and the rest of
+3.9. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -285,7 +342,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **33 plans** include a planted nursery, a workshed with an oven,
+The **35 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -389,7 +446,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.8 with wire revision 35. Use only a
+and waypoint. Keep all peers on 3.9 with wire revision 36. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1327,7 +1384,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.8-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.9-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1349,7 +1406,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.8 ZIP and the existing three-game launcher, follow the
+For the 3.9 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1403,6 +1460,8 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Rotate, find supplies | X, Y in plans | E, Q |
 | Toggle unlocked flight | D-pad up | F |
 | Pause or save | Start | Escape |
+| Open Outings | Start → D-pad Right | Escape → Right |
+| Track, use shortcut, check rewards | A, X, Y in Outings | Enter, E, Q |
 | Crew and saves | Start → R1 | Escape, then right bracket |
 | Switch view | Start → X | V |
 | Respawn after defeat | A | Space or Enter |

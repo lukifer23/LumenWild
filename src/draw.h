@@ -427,7 +427,8 @@ static void collect_lights(Player *p) {
   lightCount=count;
   align_lights();
 }
-static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet,bool aerial) {
+#include "still.h"
+static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet,bool aerial,int mode) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
@@ -485,8 +486,15 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     D waterline=reach>0 ? mix(ocean,horizon,(int)limit(52+reach*6,52,256)) : sky;
     for (int i = 0; i < SW; i += step) {
       V d = add(base, mul(rt, rayOffset[i]));
-      Hit a = aerial ? render_hit(o,d,far,row,&air) :
-              above_horizon(d) ? (Hit){-1,-1,0,far} : sight_line(o,d,far,row,0);
+      Hit a;
+      if (mode==REUSING) {
+        RestRay sample=stillRays[hd ? j : j/2][hd ? i : i/2];
+        a=(Hit){sample.face<0 ? -1 : sample.face/4,-1,sample.face&3,sample.distance};
+      } else {
+        a=aerial ? render_hit(o,d,far,row,&air) :
+          above_horizon(d) ? (Hit){-1,-1,0,far} : sight_line(o,d,far,row,0);
+        if (mode==STORING) stillRays[hd ? j : j/2][hd ? i : i/2]=(RestRay){a.k*4+a.side,a.t};
+      }
       D col;
       if (a.k < 0) {
         col = sky;
@@ -580,9 +588,15 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
 // off at altitude. Most ground views encounter a block within a few steps.
 static void terrain(Player *p) {
   V eye=eyes(p);
-  if (get(eye)==SEA) terrain_pass(p,true,false);
-  else if (worker && focal>=97 && eye.y>=26.f) terrain_pass(p,false,true);
-  else terrain_pass(p,false,false);
+  if (get(eye)==SEA) terrain_pass(p,true,false,TRACING);
+  else if (worker && focal>=97 && eye.y>=26.f) terrain_pass(p,false,true,TRACING);
+  else terrain_pass(p,false,false,TRACING);
+}
+// Keep the moving-camera hot path independent of rest bookkeeping.
+static __attribute__((noinline)) void steady_terrain(Player *p) {
+  V eye=eyes(p);
+  bool wet=get(eye)==SEA;
+  terrain_pass(p,wet,!wet && worker && focal>=97 && eye.y>=26.f,stillPass);
 }
 static SDL_sem *begin_rows, *rows_done;
 static Player *camera;
@@ -594,6 +608,7 @@ static int render_worker(void *data) {
   for (;;) {
     SDL_SemWait(begin_rows);
     if (rowJob) rowJob();
+    else if (camera && stillPass!=TRACING) steady_terrain(camera);
     else if (camera) terrain(camera);
     else return 0;
     SDL_SemPost(rows_done);
@@ -624,16 +639,17 @@ static void stop_worker(void) {
 #include "pollinators.h"
 static void draw_rows(Player *p) {
   prepare_landscape();
+  check_view(p);
   // Each renderer owns disjoint scanlines. No mutation until both return.
   if (worker && focal>=97) survey(eyes(p),min(SURVEY_MAX,2+(int)(survey_speed()*farclip)));
   SDL_AtomicSet(&nextRow,0);
   if (worker) {
     camera = p;
     SDL_SemPost(begin_rows);
-    terrain(p);
+    if (stillPass==TRACING) terrain(p); else steady_terrain(p);
     SDL_SemWait(rows_done);
-  } else
-    terrain(p);
+  } else if (stillPass==TRACING) terrain(p);
+  else steady_terrain(p);
 }
 #include "rinkview.h"
 static void view(Player *p) {

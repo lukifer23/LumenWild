@@ -24,7 +24,27 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#starry-courts-18)
+[Validation record](VALIDATION.md#outings-39)
+
+## What to try in 3.9
+
+On a fresh Haven island use **Start → D-pad Right**, pick **Twin
+Lights** and press **X**. Offer a berry to one glowmoth. Save, return
+to the title and resume. The compass should lead you to the other
+roost. After the second feeding it should lead to the exit. Check the
+stairway in both directions with grazers approaching the berries.
+
+Try another outing with tracking off. The stamp should still appear.
+With three stamps open **Outings → Y**, inspect the Trail Tent and
+rotate it. Try a site with an overhanging branch and check the marked
+block. Build on a clear 3 × 4 site. Test the bedside shelf, set the
+cot with **L2** and rest. Check the doorway from the pillow.
+
+At six stamps, climb the Glass Spire. Save on the upper deck and
+descend after reopening. At eight, compare the first-person clasp
+and the one on your pack in third person. On a shared island, keep
+the guest's album open while the host earns a stamp. The host and
+guest should see the same plan unlock and pay from their own packs.
 
 ## What to try in 3.8
 
@@ -188,8 +208,9 @@ also lists keyboard and mouse controls.
 For a quick comparison try seeds 1701–1704 in empty slots. The valleys,
 flooded channels, snowy highlands and autumn woods vary the landscape,
 trees and shorelines. The camp, villages and court coordinates stay
-consistent so a player can learn the roads. The island has 128 × 128
-columns, 48 blocks high, fixed edges and static water. You can reshape
+consistent so a player can learn the roads. Classic islands have 128 × 128
+columns. Four-island worlds have 256 × 256. Both are 48 blocks high
+with fixed edges and static water. You can reshape
 it extensively. There is no chunk streaming or flowing-water simulation.
 
 ## Movement, building and presentation
@@ -206,14 +227,14 @@ it extensively. There is no chunk streaming or flowing-water simulation.
   steer around simple obstacles. These are local movement rules. A maze
   or a one-block chokepoint can still stall an NPC.
 * The construction preview and simulation share the placement checks.
-  The 22 plans check materials, build limits, occupied cells and site
+  The 35 stock plans and custom plans check materials, build limits, occupied cells and site
   clearance. The plan menu shares the same component list. X rotates
   the plan and Y finds missing materials. Light Pier builds above water.
   Open doors allow passage and cannot close through an actor. The Pearl
   pool stays protected from infill until you ring its submerged bell.
 * An eight-slot belt, a stocked-items filter and one-item vault transfers
   keep resource handling quick. Drill, boots and cloak work while in the
-  pack. A headlamp and reef fins are individually fitted. Eight clothing
+  pack. A headlamp and reef fins are individually fitted. Nine clothing
   options can be previewed from multiple angles.
 * The camera can interpolate between simulation ticks. It uses the
   current pose when blending would change the target. Shoulder view
@@ -239,7 +260,7 @@ for the FAT repair and backup checks.
 | Observed hardware or budget | Consequence for the game |
 | --- | --- |
 | GA36-MB A23 Panel 2, ARMv7 Linux, Cortex-A7 build, SDL 2.32.10 | Keep the native SDL2 runtime. The unit reported goodluckOS 0.0.1 with a supervisor matching 0.1.0. |
-| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 3.3 scene survey peaked at 18,548 KiB for the process. |
+| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 3.9 scene survey peaked at 23,040 KiB for the process. |
 | 640 × 480 at about 55.13 Hz | About 18.14 ms per refresh or 36.28 ms at half rate. The simulation stays at 30 ticks per second. |
 | CPU terrain renderer, two workers including the main thread | Use 160 × 120 terrain and 320 × 240 UI. High detail casts four times as many rays. Keep range 36 initially, then try 24. |
 | 14 logical buttons, six axes, triggers mapped to buttons 6 and 7 | Verify the printed labels, analog travel and speaker on the physical unit. |
@@ -253,12 +274,13 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library still reads older formats 4–6. The first write
-archives that slot's original bytes. The new format is 7. Older builds
-cannot load it. Existing buildings and altars stay as they were. New
-terrain, court trials and parcels require a fresh slot. A checkpoint
-copies a consistent world, then a worker packs and writes it. Wait for
-Save and Leave to finish before powering down.
+The 90-slot library reads formats 4–15. The first save after befriending
+a grazer uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)
+with your profile. Existing buildings and altars stay where they were.
+Original islands without home courts and parcels keep their old layout.
+Play a fresh slot for those activities. Autosave snapshots the players
+and changed terrain, then a worker packs and writes the checkpoint.
+Wait for Save and Leave to finish before powering down.
 
 For final acceptance on a Tekko, follow the [update guide](launcher/TEKKO.md)
 and use a spare profile.

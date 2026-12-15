@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=18 };
+enum { GUIDE_PAGES=19 };
 enum {
   TITLE,
   CREATE,
@@ -19,19 +19,39 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
   "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
-  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN"};
+  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN", "TRAIL TENT", "GLASS SPIRE"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot;
 static void rename_drawing(const char *name);
 static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
+// Reserve the top half of a local route byte for the moving targets.
+// The beacon keeps its original code so its Atlas toggle is shared.
+enum { TRIP_ROUTE=128 };
+static int trip_route(int i) { return i==TRIP_DAWN ? 3 : TRIP_ROUTE+i; }
+static bool outing_route(int n) { return (unsigned)(n-TRIP_ROUTE)<TRIP_DAWN; }
+static int tracked_trip(void) {
+  return tracking==3 ? TRIP_DAWN : outing_route(tracking) ? tracking-TRIP_ROUTE : -1;
+}
+static int trip_place(int trip);
+static int outing_mine(Player *p);
+static int trip_recipe(int trip,Player *p);
+static bool outing_bearing(Player *p);
+static bool outing_focus(Player *p,Hit h,int target,int water);
+static const char *friend_step(int i);
+static struct {
+  D seed,tick,earned;
+  unsigned done;
+  int returnRow,reward,latest,planFrom;
+  bool showing,observing,spread;
+} journal;
 static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1;
 static int paletteBack,paletteReturn=-1;
 static bool palettePlans;
@@ -89,12 +109,13 @@ static void openpage(int i) {
     builder.on=false;
   }
   if (i!=BOOK) paletteReturn=-1;
-  if (i!=PLANS && i!=BOOK) palettePlans=false;
+  if (i!=PLANS && i!=BOOK) { palettePlans=false; journal.planFrom=0; }
   if (i==PLAY) ribbon=(HudMemory){0};
   if (i==MAP) open_chart();
   if (i!=BOOK) planReturn=tradeReturn=-1;
   if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
   if (i == TITLE) {
+    memset(&journal,0,sizeof journal);
     personalSlot=0;
     close_builder();
     pattern = tracking = buildTurns = 0;
@@ -330,6 +351,12 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     return;
   }
   if (page==PLANS) {
+    if (back && journal.planFrom) {
+      int row=journal.planFrom-1;
+      openpage(OUTINGS);
+      cur=row;
+      return;
+    }
     if (back) { openpage(PAUSED); return; }
     if (dx || dy) {
       cur=(cur+dy+4*dx+LEN(shapes))%LEN(shapes);
@@ -634,6 +661,7 @@ static void trail(Player *p) {
     } else route_line(TEAL,"%s   L2 TAKE GOLD SEAL",courts[i]);
     return;
   }
+  if (outing_bearing(p)) return;
   if (tracking>=TRACK_PLACE) {
     if (tracking==TRACK_PLACE+CAVES && mine_here(p)>=0 && !at_mine_exit(p)) {
       mine_bearing(p,WANT_EXIT);
@@ -679,8 +707,13 @@ static void hud(bool external) {
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
   needle=(RouteArrow){0};
   if (draftMode && !s.loss) { drafting_hud(p); return; }
+  Hit h=aim(p);
+  int target=attack_target(p,h);
+  int water=target<0 ? cast_cell(p,h) : -1;
+  bool cast=water>=0;
+  bool focused=outing_route(tracking) && outing_focus(p,h,target,water);
   if (builder.on && !s.loss) builder_hud(p);
-  else if (!training && !challenging(me)) trail(p);
+  else if (!training && !challenging(me) && !focused) trail(p);
   if (needle.line[0]) caption(50,needle.color,needle.line);
   if (!builder.on && !s.loss && !training && !challenging(me) && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
@@ -714,12 +747,8 @@ static void hud(bool external) {
     text(-1,36,WHITE,1,"%s",p->inv[BUSH] || p->inv[FOOD] || p->inv[FRUIT] ?
          "LOW FOOD   Y EAT" : "LOW FOOD   GATHER BERRIES");
   }
-  Hit h=aim(p);
-  int target=attack_target(p,h);
   int hello=!training && !builder.on && target<0 && h.t>4 && !a.timer ?
             resident_contact(p,h) : -1;
-  int water=target<0 ? cast_cell(p,h) : -1;
-  bool cast=water>=0;
   bool busy=hud_busy(p,max(target,hello));
   if (busy) vitals(p);
   if (challenging(me) && !s.loss) hunt_hud(p);
@@ -731,7 +760,10 @@ static void hud(bool external) {
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
   // advertise mining the wall that the defeated wisp just revealed.
-  int actionY=external ? 81 : 139;
+  int actionY=external ? 82 : 139;
+  // Close-up care and aquarium labels go above the subject. Both
+  // route text and the pin can be present at the same time.
+  int closeY=pinnedRecipe<0 ? 69 : needle.line[0] ? 84 : 50;
   bool showAction=!a.timer && (target>=0 || !p->cool || !s.impact[me].target);
   if (challenging(me) && (guardian_id(target) || (target<0 && h.k>=0 && !cast))) {
     showAction=false;
@@ -765,7 +797,7 @@ static void hud(bool external) {
   } else if (showAction && target<0 && !builder.on && can_tend(p,h)) {
     char line[44]; int occupant=tank_fish(h.k);
     snprintf(line,sizeof line,"%s   Y AQUARIUM",occupant<0 ? "EMPTY" : shoal[occupant].name);
-    caption(70,occupant<0 ? WHITE : TEAL,line);
+    caption(closeY,occupant<0 ? WHITE : TEAL,line);
   } else if (showAction && target<0 && gate_aim(p,h)>=0) {
     box(71,actionY,178,12,INK);
     text(-1,actionY+2,TEAL,1,"L2 WAYGATES   B AND L2 BUILD");
@@ -825,6 +857,7 @@ static void hud(bool external) {
       if (a==HEART) label=s.seals<3 ? "FIND 3 SEALS - SELECT THEN LEFT" :
         p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
       if (a==BEAM) label="DAWN RESTORED";
+      if (a==SHELF) label="L2 READ A TIP   R2 MINE";
       if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
       if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
       if (a==LAMP && tank_block(h.k)) label="Y AT GLASS   REMOVE THE FISH FIRST";
@@ -848,6 +881,7 @@ static void hud(bool external) {
           b->order==POINTING ? "L2 CACHE   Y CARE" :
           b->gifts ? "Y COLLECT FLEECE" : b->order==SEARCHING ? "SEARCHING   Y CARE" :
           b->walked==TRAIL_FULL ? "Y CARE AND SEARCH" : "Y CARE";
+      if (focused && tracked_trip()==TRIP_FRIEND) verb=friend_step(target);
       snprintf(action,sizeof action,"%s   %s",grazer_name(target),verb);
       label=tracking==TRACK_PLACE+HERD_ROUTE+target ? verb : action;
     }
@@ -858,15 +892,17 @@ static void hud(bool external) {
       label = timer;
     }
     bool hurt=s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
-    int y=grazer_id(target) && !hurt && !external ? 69 :
+    int y=grazer_id(target) && !hurt && !external ? closeY :
           fern(target) && !hurt && !external ? 164 : actionY;
-    if (busy || label!=generic) caption(y,fern(target) ? GOLD : WHITE,label);
+    if ((busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
+      caption(y,fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
   if (builder.on && !p->ttl && !a.timer) note=pattern ?
     "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   R3 PICK   SELECT END";
-  if (!builder.on && intro) note=hello>=0 ? "LEFT STICK MOVE   RIGHT STICK LOOK   A JUMP" :
+  if (!builder.on && intro) note=s.tick>=420 && s.tick%600>=420 ?
+      "START THEN RIGHT   PICK AN OUTING" : hello>=0 ? "LEFT STICK MOVE   RIGHT STICK LOOK   A JUMP" :
       "R2 ATTACK / MINE    L2 USE / PLACE";
   if (!p->ttl && !a.timer && s.cloud.won && !p->ground && !p->fly && get(p->pos)==AIR && !s.far.sailing[me] && !builder.on)
     note=s.cloud.gust[me] ? "WINDSTEP" : s.cloud.spent[me] ? "WINDSTEP RECHARGING" : "L3 WINDSTEP";
@@ -1018,7 +1054,13 @@ static void guide(void) {
        "Y THEN SEARCH   FOLLOW THE GOLD DUST","L2 CLAIM   WALK 16 BLOCKS TO REFILL",
        "ONE FIND DOUBLES FLEECE FROM TRADE","THREE FINDS DOUBLE FUTURE REWARDS",
        "STAND ON FLEECE   Y SET MAT   STEP OFF","ADD A ROOF TWO TO FIVE BLOCKS ABOVE",
-       "A GRAZER AT HOME GIVES FLEECE AT DAWN"}};
+       "A GRAZER AT HOME GIVES FLEECE AT DAWN"},
+      {"OUTINGS   START THEN RIGHT","UP DOWN TO CHOOSE AN ISLAND GOAL",
+       "A TRACK   FOLLOW THE COMPASS AND HINT","X OPENS A SHORTCUT FOR THE NEXT STEP",
+       "A ON THE SAME ROUTE TO STOP TRACKING","PLAY ANY ORDER   YOU CAN EARN STAMPS",
+       "EVEN WHEN NOT FOLLOWING A ROUTE","Y REWARDS   A INSPECT THE PLAN",
+       "3 TRAIL TENT   6 GLASS SPIRE","8 GOLD CREST ON YOUR PACK AND WRIST",
+       "THE FIELD LENS REQUIRES LOCAL PLAY"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1103,7 +1145,12 @@ static void menuart(void) {
   if (page==MAP && cur==0) { chart(); return; }
   dim(152);
   panel(37, 12, 246, 215);
-  text(-1, 22, GOLD, 2, "%s", labels[page]);
+  if (page==PAUSED && !aloft(me) && !s.loss && !down(me)) {
+    text(50,22,GOLD,2,"CAMP MENU");
+    plate(164,20,108,18,TEAL);
+    text(170,25,WHITE,1,"RIGHT OUTINGS");
+    text(251,25,GOLD,1,"%d/8",stamp_count());
+  } else text(-1, 22, GOLD, 2, "%s", labels[page]);
   if (page == HELP)
     guide();
   if (page == MAP)
@@ -1138,6 +1185,10 @@ static void menuart(void) {
          aloft(me) ? "SAVE TO KEEP YOUR TIME AND PROGRESS" :
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
          pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :
+         stamp_cost(pattern) ? "AIM AT NEAR EDGE OF LEVEL 3X4" :
+         floats(pattern) ? "AIM AT LEVEL SHORE OR WATER" :
+         pattern==WAYGATE ? "AIM AT MIDDLE OF LEVEL 3 WIDE" :
+         pattern==TRAIL_POST ? "AIM AT GROUND   1X1" :
          pattern>=GARDEN ? "AIM AT NEAR EDGE OF LEVEL 3X3" :
          pattern==CLOCKWORK ? "1 PLANK   L2 FORECAST" :
          pattern==CHIMES ? "1 PLANK   L2 PLAY OR STOP" :

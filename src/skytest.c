@@ -67,10 +67,81 @@ static void compare_light(void) {
   lightCount=0;
   puts("PASS 544000 reference lighting samples at every emitter count");
 }
+// With a steady view the geometry may be shared between scans. Compare
+// against a fresh trace under changed lighting, aim, weather and water.
+static void shade_again(Player *p) {
+  collect_lights(p);
+  draw_rows(p);
+  assert(stillPass==REUSING);
+  D rgb=digest((const U *)pixels,sizeof pixels),z=digest((const U *)depth,sizeof depth);
+  stillPass=TRACING;
+  draw_rows(p);
+  assert(stillPass==STORING);
+  assert(rgb==digest((const U *)pixels,sizeof pixels) && z==digest((const U *)depth,sizeof depth));
+}
+static void changed_view(Player *p) {
+  collect_lights(p);
+  draw_rows(p);
+  assert(stillPass==TRACING);
+  D rgb=digest((const U *)pixels,sizeof pixels),z=digest((const U *)depth,sizeof depth);
+  draw_rows(p);
+  assert(stillPass==STORING);
+  assert(rgb==digest((const U *)pixels,sizeof pixels) && z==digest((const U *)depth,sizeof depth));
+  shade_again(p);
+}
+static void still_views(void) {
+  textures();
+  for(int large=0;large<2;large++) {
+    generate(1701,1);
+    if (large) assert(expand_world(1,0));
+    Player *p=self();
+    s.tick=2000;
+    p->pos=v(64.5f,18,65.5f);p->yaw=PI;p->pitch=-.32f;
+    for(hd=0;hd<=1;hd++) {
+      set_projection(195);
+      changed_view(p);
+      s.tick=DAY*3/4;shade_again(p);
+      s.fitted[0]=HEADLAMP;shade_again(p);
+      nc=0;
+      int roof=idx(64,24,68),k=idx(64,18,68);
+      assert(change(roof,ROCK));
+      changed_view(p);
+      D before=skyRevision;
+      assert(change(k,GLASS) && before==skyRevision);
+      changed_view(p);
+      p->aim=k;p->mine=12;shade_again(p);
+      p->mine=0;
+      assert(change(k,AIR) && before==skyRevision);
+      changed_view(p);
+      assert(change(roof,AIR));
+      changed_view(p);
+      farclip=56;changed_view(p);
+      s.tick=200;changed_view(p);
+      s.tick=rain_start()+350;changed_view(p);
+      s.tick=2145;changed_view(p);
+      p->yaw=nextafterf(p->yaw,10);changed_view(p);
+      p->pitch+=.019f;changed_view(p);
+      set_projection(97);changed_view(p);
+      set_projection(280);changed_view(p);
+      p->pos=v(64.5f,13,85.5f);changed_view(p);
+      assert(get(eyes(p))==SEA);
+      s.tick+=122;shade_again(p);
+      p->pos=v(64.5f,37,80.5f);changed_view(p);
+      p->pitch=-.49f;changed_view(p);
+      s.tick+=14;shade_again(p);
+      s.tick=2000;farclip=36;s.fitted[0]=0;
+      p->pos=v(64.5f,18,65.5f);p->yaw=PI;p->pitch=-.32f;
+    }
+  }
+  hd=0;set_projection(195);
+  puts("PASS steady views match full color and depth, lamps, glass beneath a roof, wave motion, mining, weather, turns, detail and zoom");
+}
 int main(void) {
   compare_light();
   check_border();
+  still_views();
   start_worker(); assert(worker);
+  still_views();
   for (int seed=1;seed<=5+GEOLOGIES;seed++) {
     generate(seed*1701,1);
     if (seed>5) assert(expand_world(seed-5,0));

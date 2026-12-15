@@ -18,7 +18,7 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
+  bool atCamp = page==OUTINGS || page==COMPANIONS || page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
                 (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
@@ -66,7 +66,10 @@ static void soundtrack(void) {
   SDL_UnlockAudioDevice(audio);
 }
 #ifdef LW_PAD_TEST
-static int16_t recording[22050*30];
+#ifndef LW_CLIP_SECONDS
+#define LW_CLIP_SECONDS 11
+#endif
+static int16_t recording[22050*LW_CLIP_SECONDS];
 static int recorded;
 static bool capture;
 #endif

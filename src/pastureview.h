@@ -191,7 +191,7 @@ static void grazer_panel(float beat) {
   text(-1,195,notice[0] ? PINK : GOLD,1,"%s",notice[0] ? notice : tip);
   box(0,211,SW,29,0x182d44);
   if (pasture.remote)
-    harbor_button(16,220,"X",tracking==TRACK_PLACE+HERD_ROUTE+i ? "UNTRACK" : "TRACK",TEAL);
+    harbor_button(16,220,"X",herd_outing(i) ? "OUTING" : tracking==TRACK_PLACE+HERD_ROUTE+i ? "UNTRACK" : "TRACK",TEAL);
   else if (op>=0) {
     harbor_button(16,220,"A","CHOOSE",TEAL);
     if (b->order) harbor_button(98,220,"X","NAME",0x83baff);

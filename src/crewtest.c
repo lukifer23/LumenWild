@@ -195,6 +195,7 @@ static void host_process(const char *out) {
   puts("PASS guest kept independent host copy with both packs, outfit, gear, fish, vault, waypoint, fall site and wall");
 }
 #include "pasturelink.h"
+#include "outinglink.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<550 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
@@ -206,4 +207,5 @@ int main(int argc,char **argv) {
   wide=true;
   host_process(group);
   farm_link(argv[1]);
+  outing_link(argv[1]);
 }

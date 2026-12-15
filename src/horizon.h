@@ -130,7 +130,9 @@ static inline AirRow clear_air(V o,RayRow row,float far,float speed) {
   }
   return a;
 }
-static inline Hit render_hit(V o,V d,float far,RayRow row,AirRow *a) {
+// Both moving and steady cameras invoke this inner loop. Outlining it
+// costs around a millisecond per aerial view on the Cortex-A7.
+static inline __attribute__((always_inline)) Hit render_hit(V o,V d,float far,RayRow row,AirRow *a) {
   float skip=a->any ? a->start[sector(d)] : 0;
   if (skip>=far || above_horizon(d)) return (Hit){-1,-1,0,far};
   return sight_line(o,d,far,row,skip);

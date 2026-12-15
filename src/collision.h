@@ -192,7 +192,19 @@ static bool grazer_over_step(const Mob *m,const Player *p) {
       m->pos.y-p->pos.y>=2.75f) return false;
   V up=p->pos;
   up.y=fl(up.y+.12f)+1.001f;
-  return overlaps(up,person,m->pos,body(m)) && !blocked(up);
+  Body b=body(m);
+  float x=m->pos.x-up.x,z=m->pos.z-up.z;
+  if (fabsf(x)>.94f || fabsf(z)>.94f || blocked(up)) return false;
+  if (overlaps(up,person,m->pos,b)) return true;
+  // The body at rest can be clear by a fraction of a tile, yet the
+  // raised end of the next stride can be occupied. Match the two
+  // horizontal axes of walk_or_swim, including the fastest boot stride.
+  V q=p->pos;
+  if (fabsf(x)>fabsf(z)) q.x+=copysignf(.25f,x);
+  else q.z+=copysignf(.25f,z);
+  if (!blocked(q)) return false;
+  q.y=up.y;
+  return overlaps(q,person,m->pos,b) && !blocked(q);
 }
 static bool lane_support(Mob *m,V q,bool edge) {
   if (mob_blocked(m,q) || get(q)!=AIR) return false;
@@ -211,7 +223,12 @@ static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
   // A grazer that already straddles a stair may slide back to
   // safety on its planted hooves. Do not push one off flat ground.
   bool edge=high || (m->kind==1 && !solid(get(add(m->pos,v(0,-.1f,0)))));
-  if (!high && x*vx+z*vz<-.01f) {
+  // On a descent a foot can land on the back of an animal whose
+  // centre has already passed behind the player. It has to sidestep
+  // before the player can drop low enough to clear the tunnel roof.
+  bool under=m->kind==1 && p->ground && fabsf(p->pos.y-m->pos.y-body(m).high)<.003f &&
+             overlaps(add(p->pos,v(0,-.004f,0)),person,m->pos,body(m));
+  if (!high && !under && x*vx+z*vz<-.01f) {
     // At a corner the shoulder can still be touching ours after its
     // centre is behind us. Check a slide on either axis, as the player
     // solver would, before deciding that we have passed one another.

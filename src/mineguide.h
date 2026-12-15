@@ -3,10 +3,11 @@
 // aid. Buried veins outside the tunnels stay hidden and no path is saved.
 enum {
   MINE_X=MOUTH-15, MINE_Z=FORK_Z-5, MINE_W=31, MINE_H=23,
-  MINE_N=MINE_W*MINE_H, WANT_COPPER=1, WANT_STAR=2, WANT_EXIT=4
+  MINE_N=MINE_W*MINE_H, WANT_COPPER=1, WANT_STAR=2, WANT_EXIT=4,
+  WANT_WEST=8, WANT_EAST=16, WANT_MOTHS=WANT_WEST|WANT_EAST
 };
 typedef struct {
-  int start, wants, ore, count;
+  int start, wants, ore, count, roost;
   D revision;
   short path[MINE_N];
   U open[MINE_N], deposit[MINE_N];
@@ -21,6 +22,7 @@ static int beacon_recipe(Player *p) {
 }
 static int bench_focus(Player *p) {
   if (pinnedRecipe>=0) return pinnedRecipe;
+  if (outing_route(tracking)) return max(0,trip_recipe(tracked_trip(),p));
   return tracking==3 ? max(0,beacon_recipe(p)) : 0;
 }
 static int mine_cell(int x,int z) {
@@ -93,6 +95,19 @@ static MinePlan *mine_plan(int start,int wants) {
   if (wants==WANT_EXIT) {
     int exit=mine_cell(MOUTH,59);
     if (steps[exit]>=0) end=exit;
+  }
+  // Prefer a reachable approach two tiles back from each roost, with
+  // enough space to turn and aim. Both branches use the same live BFS
+  // as the descent. A walled-off branch cannot mask an open one.
+  if (wants&WANT_MOTHS) for (int id=WEST_MOTH;id<=EAST_MOTH;id++) {
+    if (!(wants&(id==WEST_MOTH ? WANT_WEST : WANT_EAST))) continue;
+    int ax=roost_x(id)+(id==WEST_MOTH ? 2 : -2);
+    for (int z=FORK_Z-2;z<=FORK_Z+2;z++) for(int x=roost_x(id)-2;x<=roost_x(id)+2;x++) {
+      int n=mine_cell(x,z);
+      if (n<0 || steps[n]<0 || !m.open[n]) continue;
+      int cost=steps[n]+8*(abs(z-FORK_Z)+abs(x-ax));
+      if (cost<best) { best=cost; end=n; m.roost=id; }
+    }
   }
   for (int i=0;i<MINE_N;i++) {
     int x=mine_x(i),z=mine_z(i);
@@ -173,27 +188,34 @@ static void mine_lights(Player *cam,int wants) {
 static void mine_bearing(Player *p,int wants) {
   MinePlan *m=mine_plan(mine_here(p),wants);
   if (!m->count) {
-    route_line(GOLD,"%s",wants==WANT_EXIT ? "EXIT BLOCKED   CLEAR STAIRS AT X68" :
+    route_line(GOLD,"%s",wants&WANT_MOTHS ? "ROOST BLOCKED   CLEAR TUNNEL AT Z43" :
+      wants==WANT_EXIT ? "EXIT BLOCKED   CLEAR STAIRS AT X68" :
       wants==WANT_STAR ? "SEEK BLUE ORE OR DEFEAT WISPS" :
       "NO CLEAR ROUTE   CHECK MAP OR DIG");
     return;
   }
   bool ore=m->ore>=0,star=ore && world[m->ore]==STAR;
-  V q=mine_next(m);
+  bool feeding=m->roost && m->count<=2;
+  V q=feeding ? s.crit[m->roost].pos : mine_next(m);
   float dx=q.x-p->pos.x,dz=q.z-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
   if (dx*dx+dz*dz>.16f) route_mark(angle);
   const char *turn=fabsf(angle)<.25f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
   D color=!ore ? TEAL : star ? 0x86d5ff : 0xffad70;
-  if (ore) {
+  if (m->roost) {
+    const char *wing=m->roost==WEST_MOTH ? "WEST" : "EAST";
+    if (feeding) route_line(0xe3b7ff,"%s MOTH   %s",wing,p->belt[p->slot]!=BUSH ? "EQUIP BERRIES" :
+      aimed_mob(p,aim(p))==m->roost ? "L2 FEED" : "FACE THE MOTH");
+    else route_line(0xe3b7ff,"%s ROOST   %s   %d AWAY",wing,turn,m->count-1);
+  } else if (ore) {
     const char *action=turn;
     if (mine_in_reach(m,eyes(p))) {
       float pit=atan2f(q.y-eyes(p).y,hypotf(dx,dz))-p->pitch;
       if (aim(p).k==m->ore) action="R2 MINE";
       else if (fabsf(angle)<.18f) action=fabsf(pit)<.15f ? "AIM AT GLOW" : pit<0 ? "LOOK DOWN" : "LOOK UP";
-      route_line(color,"%s %d/3   %s",names[world[m->ore]],p->inv[world[m->ore]],action);
+      route_line(color,"%s %d/%d   %s",names[world[m->ore]],p->inv[world[m->ore]],tracked_trip()==TRIP_HOME ? 1 : 3,action);
     } else {
-      route_line(color,"%s %d/3   %s   %d AWAY",names[world[m->ore]],p->inv[world[m->ore]],turn,m->count);
+      route_line(color,"%s %d/%d   %s   %d AWAY",names[world[m->ore]],p->inv[world[m->ore]],tracked_trip()==TRIP_HOME ? 1 : 3,turn,m->count);
     }
   } else route_line(color,"EXIT STAIRS   %s   %d AWAY",turn,m->count-1);
 }

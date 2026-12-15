@@ -147,7 +147,7 @@ static void obstacles(void) {
   place_design(p,h,&c); assert(!nc && strstr(p->note,"GRAZER"));
   s.crit[0].hp=0;
   put(65,32,70,LEAF);
-  place_design(p,h,&c); assert(!nc && strstr(p->note,"OCCUPIED"));
+  place_design(p,h,&c); assert(!nc && strstr(p->note,"OCCUPIED   CANOPY   X65 Y32 Z70"));
   put(65,32,70,AIR);
   put(64,29,68,HEART);
   c.surface=design_surface(h);

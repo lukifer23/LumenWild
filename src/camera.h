@@ -136,6 +136,13 @@ static void draw_hand(Player *p) {
   cube(l,dial,0,.021f,0,.048f,.006f,.048f,INK);
   cube(l,dial,0,.026f,0,.016f,.005f,.035f,TEAL);
   cube(l,dial,0,.026f,0,.036f,.005f,.014f,WHITE);
+  if (s.won && stamp_count()==TRIP_COUNT) {
+    cube(l,arm,0,0,.086f,.145f,.15f,.044f,0xeda72e);
+    cube(l,dial,0,.028f,0,.085f,.009f,.018f,GOLD);
+    cube(l,dial,0,.028f,0,.018f,.009f,.085f,GOLD);
+    cube(l,dial,0,.032f,0,.041f,.007f,.041f,0xffb444);
+    cube(l,dial,0,.036f,0,.024f,.005f,.024f,WHITE);
+  }
   cube(l,arm,0,0,.17f,.118f,.116f,.11f,0x713b31);
   cube(l,arm,0,.059f,.16f,.09f,.012f,.054f,0xba6936);
   for(int n=-1;n<=1;n++) {

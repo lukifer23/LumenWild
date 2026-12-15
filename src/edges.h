@@ -3,7 +3,8 @@
 // along screen-space edges, using the same projection as terrain and sprites.
 typedef struct { float x, y, z; } Corner;
 static void preview_edge(Corner a, Corner b, D color) {
-  if (a.z < .25f || b.z < .25f)
+  if (a.z < .25f || b.z < .25f || (a.x<=-1 && b.x<=-1) ||
+      (a.x>=SW && b.x>=SW) || (a.y<=-1 && b.y<=-1) || (a.y>=SH && b.y>=SH))
     return;
   int n = 1 + (int)fmaxf(fabsf(a.x-b.x),fabsf(a.y-b.y));
   for (int i = 0; i <= n; i++) {

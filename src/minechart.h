@@ -6,9 +6,10 @@ static void mine_chart(void) {
   Player *p=self();
   int here=mine_here(p);
   bool exit=tracking==TRACK_PLACE+CAVES && here>=0 && !at_mine_exit(p);
-  int wants=exit ? WANT_EXIT : mine_needs(p);
+  int outing=outing_mine(p);
+  int wants=exit ? WANT_EXIT : outing ? outing : mine_needs(p);
   MinePlan *m=mine_plan(here,wants);
-  bool guide=exit || tracking==3;
+  bool guide=exit || outing || tracking==3;
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"GLOWDEEP");
   text(147,14,DIM,1,"WEST AND EAST ROOSTS");
@@ -77,7 +78,9 @@ static void mine_chart(void) {
   else text(217,135,WHITE,1,"X%d Y%d Z%d",fl(p->pos.x),fl(p->pos.y),fl(p->pos.z));
   text(217,154,DIM,1,"TRAIL");
   text(217,168,guide ? TEAL : GOLD,1,"%s",exit ? "EXIT STAIRS" :
-    tracking!=3 ? "OFF" : here<0 ? "CAVE MOUTH" : !wants ? "DOWN TO CRAFT" :
+    wants&WANT_MOTHS ? here<0 ? "CAVE MOUTH" : !m->roost ? "CHECK PATH" :
+      m->roost==WEST_MOTH ? "WEST ROOST" : "EAST ROOST" :
+    !guide ? "OFF" : here<0 ? "CAVE MOUTH" : !wants ? "DOWN TO CRAFT" :
     !m->count ? "CHECK PATH" : m->ore>=0 ? names[world[m->ore]] : "EXIT STAIRS");
   box(10,191,300,15,0x1c354e);
   text(-1,195,WHITE,1,"X %s   A %s   Y SURFACE",tracking==3 ? "HIDE GUIDE" : "BEACON GUIDE",

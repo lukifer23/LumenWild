@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "3.8"
+#define LUMENWILD_VERSION "3.9"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -83,12 +83,18 @@ static void rain(Player *cam) {
 #include "portlog.h"
 #include "portview.h"
 #include "portaudio.h"
+#include "outtrail.h"
 #include "grazerbook.h"
 #include "pastureview.h"
 #include "tidebook.h"
 #include "catchfx.h"
 #include "pasturefx.h"
+#include "outings.h"
+#include "outingcards.h"
+#include "postcards.h"
+#include "outingview.h"
 static void paint(void) {
+  if (page==OUTINGS) { outing_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==MY_PLANS) { desk_panel(); return; }
   if (page==COMPANIONS) { grazer_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==TIDE_LOG) { tide_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
@@ -171,6 +177,7 @@ static void paint(void) {
         if (s.hunt.entered) hunt_scene(&cam,liveEffects ? renderFraction : 1);
         village_marker(&cam);
         if (tracking==3) mine_lights(&cam,mine_needs(self()));
+        if (outing_route(tracking)) mine_lights(&cam,outing_mine(self()));
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
       }
       if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
@@ -368,7 +375,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COMPANIONS)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COMPANIONS || page==OUTINGS)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -407,7 +414,7 @@ static void button(int b) {
     if (page!=MY_PLANS || (!notice[0] && desk.screen==BROWSE_PLANS)) cue(FXTurn,.38f,1.04f,0);
     return;
   }
-  if (port_button(b)) return;
+  if (port_button(b) || outing_button(b)) return;
   if (grazer_button(b) || tide_button(b)) return;
   if (b==4 && page==CREATE && occupied) {
     warn(occupied>0 ? "RENAME VIA START   R1 CREW   SELECT" : "PROTECTED SLOT");
@@ -1044,6 +1051,7 @@ static int game(int argc, char **argv) {
       freeze=1;
     }
     if (joined && page == WAITING) {
+      memset(&journal,0,sizeof journal);
       openpage(PLAY);
       freeze = 1;
     }
@@ -1223,6 +1231,7 @@ static int game(int argc, char **argv) {
     priorWon=s.won;
     fishing_feedback();
     grazer_feedback();
+    outing_feedback();
     int glow=bonded(s.crit+WEST_MOTH) | (bonded(s.crit+EAST_MOTH)<<1);
     if (page==PLAY && priorGlow>=0 && (glow & ~priorGlow)) {
       cue(FXChink,.46f,1.17f,0);

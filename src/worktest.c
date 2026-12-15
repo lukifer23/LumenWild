@@ -122,7 +122,12 @@ static Hit clear_site(void) {
   generate(1701,1);
   for (int i=0;i<N;i++) in[i]=(Cmd){.slot=-1};
   s.trust[0]=3;
+  s.deeds[0]=goals[0]; s.deeds[4]=1;
+  s.tides.best[0]=shoal[0].small; s.tides.landed[0]=1;
+  s.herd[0].finds=1;
+  s.crit[WEST_MOTH].hp=s.crit[EAST_MOTH].hp=4;
   memset(s.book.best,80,sizeof s.book.best);
+  assert(stamp_count()>=6);
   for (int z=58;z<78;z++) for (int x=55;x<75;x++)
     for (int y=29;y<H;y++) put(x,y,z,y==29 ? ROCK : AIR);
   refresh_sky();
@@ -180,6 +185,59 @@ static void plans(void) {
   }
   printf("PASS %d plans at four rotations, every shortage, player and NPC exclusion, merged input and exact costs\n",PLAN_COUNT);
 }
+// A hollow plan reserves space for the room as well as its walls.
+// Check the box test against per-cell collision at its faces, interior,
+// corners and ceiling, including a traveler riding above the water.
+static void volume_checks(void) {
+  Hit h=clear_site();
+  Player *p=self();
+  p->inv[BOARD]=40;p->inv[GLASS]=30;p->inv[STEPS]=5;
+  for (int t=0;t<4;t++) {
+    Plan plan=facing_plan(p,h,GLASS_SPIRE,t);
+    assert(plan.n==58 && !plan.error);
+    int x0=W,z0=W,x1=0,z1=0;
+    for(int i=0;i<plan.n;i++) {
+      int k=plan.cells[i],x=k%W,z=k/W%W;
+      x0=min(x0,x);x1=max(x1,x);z0=min(z0,z);z1=max(z1,z);
+    }
+    assert((x1-x0+1)*(z1-z0+1)==12);
+    for (int n=0;n<1024;n++) {
+      V pos=v(x0-1+(n%8)*.75f,28+(n/64)*.75f,z0-1+((n/8)%8)*.75f);
+      if (n%3==0) pos.x=x0-.28f;
+      if (n%5==0) pos.z=z1+1.28f;
+      if (n%7==0) pos.y=39.f;
+      s.p[1].pos=pos;s.p[1].active=1;
+      s.far.sailing[1]=n&1;
+      bool blocked=false;
+      for(int z=z0;z<=z1;z++) for(int x=x0;x<=x1;x++) for(int y=30;y<=38;y++)
+        blocked|=in_cell(pos,traveler(1),x,y,z);
+      assert(blocked==(site_occupant(x0,30,z0,x1,38,z1)!=NULL));
+      s.p[1].active=s.far.sailing[1]=0;
+    }
+    int empty=idx(x0+1,32,z0+1);
+    for (int i=0;i<plan.n;i++) assert(empty!=plan.cells[i]);
+    s.p[1].pos=v(x0+1.5f,32,z0+1.5f);
+    s.p[1].active=1;
+    Plan occupied=facing_plan(p,h,GLASS_SPIRE,t);
+    assert(occupied.error && strstr(occupied.error,"PLAYER"));
+    s.p[1].active=0;
+    put(x0+1,32,z0+1,LEAF);
+    Plan tree=facing_plan(p,h,GLASS_SPIRE,t);
+    char label[44];
+    plan_problem(&tree,label,sizeof label);
+    assert(tree.obstacle==empty+1 && strstr(label,"CANOPY") && strstr(label,"Y32"));
+    build_or_use(p,h,GLASS_SPIRE,t);
+    assert(!strcmp(p->note,label) && p->inv[BOARD]==40 && !nc);
+    put(x0+1,32,z0+1,AIR);
+    put(x1,29,z1,AIR);
+    Plan floor=facing_plan(p,h,GLASS_SPIRE,t);
+    assert(floor.obstacle==-idx(x1,29,z1)-1);
+    plan_problem(&floor,label,sizeof label);
+    assert(strstr(label,"LEVEL GROUND") && strstr(label,"Y29"));
+    put(x1,29,z1,ROCK);
+  }
+  puts("PASS 4096 building bounds, all four hollow tower interiors, overhead foliage, missing foundations and identical preview and refusal");
+}
 static void picking(void) {
   Hit h=clear_site();
   Player *p=self();
@@ -228,5 +286,6 @@ int main(int argc,char **argv) {
   lookout_walk();
   pier_walkthrough();
   plans();
+  volume_checks();
   picking();
 }
