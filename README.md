@@ -11,7 +11,7 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Console measurements](VALIDATION.md#cloud-harbors-35)
+[Console measurements](VALIDATION.md#tide-log-37)
 
 ## Tide Log · 3.7
 

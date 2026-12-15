@@ -2200,3 +2200,108 @@ writer contention and recovery from the other generation. A loopback
 guest tried a stale aim and then built from a local plan with its own
 materials. The saved structure persisted and the host library stayed
 unchanged. This does not exercise a physical two-console connection.
+
+## Tide Log 3.7
+
+Source `1208d76` built the Tekko ZIP with SHA-256
+`448eff98d3583231ddaa5e4ce3400c8fbcb64bf63995c24bb8658de836a60b20`.
+The ARM executable hash is
+`b675dabf984bf5c7a55b70436c849f950a46888a3809bfbca72590f8c1be0ab8`.
+The ZIP includes the same Game Library, scripts and tether as 3.5.
+
+[The controller run](measurements/tide-log-3.7.mp4) starts on a Haven
+pier beside an empty glass tank. It follows the seed and tracking
+prompts, holds and releases L2, lands two species, stocks the tank,
+swaps the fish and attempts to mine the occupied glass. This 21-second
+recording is from the desktop SDL build with the game mix.
+
+The main script and its 38 separately run controller and system
+programs logged 315 passes. The 90-slot stress run verified 2,238
+durable checkpoints. The save tests covered same-tick deposits,
+withdrawals, a full-basket swap, a player blocking a tank, interrupted
+archives and a rejected packet leaving both terrain and state unchanged.
+Tests also covered the three island ferries on each of the six charts,
+a full basket of 99 older Sunfin and independent world copies. In a
+separate rehearsal, nine earlier slots and two backups were checked on
+disposable copies.
+
+* All ten fishing images and 26 save and archive files were byte-identical
+  on desktop and QEMU ARM. In each build, 48 views of the 16-tank wall
+  had matching colors and depth with one and two render threads.
+* The ARM lighting test compared 544,000 samples across zero to sixteen
+  light sources. The sky test matched 8,110,080 rays to the direct walk,
+  including wide camera projections, world edges and updates to glass.
+* AddressSanitizer and UndefinedBehaviorSanitizer passed the fishing,
+  controller, building and sky tests on desktop. Leak checks were off.
+
+### Tekko One timing
+
+The GA36MB ran a separate pacing build at native sync with two terrain
+threads, 36-block range, standard detail, sound and music mixed into
+a muted output buffer. The DRM counter measures actual display scans.
+The 640 × 480 panel repeated at 55.13 Hz, about 18.14 ms per refresh.
+Each row covers 180 intervals after warmup, with an autosave requested
+during the run. Saves stayed on temporary storage. Paint includes
+simulation, drawing and starting or polling the writer. It excludes
+the wait to present.
+
+[Frame measurements](measurements/display-3.7.csv) include the fishing
+route, the gallery stress cases and three routes from the last release.
+The first gallery recording was made during lighting work, before a
+cleanup of the reel input guard. The other six runs use the final
+release source. The last gallery run measured 15.26 ms at the median
+for the 16-tank night view. Three frames out of 180 took two scans.
+
+The original compact route delivered 900 one-scan intervals out of
+900. Cloud Harbors delivered 1,439 of 1,440. Far Shores delivered 895
+of 900, then 899 of 900 on repeat. The five longer intervals over the
+frost island and channel in the first run did not recur there. The
+repeat had a longer interval in the two-player view. This is simulated
+crew activity on the handheld.
+
+| Scene | Median paint ms | p95 paint ms | One scan | Two scans |
+|---|---:|---:|---:|---:|
+| Pier casts and catches | 10.61 | 14.06 | 180 | 0 |
+| Home lagoon | 10.15 | 11.22 | 180 | 0 |
+| Outer shoal | 8.86 | 10.25 | 180 | 0 |
+| Sixteen aquariums | 14.23 | 15.72 | 178 | 2 |
+| Coral pool | 8.64 | 9.82 | 180 | 0 |
+| Sixty-block wide preview | 11.81 | 16.52 | 179 | 1 |
+| Flight above the islands | 10.85 | 13.79 | 180 | 0 |
+
+The Tide Log follows the game's 20 fps menu schedule. Treating its
+intentional two- and three-scan intervals as missed gameplay frames
+would misrepresent its cost. The wide preview was a dense 5 × 3 × 4
+solid with both a full-screen close view and a reverse turn. Before
+the changes to sky rays and the preview buffer, it missed 38 refreshes
+in 180 intervals. With a wall of 16 tanks at night, splitting the work
+and finding the nearest light four at a time reduced median work from
+17.39 ms to 15.29 ms. Other builds, larger
+view distances and higher detail can cost more.
+
+The [release verifier](measurements/tekko-3.7.csv) recorded p95 from
+18.26 to 18.99 ms in 16 scene and distance combinations. The longest
+interval was 27.06 ms in the storm. A separate 180-present test gave
+median / p95 of 18 / 19 ms at standard detail and 31 / 36 ms at high
+detail. All 21 images from the physical handheld matched desktop in
+one and two threads and the packaged ARM game under QEMU.
+
+Both controller test programs ran on the Tekko through appctl using
+scripted SDL events with the GA36-MB gamepad present. At the pier,
+one of 336 intervals exceeded 1.5 frames. The bite prompt was present
+for 43 frames. During the cabin test, none of the 104 intervals in the
+wide view exceeded 1.5 frames. The build survived undo, redo, a walk
+through the door, vault use and a save and reopen. Both runs captured
+nonzero music and effects. The tests do not judge how physical buttons
+feel or how the speaker sounds. No second console was connected.
+
+The update rehearsal covered a successful installation, a corrupt
+staged executable, unexpected old files, a running game and a forced
+failure after the first move. The last case restored the old files.
+The live upgrade from 3.5 replaced the game, test executable and checksum
+list. All seven managed files and the seven in the rollback folder
+passed checksums. An ordinary launch through the installed script
+opened ALSA, found the GA36-MB gamepad, reported 55.13 Hz native sync
+and returned from the title to the launcher with status 0. All 15
+profile files retained their original checksums. Temporary console
+test files were removed and the filesystem synced.
