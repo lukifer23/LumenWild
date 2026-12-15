@@ -24,7 +24,29 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#music-room-46)
+[Validation record](VALIDATION.md#lantern-lodge-47)
+
+## What to try in 4.7
+
+[Follow the garden story with sound](measurements/lantern-lodge-4.7.mp4) ·
+[Meet all four guests](measurements/lantern-lodge-4.7.png) ·
+[Room and plan guide](README.md#lantern-lodge--47)
+
+1. On a Creative island, set a cot and vault three steps apart. **Y**
+   at the cot explains the room. Finish the roof and light the walk.
+   Use the Lodge plan from **Start → L1** to see a complete example.
+2. Invite a friend and look them in the eye. R2 leaves the vault
+   alone. Lower your aim and open the vault with L2. Use the cot
+   to set your return point. Pick a desk with a bookshelf for your
+   second visitor and try reading under their perch.
+3. In Haven, take Cress's four seeds outside and plant a Nursery.
+   **Select → Right → Right → Y** shows watered plants at a distance.
+   **X** at her register entry tracks a path back. Give her supper,
+   preview the Herb Range and try baking beside the new garden.
+4. Save, close the game, return and send Cress off with **X → Start**
+   in her conversation. Invite her again. The plan and progress carry
+   over. Turn the Sun Organ's lamp while Noll listens. Try a cast at
+   Tide Well. Finish all four stories and wear the Innkeeper coat.
 
 ## What to try in 4.6
 
@@ -440,8 +462,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–21. A song saved to an island
-uses format 21. Otherwise a fitted Sunbrace uses format
+The 90-slot library reads formats 4–22. A guest invited to a room
+uses format 22. Otherwise an island song uses format 21. Otherwise a fitted Sunbrace uses format
 20. Without one, light parts and the Prism
 Vaults use format 19. Without them, adding areas through New Trails
 uses format 18 on the copy. Elsewhere a cookbook meal uses format

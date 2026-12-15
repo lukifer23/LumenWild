@@ -11,8 +11,81 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#music-room-46) ·
-[Console measurements](VALIDATION.md#music-room-on-tekko)
+[Release checks](VALIDATION.md#lantern-lodge-47) ·
+[Console measurements](VALIDATION.md#lantern-lodge-on-tekko)
+
+## Lantern Lodge · 4.7
+
+![The Lodge plan, Rill, Noll, Brio, Cress's growing garden and the Herb Range](measurements/lantern-lodge-4.7.png)
+
+[Watch Cress move in and help her plant a garden](measurements/lantern-lodge-4.7.mp4).
+This one-minute controller recording starts with the Lodge plan and
+supplies already earned in Haven. It uses the desktop game’s own sound
+and 320 × 240 frames, doubled for playback.
+
+**A garden for Cress** takes one room and a little space beside it.
+
+1. From camp, follow the road to either village. Finish three requests
+   in the same village to earn the **Lodge** plan. In Creative you can
+   build it immediately. Bring 19 planks, two lanterns, a cot and a vault.
+2. Press **Start → L1**. From Single, tap **R2** twice and **Down** twice.
+   Press **A** and build with **L2** on flat ground. Walk in. Aim at
+   the cot and press **Y**. Use the D-pad to choose **Cress** and **A**
+   to invite her. **L2** at the cot still sets your return point.
+3. Give Cress **3 Earth** for **4 Seeds**. Build a **Nursery** just
+   outside using those seeds, **4 Earth** and **4 Cut Stone**. Starting
+   on the Lodge row, tap **R2** twice to find the Nursery. Keep all
+   four plants within five blocks of her desk on both map axes.
+   Talk to Cress again. The garden stays where you put it.
+4. Bring a **Trail Pie** and a **Sunfruit** for her brother. **R1**
+   on the receipt previews the **Herb Range** plan. Build it for
+   watered crops and two ovens.
+
+**Y** at the animal, cot or desk opens the next wish. Use **Y** again
+for a hint and **A** to hand it in. Aim below the guest and use **L2**
+to open the vault or read the shelf. **Select → Right → Right → Y**
+opens the register anywhere. Choose a guest, then **A** for the Atlas
+or **X** to follow the route. Return to the room to deliver a gift.
+
+| Guest | Build near their desk | Earn after three wishes |
+| --- | --- | --- |
+| Rill, river otter | 3 glass blocks and 2 Cut Stone | Tide Well for fishing and two fish displays |
+| Noll, bell bat | A Music Box and 3 lanterns | Sun Organ with a beam switch for the music |
+| Brio, tailor finch | 2 Fleece and a bookshelf | Songbird Nest with space for another guest |
+| Cress, garden toad | 4 watered Sunfruit plants | Herb Range for harvesting and baking |
+
+For a custom room, set a vault or bookshelf one to three steps from
+a cot on the same floor. Leave a clear walk between them, with at
+most one corner. Give the furniture and walk two clear blocks above,
+a roof three to five blocks up and a lantern beside the walk or in its
+roof. **Y** at the cot shows what is missing. Each guest needs their
+own cot and desk. For building wishes, use the area from two blocks
+below the desk to four above. Finished wishes and plans stay with the
+island even when the guest leaves.
+
+Press **X → Start** in a conversation to free the room. Removing a
+required part can also send the guest home. Finish all four stories to
+earn the **Innkeeper** outfit in **X → X → Y**. Each friend still
+has three rotating trades. In Creative, pack requests are free and
+building requests check the actual room and garden.
+
+### From a fresh Haven to the first wish
+
+Try seed **1701**. Trade two berries to Pip for three sand. Along
+the east road, mine stone for Cut Stone and glass. Give Ivy four Cut
+Stone, then give Kio three glass. Make three Trail Pies with two
+Sunfruit and one berry. Give two pies to Ivy and save one pie and
+one Sunfruit for Cress. The requests pay for the Fleece in your cot
+and the lanterns on your roof.
+
+A cedar west of camp at **X57 Z69** has four logs. Look beneath
+**X60 Z65** for copper and gather at least seven Earth on the way.
+One copper, two Fleece and ten planks cover the vault and cot. Keep
+the other 19 planks for the Lodge. On the flat southeast side of camp,
+face south and aim at the ground at **X68 Z68** to build. The cot is
+at **X69 Z69**. A Nursery fits behind it starting at **X65 Z72**,
+also facing south. If you already have a garden nearby, watered crops
+count even before you invite Cress.
 
 ## Music Room · 4.6
 
@@ -608,7 +681,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.6. The host saves the building with the world. Names and the rest of
+4.7. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -765,7 +838,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **47 plans** include a planted nursery, a workshed with an oven,
+The **51 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -869,7 +942,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.6 with wire revision 43. Use only a
+and waypoint. Keep all peers on 4.7 with wire revision 44. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1112,7 +1185,11 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–21. Saving your first island song uses
+The game reads formats 4–22. Inviting the first Lodge guest uses
+format 22. When upgrading an existing format 7–21 island in place,
+the game keeps the last save as `isleN.lw.pre47-<checksum>`. Keep
+that file with the island. Sending everyone home preserves progress
+and format 22. On other islands, saving your first song uses
 format 21, even if you later restore the original tune. The first
 upgrade in place from 7–20 to 21 keeps the previous save as
 `isleN.lw.pre46-<checksum>`. Making a personal record alone leaves
@@ -1827,7 +1904,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.6-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.7-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1867,7 +1944,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.6 ZIP and the existing three-game launcher, follow the
+For the 4.7 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

@@ -1,4 +1,4 @@
-# Lumenwild 4.6 for Tekko One
+# Lumenwild 4.7 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,54 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Lantern Lodge
+
+**A garden for Cress** takes one room and a little space beside it.
+
+1. From camp, follow the road to either village. Finish three requests
+   in the same village to earn the **Lodge** plan. In Creative you can
+   build it immediately. Bring 19 planks, two lanterns, a cot and a vault.
+2. Press **Start → L1**. From Single, tap **R2** twice and **Down** twice.
+   Press **A** and build with **L2** on flat ground. Walk in. Aim at
+   the cot and press **Y**. Use the D-pad to choose **Cress** and **A**
+   to invite her. **L2** at the cot still sets your return point.
+3. Give Cress **3 Earth** for **4 Seeds**. Build a **Nursery** just
+   outside using those seeds, **4 Earth** and **4 Cut Stone**. Starting
+   on the Lodge row, tap **R2** twice to find the Nursery. Keep all
+   four plants within five blocks of her desk on both map axes.
+   Talk to Cress again. The garden stays where you put it.
+4. Bring a **Trail Pie** and a **Sunfruit** for her brother. **R1**
+   on the receipt previews the **Herb Range** plan. Build it for
+   watered crops and two ovens.
+
+**Y** at the animal, cot or desk opens the next wish. Use **Y** again
+for a hint and **A** to hand it in. Aim below the guest and use **L2**
+to open the vault or read the shelf. **Select → Right → Right → Y**
+opens the register anywhere. Choose a guest, then **A** for the Atlas
+or **X** to follow the route. Return to the room to deliver a gift.
+
+| Guest | Build near their desk | Earn after three wishes |
+| --- | --- | --- |
+| Rill, river otter | 3 glass blocks and 2 Cut Stone | Tide Well for fishing and two fish displays |
+| Noll, bell bat | A Music Box and 3 lanterns | Sun Organ with a beam switch for the music |
+| Brio, tailor finch | 2 Fleece and a bookshelf | Songbird Nest with space for another guest |
+| Cress, garden toad | 4 watered Sunfruit plants | Herb Range for harvesting and baking |
+
+For a custom room, set a vault or bookshelf one to three steps from
+a cot on the same floor. Leave a clear walk between them, with at
+most one corner. Give the furniture and walk two clear blocks above,
+a roof three to five blocks up and a lantern beside the walk or in its
+roof. **Y** at the cot shows what is missing. Each guest needs their
+own cot and desk. For building wishes, use the area from two blocks
+below the desk to four above. Finished wishes and plans stay with the
+island even when the guest leaves.
+
+Press **X → Start** in a conversation to free the room. Removing a
+required part can also send the guest home. Finish all four stories to
+earn the **Innkeeper** outfit in **X → X → Y**. Each friend still
+has three rotating trades. In Creative, pack requests are free and
+building requests check the actual room and garden.
 
 ## Music Room
 
@@ -404,7 +452,7 @@ fight or **Y** on a completed entry to stow or wear your relic.
 ## Build a base
 
 Press **Start → R3** on a solo island. Choose a block with the D-pad.
-**Y** shows its recipe or where to find it. **X** opens the 47 plans.
+**Y** shows its recipe or where to find it. **X** opens the 51 plans.
 Choose one with **A**. Walk while holding **L2** to place a line of
 single blocks on the same plane. For a plan, tap **Y** to rotate it.
 **Left / Right** undo and redo unchanged placements. **X** reopens the
@@ -442,13 +490,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.6. The host saves the building with the world. Names and the rest of
+4.7. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.6**.
+* Start **Games → Lumenwild**. The title should show **4.7**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -536,8 +584,11 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.6 on the host and every guest. Shared checkpoints use wire revision
-43. The game reads formats 4–21. Saving an island song uses format 21,
+Use 4.7 on the host and every guest. Shared checkpoints use wire revision
+44. The game reads formats 4–22. Inviting the first Lodge guest uses
+format 22. An upgrade in place from 7–21 keeps the last save as
+`isleN.lw.pre47-<checksum>`. Keep this with the profile even after
+guests leave. Otherwise an island song uses format 21,
 even if you later reset the music. The first upgrade in place from
 7–20 to 21 keeps `isleN.lw.pre46-<checksum>`. Keep the old checkpoint
 with the profile. Saving just a personal record leaves the island
@@ -583,7 +634,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.6 profile
+save. To roll back, close the game, archive the current 4.7 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.6.
+the backup. Keep the new profile for later use with 4.7.

@@ -3190,3 +3190,85 @@ installed folder under the launcher supervisor with a temporary profile.
 It produced 64,992 nonzero audio samples, exited with status zero and
 returned to the launcher. All 499 game files matched the expected hashes,
 including the rollback copies, and all 15 live profile hashes were unchanged.
+
+## Lantern Lodge 4.7
+
+Two clean builds of `Lumenwild-4.7-Tekko.zip` matched at SHA-256
+`f84bb623195c882477339544289c2fe2f46c3a5068f7e4b5ea6db6f745d1b1d7`.
+The ZIP passed all 24 package checks on emulated ARM. [See the guests](measurements/lantern-lodge-4.7.png)
+or [watch the controller route with game audio](measurements/lantern-lodge-4.7.mp4).
+The clip starts with an earned Lodge plan and supplies in a test profile.
+The separate fresh-world run below earns the plan and every ingredient.
+
+* The desktop suite reported 468 passes, including 21 identical captures.
+  All 63 programs in the test loop passed syntax checks with warnings as
+  errors. Ten ran under AddressSanitizer and UndefinedBehaviorSanitizer
+  with leak detection. Eight passed as Cortex-A7 binaries under QEMU.
+  We repeated 25 first nights and 64 trips to the prism vaults.
+* A new Haven island reached trust three in the east village. After
+  mining copper and stone, cutting a cedar and crafting a vault and
+  cot, the player built the Lodge, set their return point, invited Cress
+  and reopened the save. An obstructed Nursery attempt preserved the
+  hill and all supplies. Moving east one tile let the player irrigate
+  four crops, serve supper and save the Herb Range plan. This took
+  3,514 simulation ticks including the original Homestead journey.
+  This additional test passed on desktop, with both sanitizers and
+  under ARM emulation. Run it from the repository root with
+
+```sh
+(
+  cd src
+  d=$(mktemp -d)
+  cc -std=c11 -O2 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) \
+    firstlodge.c $(pkg-config --libs sdl2) -lm -o "$d/firstlodge"
+  "$d/firstlodge" "$d/profile"
+)
+```
+
+* Tests cover all four guest stories, 24 repeat trades and all four
+  rewards in use. They check exact costs, all rotations, invalid
+  claims, edits to a furnished room, guest collisions, 17 damaged
+  saves and a 128 to 256 copy. Two loopback game processes submitted
+  the same gift. Only one pack paid, one receipt arrived and both
+  players could reopen independent copies and rejoin. That exercise
+  uses wire revision 44. A two-console USB bridge remains untested.
+* The new spark renderer combines two projections of each glow.
+  Against the scalar reference, 12,980,562 beam and 184,320 spark
+  samples matched across five zooms with depth intact. One and two
+  threads agreed on all 2,688 views in 42 scenes on desktop, ARM
+  emulation and the handheld. All 40 returning Tekko scenes kept
+  their previous color and depth digests.
+
+### Lantern Lodge on Tekko
+
+GA36-MB A23 Panel 2, KMSDRM, GLES2, ALSA, native sync. The 16
+[packaged routes](measurements/tekko-4.7.csv) had median intervals of
+18.128–18.155 ms, p95 at most 19.009 ms and peak resident memory
+27,808 KiB. The 180-frame standard-detail pass measured 18 ms median
+and 19 ms p95. High detail took 31 and 36 ms. The handheld also matched
+all 21 desktop test captures byte for byte.
+
+| Scene | Frames presented on the next scan | Median paint | p95 paint |
+| --- | ---: | ---: | ---: |
+| Music Box and autosave | 240 / 240 | 10.316 ms | 12.947 ms |
+| Music editor | 240 / 240 | 1.076 ms | 1.189 ms |
+| Record Case | 240 / 240 | 1.120 ms | 1.238 ms |
+| 192 projectors | 238 / 240 | 14.064 ms | 17.497 ms |
+| Four guests | 240 / 240 | 9.959 ms | 11.163 ms |
+| Four guests and Innkeeper in shoulder view | 240 / 240 | 9.963 ms | 11.680 ms |
+
+The [display counter](measurements/display-4.7.csv) recorded two
+double-scan intervals, both at the projector limit. The separate
+[offscreen pass](measurements/paint-4.7.csv) took 13.387 ms median
+and 15.474 ms p95 in that scene, compared with 14.161 and 16.345 ms
+in 4.6. These are measurements from one console.
+
+The handheld has no SDL virtual joystick driver. After the desktop
+test driver failed to initialize, the same 68-stage route built with
+`LW_EVENT_PAD` used the opened GA36-MB controller and isolated input
+events. It built, furnished, invited, opened the vault, checked the
+register, planted, delivered, saved and reopened. PCM peaked at 21,330.
+The 50-stage Music Room route and the packaged play test passed too.
+These isolated profiles exercise controller events and the game mixer.
+Physical button feel and speaker sound still need a player. All 15
+installer rehearsals passed, including interruption at each replacement.
