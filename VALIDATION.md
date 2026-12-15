@@ -2699,3 +2699,26 @@ intervals of 18 ms at standard detail and 31 ms at high detail.
   and ARM checks covered both map sizes, seams, dense lamps, edited
   regions, removal of the last lamp, 36,000 isolated light samples,
   544,000 emitter samples and 8,110,080 terrain rays.
+
+### Regression and installation
+
+The complete desktop test script reported 365 lines beginning
+with `PASS`, including all 90 slots and 2,238 save cycles. A failed
+write left the previous checkpoint intact and let the player retry.
+The controller replay in a fresh process exercised retries, a win,
+flight and a new island. The final comparison matched all 21 pictures
+at both terrain thread counts and checked 16 scene and range pairs.
+The packaged ARM program matched the desktop pictures under QEMU
+and on the handheld.
+
+Ten local update rehearsals included interruption, damage to the
+staged package and an occupied game. On the GA36MB the update
+replaced the game, the playable test and the manifest. The seven
+managed files in 4.0 and in the retained 3.9 installation under
+`pre-4.0` all verified. The installed launcher started 4.0 with
+native 55.13 Hz sync, GA36-MB input and active ALSA playback.
+The title exited with status zero and the launcher returned. All
+15 profile files still matched their pre-update checksums.
+
+The SHA-256 of the local `Lumenwild-4.0-Tekko.zip` was
+`9d6d52b44063e0020ac4ee69f35fbd3195e09d147292e4853dedd7e0cc61d526`.
