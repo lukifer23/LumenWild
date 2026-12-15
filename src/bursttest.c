@@ -28,6 +28,34 @@ static void build_site(int i,int shape) {
   }
   assert(0);
 }
+static void max_build(int i) {
+  int x=18+30*i;
+  for (int j=x-7;j<=x+7;j++) for(int z=46;z<=62;z++)
+    for(int y=30;y<H;y++) put(j,y,z,y==30 ? ROCK : AIR);
+  refresh_sky();
+  Player *p=s.p+i;
+  p->active=1;
+  p->pos=v(x+.5f,31,49.5f);
+  p->yaw=PI; p->pitch=-atan2f(1.57f,5);
+  Hit h=aim(p);
+  assert(h.prev==idx(x,31,54));
+  Design d={.width=6,.height=2,.length=5};
+  for (int y=0;y<2;y++) for(int z=0;z<5;z++) for(int x=0;x<6;x++)
+    d.blocks[d.n++]=tile_offset(x,y,z)|((y ? GLASS : BOARD)<<9);
+  assert(d.n==PLAN_CELLS);
+  Cmd c={.slot=-1,.bits=USE|PERSONAL_PLAN|plan_bits(0,i)|(i%2?FLIP_PLAN:0),
+         .surface=design_surface(h),.design=d};
+  if (i) {
+    Peer sender={.id=i};
+    Cmd bad=c,release={.slot=-1};
+    bad.design.blocks[4]=bad.design.blocks[3];
+    assert(!handle(&sender,2,(U *)&bad,sizeof bad));
+    assert(!handle(&sender,2,(U *)&c,BASIC_CMD));
+    assert(handle(&sender,2,(U *)&c,sizeof c));
+    assert(handle(&sender,2,(U *)&release,BASIC_CMD));
+    assert(c.bits==in[i].bits && c.surface==in[i].surface && !memcmp(&d,&in[i].design,sizeof d));
+  } else in[i]=c;
+}
 static int face(Player *p,int x,int z,int block) {
   int y=ground[x+z*W];
   p->pos=v(x+.5f,y,z+2.5f);
@@ -48,7 +76,9 @@ static void run(const char *base,int id) {
     assert(s.seals==i+1);
   }
   int k=id==2 ? face(p,64,64,HEART) : face(p,px[0],pz[0],RELIC);
-  if(id>=3) {
+  if(id==5) {
+    for (int i=0;i<N;i++) max_build(i);
+  } else if(id>=3) {
     for(int i=0;i<N;i++) build_site(i,id==3 ? GABLE : LOOKOUT);
   } else {
     build_site(0,INN);
@@ -62,7 +92,7 @@ static void run(const char *base,int id) {
   step();
   printf("Edits %d seals %d won %d target %s\n",nc,s.seals,s.won,names[world[k]]);
   int expected=id>=3 ? RELIC : id==2 ? BEAM : LAMP;
-  assert(world[k]==expected && nc==(id>=3 ? 100 : 65));
+  assert(world[k]==expected && nc==(id==5 ? N*PLAN_CELLS : id>=3 ? 100 : 65));
   assert(s.seals==(id>=3 ? 0 : id==2 ? 3 : 1));
   assert(s.won==(id==2));
   State after=s;
@@ -97,6 +127,8 @@ int main(int argc,char **argv) {
   run(argv[1],2);
   run(argv[1],3);
   run(argv[1],4);
+  run(argv[1],5);
+  puts("PASS four simultaneous 60-block player plans, merged edges, malformed input rejected, 240 edits in one stream frame and reload");
   puts("PASS four rotated lookouts and 100 stream edits with host command merging");
   puts("PASS four simultaneous gables with 100 edits");
   puts("PASS simultaneous inn, greenhouse, pavilion and quest action across stream and reload");

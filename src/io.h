@@ -17,7 +17,9 @@ _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 32
+#define WIRE_REV 33
+enum { BASIC_CMD=offsetof(Cmd,surface) };
+_Static_assert(BASIC_CMD==32 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
@@ -872,8 +874,13 @@ static void merge(Cmd *d, Cmd c) {
   edges |= (c.bits & (DIG|JUMP)) << TAP_SHIFT;
   if (!(c.bits&DIG) && (d->bits & (DIG<<TAP_SHIFT)))
     edges|=d->bits&CONTACT_MASK;
-  if (!(c.bits & USE))
+  if (!(c.bits & USE)) {
     c.bits = (c.bits & ~BUILD_MASK) | (d->bits & BUILD_MASK);
+    if(d->bits&PERSONAL_PLAN) {
+      c.surface=d->surface;
+      c.design=d->design;
+    }
+  }
   if (c.slot == -1)
     c.slot = d->slot;
   if (!c.op) {
@@ -934,10 +941,14 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       dirty=milestone=true;
       return true;
     }
-    if (kind != 2 || n != sizeof(Cmd))
-      return false;
-    Cmd c;
-    memcpy(&c, a, n);
+    if (kind!=2 || (n!=BASIC_CMD && n!=sizeof(Cmd))) return false;
+    Cmd c={0};
+    memcpy(&c,a,n);
+    if (c.bits&PERSONAL_PLAN) {
+      if (n!=sizeof(Cmd) || !(c.bits&USE)) return false;
+      Blueprint recipe;
+      if (!design_recipe(&c.design,&recipe)) return false;
+    }
     if (!(fabsf(c.dx) <= 1.01f && fabsf(c.dz) <= 1.01f && fabsf(c.yaw) <= 4 &&
           fabsf(c.pit) <= 4))
       return false;
@@ -987,12 +998,14 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     memcpy(indexes+i,a+5*i,4);
     if (indexes[i]>=(D)SZ || !valid_block(a[5*i+4])) return false;
   }
+  effect_group(count);
   for (int i=0;i<count;i++) {
     int k=indexes[i];
     edit_effect(k,world[k],a[5*i+4]);
     world[k]=a[5*i+4];
     refresh_column(k);
   }
+  effect_group(0);
   s=t;
   stamp=status;
   return true;
@@ -1072,8 +1085,9 @@ static void pump(void) {
 static void transmit(Cmd c) {
   if (!joined)
     return;
-  memcpy(packet + 16, &c, sizeof c);
-  enqueue(peers, wrap(2, sizeof c));
+  int bytes=c.bits&PERSONAL_PLAN ? (int)sizeof c : BASIC_CMD;
+  memcpy(packet+16,&c,bytes);
+  enqueue(peers,wrap(2,bytes));
 }
 static void broadcast(void) {
   if (listenfd < 0)

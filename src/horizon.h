@@ -98,7 +98,9 @@ static inline int sector(V d) {
   return (d.x<0)+2*(d.z<0)+4*(z>x)+8*(b>a)+8*(b>2*a);
 }
 static inline bool above_horizon(V d) {
-  if (d.y<=0 || !worker) return false;
+  // A wide lens projects beyond the surveyed reach. Its draw pass
+  // deliberately skips survey(), so the previous slopes are stale.
+  if (d.y<=0 || !worker || focal<195.f) return false;
   float x=fabsf(d.x),z=fabsf(d.z),slope=slopes[sector(d)];
   return slope<1e6f && d.y>slope*(x>z ? x : z);
 }

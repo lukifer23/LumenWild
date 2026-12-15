@@ -33,6 +33,7 @@ enum {
   PING = 128,
   WINDSTEP = 1 << 19,
   SKATE_KEYS = 15 << 20,
+  PERSONAL_PLAN = 1 << 24, FLIP_PLAN = 1 << 25,
   TAP_SHIFT = 13, // 8..12 are the building shape
   TAP_MASK = (JUMP | DIG) << TAP_SHIFT,
   // A held attack must not turn into an instruction to excavate the
@@ -41,9 +42,22 @@ enum {
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
 enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP };
+// A design can fit inside eight blocks on each axis. Each entry holds
+// three local three-bit coordinates and a seven-bit material number.
+// Keep all four players' largest builds in a single tick on the wire.
+enum { PLAN_CELLS=60, TICK_EDITS=N*(PLAN_CELLS+2), DESIGN_SIDE=8 };
+typedef struct {
+  U n,width,height,length;
+  uint16_t blocks[PLAN_CELLS];
+} Design;
+_Static_assert(sizeof(Design)==124 && (int)MATERIALS<128,"design record");
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
+  // Sent only with a personal placement. The host recomputes the hit
+  // and footprint and rejects any stale anchor or unknown material.
+  D surface;
+  Design design;
 } Cmd;
 static Cmd in[N];
 static bool dirty;
@@ -73,14 +87,16 @@ static void deed(int i) {
 }
 // A tick can contain a two-cell door removal and a full plan per player.
 // Environmental changes run after players and use the remaining space.
-enum { PLAN_CELLS=25, TICK_EDITS=N*(PLAN_CELLS+2) };
 static int changes[TICK_EDITS], nc;
 
 #ifndef HEADLESS
 static void build_changed(int k);
 static void edit_effect(int k, int old, int material);
+static int editSpan;
+#define effect_group(n) (editSpan=(n))
 #else
 #define edit_effect(k, old, material) ((void)0)
+#define effect_group(n) ((void)0)
 #endif
 static bool change(int k, int m) {
   if ((unsigned)k >= SZ || nc == LEN(changes))
@@ -94,6 +110,11 @@ static bool change(int k, int m) {
   changes[nc++] = k;
   dirty = true;
   return true;
+}
+static void apply_blocks(const int *cells,const U *blocks,int count) {
+  effect_group(count);
+  for(int j=0;j<count;j++) change(cells[j],blocks[j]);
+  effect_group(0);
 }
 static void give(Player *p, int a, int n) {
   if (a > 0 && a < ITEMS)
@@ -136,6 +157,7 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "voyage.h"
 #include "skiff.h"
 #include "placement.h"
+#include "design.h"
 #include "bells.h"
 #include "gear.h"
 #include "hunt.h"
@@ -286,6 +308,54 @@ static bool distant_wisp(Player *p,Hit h) {
 #ifndef HEADLESS
 #include "buildlog.h"
 #endif
+// The host calculates the complete bill and the site against this
+// tick's terrain. No partial edits, even if two players build at once.
+static bool design_obscured(Player *p,Hit h) {
+  return h.k>=0 && (in_sight(p,h,6)>=0 || clip_friends(p-s.p,eyes(p),dir(p),h.t)<h.t);
+}
+static void place_design(Player *p,Hit h,const Cmd *c) {
+  if (training || aloft(p-s.p) || s.far.sailing[p-s.p] || s.anglers[p-s.p].timer) {
+    msg(p,"FINISH THE CURRENT ACTIVITY FIRST"); return;
+  }
+  if (design_surface(h)!=c->surface) { msg(p,"TARGET CHANGED   AIM AGAIN"); return; }
+  if (design_obscured(p,h)) {
+    msg(p,"SOMEONE IS IN THE WAY"); return;
+  }
+  int facing=((c->bits&TURN_MASK)>>TURN_SHIFT) | (c->bits&FLIP_PLAN ? 4 : 0);
+  Blueprint b;
+  Plan plan=design_site(p,h,&c->design,facing,&b);
+  if (plan.error) {
+    if(plan.missing) {
+      char line[44];
+      snprintf(line,sizeof line,"NEED %d MORE %s",plan.shortage,names[plan.missing]);
+      msg(p,line);
+    } else msg(p,plan.error);
+    return;
+  }
+  if (nc+plan.n>LEN(changes)) { msg(p,"BUSY   TRY AGAIN"); return; }
+#ifndef HEADLESS
+  Stamp record;
+  bool remember=builder.on && p==s.p;
+  if (remember) {
+    record=before_build(p,h,&plan,facing);
+    record.design=c->design;
+    if (s.mode!=2) memcpy(record.cost,b.cost,sizeof b.cost);
+  }
+#endif
+  apply_blocks(plan.cells,plan.blocks,plan.n);
+  for(int j=0;j<plan.n;j++) {
+    deed(0);
+    if (plan.blocks[j]==CHEST) deed(4);
+  }
+  if(s.mode!=2) for (int i=1;i<ITEMS;i++) p->inv[i]-=b.cost[i];
+#ifndef HEADLESS
+  if (remember) placed_build(record);
+#endif
+  char line[44];
+  snprintf(line,sizeof line,"BUILT   %d BLOCK%s",plan.n,plan.n==1 ? "" : "S");
+  msg(p,line);
+  milestone=true;
+}
 #include "harvest.h"
 #include "fishing.h"
 #include "foraging.h"
@@ -479,10 +549,8 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     bool record=builder.on && p==s.p && !training;
     if (record) stamp=before_build(p,h,&plan,turns);
 #endif
-    for (int i = 0; i < plan.n; i++) {
-      change(plan.cells[i],plan.blocks[i]);
-      deed(0);
-    }
+    apply_blocks(plan.cells,plan.blocks,plan.n);
+    for (int i=0;i<plan.n;i++) deed(0);
     if (a == CHEST || plan.shape==INN || plan.shape==WORKSHED) deed(4);
     if (s.mode!=2 && plan.shape>=GARDEN) {
       Blueprint b=blueprint(plan.shape);
@@ -837,8 +905,10 @@ static void player(Player *p, Cmd c) {
     dig_action(p,h,c.bits);
   else
     p->mine = 0;
-  if (c.bits & USE)
-    build_or_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT);
+  if (c.bits & USE) {
+    if (c.bits & PERSONAL_PLAN) place_design(p,h,&c);
+    else build_or_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT);
+  }
   if (c.bits & ACT) {
     int a = p->inv[FOOD] ? FOOD : p->inv[FRUIT] ? FRUIT : BUSH;
     if (p->hp==10 && p->food==10) msg(p,"ALREADY FULL");

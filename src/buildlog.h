@@ -6,6 +6,7 @@ typedef struct {
   Hit hit;
   float yaw;
   U face,item,shape,turns,n;
+  Design design;
   int cells[PLAN_CELLS];
   U before[PLAN_CELLS],after[PLAN_CELLS],cost[ITEMS];
 } Stamp;
@@ -56,7 +57,7 @@ static Stamp before_build(Player *p,Hit h,const Plan *b,int turns) {
   }
   if (s.mode!=2) {
     if (r.shape<GARDEN) r.cost[r.item]=r.n;
-    else {
+    else if (r.shape<PLAN_COUNT) {
       Blueprint recipe=blueprint(r.shape);
       memcpy(r.cost,recipe.cost,sizeof r.cost);
     }
@@ -108,7 +109,9 @@ static const char *check_history(Player *p,Stamp *r,bool redo) {
     Player view=*p;
     view.yaw=r->yaw;
     view.belt[view.slot]=r->item;
-    Plan b=facing_plan(&view,r->hit,r->shape,r->turns);
+    Blueprint materials;
+    Plan b=r->shape==PLAN_COUNT ? design_site(&view,r->hit,&r->design,r->turns,&materials) :
+           facing_plan(&view,r->hit,r->shape,r->turns);
     if (b.error) return b.error;
     if (b.n!=r->n || memcmp(b.cells,r->cells,b.n*sizeof(int)) || memcmp(b.blocks,r->after,b.n))
       return "SITE CHANGED";
@@ -126,7 +129,7 @@ static void rewind_build(Player *p,bool redo) {
   const char *problem=check_history(p,r,redo);
   if (problem) { msg(p,problem); return; }
   builder.restoring=true;
-  for(int i=0;i<r->n;i++) change(r->cells[i],redo ? r->after[i] : r->before[i]);
+  apply_blocks(r->cells,redo ? r->after : r->before,r->n);
   builder.restoring=false;
   for(int i=1;i<ITEMS;i++) p->inv[i]+=redo ? -r->cost[i] : r->cost[i];
   builder.at+=redo ? 1 : -1;

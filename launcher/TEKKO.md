@@ -1,4 +1,4 @@
-# Lumenwild 3.5 for Tekko One
+# Lumenwild 3.6 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -123,9 +123,40 @@ Try a Waygate in Creative. Build two on flat ground. Keep the openings
 clear, aim at the glow or a post, and press **L2**. Check the route on
 the map. **A** travels and **X** marks the destination for later.
 
+## Keep your own plans
+
+Press **Start → L1 → R3** in a world. My Plans has 16 slots on your device.
+You can design in Creative and take the plan to a different island.
+
+1. Pick a slot with **Left/Right**. Press **X** to capture a build.
+   Aim at one corner and tap **L2**, then tap **L2** at the opposite corner.
+   To select empty air, adjust the second point with the **D-pad** and
+   lower or raise it with **L1/R1**. **R3** starts the box again.
+   Hold **R2** to widen your view while marking or building.
+2. Press **Y** to review. **Up/Down** scrolls the materials.
+   **Y** names it, **Start** accepts the name and **A** saves.
+   Replacing an occupied slot requires a separate **Start** confirmation.
+3. On a saved plan, press **A**. Aim at the top of a solid block.
+   The gold square anchors the build. **Y** turns it, **R3** mirrors it.
+   A pink preview explains what's missing or in the way.
+   Tap **L2** once to place. **X** returns to My Plans and
+   **Select** exits. In solo play **Left/Right** undo and redo.
+
+Each plan holds up to 60 blocks in an 8 × 8 × 8 box. Include both door
+halves. Leave liquid, wild berries and landmarks out of the design.
+Air and water stay at the destination wherever the plan has a gap.
+Ovens start empty, doors start closed and fruit grows from fresh plants.
+A copied vault requires a vault and uses the destination island's storage.
+
+Outside Creative, the builder pays from their own pack. In co-op the
+host checks the aim, site, occupants and materials. Both devices need
+3.6. The host saves the building with the world. Names and the rest of
+the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
+with the profile when present.
+
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.5**.
+* Start **Games → Lumenwild**. The title should show **3.6**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -213,8 +244,8 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.5 on the host and every guest. Shared checkpoints use wire revision
-32. The game reads formats 4–13. Islands without journal entries,
+Use 3.6 on the host and every guest. Shared checkpoints use wire revision
+33. The game reads formats 4–13. Islands without journal entries,
 charms or guardian progress can still use compact format 7 or expanded format 8. Charms
 use format 9. Starting a guardian challenge upgrades a slot to format
 10. Recording a subject uses format 11. The first journal upgrade keeps
@@ -233,7 +264,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.5 profile
+save. To roll back, close the game, archive the current 3.6 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.5.
+the backup. Keep the new profile for later use with 3.6.

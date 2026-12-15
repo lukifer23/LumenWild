@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "3.5"
+#define LUMENWILD_VERSION "3.6"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -77,10 +77,14 @@ static void rain(Player *cam) {
 #include "fieldpages.h"
 #include "harbor.h"
 #include "register.h"
+#include "drafting.h"
+#include "draftview.h"
+#include "draftscene.h"
 #include "portlog.h"
 #include "portview.h"
 #include "portaudio.h"
 static void paint(void) {
+  if (page==MY_PLANS) { desk_panel(); return; }
   if (page==PORT_LOG) { port_log(liveEffects ? millis()/33 : s.tick); return; }
   if (page==NAME_ENTRY) { inscription_panel(); return; }
   if (page==CREATE) { world_select(); return; }
@@ -125,6 +129,7 @@ static void paint(void) {
     Player cam = pose;
     bool rink=page==PLAY && skating(me) && !s.loss && !down(me);
     float normalFocal=focal;
+    bool wide=wide_draft();
     if(rink) {
       Tile c=cloud_center(s.cloud.run[me].isle-1);
       cam.pos=v(c.x+.5f,46.23f,c.z+.5f);
@@ -162,9 +167,12 @@ static void paint(void) {
         if (tracking==TRACK_PLACE+CAVES) mine_lights(&cam,WANT_EXIT);
       }
       if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
+      if (liveEffects && raising.n) raise_light(&cam);
       draw_motes(&cam);
-      if (!sky.active && (builder.on || guide_aim(self())<0)) preview(&cam);
-      if (!sky.active && !external && !down(me)) {
+      if (draftMode && !s.loss && !down(me)) draft_scene(&cam);
+      else if (!sky.active && (builder.on || guide_aim(self())<0)) preview(&cam);
+      if (wide) set_projection(normalFocal);
+      if (!sky.active && !external && !down(me) && !wide) {
         cinder_view(&cam);
         handStep=hd ? 1 : 2;
         if (s.far.sailing[me] && !mining && swing<.01f) tiller_view();
@@ -374,6 +382,10 @@ static void sleep_controls(bool sleeping) {
 }
 static void button(int b) {
   if (page==NAME_ENTRY) { inscription_button(b); return; }
+  if (drafting_button(b)) {
+    if (page!=MY_PLANS || (!notice[0] && desk.screen==BROWSE_PLANS)) cue(FXTurn,.38f,1.04f,0);
+    return;
+  }
   if (port_button(b)) return;
   if (b==4 && page==CREATE && occupied) {
     warn(occupied>0 ? "RENAME VIA START   R1 CREW   SELECT" : "PROTECTED SLOT");
@@ -647,6 +659,13 @@ static void button(int b) {
 }
 static void key(SDL_Scancode k) {
   if (page==NAME_ENTRY) { inscription_key(k); return; }
+  if (page==MY_PLANS && (desk.screen==REPLACE_PLAN || desk.screen==ERASE_PLAN) &&
+      k==SDL_SCANCODE_RETURN) { button(6); return; }
+  if (page==PLAY && draftMode && (k==SDL_SCANCODE_G || k==SDL_SCANCODE_C ||
+      k==SDL_SCANCODE_P || (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) {
+    if (k==SDL_SCANCODE_G) button(8);
+    return;
+  }
   if (k==SDL_SCANCODE_ESCAPE && ((sky.active && (sky.paused || sky.over)) ||
       (training && (arena.paused || ring_over())))) { button(1); return; }
   if (page==PLAY && aloft(me) && (k==SDL_SCANCODE_G || k==SDL_SCANCODE_C || k==SDL_SCANCODE_F)) return;
@@ -661,7 +680,7 @@ static void key(SDL_Scancode k) {
   case SDL_SCANCODE_G:
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
-    } else if (page==PAUSED || page==FIELD_LENS) button(8);
+    } else if (page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS) button(8);
     break;
   case SDL_SCANCODE_Z:
   case SDL_SCANCODE_Y:
@@ -924,7 +943,7 @@ static int game(int argc, char **argv) {
 #endif
       if (e.type == SDL_CONTROLLERBUTTONUP && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = false;
-      if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze && !builder.on &&
+      if (e.type == SDL_CONTROLLERBUTTONDOWN && page == PLAY && !freeze && !builder.on && !draftMode &&
           e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
         digHeld = true;
       if (e.type == SDL_KEYUP || e.type == SDL_KEYDOWN) {
@@ -935,7 +954,7 @@ static int game(int argc, char **argv) {
       if (e.type == SDL_CONTROLLERBUTTONDOWN && !freeze)
         button(e.cbutton.button);
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !freeze) {
-        if (page != PLAY || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
+        if (page != PLAY || draftMode==BOX_MARK || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
             e.key.keysym.scancode > SDL_SCANCODE_UP)
           key(e.key.keysym.scancode);
       }
@@ -998,6 +1017,13 @@ static int game(int argc, char **argv) {
       }
     pump();
     if (neterr) link_interrupted();
+    if (draftMode && !free_to_plan()) {
+      draftMode=HAND_FREE;
+      builder.on=false;
+      end_stroke();
+      next=(Cmd){.slot=-1};
+      freeze=1;
+    }
     if (joined && page == WAITING) {
       openpage(PLAY);
       freeze = 1;
@@ -1032,11 +1058,11 @@ static int game(int argc, char **argv) {
           c.dz /= l;
         }
         c.yaw = limit(
-            c.yaw + (look.x + k[SDL_SCANCODE_RIGHT] - k[SDL_SCANCODE_LEFT]) *
+            c.yaw + (look.x + (draftMode!=BOX_MARK ? k[SDL_SCANCODE_RIGHT]-k[SDL_SCANCODE_LEFT] : 0)) *
                         .015f * sense,
             -1, 1);
         c.pit = limit(
-            c.pit + ((invertLook ? look.y : -look.y) + k[SDL_SCANCODE_UP] - k[SDL_SCANCODE_DOWN]) *
+            c.pit + ((invertLook ? look.y : -look.y) + (draftMode!=BOX_MARK ? k[SDL_SCANCODE_UP]-k[SDL_SCANCODE_DOWN] : 0)) *
                         .012f * sense,
             -1, 1);
         if (btn(0) || k[SDL_SCANCODE_SPACE])
@@ -1045,9 +1071,9 @@ static int game(int argc, char **argv) {
           c.bits |= DOWN;
         if (sprinting(walk) || k[SDL_SCANCODE_LSHIFT])
           c.bits |= SPRINT;
-        if (builder.on) builder.held=trigger[0] || k[SDL_SCANCODE_R] ||
+        if (builder.on && !draftMode) builder.held=trigger[0] || k[SDL_SCANCODE_R] ||
           (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK);
-        if ((!builder.on && (digHeld || btn(14))) || trigger[1] || k[SDL_SCANCODE_T] ||
+        if ((!builder.on && !draftMode && (digHeld || btn(14))) || trigger[1] || k[SDL_SCANCODE_T] ||
             (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK))
           c.bits |= DIG;
       }
@@ -1065,6 +1091,7 @@ static int game(int argc, char **argv) {
       }
       if (idle_pause(now,c)) continue;
       if (training && !arena.ticks && !(c.bits&DIG)) continue;
+      if (page==PLAY && draftMode) draft_action(p,&c);
       if (c.bits&USE) c.bits&=~DIG;
       bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0;
       Hit target=hit ? aim(p) : (Hit){.k=-1};
@@ -1089,7 +1116,7 @@ static int game(int argc, char **argv) {
         struck = lastStrike = now;
       }
       digging = hit;
-      if (page == PLAY && !aloft(me) && (c.bits & USE)) {
+      if (page == PLAY && !aloft(me) && !draftMode && (c.bits & USE)) {
         Hit focus=build_hit(p,aim(p),pattern);
         int npc=aimed_mob(p,focus);
         int guide=guide_aim(p);
@@ -1135,7 +1162,7 @@ static int game(int argc, char **argv) {
         cue(FXRustle,.45f,1.32f,0);
 
 
-      if (c.bits & USE)
+      if ((c.bits & USE) && !(c.bits & PERSONAL_PLAN))
         c.bits |= plan_bits(pattern,buildTurns);
       if (client)
         transmit(c);

@@ -34,6 +34,7 @@ static void finish_inscription(bool accept) {
   int n=strlen(entry.name);
   if (n && entry.name[n-1]==' ') entry.name[n-1]=0;
   if (!name_ok(entry.name)) return;
+  if (page==MY_PLANS) { rename_drawing(entry.name); return; }
   if (page==CREATE) {
     memcpy(newName,entry.name,sizeof newName);
     seed=entry.key;
@@ -88,8 +89,9 @@ static void inscription_key(SDL_Scancode k) {
 }
 static void inscription_panel(void) {
   box(0,0,SW,SH,0x0b1426);
-  text(12,11,GOLD,2,"%s",entry.number ? "WORLD SEED" : "ISLAND NAME");
-  text(238,14,TEAL,1,"SLOT   %02d",slot);
+  bool plan=entry.origin==MY_PLANS;
+  text(12,11,GOLD,2,"%s",plan ? "PLAN NAME" : entry.number ? "WORLD SEED" : "ISLAND NAME");
+  text(238,14,TEAL,1,"SLOT   %02d",plan ? personalSlot+1 : slot);
   box(10,34,300,1,0x3d6175);
   if (entry.number) {
     shoreline_preview(16,57,entry.key,newLayout);
@@ -112,7 +114,7 @@ static void inscription_panel(void) {
   } else {
     int n=strlen(entry.name);
     box(14,45,291,31,0x192e48);
-    text(25,54,n ? WHITE : DIM,2,"%s",n ? entry.name : island_name(entry.key));
+    text(25,54,n ? WHITE : DIM,2,"%s",n ? entry.name : plan ? "CUSTOM PLAN" : island_name(entry.key));
     if (n && n<15) box(25+12*n,53,2,15,TEAL);
     text(264,58,n==15 ? GOLD : DIM,1,"%2d/15",n);
     for(int j=0;j<40;j++) {
@@ -122,7 +124,7 @@ static void inscription_panel(void) {
       text(x+8,y+3,chosen ? INK : WHITE,2,"%c",nameKeys[j]);
     }
     text(-1,177,GOLD,1,"A ADD   X DELETE   Y SPACE   BLANK FOR DEFAULT");
-    text(-1,192,DIM,1,"%s",entry.origin==CREATE ? "L1 R1 EDIT THE SIX DIGIT SEED" :
+    text(-1,192,DIM,1,"%s",plan ? "LOCAL TO THIS DEVICE   ALL WORLDS" : entry.origin==CREATE ? "L1 R1 EDIT THE SIX DIGIT SEED" :
                                              "NAME FOLLOWS THE WORLD AND NEW COPIES");
   }
   box(0,207,SW,33,0x172b41);

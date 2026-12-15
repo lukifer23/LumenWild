@@ -179,7 +179,9 @@ static void plans_panel(void) {
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"BUILD PLANS");
-  text(194,14,TEAL,1,"<   %02d / %02d   >",cur+1,PLAN_COUNT);
+  text(157,14,TEAL,1,"%02d/%02d",cur+1,PLAN_COUNT);
+  plate(216,9,94,17,TEAL);
+  text(230,14,GOLD,1,"R3 MY PLANS");
   panel(9,34,111,168);
   int first=min(PLAN_COUNT-9,max(0,cur-4));
   for (int i=first;i<first+9;i++) {

@@ -16,6 +16,30 @@ static void preview_edge(Corner a, Corner b, D color) {
       pixels[y][x] = mix(pixels[y][x],color,196);
   }
 }
+// Sweep a thin line over the actual footprint. Existing walls, other
+// players and terrain clip the light just like a placement outline.
+static void raise_light(Player *cam) {
+  D age=s.tick-raising.tick;
+  if (age>=14 || raising.n<7 || raising.width!=W || raising.seed!=s.seed) return;
+  float t=(age+limit(renderFraction,0,1))/14.f;
+  float y=raising.low+(raising.high-raising.low+1)*(raising.reverse ? 1-t : t);
+  Lens l=lens(cam);
+  D col=raising.reverse ? 0xffad78 : mix(GOLD,TEAL,(int)(255*t));
+  for(int i=0;i<raising.n;i++) {
+    int k=raising.cells[i];
+    if (k/(W*W)!=fl(y)) continue;
+    Corner points[4];
+    for(int j=0;j<4;j++) {
+      V p=v(k%W+(j&1),y,k/W%W+(j>>1));
+      V d=add(p,mul(l.eye,-1));
+      float z=dot(d,l.forward);
+      points[j]=z<.25f ? (Corner){0} :
+          (Corner){160+focal*dot(l.right,d)/z,120-focal*dot(l.up,d)/z,z};
+      if(j&1) preview_edge(points[j^1],points[j],col);
+      if(j&2) preview_edge(points[j^2],points[j],col);
+    }
+  }
+}
 #include "fracture.h"
 static void preview(Player *cam) {
   Player *p = self();

@@ -93,7 +93,7 @@ static void palette_panel(void) {
   bool freeBuild=s.mode==2;
   box(0,0,320,240,0x0b1525);
   text(12,11,GOLD,2,"BUILDER");
-  text(186,15,TEAL,1,"X PLANS   Y SUPPLIES");
+  text(112,15,TEAL,1,"X PLANS   Y SUPPLIES   R3 MY PLANS");
   panel(10,35,180,149);
   for(int i=0;i<LEN(paletteTiles);i++) {
     int x=16+28*(i%BLOCK_COLS),y=42+35*(i/BLOCK_COLS);

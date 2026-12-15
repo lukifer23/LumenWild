@@ -13,6 +13,46 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#cloud-harbors-35)
 
+## My Plans · 3.6
+
+[Watch a 60-block cabin get copied, built and used](measurements/my-plans-3.6.mp4)
+in a desktop controller run with game audio. This test starts with a
+furnished home, a stocked pack and a second building site in Haven.
+
+Press **Start → L1 → R3** in a world. My Plans has 16 slots on your device.
+You can design in Creative and take the plan to a different island.
+
+1. Pick a slot with **Left/Right**. Press **X** to capture a build.
+   Aim at one corner and tap **L2**, then tap **L2** at the opposite corner.
+   To select empty air, adjust the second point with the **D-pad** and
+   lower or raise it with **L1/R1**. **R3** starts the box again.
+   Hold **R2** to widen your view while marking or building.
+2. Press **Y** to review. **Up/Down** scrolls the materials.
+   **Y** names it, **Start** accepts the name and **A** saves.
+   Replacing an occupied slot requires a separate **Start** confirmation.
+3. On a saved plan, press **A**. Aim at the top of a solid block.
+   The gold square anchors the build. **Y** turns it, **R3** mirrors it.
+   A pink preview explains what's missing or in the way.
+   Tap **L2** once to place. **X** returns to My Plans and
+   **Select** exits. In solo play **Left/Right** undo and redo.
+
+Each plan holds up to 60 blocks in an 8 × 8 × 8 box. Include both door
+halves. Leave liquid, wild berries and landmarks out of the design.
+Air and water stay at the destination wherever the plan has a gap.
+Ovens start empty, doors start closed and fruit grows from fresh plants.
+A copied vault requires a vault and uses the destination island's storage.
+
+Outside Creative, the builder pays from their own pack. In co-op the
+host checks the aim, site, occupants and materials. Both devices need
+3.6. The host saves the building with the world. Names and the rest of
+the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
+with the profile when present.
+
+On desktop use **Esc → [ → G**. **R** or right-click marks and places,
+**T** or left-click widens the view, **E** is X, **Q** is Y and
+**G** is R3. Use the arrows for corner adjustments, **[ / ]** for
+height, **Enter** to confirm and **M** for Select.
+
 ## Cloud Harbors · 3.5
 
 ![Turning a mirror, lily jumps, sliding on ice, hedge passages, timing a vent and meeting the diver](measurements/cloud-harbors-3.5.png)
@@ -81,7 +121,7 @@ after dark. Keep the sky clear above the habitat.
 
 Photograph 2, 4, 6 or 8 distinct subjects to unlock the Jay Roost,
 Apiary, Tide Hut and Star Loft in **Start → L1**. Creative has all
-plans. Journal bests and plans travel with copied worlds. The twelve
+plans. Journal bests and their unlocks travel with copied worlds. The twelve
 photos in each album stay in the original profile as BMP files.
 When full, choose a frame and confirm with **Y** to replace it.
 
@@ -265,7 +305,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.5 with wire revision 32. Use only a
+and waypoint. Keep all peers on 3.6 with wire revision 33. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1196,7 +1236,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.5-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.6-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1218,7 +1258,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.5 ZIP and the existing three-game launcher, follow the
+For the 3.6 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

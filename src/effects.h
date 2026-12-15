@@ -18,7 +18,8 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page==PORT_LOG || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
+  bool atCamp = page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
+                (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
@@ -198,6 +199,30 @@ static void chips(Player *p, Hit h) {
     motes[emitted++%LEN(motes)]=(Mote){face,velocity,s.tick,tint[world[h.k]],false};
   }
 }
+// Visual feedback follows committed cells on the host and on guests.
+// A single ascending chord marks a completed build, descending on undo.
+static struct {
+  D tick,seed;
+  int width,n,low,high,cells[TICK_EDITS];
+  bool reverse;
+} raising;
+static void join_raise(int k,bool undo) {
+  int y=k/(W*W);
+  if (!raising.n || raising.tick!=s.tick || raising.seed!=s.seed || raising.width!=W) {
+    raising.n=0; raising.tick=s.tick; raising.width=W; raising.seed=s.seed;
+    raising.low=raising.high=y;
+    raising.reverse=undo;
+  }
+  if (raising.n==LEN(raising.cells)) return;
+  raising.cells[raising.n++]=k;
+  raising.low=min(raising.low,y);
+  raising.high=max(raising.high,y);
+  if (raising.n==7) {
+    cue(undo ? FXRustle : FXDeck,.45f,undo ? 1.32f : .75f,57);
+    cue(FXLatch,.38f,undo ? .91f : 1.19f,158);
+    cue(undo ? FXSoft : FXSetGlass,.38f,undo ? .64f : 1.46f,302);
+  }
+}
 static void edit_effect(int k, int old, int material) {
   if (!liveEffects || page != PLAY || old == material || (old==SPROUT && material==BLOOM) || (old==BLOOM && material==FRUIT))
     return;
@@ -282,9 +307,14 @@ static void edit_effect(int k, int old, int material) {
     else surface(m,removed ? BREAK_UP : PUT_DOWN,1.05f / (1+.062f*dist(center,self()->pos)));
   }
   if (door(old) && door(material)) return;
-  for (int i = 0; i < 14; i++) {
+  int burst=14;
+  if (editSpan>6 && (old==AIR || old==SEA || removed) && building_part(m)) {
+    join_raise(k,removed);
+    burst=max(1,LEN(motes)/editSpan);
+  }
+  for (int i=0;i<burst;i++) {
     D r = hash(k + i * 113 + s.tick);
-    float a = i * 2.4f;
+    float a = (i+(burst==14 ? 0 : (int)(r%14))) * 2.4f;
     V radial = v(cosf(a), 0, sinf(a));
     V start = add(center, mul(radial, removed ? .16f : .61f));
     start.y += (r & 255) / 256.f - .4f;

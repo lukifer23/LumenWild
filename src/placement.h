@@ -5,7 +5,7 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL,
        JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, PLAN_COUNT };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT,
-       TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK };
+       TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK | PERSONAL_PLAN | FLIP_PLAN };
 _Static_assert(PLAN_COUNT<=32,"plan id on the wire");
 _Static_assert(!(BUILD_MASK & (TAP_MASK|CONTACT_MASK)),"plan and attack bits");
 static int plan_bits(int shape,int turns) {
@@ -29,6 +29,18 @@ static bool construction(int item) {
 static bool intersects_player(V pos, int x, int y, int z) {
   return in_cell(pos,person,x,y,z);
 }
+static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
+  for (int j=0;j<N;j++)
+    if (present_player(j) && in_volume(s.p[j].pos,traveler(j),x,y,z,xmax,ymax,zmax))
+      return "PLAYER IN THE WAY";
+  for (int j=0;j<M;j++) {
+    Mob *m=&s.crit[j];
+    if (!visible_mob(m) || !in_volume(m->pos,body(m),x,y,z,xmax,ymax,zmax)) continue;
+    return m->kind==MOTH ? "MOTH IN THE WAY" : fern(j) ? "FERN IN THE WAY" :
+           m->kind==1 ? "GRAZER IN THE WAY" : m->kind==2 ? "WISP IN THE WAY" : "TRADER IN THE WAY";
+  }
+  return NULL;
+}
 static const char *occupied_by(int x,int y,int z) {
   if (port_of(&s,x,y,z)>=0) return "SKY PORT - KEEP CLEAR";
   if (harbors() && (y==16 || y==17)) {
@@ -36,16 +48,7 @@ static const char *occupied_by(int x,int y,int z) {
     if(i>=0 && in_cell(s.cloud.guide[i].pos,body(s.cloud.guide+i),x,y,z)) return "PILOT IN THE WAY";
   }
   if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
-  for (int j=0;j<N;j++)
-    if (present_player(j) && in_cell(s.p[j].pos,traveler(j),x,y,z))
-      return "PLAYER IN THE WAY";
-  for (int j=0;j<M;j++) {
-    Mob *m=&s.crit[j];
-    if (!visible_mob(m) || !in_cell(m->pos,body(m),x,y,z)) continue;
-    return m->kind==MOTH ? "MOTH IN THE WAY" : fern(j) ? "FERN IN THE WAY" :
-           m->kind==1 ? "GRAZER IN THE WAY" : m->kind==2 ? "WISP IN THE WAY" : "TRADER IN THE WAY";
-  }
-  return NULL;
+  return site_occupant(x,y,z,x,y,z);
 }
 // A single layout supplies the preview, bill of materials and server edits.
 // Positions are relative to the middle of the near edge, looking forward.
@@ -308,6 +311,9 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
       }
   return plan;
 }
+static bool build_surface(int face) {
+  return !((landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
+}
 static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
   int a = p->belt[p->slot];
   Plan plan = {.item = a == BEAN ? SPROUT : a,
@@ -315,7 +321,7 @@ static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if ((landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT)
+  if (!build_surface(face))
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.

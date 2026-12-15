@@ -60,7 +60,31 @@ static void friend_process(const char *out) {
   assert(join("127.0.0.1",PORT,2));
   SPIN(joined && s.p[2].active);
   assert(me==2 && self()->inv[BOARD]==16);
-  transmit((Cmd){.slot=-1,.bits=USE|plan_bits(WALL,0)});
+  if (wide) {
+    // This drawing exists only in the guest's own folder. The host
+    // receives geometry with one placement, never a profile or name.
+    PlanBook shelf;
+    Drawing wall={.name="RIVER SCREEN",.form={.width=3,.height=2,.length=1}};
+    for (int y=0;y<2;y++) for (int x=0;x<3;x++)
+      wall.form.blocks[wall.form.n++]=tile_offset(x,y,0)|(BOARD<<9);
+    assert(read_plans(&shelf) && !write_drawing(&shelf,0,&wall));
+    openpage(PLAY);
+    button(6); button(9); button(8); button(0);
+    assert(page==PLAY && !builder.on && draftMode==STAMP_PLAN);
+    button(8);
+    Cmd c={.slot=-1,.bits=USE|DIG};
+    draft_action(self(),&c);
+    assert((c.bits&(PERSONAL_PLAN|DIG|FLIP_PLAN))==(PERSONAL_PLAN|FLIP_PLAN));
+    c.surface++;
+    transmit(c);
+    SPIN(strstr(self()->note,"TARGET CHANGED"));
+    assert(self()->inv[BOARD]==16 && !s.deeds[0]);
+    c.surface--;
+    transmit(c);
+    transmit((Cmd){.slot=-1});
+    button(4);
+    assert(!draftMode);
+  } else transmit((Cmd){.slot=-1,.bits=USE|plan_bits(WALL,0)});
   SPIN(self()->inv[BOARD]==10);
   if (wide) {
     assert(W==256 && s.far.layout==6);
@@ -160,6 +184,9 @@ static void host_process(const char *out) {
   assert(s.waypoint[2]==1+54+55*W && self()->inv[BOARD]==16 && s.vault[WOOL]==17);
   assert_wall();
   if (wide) {
+    PlanBook library;
+    assert(read_plans(&library) && library.source==-1);
+    puts("PASS guest-local drawing, TCP stale aim refused, mirror placement billed to guest, saved copy and no host library changes");
     assert(s.far.sailing[2] && s.far.time[2] && !s.far.sailing[0] && !s.far.time[0]);
     puts("PASS remote pier wall, shared voyage, pin 65536, guest copy, rejoin and skiff retained");
   }

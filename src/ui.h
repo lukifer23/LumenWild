@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=15 };
+enum { GUIDE_PAGES=16 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -27,6 +27,10 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
   "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
+enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
+static int draftMode,personalSlot;
+static void rename_drawing(const char *name);
+static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1;
 static int paletteBack,paletteReturn=-1;
@@ -80,6 +84,10 @@ static void openpage(int i) {
   sprintOn=false;
   idleTracking=false;
   if (builder.on) end_stroke();
+  if (draftMode && i!=PLAY) {
+    draftMode=HAND_FREE;
+    builder.on=false;
+  }
   if (i!=BOOK) paletteReturn=-1;
   if (i!=PLANS && i!=BOOK) palettePlans=false;
   if (i==PLAY) ribbon=(HudMemory){0};
@@ -87,6 +95,7 @@ static void openpage(int i) {
   if (i!=BOOK) planReturn=tradeReturn=-1;
   if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
   if (i == TITLE) {
+    personalSlot=0;
     close_builder();
     pattern = tracking = buildTurns = 0;
     newLayout=newRules=copyLayout=0;
@@ -251,6 +260,7 @@ static void sendop(int op, int item) {
 #include "chart.h"
 #include "crossings.h"
 #include "notebook.h"
+#include "planbook.h"
 #include "airtrail.h"
 #include "crew.h"
 #include "workshop.h"
@@ -667,6 +677,7 @@ static void hud(bool external) {
   if (down(me) && !s.loss) { respawn_card(p); return; }
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
   needle=(RouteArrow){0};
+  if (draftMode && !s.loss) { drafting_hud(p); return; }
   if (builder.on && !s.loss) builder_hud(p);
   else if (!training && !challenging(me)) trail(p);
   if (needle.line[0]) caption(50,needle.color,needle.line);
@@ -946,7 +957,13 @@ static void guide(void) {
        "FACE THE GUIDE   Y TALK   A BOARD","GOLD LIGHTS ARE GOALS   TEAL IS DONE",
        "SELECT DURING PLAY FOR RETRY OR RETURN","RUNNING A COURSE COSTS NO FOOD OR LIFE",
        "ONE WIN   L3 IN MIDAIR TO DASH","TWO   LAND ANY FALL WITHOUT DAMAGE",
-       "THREE   CALL A FERRY ON OPEN DRY LAND"}};
+       "THREE   CALL A FERRY ON OPEN DRY LAND"},
+      {"MY PLANS   START THEN L1 THEN R3","LEFT RIGHT SLOT   X CAPTURE A BUILD",
+       "L2 MARK EACH CORNER   HOLD R2 WIDE","D PAD MOVE END   L1 LOWER R1 RAISE",
+       "MAX 8 PER SIDE   60 BLOCKS   Y REVIEW","Y NAME   START APPLY   A SAVE",
+       "A BUILD   Y TURN   R3 MIRROR","L2 ON TOP OF A BLOCK   GOLD IS PIVOT",
+       "SOLO   LEFT UNDO   RIGHT REDO","SELECT EXIT   USE ON ANY WORLD",
+       "CREW MEMBERS PAY FROM THEIR OWN PACK"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)

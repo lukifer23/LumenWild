@@ -21,9 +21,13 @@ static bool overlaps(V a,Body one,V b,Body two) {
   return fabsf(a.x-b.x)<r && fabsf(a.z-b.z)<r &&
          a.y+one.high>b.y+two.low && a.y+one.low<b.y+two.high;
 }
+// Inclusive block bounds, exclusive far faces.
+static bool in_volume(V a,Body b,int x,int y,int z,int xmax,int ymax,int zmax) {
+  return a.x+b.radius>x && a.x-b.radius<xmax+1 && a.z+b.radius>z &&
+         a.z-b.radius<zmax+1 && a.y+b.high>y && a.y+b.low<ymax+1;
+}
 static bool in_cell(V a,Body b,int x,int y,int z) {
-  return a.x+b.radius>x && a.x-b.radius<x+1 && a.z+b.radius>z &&
-         a.z-b.radius<z+1 && a.y+b.high>y && a.y+b.low<y+1;
+  return in_volume(a,b,x,y,z,x,y,z);
 }
 // The upper face is exclusive. For non-negative coordinates this is
 // ceil(edge)-1 without a floating point library call in the inner loop.

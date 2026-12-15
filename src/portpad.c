@@ -21,15 +21,6 @@ static void record_scan(double hz) {
   }
   prior=n;
 }
-static void walk_stick(V goal) {
-  Player *p=self();
-  V delta=add(goal,mul(p->pos,-1));
-  float x=dot(lens(p).right,delta),z=delta.z*cosf(p->yaw)-delta.x*sinf(p->yaw);
-  float length=hypotf(x,z);
-  float amt=length<.07f ? 0 : (.16f+.81f*limit(length*1.25f,0,.98f))/length;
-  test_axis(SDL_CONTROLLER_AXIS_LEFTX,fl(amt*x*32767));
-  test_axis(SDL_CONTROLLER_AXIS_LEFTY,fl(amt*z*32767));
-}
 static void duel_frame(double hz) {
   D now=millis();
   if(!start) start=now;
