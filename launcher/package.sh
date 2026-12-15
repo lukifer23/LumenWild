@@ -29,7 +29,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import os, sys, time
 build = Path.cwd().parents[2]
-dest = build / 'Lumenwild-5.1-Tekko.zip'
+dest = build / 'Lumenwild-5.2-Tekko.zip'
 temp = dest.with_suffix('.zip.new')
 with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
     # Explicit modes and one UTC timestamp keep the ZIP independent

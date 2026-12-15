@@ -26,6 +26,26 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#build-lists-49)
 
+## What to try in 5.2
+
+[Follow the two runs](measurements/lantern-watch-5.2.mp4) ·
+[See the screens](measurements/lantern-watch-5.2.png) ·
+[Read the checks](VALIDATION.md#lantern-watch-52)
+
+* Press **X → Y** at the title. Start on Apple Green with the Gale Bell.
+  Put a short plank wall along the north lane. Clear one plank with
+  **R2**, let go, and tap **Up**. Listen for the gate and turn with **R1**.
+* Allow the first Ember to reach the lamp. Watch a light go out on the
+  dial and the HUD. Defeat both wisps, face the lamp with **L1** and
+  walk up to it. **X** should spend four Sunstone exactly once.
+* After a win, use **Y** twice to switch to Eclipse. Try the Star Rod.
+  Leave, reopen the selector and check each kit's medal separately.
+  A clear on one court opens Eclipse on that court alone.
+* Back in Haven, leave a one-block passing place in a narrow hall
+  on a farmer's route. Open its door, watch the farmer yield, then
+  try walking through with the door closed. On an Expedition night,
+  look for a wisp following an opening around the end of a wall.
+
 ## What to try in 5.1
 
 [Follow the controller run](measurements/waymarks-5.1.mp4) ·
@@ -556,6 +576,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
+Lantern Watch keeps independent profile records in `watch-a.lwc` and
+`watch-b.lwc`. It leaves the island format and wire revision unchanged.
 The 90-slot library reads formats 4–25. Signing a Trail Post uses format
 25 and keeps the previous checkpoint for rollback. On other islands,
 the first hatchling call or edit to a

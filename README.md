@@ -11,8 +11,66 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#waymarks-51) ·
-[Console measurements](VALIDATION.md#waymarks-on-tekko)
+[Release checks](VALIDATION.md#lantern-watch-52) ·
+[Console measurements](VALIDATION.md#lantern-watch-on-tekko)
+
+## Lantern Watch · 5.2
+
+![Holding the lamp in standard play and Eclipse](measurements/lantern-watch-5.2.png)
+
+[Watch both runs with sound](measurements/lantern-watch-5.2.mp4) ·
+[Read the Tekko measurements](VALIDATION.md#lantern-watch-on-tekko)
+
+Press **X** at the title, then **Y** before your first attack. Keep the
+courtyard lamp burning through three waves. You have two minutes,
+including building time. Your island, pack and save slots stay separate.
+
+1. Pick **Apple Green** with Left or Right. Choose **Gale Bell** with
+   **L1 / R1**, then press **A**. All four kits are free to try.
+2. Look down and place a short wall with **L2**. Leave a path to the
+   lamp so you can get to both sides. **R2** recovers a plank. Wisps
+   can break your cover. The outer doors and lamp need clear space.
+3. The first Ember comes from the north. Watch for the orange cross on
+   the map and the light above the entrance. **Up** skips the countdown.
+   Violet wisps chase you. **R1** turns you toward a wisp and **L1**
+   faces the lamp. The right stick takes over immediately.
+4. Hold **R2** on an Ember to draw it away from the lamp. The Bell can
+   catch several wisps in one arc. Turn toward a charging wisp and tap
+   **B** on the flash. **Y** eats a snack. **A** jumps.
+5. Each wisp drops two Sunstone. Stand close to a damaged lamp and
+   press **X** to spend four Sunstone and restore up to two lights.
+   You get four more planks and a berry between waves. Press **Start**
+   to pause and review the controls.
+
+Finish with at least four lights for silver. Keep the lamp untouched
+for gold. A repair can save your run, but the lamp still remembers
+each hit. After a clear, choose **Y** for maps and **Y** again to try
+**Eclipse** on that court. Expect 12 wisps, a double arrival and two
+lights lost per lamp hit. You start with six planks and one snack.
+
+Each of the four courts keeps separate records by kit and difficulty.
+A higher medal wins. Ties favor more light, less damage, a faster finish
+and then more health. Keep both `watch-a.lwc` and `watch-b.lwc` with
+your profile. The game can fall back to the previous verified records
+if a write is interrupted. A profile warning means your result may
+only last for the session. Leave and return to the selector to check.
+
+### On your islands
+
+Farmers and bakers give way in narrow paths with a dry passing place.
+A closing door, missing floor or second traveler can block that route.
+Listen to their footsteps change from grass to wood or stone.
+
+Wisps can find open doors and round corners. Closed doors, glass,
+other people and solid walls still block attacks. Watch for the
+recoil and sparks on **each** wisp caught by a Gale Bell swing.
+The recovery meter follows the equipped charm. A single squeeze
+stays in combat until you let go, so the wall behind a wisp is safe.
+
+A returning wild creature looks for space on its own island first.
+Newly placed wisps keep away from active players. For a refresher,
+open the Field Guide and press **X**. Its 44 entries include four
+new lessons on Watch, Eclipse, wisps and cover.
 
 ## Waymarks · 5.1
 
@@ -916,7 +974,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-5.1. The host saves the building with the world. Names and the rest of
+5.2. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -1177,7 +1235,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.1 with wire revision 48. Use only a
+and waypoint. Keep all peers on 5.2 with wire revision 48. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -2156,7 +2214,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.1-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.2-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -2196,7 +2254,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.1 ZIP and the existing three-game launcher, follow the
+For the 5.2 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -2229,6 +2287,12 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Browse grazers, track one | Select → L2, then X | M → R, then E |
 | Care for a grazer, rename a friend | Y, then X | Q, then E |
 | Claim a find at the gold marker | Tap L2 on the grazer | Right mouse or R |
+| Lantern Watch, from title | X, then Y before attacking | E, then Q |
+| Court, kit, begin | Left / Right, L1 / R1, A | Left / Right, [ or ], Enter |
+| Skip Watch countdown, brace | Up, B | Tab, Left Ctrl |
+| Turn toward lamp or wisp | L1 or R1 | Left or right bracket |
+| Mend lamp, eat | X beside lamp, Y | E beside lamp, Q |
+| Maps after run, switch difficulty | Y, then Y if unlocked | Q, then Q if unlocked |
 | Tide Log | Start, then Select | Escape, then M |
 | Trail Posts, choose a plan | Start → L2, then Y | Escape → R, then Q |
 | Add or edit a sign, write a name | Y on a post, then X | Q, then E |

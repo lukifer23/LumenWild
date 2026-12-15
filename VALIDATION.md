@@ -3611,3 +3611,88 @@ The installer passed 15 rehearsals and retained 5.0 in `pre-5.1`.
 The installed game reached the title and returned to the launcher.
 All 539 game and rollback entries passed verification. All 15
 profile files kept their hashes.
+
+## Lantern Watch 5.2
+
+[See six handheld screens](measurements/lantern-watch-5.2.png) ·
+[Watch both runs with game audio](measurements/lantern-watch-5.2.mp4) ·
+[Find the controls](README.md#lantern-watch--52)
+
+Independent builds produced the same `Lumenwild-5.2-Tekko.zip` with SHA-256
+`74dbfaa6deec1f75b2c42172166bd9e46cbd5905be49a8047e42bb4c0f9308d9`.
+The desktop suite printed 547 lines beginning with `PASS`. All 75
+test programs in the main batch passed syntax checks with warnings
+treated as errors. AddressSanitizer and UndefinedBehaviorSanitizer covered
+28 programs with 182 passing checks. Under QEMU, 23 Cortex-A7 programs
+passed 141 checks. The packaged game passed 24 more.
+
+### Combat and contact
+
+* Commands cleared three waves on every combination of four courts,
+  four kits and two difficulties. Checks covered 5,040 arrivals and 192
+  protected tiles. Players stood in the gates, including at double
+  entrances. Across 54 approaches the warning lasted at least 14 ticks
+  and the first hit came 16 to 69 ticks after arrival.
+* Tests covered two travelers trying to repair at once, repairs through
+  glass and stone, timeout, pause, focus loss, retry and stick override.
+  Before the first swing Y opens the court selector. After R2 starts the
+  ring Y eats a snack. Tests exercised both actions in order.
+* Four villagers met the player in 960 one-block passages. Tests changed
+  48 paths mid-walk, including closing doors and digging away the floor.
+  Eight cases used a second seat. Mining stayed blocked under both feet
+  during a step and released behind the walker.
+* Wisps negotiated 3,024 approaches to walls, doors, lintels and water.
+  All 4,800 returns on seven maps found a spot on the original island
+  with five blocks of separation from the players. Knockback tests
+  included grazing corners, glass, a second player and another wisp.
+* Both ARM versions restored 11 isolated copies of console saves including
+  ten older files. Each reproduced the same island data on write and
+  reopened without moving an arrival. The first-night route earned
+  Daybreak on 25 seeds. Four simulated seats ran for 14,848,000 ticks on
+  1,024 islands. A physical link between two handhelds remains untested.
+
+### Lantern Watch on Tekko
+
+On the GA36-MB the game selected KMSDRM, OpenGL ES 2, ALSA, the built-in
+gamepad and two terrain threads. The measured panel cadence was about
+55.13 Hz. Native sync and standard detail stayed the defaults.
+
+* [Display cadence](measurements/display-5.2.csv) covered 26 scenes at
+  240 frames each. Of 6,240 intervals, 6,237 took one scan. One interval
+  each in projectors, signs at dusk and Watch banks took two scans.
+  The four Watch courts averaged 18.162 ms per interval with a 14.190 ms
+  p95 paint time. The longest Watch paint took 25.083 ms.
+* [Moving views](measurements/paint-5.2.csv) matched color and depth on
+  each machine with one and two terrain threads over 3,968 frames and 200
+  resident close-ups. All 58 previous scenes kept their 5.1 checksums
+  on the handheld. Comparing the desktop with the handheld found 201
+  differing pixels in 304,742,400 across 25 frames. For 126 pixels no
+  channel changed by more than one level. The largest cluster was 91
+  pixels in a stair descent.
+* [Packaged route](measurements/tekko-5.2.csv) recorded 27,952 KiB peak
+  RSS. Village p95 paint at range 36 was 15.419 ms. Over 180 presentations
+  at each detail level, standard detail gave 18 ms median and 19 ms p95.
+  High detail gave 32 ms median and 38 ms p95. All 21 verification
+  images matched the desktop.
+* [Menu timing](measurements/menu-5.2.csv) covered 128 ordered moves
+  from SDL event to presentation, excluding switch travel and scanout.
+  The title median was 7.369 ms and settings median was 7.650 ms.
+* A controller replay ended standard play with 9 clears, 5 lights and
+  one repair in 603 ticks. Eclipse ended with 12 clears, 6 lights and
+  four repairs in 668 ticks. Four of 2,265 gameplay intervals exceeded
+  1.5 scans. The mix peaked at 27,032. Waymarks, Turtle Cove, Build Lists,
+  Sky Crown, Lantern Lodge and Music Room passed on the same console.
+  These tests drove SDL events against isolated saves. The film uses
+  the desktop replay and the six stills came from the console.
+
+The installer passed 15 rehearsals, including rollback after replacing
+the binaries and manifest.
+
+On the connected GA36-MB, I retained 5.1 under `pre-5.2` and started
+the installed 5.2 title through the stock launcher. The 6.64 second
+check opened native 55.13 Hz video and audio, detected the gamepad
+and returned exit code zero. The first post-launch file comparison
+reported a mismatch. A fresh per-file comparison and a repeat of the
+original check both matched all 547 expected files, including the
+rollback. No files needed replacement. All 15 profile files matched
+the pre-install checksums after removal of the temporary test tools.
