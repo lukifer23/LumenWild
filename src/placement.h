@@ -8,13 +8,16 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        TRAIL_TENT, GLASS_SPIRE, RAIL_TIE, RAIL_RUN, RAIL_BOOST, RAIL_HALT,
        BEAM_LAMP, TURN_GLASS, LIGHT_CATCH, SUN_ARCH,
        MOSS_MILL, PIE_SHOP, REEF_GALLERY, MOON_STAGE,
-       TIDE_WELL, SUN_ORGAN, SONGBIRD, HERB_RANGE, PLAN_COUNT };
+       TIDE_WELL, SUN_ORGAN, SONGBIRD, HERB_RANGE,
+       CLOCK_TILE, CHIME_TILE, JUMP_TILE, BELL_YARD, KITE_JUMP, SKY_CROWN, DECK_TILE, PLAN_COUNT };
 // These four plans are gifts. The same index identifies a recipe,
 // the neighbor who likes it and their plan in the builder.
 _Static_assert(MOSS_MILL+DISHES==TIDE_WELL,"one plan per recipe");
 static bool gift_plan(int shape) { return shape>=MOSS_MILL && shape<TIDE_WELL; }
-_Static_assert(TIDE_WELL+LODGERS==PLAN_COUNT,"one plan per visitor");
-static bool lodge_plan(int shape) { return shape>=TIDE_WELL && shape<PLAN_COUNT; }
+_Static_assert(TIDE_WELL+LODGERS==CLOCK_TILE,"one plan per visitor");
+static bool lodge_plan(int shape) { return shape>=TIDE_WELL && shape<CLOCK_TILE; }
+static bool single_track(int shape) { return shape<BELL_YARD || shape==DECK_TILE; }
+static bool race_plan(int shape) { return shape>=CLOCK_TILE && shape<PLAN_COUNT; }
 static bool shared(int d) { return (unsigned)d<DISHES && (s.favors&(1u<<d))!=0; }
 static bool gift_known(int d) { return s.mode==2 || shared(d); }
 static bool neighbor_on(const State *t,int d) {
@@ -112,6 +115,7 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
   b->parts[i].y=y;
   b->parts[i].z=z;
   b->parts[i].block=block;
+  if(track_block(block)) { b->cost[BOARD]++;if(block!=TIDAL_PLANK) b->cost[track_stock(block)]++;return; }
   if (light_part(block)) {
     b->cost[BOARD]++;
     b->cost[light_core(block)]++;
@@ -128,7 +132,49 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if(shape==TIDE_WELL) {
+  if(race_plan(shape)) {
+    if(single_track(shape)) {
+      component(&b,0,0,0,shape==DECK_TILE ? TIDAL_PLANK : shape==CLOCK_TILE ? RUN_CLOCK : shape==CHIME_TILE ? RUN_BELL : SPRING_MAT);
+      return b;
+    }
+    int dx=shape==SKY_CROWN ? 2 : 1;
+    for(int z=0;z<5;z++) for(int x=-dx;x<=dx;x++) {
+      int a=TIDAL_PLANK;
+      if(!z && !x) a=RUN_CLOCK;
+      if(shape==BELL_YARD && ((x && z==2) || (!x && z==4))) a=RUN_BELL;
+      if(shape==KITE_JUMP) {
+        if(x && z==1) a=RUN_BELL;
+        if(!x && z==2) a=SPRING_MAT;
+      }
+      if(shape==SKY_CROWN) {
+        if(!z && x==-2) a=RUN_BELL;
+        if(x==-2 && z==2) a=SPRING_MAT;
+      }
+      component(&b,x,0,z,a);
+    }
+    if(shape==KITE_JUMP) {
+      // A player's heel or shoulder may cross the pad boundary.
+      // Leave the first tier one tile back, even at diagonal takeoffs.
+      for(int x=-1;x<=1;x++) {
+        component(&b,x,3,4,x ? RUN_BELL : TIDAL_PLANK);
+        if(!x) for(int y=1;y<=2;y++) component(&b,x,y,4,TIDAL_PLANK);
+      }
+      for(int x=-1;x<=1;x+=2) for(int y=1;y<=2;y++) component(&b,x,y,4,BOARD);
+    } else if(shape==SKY_CROWN) {
+      // Two rising corners. Leave a full launch shaft above each mat.
+      for(int x=-2;x<=0;x++)
+        component(&b,x,3,4,x==0 ? SPRING_MAT : x==-2 ? RUN_BELL : TIDAL_PLANK);
+      component(&b,0,3,3,TIDAL_PLANK);
+      for(int z=0;z<5;z++) for(int x=z<3 ? 1 : 2;x<=2;x++)
+        component(&b,x,6,z,x==2 && !(z&1) ? RUN_BELL : TIDAL_PLANK);
+      for(int y=1;y<=2;y++) {
+        component(&b,-2,y,4,BOARD);
+        component(&b,0,y,4,BOARD);
+        component(&b,2,y,4,TIDAL_PLANK);
+      }
+      for(int y=1;y<=5;y++) for(int z=0;z<5;z+=3) component(&b,2,y,z,BOARD);
+    }
+  } else if(shape==TIDE_WELL) {
     // Two deep, with a step up to cast over either lip. The lanterns
     // under the rear windows also accept real fish from the Tide Log.
     for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
@@ -501,6 +547,7 @@ static bool dive_well(int x,int z) {
 static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static int stamp_cost(int shape) { return shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 6 : 0; }
 static bool unlocked(int shape) {
+  if (race_plan(shape)) return true;
   if (lodge_plan(shape)) return s.mode==2 || s.guests[shape-TIDE_WELL].orders>=HOME_ORDERS;
   if (gift_plan(shape)) return gift_known(shape-MOSS_MILL);
   if (stamp_cost(shape)) return s.mode==2 || stamp_count()>=stamp_cost(shape);
@@ -533,6 +580,11 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   int half=shape==TRAIL_POST || track || light_plan(shape) ? 0 : shape==SUN_ARCH ? 2 : 1;
   int length=light_plan(shape) ? 1 : track ? (shape==RAIL_RUN ? 5 : 1) : (shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
              shape==TRAIL_TENT || shape==GLASS_SPIRE ? 4 : 3;
+  if(race_plan(shape)) {
+    half=single_track(shape) ? 0 : shape==SKY_CROWN ? 2 : 1;
+    length=single_track(shape) ? 1 : 5;
+    high=single_track(shape) ? 0 : shape==BELL_YARD ? 2 : shape==KITE_JUMP ? 7 : 10;
+  }
   // A quarter-turn never skews a rectangular site. Test each actor
   // against that whole box once, including the ladder and deck clearance.
   int ex=cx+(length-1)*dx,ez=cz+(length-1)*dz;
@@ -579,16 +631,16 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   return plan;
 }
 static bool build_surface(int face) {
-  return !(face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
+  return !(face==RUN_CLOCK || face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
 }
-static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
+static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock) {
   int a = p->belt[p->slot];
   Plan plan = {.item = a == BEAN ? SPROUT : a,
                .shape = construction(a) ? pattern : SINGLE};
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if (!build_surface(face) && !(a==BOARD && mounts_sensor(h,pattern)))
+  if (!(overClock && face==RUN_CLOCK) && !build_surface(face) && !(a==BOARD && mounts_sensor(h,pattern)))
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.
@@ -637,6 +689,9 @@ static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
     plan.shortage=plan.n-p->inv[a];
   }
   return plan;
+}
+static Plan facing_plan(Player *p,Hit h,int pattern,int turns) {
+  return place_against(p,h,pattern,turns,false);
 }
 static Plan plan_build(Player *p,Hit h,int shape) {
   return facing_plan(p,build_hit(p,h,shape),shape,0);

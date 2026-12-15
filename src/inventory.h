@@ -270,6 +270,7 @@ static void style_panel(void) {
   if(style==LAMPLIGHTER) text(-1,198,GOLD,1,"LIGHTS YOUR WAY   %d/3 VAULT CACHES",claimed_rooms(&s));
   else if (style==PASTRY_CHEF && !outfit_ready(style)) text(-1,198,GOLD,1,"SERVE ALL FOUR DISHES   %d/4",dishes_served(&s));
   else if (style==CONDUCTOR && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
+  else if(style==SKYRUNNER && !outfit_ready(style)) text(-1,198,GOLD,1,"EARN 3 RIBBONS   Y AT THE RUN CLOCK");
   else if (style==INNKEEPER && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH 3 WISHES EACH   %d / 4 FRIENDS",friends_home(&s));
   else if (style==DAYBREAK && !outfit_ready(style)) text(-1,198,GOLD,1,"CATCH %d MORE WISPS   B ON FLASH",SUN_GOAL-sunrise_count(&s));
   else if (style==MARINER && !outfit_ready(style)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");

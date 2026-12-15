@@ -249,6 +249,7 @@ static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
 // The brass beacon follows the head. A fitted headlamp remains visible
 // beneath it. The narrow mantles move with the shoulders and elbows.
 #include "lodgemodel.h"
+#include "runmodel.h"
 static void lamplighter(Lens l,Joint head,Joint root,D coat,bool close) {
   D jade=0x27b29e,brass=0xdf852f,gleam=lit(TEAL,251+fl(37*sinf(s.tick*.16f)));
   cube(l,head,0,.205f,0,.664f,.151f,.64f,coat);
@@ -577,7 +578,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if(outfit==INNKEEPER) lodge_coat(l,head,root,z<9);
+  if(outfit==SKYRUNNER) skyrunner(l,head,root,z<9,m);
+  else if(outfit==INNKEEPER) lodge_coat(l,head,root,z<9);
   else if(outfit==DAYBREAK) daybreak_coat(l,head,root,z<9);
   else if(outfit==LAMPLIGHTER) lamplighter(l,head,root,coat,z<9);
   else if (outfit==PASTRY_CHEF) pastry_chef(l,head,root,id,coat,z<9);

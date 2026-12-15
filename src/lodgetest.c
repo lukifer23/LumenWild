@@ -85,6 +85,25 @@ static void inspect_room(void) {
   assert(guest_in_view(p,aim(p))==0 && lodge_target(p,aim(p))==k);
   assert(change(tile(2,0,1),GLASS));
   assert(aim(p).k==tile(2,0,1) && design_obscured(p,aim(p)));
+  // A late camera sample can cross the guest's outline without
+  // changing the wall block under the reticle. Keep the original ray.
+  int high=tile(2,0,2),orig=world[high];
+  assert(change(high,GLASS));
+  Player before=*p;
+  assert(same_focus(p,aim(p),&before));
+  bool tested=false;
+  for(int i=1;i<=240 && !tested;i++) {
+    Player after=before;
+    after.pitch=p->pitch+.005f*i;
+    Hit a=aim(&before),b=aim(&after);
+    if(a.k>=0 && a.k==b.k && a.prev==b.prev && perch_view(&before,a,me)==0 &&
+       perch_view(&after,b,me)<0) {
+      tested=true;
+      assert(!same_focus(&before,a,&after));
+    }
+    before=after;
+  }
+  assert(tested && change(high,orig));
   int edits=nc;
   for(int i=0;i<36;i++) { dig_action(p,aim(p),0);use(p,aim(p)); }
   assert(!p->mine && nc==edits && world[tile(2,0,1)]==GLASS);
@@ -92,7 +111,7 @@ static void inspect_room(void) {
   assert(aim(p).k==d && guest_in_view(p,aim(p))<0 && lodge_target(p,aim(p))==k);
   assert(valid_rooms(&s,(BlockRead){.blocks=world}));
   assert(!blocked(p->pos) && !player_contact(p,p->pos));
-  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==MAGIC);
+  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==LODGE_MAGIC);
   char archive[728];
   snprintf(archive,sizeof archive,"%s.pre47-%08x",savefile,old.sum);
   State prior;
@@ -173,7 +192,7 @@ static void help_friends(void) {
     assert(outfit_ready(INNKEEPER)==(j+1==LODGERS));
   }
   command(p,DRESS,INNKEEPER);
-  assert(s.outfit[0]==INNKEEPER && savegame() && committedHeader.magic==MAGIC);
+  assert(s.outfit[0]==INNKEEPER && savegame() && committedHeader.magic==LODGE_MAGIC);
   closeworld();front();
   assert(openworld(basepath,2,0,0)==1 && !movedOnLoad && s.outfit[0]==INNKEEPER && outfit_ready(INNKEEPER));
   for(int j=0;j<LODGERS;j++) assert(unlocked(TIDE_WELL+j) && s.guests[j].orders==9);
@@ -232,7 +251,7 @@ static void lodge_wire(void) {
       case 16:g->revision=2;break;
     }
     int nbytes=checkpoint_bytes(packet,&bad,world);
-    assert(!decode(packet+16,nbytes-16,&parsed,MAGIC));
+    assert(!decode(packet+16,nbytes-16,&parsed,LODGE_MAGIC));
   }
   // A duplicate, delayed or simultaneous visit never pays twice.
   p->inv[BUSH]=6;

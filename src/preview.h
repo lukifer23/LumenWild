@@ -38,7 +38,7 @@ static void preview(Player *cam) {
   if (cast_cell(p,h)>=0 || attack_target(p,h)>=0 || (mining && punch)) return;
   if (gate_aim(p,h)>=0) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
-  Plan plan = facing_plan(p,h,pattern,buildTurns);
+  Plan plan = place_against(p,h,pattern,buildTurns,clockModifier);
   if (!plan.n && h.k>=0 && world[h.k]==STEPS && plan.shape>=GARDEN) return;
   if (!plan.n && !plan.error)
     return;

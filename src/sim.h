@@ -109,6 +109,7 @@ static int resting_material(int a) {
   if(open_door(a)) return a-2;
   return a==MUSIC_ON ? MUSIC_BOX : a;
 }
+static void course_edit(int k,int old,int block);
 static bool edit_cell(int k,int m,bool automatic) {
   if (!valid_cell(k) || nc == LEN(changes))
     return false;
@@ -130,6 +131,7 @@ static bool edit_cell(int k,int m,bool automatic) {
   edit_effect(k, world[k], m);
   if(light_part(m)) s.lightworks|=HAS_LIGHTWORKS;
   if (rail(m) && !s.railway.kind) s.railway.kind=CUSTOM_RAIL;
+  if(!automatic) course_edit(k,world[k],m);
   world[k] = m;
   if(!automatic) room_edit(k);
   refresh_column(k);
@@ -238,7 +240,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==INNKEEPER ? "FINISH THREE WISHES FOR EACH GUEST" : a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==SKYRUNNER ? "EARN THREE BELL RUN RIBBONS" : a==INNKEEPER ? "FINISH THREE WISHES FOR EACH GUEST" : a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -420,6 +422,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "cook.h"
 #include "tunebox.h"
 #include "lodge.h"
+#include "runplay.h"
 #include "foraging.h"
 #include "companions.h"
 static void open_parcel(Player *p,int k) {
@@ -446,7 +449,7 @@ static void open_parcel(Player *p,int k) {
     return;
   }
 }
-static void build_or_use(Player *p, Hit h, int pattern,int turns) {
+static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
   h=build_hit(p,h,pattern);
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=aimed_mob(p,h);
@@ -489,6 +492,11 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
       msg(p,"GRAZER GIFT - FLEECE");
     }
     return;
+  }
+  if(m==RUN_CLOCK) {
+    if(design_obscured(p,h)) { msg(p,"CLOCK BLOCKED   MOVE CLOSER");return; }
+    if(!keepClock) { clock_press(p,k);return; }
+    if(!placeable(a) || a==BUSH) { msg(p,"EQUIP A BLOCK TO BUILD");return; }
   }
   if (landmark(m) && m!=QUAY) { use_landmark(p,k); return; }
   if (rune(m)) { ring_bell(p,k); return; }
@@ -621,7 +629,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     p->food = min(10, p->food + (a == FOOD ? 8 : 3));
     p->hp = min(10, p->hp + (a == FOOD ? 4 : 1));
   } else {
-    Plan plan = facing_plan(p,h,pattern,turns);
+    Plan plan = place_against(p,h,pattern,turns,keepClock);
     if (plan.error) {
       char note[44];
       plan_problem(&plan,note,sizeof note);
@@ -649,6 +657,8 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
 #endif
     if (rail_plan(plan.shape))
       msg(p,record ? "SELECT END BUILD   THEN Y ON TRACK" : "STAND ON TRACK   Y RIDE   B LEAVE");
+    if(race_plan(plan.shape) && plan.shape!=DECK_TILE) msg(p,plan.shape==JUMP_TILE ? "SPRING MAT   A LEAP   HOLD B TO LAND" :
+       plan.shape==CHIME_TILE ? "BELL TILE   PAIR WITH A RUN CLOCK" : "RUN CLOCK   L2 START   Y COURSE CARD");
     if (plan.shape==SUN_ARCH) msg(p,"L2 TURN THE PRISM ON THE LEFT");
     if (light_plan(plan.shape)) msg(p,plan.shape==LIGHT_CATCH ?
       "AIM A LIGHT AT THE RECEIVER" : plan.shape==BEAM_LAMP ?
@@ -658,6 +668,9 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   }
   if (s.mode != 2)
     p->inv[a]--;
+}
+static void build_or_use(Player *p, Hit h, int pattern,int turns) {
+  apply_use(p,h,pattern,turns,false);
 }
 static void use_pattern(Player *p, Hit h, int pattern) {
   build_or_use(p,h,pattern,0);
@@ -774,6 +787,7 @@ static void dig_action(Player *p, Hit h, int intent) {
     return;
   }
   if (nc==LEN(changes)) return;
+  if(track_block(a)) { dismantle_track(p,h.k);return; }
   if(light_part(a)) { remove_light(p,h.k);return; }
   if (rail(a)) {
     int other=a==BELL_STOP ? LAMP : a==SUN_RAIL ? STAR : 0;
@@ -864,6 +878,54 @@ static void approach_contact(Player *p,V target,int axis,bool terrain) {
   *value=safe;
   p->pos=target;
 }
+// B protects the center of the player's stance. It may be pressed
+// after the center has already crossed the edge, while one foot still
+// rests on the floor. Permit small steps back that gain solid footing.
+static float footing(V q) {
+  float l=q.x-person.radius,r=q.x+person.radius;
+  float n=q.z-person.radius,f=q.z+person.radius;
+  float covered=0;
+  for(int z=fl(n);z<=last_cell(f);z++) for(int x=fl(l);x<=last_cell(r);x++) {
+    if(!solid(at(x,fl(q.y-.13f),z))) continue;
+    covered+=(fminf(r,x+1)-fmaxf(l,x))*(fminf(f,z+1)-fmaxf(n,z));
+  }
+  return covered;
+}
+static bool guarded_step(V from,V to) {
+  int below=get(add(to,v(0,-.13f,0)));
+  if(solid(below) || below==SEA || below==STEPS) return true;
+  int now=get(add(from,v(0,-.13f,0)));
+  if(solid(now) || now==SEA || now==STEPS) return false;
+  return footing(to)>footing(from)+1.e-7f;
+}
+static void vertical_step(Player *p,Cmd c,bool water,bool jumping,JumpWindow *jump) {
+  V q=p->pos;
+  q.y+=p->vy;
+  p->ground=0;
+  bool terrain=blocked(q);
+  if (!terrain && !player_contact(p,q))
+    p->pos=q;
+  else {
+    float impact=-p->vy;
+    approach_contact(p,q,1,terrain);
+    p->vy=0;
+    if(impact>0) {
+      p->ground=1;
+      // Resolve the real supporting face first. A floor below a cart,
+      // traveler or stair cannot launch or cushion the player through it.
+      int k=terrain ? under_boot(p->pos) : -1;
+      int floor=k>=0 ? world[k] : AIR;
+      if(!water && elastic_floor(p,k)) {
+        if(impact>.165f && !(c.bits&DOWN)) {
+          bool boost=jumping || jump->press;
+          launch_from_pad(p,k,boost ? .429f : fminf(.49f,impact*.82f),boost ? MAT_LEAP : MAT_BOUNCE);
+        } else if(impact>.11f) pad_note(p,k,MAT_CATCH);
+      } else if(floor==WOOL && impact>.275f) pad_note(p,k,SOFT_STEP);
+      else if(impact>.55f && !water && !p->inv[BOOTS] && !boon(FROST) && ports_won()<2)
+        damage(p,2,FALL);
+    }
+  }
+}
 static void walk_or_swim(Player *p,Cmd c) {
   if (c.bits&FLY) {
     if (free_flight()) {
@@ -913,7 +975,13 @@ static void walk_or_swim(Player *p,Cmd c) {
     p->vy = c.bits & JUMP ? (fins ? .22f : .16f) : c.bits & DOWN ? (fins ? -.20f : -.14f) : -.024f;
   else {
     if (jump->grace && (jumping || jump->press)) {
-      p->vy = p->inv[BOOTS] ? .318f : .265f;
+      int k=s.runs.built ? under_boot(p->pos) : -1;
+      if(elastic_floor(p,k)) {
+        // Holding both buttons is a catch. A buffered tap must not
+        // launch the player again underneath a low ceiling.
+        if(!(c.bits&DOWN)) launch_from_pad(p,k,.451f,MAT_LEAP);
+      }
+      else p->vy = p->inv[BOOTS] ? .318f : .265f;
       jump->press=jump->grace=0;
     } else if (airTap) {
       p->vy=.26f;
@@ -934,16 +1002,19 @@ static void walk_or_swim(Player *p,Cmd c) {
     dz-=cosf(p->yaw)*.29f;
     s.cloud.gust[seat]--;
   }
+  // Resolve spring lift before lateral drift. On a fast first stride
+  // the player's toe can already reach under the next tier while their
+  // head crosses its lower face. Treat the lip as a wall until the feet
+  // clear it. Ordinary jumps and landings keep their existing order.
+  bool launch=!p->fly && !water && !stair && p->vy>0 && s.runs.pad[seat].kind>=MAT_BOUNCE;
+  if(launch) vertical_step(p,c,water,jumping,jump);
   bool stepped=false;
   for (int i=0;i<2;i++) {
     if (!(i ? dz : dx)) continue;
     V a=p->pos;
     if (i) a.z+=dz;
     else a.x+=dx;
-    if (careful) {
-      int below=get(add(a,v(0,-.13f,0)));
-      if (!solid(below) && below!=SEA && below!=STEPS) continue;
-    }
+    if (careful && !guarded_step(p->pos,a)) continue;
     bool terrain=blocked(a);
     if (!terrain && !player_contact(p,a)) {
       p->pos=a;
@@ -960,21 +1031,7 @@ static void walk_or_swim(Player *p,Cmd c) {
     }
     approach_contact(p,a,i ? 2 : 0,terrain);
   }
-  V q=p->pos;
-  q.y+=p->vy;
-  p->ground=0;
-  bool terrain=blocked(q);
-  if (!terrain && !player_contact(p,q))
-    p->pos=q;
-  else {
-    if (p->vy<0) {
-      if (p->vy<-.55f && !water && !p->inv[BOOTS] && !boon(FROST) && ports_won()<2)
-        damage(p,2,FALL);
-      p->ground=1;
-    }
-    approach_contact(p,q,1,terrain);
-    p->vy=0;
-  }
+  if(!launch) vertical_step(p,c,water,jumping,jump);
 }
 static void survival(Player *p) {
   Angler *angler=s.anglers+(p-s.p);
@@ -1087,7 +1144,7 @@ static void player(Player *p, Cmd c) {
   if (c.bits & USE) {
     if (c.bits & PERSONAL_PLAN) place_design(p,h,&c);
     else if (check_use(p,h,c))
-      build_or_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT);
+      apply_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT,over_clock(c));
   }
   if (c.bits & ACT) {
     int a = p->inv[FOOD] ? FOOD : p->inv[FRUIT] ? FRUIT : BUSH;
@@ -1314,6 +1371,7 @@ static void step(void) {
     if (s.p[j].active) {
       Cmd c=in[j];
       c.bits |= (c.bits & TAP_MASK) >> TAP_SHIFT;
+      if(s.runs.pad[j].age) fade_pad(j);
       player(s.p + j, c);
       if (s.cook[j].left && !down(j)) cook_tick(j);
       in[j].bits &= ~(USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS | BRACE_TAP | BUILD_MASK | TAP_MASK);
@@ -1325,5 +1383,6 @@ static void step(void) {
   mobs();
   tend_world();
   drive_receivers();
+  if(s.runs.built) for(int j=0;j<N;j++) if(s.runs.run[j].mode) race_tick(j);
   dirty = true;
 }

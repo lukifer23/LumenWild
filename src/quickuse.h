@@ -4,11 +4,11 @@
 // A stale action must not fall through to a new trade, building, or
 // consuming a second batch of ingredients. The host re-aims after moving.
 // 0..7 are material receipts, 8 is a trade, 9 a creature, A a
-// cast, B a reel, C an oven, D a harvest, E a placement. The pressed
+// cast, B a reel, C an oven, D a harvest, E a placement, F a clock build. The pressed
 // frame's empty cell and held block must still match after the physics
 // step, including falling off a ledge in solo play.
 _Static_assert(MATERIALS<=128 && MAX_CELLS<=(1<<22) && FISH_KINDS<=15,"tap fields");
-enum { CAST_TAP=10, REEL_TAP=11, PLACE_TAP=14 };
+enum { CAST_TAP=10, REEL_TAP=11, PLACE_TAP=14, CLOCK_BUILD_TAP=15 };
 _Static_assert(ITEMS<=64,"six-bit item for a placement tap");
 static D use_quote(Player *p,Hit h) {
   int seat=p-s.p;
@@ -57,16 +57,30 @@ static D use_quote(Player *p,Hit h) {
   return 0xc0000000u | (D)h.k | (D)(a-OVEN)<<22 |
          (D)(pie_yield(h.k)==3)<<24 | (D)kind<<25;
 }
+// The modifier belongs to the L2 press, not the held state a tick
+// later. A short B chord can be released in the same guest packet batch.
+// Quote the exact empty placement cell as well as the held item.
+static D press_quote(Player *p,Hit h,bool overClock) {
+  D q=use_quote(p,h);
+  if(overClock && valid_cell(h.k) && world[h.k]==RUN_CLOCK && q==design_surface(h)) {
+    if(!valid_cell(h.prev)) return q;
+    return (D)CLOCK_BUILD_TAP<<28 | (D)p->belt[p->slot]<<22 | (D)h.prev;
+  }
+  return q;
+}
+static bool over_clock(Cmd c) {
+  return c.bits&QUOTED_USE ? c.surface>>28==CLOCK_BUILD_TAP : !!(c.bits&DOWN);
+}
 static inline void quote_use(Player *p,Cmd *c) {
   if (!(c->bits&USE) || (c->bits&PERSONAL_PLAN)) return;
   Hit h=build_hit(p,aim(p),(c->bits&SHAPE_MASK)>>SHAPE_SHIFT);
   c->bits|=QUOTED_USE;
-  c->surface=use_quote(p,h);
+  c->surface=press_quote(p,h,!!(c->bits&DOWN));
 }
 static bool check_use(Player *p,Hit h,Cmd c) {
   if (!(c.bits&QUOTED_USE)) return true;
   h=build_hit(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT);
-  if (c.surface!=use_quote(p,h)) {
+  if (c.surface!=press_quote(p,h,over_clock(c))) {
     msg(p,"TARGET CHANGED   LOOK AGAIN");
     return false;
   }

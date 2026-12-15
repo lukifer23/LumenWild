@@ -139,6 +139,12 @@ static void draw_hand(Player *p) {
   bool strike=mining && punch;
   float breath = .0035f*sinf(time*.082f);
   float bob = .012f*walking*cosf(gait*2) + breath;
+  PadContact pad=s.runs.pad[me];
+  if(pad.age && !rawCamera) {
+    float beat=(18-pad.age+poseFraction)/18.f;
+    float impulse=pad.kind>=MAT_BOUNCE ? .045f : .017f;
+    bob-=impulse*sinf(beat*PI*2)*(1-beat);
+  }
   float recoil=mining && !punch && p->inv[PICK] ? .009f*swing*cosf(time*2.45f) : 0;
   bob-=m.wing*.041f;
   if(s.brace[me].worn && brace_free(p)) raise_sunbrace(l,s.brace[me],bob);
@@ -182,6 +188,12 @@ static void draw_hand(Player *p) {
   cube(l,arm,0,.062f,.019f,.045f,.009f,.116f,lit(fabric,326));
   cube(l,arm,-.062f,.008f,.025f,.007f,.036f,.114f,lit(fabric,161));
   cube(l,arm,0,0,.052f,.132f,.132f,.014f,outfits[s.outfit[me]].scarf);
+  if(s.outfit[me]==SKYRUNNER) {
+    for(int j=0;j<3;j++) {
+      Joint stripe=pivot(arm,0,.067f,.031f-.023f*j,0);
+      cube(l,stripe,0,0,0,.13f,.01f,.012f,j==1 ? WHITE : TEAL);
+    }
+  }
   if(s.outfit[me]==LAMPLIGHTER) {
     D fogglass=lit(TEAL,244+fl(36*sinf(s.tick*.16f)));
     cube(l,arm,0,0,.022f,.132f,.134f,.033f,0x20a08b);
@@ -288,6 +300,7 @@ static CameraTrack cameraTrack;
 static bool same_focus(Player *p,Hit a,Player *out) {
   Hit b=aim(out);
   if (a.k!=b.k || a.prev!=b.prev) return false;
+  if(lodge_started(&s) && perch_view(p,a,me)!=perch_view(out,b,me)) return false;
   int target=aimed_mob(p,a);
   if (target!=aimed_mob(out,b) || strike_contact(p,me,target)!=strike_contact(out,me,target)) return false;
   if (target<0 && (a.t>4 || b.t>4 || (a.k>=0 && !solid(world[a.k]))) &&

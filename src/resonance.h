@@ -7,7 +7,7 @@ enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT,
        CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR,
        CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE,
        CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_TRAIL,
-       CHIME_TURN, CHIME_LINK, CHIME_FADE, CHIME_RISE, CHIME_COUNT };
+       CHIME_TURN, CHIME_LINK, CHIME_FADE, CHIME_RISE, CHIME_GONG, CHIME_SPRING, CHIME_CATCH, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -97,7 +97,15 @@ static void tune_samples(void) {
       steam*(.27f*sinf((122+53*t)*u+.62f*sinf(19*u))+.065f*grain)+
         tin*(.55f*sinf(293.66f*u)+.15f*sinf(599*u))+
         limit(answer*71,0,1)*expf(-6*answer)*(.37f*sinf(440*u)+.13f*sinf(887*u))+
-        limit((t-.216f)*69,0,1)*expf(-7*fmaxf(0,t-.216f))*(.39f*sinf(587.33f*u)+.10f*sinf(1185*u))
+        limit((t-.216f)*69,0,1)*expf(-7*fmaxf(0,t-.216f))*(.39f*sinf(587.33f*u)+.10f*sinf(1185*u)),
+      // The race uses a struck G, a stretched spring and a padded
+      // landing. All three are rendered once, before opening the mixer.
+      a*expf(-5.6f*t)*(.52f*sinf(392*u)+.18f*sinf(788.3f*u))+
+        crisp*(.30f*sinf(1083*u)+.19f*sinf(1651*u)+.14f*grain),
+      a*expf(-8*t)*(.70f*sinf((146+613*t)*u+1.65f*sinf(16*u)*expf(-7*t))+
+        .27f*sinf((292+1225*t)*u))+.38f*rail*sinf(149*u),
+      crisp*(.47f*grain+.52f*sinf((174-310*t)*u))+
+        tin*(.53f*sinf(101*u)+.20f*sinf(209*u))
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

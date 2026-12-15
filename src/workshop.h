@@ -109,7 +109,8 @@ static bool match_block(void) {
   if (s.anglers[me].timer) { msg(p,"REEL IN YOUR LINE FIRST"); return false; }
   if (h.k<0 || in_sight(p,h,6)>=0) { msg(p,"AIM AT A BUILDING BLOCK"); return false; }
   int block=world[h.k],shape=SINGLE,item=block;
-  if (light_part(block)) shape=projector(block) ? BEAM_LAMP : prism(block) ? TURN_GLASS : LIGHT_CATCH;
+  if(track_block(block)) shape=block==TIDAL_PLANK ? DECK_TILE : block==RUN_CLOCK ? CLOCK_TILE : block==RUN_BELL ? CHIME_TILE : JUMP_TILE;
+  else if (light_part(block)) shape=projector(block) ? BEAM_LAMP : prism(block) ? TURN_GLASS : LIGHT_CATCH;
   else if (rail(block)) shape=block==BELL_STOP ? RAIL_HALT : block==SUN_RAIL ? RAIL_BOOST : RAIL_TIE;
   else if (door(block)) shape=ENTRY;
   else if (oven(block)) shape=KILN;
@@ -142,7 +143,7 @@ static bool match_block(void) {
 #include "miniature.h"
 static const struct { int start;const char *label; } planSets[]={
   {SINGLE,"BASICS"},{ENTRY,"FITTINGS"},{GARDEN,"VILLAGE"},{TRAIL_POST,"TRAVEL"},
-  {NURSERY,"HOME"},{JAY_ROOST,"FIELD"},{RAIL_TIE,"RAIL"},{BEAM_LAMP,"LIGHTS"},{MOSS_MILL,"GIFTS"}
+  {NURSERY,"HOME"},{JAY_ROOST,"FIELD"},{RAIL_TIE,"RAIL"},{BEAM_LAMP,"LIGHTS"},{MOSS_MILL,"GIFTS"},{CLOCK_TILE,"BELL RUN"}
 };
 static int set_of_plan(int shape) {
   int n=LEN(planSets)-1;
@@ -173,7 +174,10 @@ static void plans_panel(void) {
     "3X3 L2 HARVEST AND SOW", "3X3 TWIN OVENS AND VAULT",
     "3X3 Y AT GLASS   5 TANKS", "3X3 L2 FESTIVAL MUSIC",
     "3X3 FISH AND 2 TANKS", "3X3 L2 TURN   Y WRITE",
-    "3X3 Y AT COT FOR GUESTS", "3X3 WATERED   L2 BAKE"
+    "3X3 Y AT COT FOR GUESTS", "3X3 WATERED   L2 BAKE",
+    "L2 RUN   Y COURSE CARD", "RING BY STEPPING ON TOP",
+    "A LEAP   B SOFT LANDING", "3X5 FIRST LAP   3 BELLS",
+    "3X5 ONE LEAP   4 BELLS", "5X5 TWO LEAPS   5 BELLS", "INLAID MARINE PLANK"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);

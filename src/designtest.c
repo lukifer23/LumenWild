@@ -47,10 +47,11 @@ static void integrity(void) {
     if (design_recipe(&test,&b)) {
       int n=0;
       for(int i=1;i<ITEMS;i++) n+=b.cost[i];
-      int extra=m==BELL_STOP || m==SENSOR ? LAMP : projector(m) || m==SUN_RAIL ? STAR :
+      int extra=m==RUN_BELL ? BLOCK : m==SPRING_MAT ? WOOL :
+                m==RUN_CLOCK || m==BELL_STOP || m==SENSOR ? LAMP : projector(m) || m==SUN_RAIL ? STAR :
                 prism(m) ? GLASS : 0;
       assert(n==1+!!extra);
-      if(rail(m) || light_part(m)) assert(b.cost[BOARD]==1 && (!extra || b.cost[extra]==1));
+      if(track_block(m) || rail(m) || light_part(m)) assert(b.cost[BOARD]==1 && (!extra || b.cost[extra]==1));
     }
   }
   clear_box();
@@ -86,6 +87,39 @@ static Hit ready_site(void) {
 static Cmd build_cmd(Hit h,Design d,int turns) {
   return (Cmd){.slot=-1,.bits=USE|PERSONAL_PLAN|plan_bits(SINGLE,turns)|(turns&4 ? FLIP_PLAN : 0),
                .surface=design_surface(h),.design=d};
+}
+static void custom_yards(void) {
+  generate(925,1);
+  for(int shape=BELL_YARD;shape<=SKY_CROWN;shape++) {
+    clear_box();
+    Blueprint b=blueprint(shape),bill;
+    for(int i=0;i<b.n;i++) box_put(3+b.parts[i].x,b.parts[i].y,5-b.parts[i].z,b.parts[i].block);
+    Design d;
+    assert(!copy_design(corner(0,0,0),corner(7,7,7),&d));
+    assert(design_recipe(&d,&bill) && d.n==b.n && !memcmp(b.cost,bill.cost,sizeof b.cost));
+    for(int f=0;f<8;f++) {
+      Hit h=ready_site();
+      Cmd c=build_cmd(h,d,f);
+      Plan r=design_site(self(),h,&d,f,&bill);
+      assert(!r.error && r.n==d.n);
+      in[0]=c;step();
+      assert(nc==d.n && builder.at==1);
+      int clock=-1;
+      for(int i=0;i<r.n;i++) {
+        assert(world[r.cells[i]]==r.blocks[i]);
+        if(r.blocks[i]==RUN_CLOCK) clock=r.cells[i];
+      }
+      assert(clock>=0);
+      RunCourse track=live_course(track_tile(clock));
+      assert(track.count==b.cost[BLOCK] && track.springs==b.cost[WOOL]);
+      for(int i=1;i<ITEMS;i++) assert(self()->inv[i]==80-b.cost[i]);
+      nc=0;rewind_build(self(),false);
+      assert(nc==d.n && !builder.at && !live_course(track_tile(clock)).layout);
+      for(int i=1;i<ITEMS;i++) assert(self()->inv[i]==80);
+    }
+  }
+  close_builder();
+  puts("PASS three custom courses, all rotations and reflections, exact costs, restore original island");
 }
 static void contracts(void) {
   generate(925,1);
@@ -332,6 +366,6 @@ int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<540 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
   strcpy(basepath,argv[1]); textures(); front();
-  integrity(); contracts(); obstacles(); library(); lens_tests();
+  integrity(); custom_yards(); contracts(); obstacles(); library(); lens_tests();
   strcat(basepath,"/cross"); assert(!mkdir(basepath,0700)); cross_world();
 }

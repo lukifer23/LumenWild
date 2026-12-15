@@ -177,6 +177,55 @@ static void textures(void) {
                 (i==RUNE || i==AWAKENED) ? mix(INK,tint[i],118) : INK;
             break;
           }
+          case TIDAL_PLANK: {
+            // Dyed cedar on top. A copper lip with a double wave below
+            // makes a raised platform easy to pick out at eye level.
+            int u=min(x,7-x),v=min(y,7-y);
+            if(side==1) {
+              col=!v ? (y ? 0x193349 : 0x689a9b) :
+                  v==3 ? (y==3 ? 0x25445b : 0x548896) : 0x397080;
+              if(!u && v==1) col=x==0 ? 0xb68554 : 0x315364;
+              else if(u==1 && v==1) col=0x345c71;
+            } else {
+              col=y==0 ? 0x6fb2ad : y==1 ? 0x244453 : y==6 ? 0xd67140 :
+                  y==7 ? 0x362537 : 0x235475;
+              if(v>=2 && y==min(5,2+u)) col=u==3 ? 0xfbbb55 : 0x5bafba;
+              else if(v>=2 && !u) col=0x1c374e;
+            }
+            b=222+r/2;
+            break;
+          }
+          case RUN_CLOCK: case RUN_BELL: case SPRING_MAT: {
+            int u=min(x,7-x),v=min(y,7-y);
+            D rim=i==RUN_CLOCK ? 0x128e98 : i==RUN_BELL ? 0xbd5326 : 0xd33847;
+            D shine=i==RUN_CLOCK ? 0x87f3d9 : i==RUN_BELL ? 0xf7bd51 : 0xff9666;
+            col=0x16283c;
+            if(side==1) {
+              if(!u || !v) col=!u && !v ? 0x29162c : (u+v==3 ? shine : rim);
+              else if(i==SPRING_MAT) {
+                col=v==1 && u==1 ? 0x623a56 : 0xb83848;
+                if(y+u==5 || y+u==8) col=y+u==5 ? WHITE : 0xffce55;
+              } else if(i==RUN_BELL) {
+                if((y==1 && u==3) || (y>=2 && y<=4 && u>=2) || y==5) col=x<4 ? 0xffeb93 : 0xf7a041;
+                if(y==6 && u==3) col=rim;
+              } else {
+                if(u==1 || v==1) col=u+v==2 ? 0x08586d : rim;
+                if(x==3 && y>=1 && y<=4) col=WHITE;
+                if(y==4 && x>=4 && x<=5) col=0xff7541;
+              }
+            } else if(!v) col=y ? 0x142239 : shine;
+            else if(y==1 || y==6) col=rim;
+            else if(!u) col=v==2 ? 0xc48a55 : 0x563542;
+            else if(i==SPRING_MAT) {
+              if(u+v==5) col=shine;
+              else if(v==3 && u==1) col=rim;
+            } else {
+              if(u==3 || (u==2 && v==3)) col=shine;
+              if(i==RUN_CLOCK && x==4 && y==4) col=0xff7140;
+            }
+            b=186+r/5;
+            break;
+          }
           case LIGHT_CACHE: case EMPTY_CACHE: {
             bool empty=i==EMPTY_CACHE;
             int u=min(x,7-x),v=min(y,7-y);
@@ -741,6 +790,7 @@ static void view(Player *p) {
   garden_visitors(p);
   town_scene(p);
   lodge_scene(p);
+  bell_course_view(p);
   fair_lanterns(p);
   dock_people(p);
   bell_lights(p);

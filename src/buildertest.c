@@ -89,6 +89,9 @@ static void every_plan(void) {
   Player *p=self();
   for (int j=0;j<PLAN_COUNT;j++) for(int r=0;r<4;r++) {
     Hit h=site(j,r);
+    // The tallest course uses 53 planks. Keep the smaller stack for
+    // the separate drag and overfill tests.
+    p->inv[BOARD]=PLAN_CELLS;
     int stock[ITEMS]; memcpy(stock,p->inv,sizeof stock);
     Plan b=facing_plan(p,h,j,r);
     assert(!b.error && b.n);

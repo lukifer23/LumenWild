@@ -3,7 +3,7 @@
 // cooking, switch state, stock and player identity stay in the world.
 enum { DESIGN_VOLUME=DESIGN_SIDE*DESIGN_SIDE*DESIGN_SIDE };
 static bool building_part(int a) {
-  return projector(a) || prism(a) || a==SENSOR || rail(a) || (placeable(a) && a!=BUSH) || a==SPROUT || a==DOOR || a==DOOR_TOP ||
+  return track_block(a) || projector(a) || prism(a) || a==SENSOR || rail(a) || (placeable(a) && a!=BUSH) || a==SPROUT || a==DOOR || a==DOOR_TOP ||
          a==SHELF || a==OVEN || a==CLOCK_BLOCK || a==MUSIC_BOX || a==CANE || a==TRELLIS;
 }
 static int tile_offset(int x,int y,int z) { return x+8*z+64*y; }

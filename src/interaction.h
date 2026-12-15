@@ -2,7 +2,7 @@
 // A single decision for the Y legend and the actual button. Explicit
 // targets take precedence over the ground beneath the player's feet.
 // The host still validates the action when its command arrives.
-enum { Y_NONE, Y_SNACK, Y_PILOT, Y_TRADE, Y_GRAZER, Y_TANK, Y_ALTAR, Y_BOARD, Y_LOG, Y_COOK, Y_MUSIC, Y_ROOM };
+enum { Y_NONE, Y_SNACK, Y_PILOT, Y_TRADE, Y_GRAZER, Y_TANK, Y_ALTAR, Y_BOARD, Y_LOG, Y_COOK, Y_MUSIC, Y_ROOM, Y_COURSE };
 typedef struct { int action, target; } Interaction;
 static Interaction interaction(Player *p,Hit h,int target,int water) {
   if (sky.active || builder.on || draftMode || down(me) || s.loss ||
@@ -24,6 +24,8 @@ static Interaction interaction(Player *p,Hit h,int target,int water) {
     }
     if ((water<0 || s.anglers[me].fish) && can_cook(p,h)) return (Interaction){Y_COOK,h.k};
     if(water<0 && can_compose(p,h)) return (Interaction){Y_MUSIC,h.k};
+    if(water<0 && valid_cell(h.k) && world[h.k]==RUN_CLOCK && !design_obscured(p,h) &&
+       guide_aim(p)<0 && !s.far.sailing[me] && !challenging(me)) return (Interaction){Y_COURSE,h.k};
     if (can_tend(p,h)) return (Interaction){Y_TANK,h.k};
     int i=altar_focus(h);
     if (i>=0 && !challenging(me) && aimed_mob(p,h)<0) return (Interaction){Y_ALTAR,i};

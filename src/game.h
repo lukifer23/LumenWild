@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.7"
+#define LUMENWILD_VERSION "4.8"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -8,6 +8,7 @@ static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,
 #include "songactions.h"
 #include "songview.h"
 #include "guestbook.h"
+#include "runcard.h"
 #ifdef LW_PAD_TEST
 #include "record.h"
 static SDL_atomic_t input_ready;
@@ -98,6 +99,7 @@ static void rain(Player *cam) {
 #include "railaudio.h"
 #include "townfx.h"
 #include "lodgefx.h"
+#include "runfx.h"
 #include "outtrail.h"
 #include "grazerbook.h"
 #include "pastureview.h"
@@ -111,6 +113,7 @@ static void rain(Player *cam) {
 #include "cookview.h"
 static void paint(void) {
   houseBeat.live=false;
+  if(page==COURSE_CARD) { clock_panel();return; }
   if(page==GUESTBOOK) { room_panel(liveEffects ? millis() : s.tick*33u);return; }
   if(page==STUDIO) { music_panel(millis());return; }
   if(page==BELTS) { belt_panel();return; }
@@ -229,6 +232,7 @@ static void paint(void) {
       HudAim focusAim={0};
       if (!sky.active) {
         focusAim=prepare_hud();
+        if(needle.race && paw_floor(needle.race)==SPRING_MAT) spring_marker(&cam,needle.race);
         if (needle.guided) walk_lights(lens(&cam),poseFraction);
         if (needle.focus) trail_focus(lens(&cam),needle.focus-1,poseFraction);
         if (liveEffects) trail_sound();
@@ -504,6 +508,7 @@ static void interact(void) {
     greeting(i);
     break;
   case Y_GRAZER: grazer_open(i,false); break;
+  case Y_COURSE: clock_open(i);break;
   case Y_ROOM: room_open(i);break;
   case Y_MUSIC: studio_open(i);break;
   case Y_COOK: start_cooking(i); break;
@@ -518,6 +523,7 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if(page==COURSE_CARD) { clock_button(b);return; }
   if(page==GUESTBOOK) { room_button(b);return; }
   if(page==STUDIO) { music_button(b);return; }
   if(page==BELTS) { belt_button(b);return; }
@@ -847,7 +853,7 @@ static void key(SDL_Scancode k) {
     if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
     break;
   case SDL_SCANCODE_TAB:
-    if (page==TITLE || page==STUDIO || page==GUESTBOOK) button(6);
+    if (page==TITLE || page==STUDIO || page==GUESTBOOK || page==COURSE_CARD) button(6);
     else if (page==MAP || page==CROSSINGS) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
@@ -1032,6 +1038,7 @@ static int game(int argc, char **argv) {
   int lastPage = TITLE;
   TownEvents townEvents={0};
   GuestEvents guestEvents={0};
+  RunEvents runEvents={0};
   int priorFern=-1;
   int priorSeals=-1, priorWon=-1;
   int priorGlow=-1;
@@ -1166,12 +1173,14 @@ static int game(int argc, char **argv) {
     D now = millis();
     if (page==REST && dozing) rest_action(0,0,now);
     if (page==FIELD_LENS) handle_lens(now,k);
+    clockModifier=page==PLAY && !freeze && (btn(1) || k[SDL_SCANCODE_LCTRL]);
     int screen=page+1;
     bool tuning=page==PAD && padEdit.open;
     if(tuning && padEdit.sampling && !sleeping)
       center_read(millis(),pad!=NULL,(int)(axis(2*padEdit.which)*32768),(int)(axis(2*padEdit.which+1)*32768));
     if (page==PLAY || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
     else if (page==BELTS) screen+=100*rack.page;
+    else if (page==COURSE_CARD) screen+=100*courseCard.tab;
     else if (page==GUESTBOOK) screen+=100*stay.mode;
     else if (page==STUDIO) screen+=100*studio.mode;
     else if (page==FIELD_LENS) screen=film.screen==COMPOSE ? 0 : screen+100*film.screen;
@@ -1418,6 +1427,7 @@ static int game(int argc, char **argv) {
     priorFern=page==PLAY ? stage : -1;
     town_feedback(&townEvents);
     lodge_feedback(&guestEvents);
+    race_feedback(&runEvents);
     if (finish_write(false)<0) msg(self(),"SAVE FAILED - CHECK FREE SPACE");
     if (savefile[0] && !client && dirty && !writer.thread &&
         (milestone || now - autosave >= 35000)) {

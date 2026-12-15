@@ -68,7 +68,7 @@ static void lodge_link(const char *folder) {
   knock(s.p,64.85f);knock(s.p+1,64.1f);
   button(3);freeze=0;assert(page==GUESTBOOK && stay.mode==ROOM_OFFER);
   button(0);button(1);freeze=0;
-  assert(page==PLAY && s.guests[RILL].desk && savegame() && committedHeader.magic==MAGIC);
+  assert(page==PLAY && s.guests[RILL].desk && savegame() && committedHeader.magic==LODGE_MAGIC);
   for(int pass=0;pass<2;pass++) {
     if(pass) assert(openworld(basepath,1,1,0)==1 && !s.p[1].active);
     listenfd=listener(0,"127.0.0.1");

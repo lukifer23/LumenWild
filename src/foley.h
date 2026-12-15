@@ -73,8 +73,8 @@ static void surface(int m, int action, float level) {
   int family = 0;
   switch (m) {
   case MUSIC_BOX: case MUSIC_ON: case CLOCK_BLOCK: case SHELF: case DOOR: case DOOR_TOP: case OPEN_DOOR: case OPEN_TOP:
-  case TRELLIS: case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
-  case RAIL: case SUN_RAIL: case BELL_STOP:
+  case TIDAL_PLANK: case TRELLIS: case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
+  case RUN_CLOCK: case RUN_BELL: case RAIL: case SUN_RAIL: case BELL_STOP:
   case COPPER: case CORE: family=8; break;
   case STAR: case JADE: case BEAM: case RELIC: family=9; break;
   case SAND: family=10; break;
@@ -84,7 +84,7 @@ static void surface(int m, int action, float level) {
   case GLASS: case LAMP: case ICE: family=4; break;
   case SNOW: family=5; break;
   case SEA: family=6; break;
-  case BED: case WOOL: family=7; break;
+  case SPRING_MAT: case BED: case WOOL: family=7; break;
   }
   float speed = m==LOG ? .78f : m==SAND ? 1.18f : m==ICE ? .76f : 1;
   // A short aftersound identifies the material through rapid repeated hits.

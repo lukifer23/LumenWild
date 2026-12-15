@@ -167,7 +167,7 @@ int main(int argc,char **argv) {
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==68);
   write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==LODGE_MAGIC);
   assert(s.guests[CRESS].orders==3 && unlocked(HERB_RANGE) && desk_owner(idx(67,18,69))==CRESS);
   int planted=0;
   for(int x=63;x<=65;x++) for(int z=68;z<=70;z++) {

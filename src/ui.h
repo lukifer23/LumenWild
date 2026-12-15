@@ -1,7 +1,8 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=29 };
+enum { GUIDE_PAGES=30 };
+static bool clockModifier;
 enum {
   TITLE,
   CREATE,
@@ -19,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -30,7 +31,8 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "CEDAR RAIL", "RAIL RUN", "SUN RAIL", "BELL STOP",
   "SUN LAMP", "TURN PRISM", "RECEIVER", "SUN ARCH",
   "MOSS MILL", "PIE SHOP", "REEF GALLERY", "MOON STAGE",
-  "TIDE WELL", "SUN ORGAN", "SONGBIRD NEST", "HERB RANGE"};
+  "TIDE WELL", "SUN ORGAN", "SONGBIRD NEST", "HERB RANGE",
+  "RUN CLOCK", "BELL TILE", "SPRING MAT", "BELL YARD", "KITE JUMP", "SKY CROWN", "TIDAL DECK"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot;
@@ -750,6 +752,7 @@ static void trail(Player *p) {
 #include "instruments.h"
 #include "mirrorhud.h"
 #include "belt.h"
+#include "runhud.h"
 // Resolve the focus and route once for both the 3D guide and the HUD.
 typedef struct { Hit hit; int target,water; bool focused; } HudAim;
 static HudAim prepare_hud(void) {
@@ -761,7 +764,9 @@ static HudAim prepare_hud(void) {
   int target=attack_target(p,h);
   int water=target<0 ? cast_cell(p,h) : -1;
   bool focused=outing_route(tracking) && outing_focus(p,h,target,water);
-  if(!training && !challenging(me) && (!builder.on || s.loss) && !focused) trail(p);
+  if(!training && !challenging(me) && (!builder.on || s.loss) && !s.loss && s.runs.run[me].mode)
+    race_bearing(p,s.runs.run[me]);
+  else if(!training && !challenging(me) && (!builder.on || s.loss) && !focused) trail(p);
   return (HudAim){h,target,water,focused};
 }
 static void hud(Player *cam,bool external,HudAim focusAim) {
@@ -833,6 +838,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   if (challenging(me) && !s.loss) hunt_hud(p);
   else if (!training && (busy || s.mode==3)) sundial(p);
   if (busy || needle.active) compass(p);
+  if(needle.race && target<0 && pinnedRecipe<0) race_marker(cam);
   side_readout();
   if (!training && busy) draw_belt(p);
   int focus=max(target,hello);
@@ -960,6 +966,10 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
         p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
       if (a==BEAM) label="DAWN RESTORED";
       if (a==SHELF) label="L2 READ A TIP   R2 MINE";
+      if(use.action==Y_COURSE) label=clockModifier ? "B AND L2 BUILD ON CLOCK" : running_course(me) ? "L2 END RUN   Y COURSE CARD" :
+          p->fly ? "UP LAND   Y COURSE CARD" : "L2 BELL RUN   Y COURSE CARD";
+      if(a==RUN_BELL) label=running_course(me) ? "LAND ON THE GOLD TILE" : "BELL TILE   L2 AT RUN CLOCK";
+      if(a==SPRING_MAT) label="SPRING MAT   A LEAP   B LAND";
       if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
       if (a==MUSIC_BOX || a==MUSIC_ON) {
         bool stage=stage_facing(h.k%W,h.k/(W*W),h.k/W%W)>=0;
@@ -1051,7 +1061,10 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     int y=grazer_id(target) && !hurt && !external ? closeY :
           fern(target) && !hurt && !external ? 164 : actionY;
     bool wall=target<0 && label==generic && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W);
-    if (!wall && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
+    bool racing=s.runs.run[me].mode && target<0 && h.k>=0 && !p->mine && !builder.on &&
+          (label==generic || world[h.k]==RUN_BELL || world[h.k]==SPRING_MAT ||
+           (world[h.k]==RUN_CLOCK && s.runs.run[me].mode==RUN_LIVE));
+    if (!wall && !racing && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
       caption(y,fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
@@ -1071,6 +1084,10 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
   if (use.action==Y_BOARD && !p->ttl)
     note=at_depot(track_under(p)) ? "Y BOARD CART   SELECT GUIDE" : "Y RIDE CART   SELECT RAILS";
+  if(!p->ttl && s.runs.run[me].mode && !a.timer && !builder.on && target<0 && !training) {
+    const char *line=foot_prompt(p);
+    if(line) note=line;
+  }
   if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   // Keep a close-up clear for the face and collar. The selected
@@ -1281,7 +1298,13 @@ static void guide(void) {
        "THE LODGE PLAN MAKES A READY ROOM", "A INVITE   L2 STILL USES YOUR FURNITURE",
        "Y TALK   A GIVE   X SAY GOODBYE", "DO 3 WISHES TO EARN A BUILD PLAN",
        "FRIEND ALL FOUR FOR THE INNKEEPER COAT","SELECT RIGHT RIGHT Y   LODGE REGISTER",
-       "WISHES STAY DONE EVEN WHEN GUESTS MOVE"}};
+       "WISHES STAY DONE EVEN WHEN GUESTS MOVE"},
+      {"BELL RUN   BUILD YOUR OWN RACE", "START L1   FROM SINGLE L2   BELL RUN",
+       "TRY THE BELL YARD ON A FLAT 3X5 SITE","AIM AT THE CYAN CLOCK   Y COURSE CARD",
+       "L2 ARM   STAND ON CLOCK   MOVE TO START","STEP ON EACH GOLD TILE IN ANY ORDER",
+       "A LEAP FROM RED MATS   HOLD B TO LAND","RETURN TO THE CLOCK WITHIN 120 SECONDS",
+       "L2 CANCEL   B AND L2 BUILD ON THE CLOCK","RING FOUR   TRY A TWO BLOCK CLIMB",
+       "EARN THREE RIBBONS FOR THE SKYRUNNER"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)

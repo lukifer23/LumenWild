@@ -206,14 +206,103 @@ static void visual_step(void) {
   poseFraction=1;
   puts("PASS eased stair, exact reticle, same player state, direct camera, wrapped limb phase and interpolated impact");
 }
+// Left stick already over the lip when B is pressed. The body still
+// has a foothold even when its center is on the unsupported neighbor.
+static void ledge_recovery(int x) {
+  fixture(x);
+  for(int u=x-2;u<=x+2;u++) for(int v=62;v<=66;v++) put(u,17,v,AIR);
+  put(x,17,64,GLASS);
+  Player *p=self();
+  for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) if(dx||dz) {
+    for(int n=1;n<=27;n++) for(int boots=0;boots<=1;boots++) {
+      float offset=.5f+.01f*n;
+      V start=v(x+.5f+dx*offset,18,64.5f+dz*offset);
+      p->pos=start;p->ground=1;p->vy=0;p->inv[BOOTS]=boots;
+      for(int t=0;t<8;t++) walk_or_swim(p,(Cmd){.dx=dx,.dz=-dz,.bits=DOWN|SPRINT});
+      assert(p->pos.x==start.x && p->pos.z==start.z && p->ground);
+      for(int t=0;t<12;t++) {
+        walk_or_swim(p,(Cmd){.dx=-dx,.dz=dz,.bits=DOWN});
+        assert(p->ground && p->pos.y==18 && !blocked(p->pos));
+      }
+      assert(fl(p->pos.x)==x && fl(p->pos.z)==64);
+    }
+  }
+}
+static void spring_contacts(int x) {
+  fixture(x);
+  Player *p=self();
+  s.mode=0;
+  s.runs=(RunBook){.built=1};
+  for(int i=0;i<4;i++) {
+    int m=(int[]){ROCK,WOOL,SPRING_MAT,SPRING_MAT}[i];
+    put(x,17,64,m);
+    p->pos=v(x+.5f,18.1f,64.5f);
+    p->ground=0;p->vy=-.61f;p->hp=10;p->hurt=0;
+    s.runs.pad[0]=(PadContact){0};
+    walk_or_swim(p,(Cmd){.bits=i==3 ? DOWN : 0});
+    assert(!blocked(p->pos) && p->pos.y==18 && p->hp==(i ? 10 : 8));
+    assert(s.runs.pad[0].kind==((int[]){0,SOFT_STEP,MAT_BOUNCE,MAT_CATCH})[i]);
+    if(i==2) {
+      assert(!p->ground && p->vy>.48f);
+      int ticks=0;
+      float last=p->vy;
+      while(!p->ground && ++ticks<310) {
+        walk_or_swim(p,(Cmd){0});
+        assert(!blocked(p->pos) && p->hp==10);
+        if(p->pos.y==18) { assert(p->vy<last);last=p->vy; }
+      }
+      assert(p->ground && ticks>65 && s.runs.pad[0].kind==MAT_CATCH);
+    } else assert(p->ground && !p->vy);
+  }
+  for(int i=0;i<8;i++) {
+    walk_or_swim(p,(Cmd){.bits=JUMP|DOWN});
+    assert(p->ground && !p->vy && p->pos.y==18);
+  }
+  // Center of boot determines the floor. A jump off a neighboring tile
+  // should not take the spring speed, even if a heel touches its edge.
+  for(int face=0;face<4;face++) for(int k=-2;k<=2;k++) {
+    int dx=(face==0)-(face==1),dz=(face==2)-(face==3);
+    float r=.5f+.011f*k;
+    p->pos=v(x+.5f+dx*r,18,64.5f+dz*r);p->ground=1;p->vy=0;
+    s.jump[0]=(JumpWindow){0};
+    bool boosted=fl(p->pos.x)==x && fl(p->pos.z)==64;
+    walk_or_swim(p,(Cmd){.bits=JUMP});
+    assert(!blocked(p->pos) && !p->ground && (p->vy>.42f)==boosted);
+  }
+  // Run into side walls and low ceilings at the top of the arc, with
+  // and without boots. Hold B just before landing so every case settles.
+  for(int gap=2;gap<=7;gap++) {
+    for(int ix=x-6;ix<=x+6;ix++) for(int z=58;z<=70;z++) {
+      int edge=abs(ix-x)==6 || abs(z-64)==6;
+      for(int y=18;y<=26;y++) put(ix,y,z,edge || y==18+gap ? GLASS : AIR);
+    }
+    for(int boots=0;boots<2;boots++) for(int i=0;i<64;i++) {
+      p->pos=v(x+.5f,18,64.5f);p->ground=1;p->vy=0;
+      p->yaw=i*(2*PI/64);p->inv[BOOTS]=boots;
+      s.jump[0]=(JumpWindow){0};
+      for(int t=0;t<54;t++) {
+        walk_or_swim(p,(Cmd){.bits=SPRINT|(!t ? JUMP : p->vy<0 ? DOWN : 0),.dz=1});
+        assert(!blocked(p->pos) && p->pos.y>=18 && p->pos.y+person.high<=18+gap+.0001f);
+        assert(fabsf(p->pos.x-x-.5f)<5.5f && fabsf(p->pos.z-64.5f)<5.5f);
+      }
+      assert(p->ground && p->pos.y==18 && p->hp==10);
+    }
+  }
+  s.mode=1;fixture(x);s.runs=(RunBook){0};
+}
 #include "viewtest.h"
 int main(int argc,char **argv) {
   (void)argc; (void)argv;
   camera_checks();
   generate(7739,1);
   faces(64); walls(64); stairs(); residents(); lamp_corner(); stair_grazers(); visual_step();
+  ledge_recovery(64);spring_contacts(64);
   generate(7302,1);
   assert(expand_world(4,0));
+  ledge_recovery(128);ledge_recovery(220);
+  spring_contacts(128);spring_contacts(220);
+  puts("PASS 2304 spring jumps, walls and ceilings, edge takeoffs, hard falls, soft wool, damped rebound and B catch");
+  puts("PASS guarded retreat from 1296 edge and corner overhangs with and without boots");
   faces(128); walls(128); faces(220); walls(220);
   puts("PASS all six body types, signed face contact and 0.001 penetration, slide, step, headroom, full-speed landing and co-op separation on 128 and 256");
 }

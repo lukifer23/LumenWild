@@ -4,7 +4,7 @@
 enum { HUD_FIELD, HUD_QUIET, HUD_TEXT, HUD_COUNT };
 static int hudStyle;
 typedef struct {
-  D color;
+  D color,race,raceColor;
   float angle;
   bool active,guided,arriving;
   int focus;

@@ -13,6 +13,14 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(railway.cart);
   TRADE_SEATS(railway.log);
   TRADE_SEATS(cook);
+  TRADE_SEATS(runs.run);
+  TRADE_SEATS(runs.pad);
+  for(int j=0;j<N;j++) if(t->runs.run[j].mode) t->runs.run[j].lap.seat=j+1;
+  for(int j=0;j<RUN_RECORDS;j++) {
+    U *seat=&t->runs.best[j].seat;
+    if(*seat==1) *seat=id+1;
+    else if(*seat==id+1) *seat=1;
+  }
   for(int i=0;i<HERD;i++) {
     U *leader=&t->herd[i].keeper;
     if (*leader==1) *leader=id+1;

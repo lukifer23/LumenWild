@@ -77,7 +77,7 @@ enum {
   RAIL, SUN_RAIL, BELL_STOP,
   SUN_N, SUN_E, SUN_S, SUN_W, BEND_N, BEND_E, BEND_S, BEND_W,
   SENSOR, SENSOR_ON, SENSOR_WAIT,
-  LIGHT_CACHE, EMPTY_CACHE, MATERIALS
+  LIGHT_CACHE, EMPTY_CACHE, SPRING_MAT, RUN_BELL, RUN_CLOCK, TIDAL_PLANK, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -91,7 +91,7 @@ static const char *names[] = {
     "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST","SKY MARK","SUN MIRROR","SUN CUP","FIRE VENT",
     "CEDAR RAIL","SUN RAIL","BELL STOP",
     "SUN LAMP","SUN LAMP","SUN LAMP","SUN LAMP","PRISM","PRISM","PRISM","PRISM",
-    "RECEIVER","LIT RECEIVER","RECEIVER","LIGHT CACHE","OPEN CACHE"};
+    "RECEIVER","LIT RECEIVER","RECEIVER","LIGHT CACHE","OPEN CACHE","SPRING MAT","BELL TILE","RUN CLOCK","TIDAL DECK"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
@@ -101,8 +101,9 @@ static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5,0xffb13f,0x70fcff,0xffdc72,0xd85338,
     0xc28b58,0x46cfd1,0xf2b442,
     0xffbd47,0xffbd47,0xffbd47,0xffbd47,0x85e8f7,0x85e8f7,0x85e8f7,0x85e8f7,
-    0x9559a2,0x68fff5,0xb888a9,0xf8ae43,0x467981};
+    0x9559a2,0x68fff5,0xb888a9,0xf8ae43,0x467981,0xff8065,0xffd34b,0x52dada,0x458c96};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
+static bool track_block(int m) { return m>=SPRING_MAT && m<=TIDAL_PLANK; }
 static bool rail(int m) { return m>=RAIL && m<=BELL_STOP; }
 static bool landmark(int m) { return m>=QUAY && m<=SUNLIT; }
 static bool rune(int m) { return m>=RUNE && m<=AWAKENED; }
@@ -441,6 +442,24 @@ static bool song_contents(const Song *a) {
 // to one invitation, handoff or good-bye, even with simultaneous visitors.
 enum { LODGERS=4, HOME_ORDERS=3 };
 typedef struct { D cot,desk,orders,revision,recipient; } Lodger;
+// Each of eight bells occupies one nibble in the order of touch.
+// Keep clocks and records independent of the island's physical stride.
+enum { MAX_RUN_BELLS=8, RUN_RECORDS=12, RUN_RANGE=10, RUN_DURATION=30*120 };
+enum { RUN_NONE, RUN_WAIT, RUN_READY, RUN_LIVE, RUN_DONE, RUN_BEST };
+enum { SOFT_STEP=1, MAT_CATCH, MAT_BOUNCE, MAT_LEAP };
+typedef struct {
+  D origin,layout,order;
+  uint16_t ticks;
+  U count,seat;
+} RunLap;
+typedef struct { RunLap lap; U mode,show; uint16_t wait; } CourseRun;
+typedef struct { D pad; U age,kind; uint16_t serial; } PadContact;
+typedef struct {
+  RunLap best[RUN_RECORDS];
+  CourseRun run[N];
+  PadContact pad[N];
+  U built,write,medals,reserved;
+} RunBook;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -475,6 +494,7 @@ typedef struct {
   Sunbrace brace[N];
   Song songs[SONGS];
   Lodger guests[LODGERS];
+  RunBook runs;
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
@@ -832,6 +852,7 @@ static const U optics[MATERIALS]={
   [SUN_N]=FULLBRIGHT|LIGHT_SOURCE,[SUN_E]=FULLBRIGHT|LIGHT_SOURCE,
   [SUN_S]=FULLBRIGHT|LIGHT_SOURCE,[SUN_W]=FULLBRIGHT|LIGHT_SOURCE,
   [BEND_N]=FULLBRIGHT,[BEND_E]=FULLBRIGHT,[BEND_S]=FULLBRIGHT,[BEND_W]=FULLBRIGHT,
+  [RUN_CLOCK]=FULLBRIGHT,[RUN_BELL]=FULLBRIGHT,[SPRING_MAT]=FULLBRIGHT,
   [LIGHT_CACHE]=FULLBRIGHT|LIGHT_SOURCE,[EMPTY_CACHE]=FULLBRIGHT,
   [SENSOR]=FULLBRIGHT,[SENSOR_ON]=FULLBRIGHT|LIGHT_SOURCE,[SENSOR_WAIT]=FULLBRIGHT,
   [GLASS]=CUTOUT,[STEPS]=CUTOUT,[SPROUT]=CUTOUT,[BLOOM]=CUTOUT,
@@ -946,4 +967,5 @@ static bool blocked(V a) {
 #include "herd.h"
 #include "railway.h"
 #include "rooms.h"
+#include "runcourse.h"
 #include "linegen.h"

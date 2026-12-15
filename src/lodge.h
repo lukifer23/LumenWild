@@ -69,15 +69,16 @@ static int ready_room(int k,D *offer) {
 }
 // Include passable doors in UI interactions without letting anyone
 // reach a guest, mining face or cot through a wall or another actor.
-static int guest_in_view(Player *p,Hit h) {
+static int perch_view(Player *p,Hit h,int owner) {
   V o=eyes(p),d=dir(p);
   int j=-1;
   float reach=h.k>=0 && solid(world[h.k]) ? h.t : 6;
   float t=clip_perch(o,d,reach,&j);
   if(j<0 || (h.t<t && trace(o,d,t,BODY_RAY).k>=0) ||
-     clip_dock(o,d,t,NULL)<t || clip_players(p-s.p,o,d,t)<t || victim(p,t)>=0) return -1;
+     clip_dock(o,d,t,NULL)<t || clip_players(owner,o,d,t)<t || victim(p,t)>=0) return -1;
   return j;
 }
+static int guest_in_view(Player *p,Hit h) { return perch_view(p,h,p-s.p); }
 // The same physical anchor is quoted when aiming at the cot, at the
 // perched guest or at the vault or bookshelf the guest is sitting on.
 static int lodge_target(Player *p,Hit h) {
