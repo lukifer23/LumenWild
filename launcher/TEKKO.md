@@ -1,4 +1,4 @@
-# Lumenwild 4.2 for Tekko One
+# Lumenwild 4.3 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,43 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Lightworks
+
+On a new **Haven** island, press **Select → Down** from Camp to
+Glowdeep, **Y** for the mine and **R2** for Prism Vaults. Pick a room
+with **L1/R1**, then press **A**. Follow the lights down the west stairs.
+Inside a chamber press **Select** for a live map. **Y** highlights a
+prism and shows how many turns to make. **B** closes the map.
+
+* Aim at a crystal or its stand. Tap **L2** for a clockwise quarter
+  turn. Start at the gold lamp and line up the arrows in Amber Turn.
+  Light both sides of Twin Tide together. In Star Loom, set the gold
+  prisms first. Each one moves a second prism with it.
+* Walk through the gate and use **L2** on the cache. Each cache pays
+  once for the island. If the pack is full, free space and come back.
+  A solved gate stays open. In the chart of a claimed room, **Y**
+  goes to the plans and **A** shows the way out.
+* With all three caches claimed, press **X → X → Y** in play.
+  Wear **Lamplighter** with **A** to carry a light on your travels.
+
+Try the Sun Arch from the Twin Tide kit. Press **Start → L1**, then
+use **L2/R2** to reach Lights. Pick the arch, **X** to rotate, **A**
+to select and **L2** on level ground to build. Turn the front left
+prism once with **L2**. Cut the beam to close the door. It waits
+until the doorway is clear.
+
+Build your own relay with Sun Lamp, Turn Prism and Receiver. Keep each
+straight run within 24 blocks. Light passes through glass and water.
+A receiver goes on top of a door or music box. Mining your light parts
+returns both ingredients. Up to 192 parts fit on an island including
+the 18 inside the vaults.
+
+To add the rooms to a saved island, choose **X** in World Select and
+an empty destination. If needed, use **Select** to add Glowdeep and
+**Start** to return to Copy World. Turn **Prism Vaults On** with
+**R2** and press **A**. A conflicting dig, occupied space or active
+route can block the addition. Choose **R2** again to skip it.
 
 ## New Trails
 
@@ -289,7 +326,7 @@ fight or **Y** on a completed entry to stow or wear your relic.
 ## Build a base
 
 Press **Start → R3** on a solo island. Choose a block with the D-pad.
-**Y** shows its recipe or where to find it. **X** opens the 39 plans.
+**Y** shows its recipe or where to find it. **X** opens the 47 plans.
 Choose one with **A**. Walk while holding **L2** to place a line of
 single blocks on the same plane. For a plan, tap **Y** to rotate it.
 **Left / Right** undo and redo unchanged placements. **X** reopens the
@@ -327,13 +364,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.2. The host saves the building with the world. Names and the rest of
+4.3. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.2**.
+* Start **Games → Lumenwild**. The title should show **4.3**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -421,8 +458,12 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.2 on the host and every guest. Shared checkpoints use wire revision
-39. The game reads formats 4–18. Adding areas to a copy in New Trails
+Use 4.3 on the host and every guest. Shared checkpoints use wire revision
+40. The game reads formats 4–19. New islands, copies with Prism Vaults
+and islands with your own light parts use format 19. On the first
+upgrade in place from 7–18 to 19 the game keeps
+`isleN.lw.pre43-<checksum>`. Keep that file with your profile.
+Without Lightworks, adding areas to a copy in New Trails
 uses format 18. Your source remains in its original slot. On other
 islands, serving a cookbook dish uses format 17. On the first upgrade in place from 7–16 to 17, keep the archive
 `isleN.lw.pre41-<checksum>` with your profile. Cooking ordinary pies
@@ -457,7 +498,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.2 profile
+save. To roll back, close the game, archive the current 4.3 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.2.
+the backup. Keep the new profile for later use with 4.3.

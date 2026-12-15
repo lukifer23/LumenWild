@@ -24,7 +24,28 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#new-trails-42)
+[Validation record](VALIDATION.md#lightworks-43)
+
+## What to try in 4.3
+
+[Watch the run](measurements/lightworks-4.3.mp4) or use the
+[route and controls](README.md#find-the-prism-vaults) in Haven.
+
+* Get halfway through Twin Tide and save. Reopen the slot, check
+  the two sides on the map and finish the other side. Try claiming
+  the cache again. If you have a second player, let them finish
+  while you watch the map.
+* Turn a gold prism in Star Loom and follow the two arrows it moves.
+  Compare the chart to the room. Use a hint, put it away and
+  finish the room without the guide. Wear the Lamplighter, then
+  walk into an unlit side tunnel.
+* Bring the Sun Arch home. Block the beam with a plank while a
+  player stands in the doorway. The door should wait. Back up, take
+  out the plank and walk through again. Turn the arch into a personal
+  plan, mirror it and try it on the other side of the garden.
+* Try a copy of a well-used island with Glowdeep. Keep the source.
+  Look for any change to an old tunnel or a crew member's home.
+  If the new gallery overlaps a dig, expect a conflict and no copy.
 
 ## What to try in 4.2
 
@@ -299,7 +320,7 @@ it extensively. There is no chunk streaming or flowing-water simulation.
   steer around simple obstacles. These are local movement rules. A maze
   or a one-block chokepoint can still stall an NPC.
 * The construction preview and simulation share the placement checks.
-  The 39 stock plans and custom plans check materials, build limits, occupied cells and site
+  The 47 stock plans and custom plans check materials, build limits, occupied cells and site
   clearance. The plan menu shares the same component list. X rotates
   the plan and Y finds missing materials. Light Pier builds above water.
   Open doors allow passage and cannot close through an actor. The Pearl
@@ -346,7 +367,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–18. Adding areas through New Trails
+The 90-slot library reads formats 4–19. Light parts and the Prism
+Vaults use format 19. Without them, adding areas through New Trails
 uses format 18 on the copy. Elsewhere a cookbook meal uses format
 17. Otherwise, an island with rails uses format 16. One with companions
 and no rails uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)

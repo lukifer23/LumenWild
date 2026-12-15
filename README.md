@@ -11,8 +11,78 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#new-trails-42) ·
+[Release checks](VALIDATION.md#lightworks-43) ·
 [Console measurements](VALIDATION.md#wind-and-hearth-41)
+
+## Lightworks · 4.3
+
+![Amber Turn, the live Twin Tide chart and open gate, Star Loom, a working Sun Arch and the Lamplighter](measurements/lightworks-4.3.png)
+
+[Watch a complete controller run with sound](measurements/lightworks-4.3.mp4).
+It starts in Haven, reaches the first chamber at 0:27 and finishes
+with the Lamplighter outfit. The recording uses the desktop game.
+
+### Find the Prism Vaults
+
+1. Choose **Haven** on a fresh island for a peaceful trip. Press
+   **Select**, then **Down** from Camp to Glowdeep. **Y** opens
+   the mine map and **R2** opens the vault chart. On a keyboard use
+   **M → Down → Q → T**.
+2. Pick a chamber with **L1/R1**. Press **A** to follow the lights
+   down the west stairs. Once inside, **Select** opens the local
+   chart. On that page **X** stops the route, **R2** returns to
+   the mine map and **B** closes the chart.
+3. Start at a gold lamp. Follow the beam to the next prism. Aim at
+   the crystal or its stand and tap **L2** once per quarter turn.
+   The arrow shows where light will leave. The words below the
+   crosshair tell you which direction the next tap will face.
+   Use **Y** on the chart for a hint about one prism at a time.
+4. Walk through the open gate and tap **L2** on the cache. A solved
+   gate stays open even if you leave and save. After a claim, **Y**
+   on that room's chart opens the matching plans. **A** on a claimed
+   room guides you out.
+
+| Chamber | The puzzle | What's inside |
+| --- | --- | --- |
+| Amber Turn | Relay a single beam through two prisms | Materials for one lamp, prism and receiver |
+| Twin Tide | Light both receivers at once | Everything to build a Sun Arch |
+| Star Loom | A gold prism turns its partner too. Set gold first | Supplies for two lamps, four prisms and two receivers |
+
+Play the rooms in any order. Each cache pays one player, once per
+island. Clear space in your pack if the materials won't fit. Creative
+already has unlimited stock. Collect all three caches to unlock the
+**Lamplighter** for the whole crew. In play press **X → X → Y**,
+choose the outfit and press **A**. The light goes wherever you do.
+
+### Build with light
+
+**Start → L1** opens Build Plans. Use **L2/R2** to reach **Lights**,
+then **Up/Down** to pick a plan. **X** rotates the model, **Y** shows
+the supplies and **A** selects. On level ground, place the **Sun Arch**
+with **L2**. Stand on the door side and turn the left prism once to
+open it. Step into the doorway, cut the beam and watch the door wait
+until everyone is clear. A grazer counts too.
+
+* A Sun Lamp costs a plank and a sunstone. A Turn Prism costs a plank
+  and a glass block. A Receiver costs a plank and a lantern. Mining
+  one of your devices gives both materials back.
+* Aim lamps and prisms with **L2**. A beam travels up to 24 blocks per
+  leg, through glass and water. Use prisms to reach around corners.
+  Place a receiver directly on top of a door or music box. A receiver
+  above a door blocks beams through that doorway even while it's open.
+* A single island holds 192 light parts including the 18 in the vaults.
+  My Plans keeps direction when rotating and mirroring a design.
+  The light is recalculated at the new site.
+
+### Add the vaults to a saved island
+
+In World Select press **X** on the source and choose an empty slot.
+If Glowdeep is missing, press **Select**, add Glowdeep in New Trails
+and confirm that choice with **Start**. In Copy World press **R2**
+for **Prism Vaults On** and **A** to make the copy. If a tunnel,
+building or crew member is in the way, the game explains the conflict.
+You can leave the vaults off or try another island. The original stays
+where it is. The Lights plans also work on islands without the vaults.
 
 ## New Trails · 4.2
 
@@ -381,7 +451,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.2. The host saves the building with the world. Names and the rest of
+4.3. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -538,7 +608,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **39 plans** include a planted nursery, a workshed with an oven,
+The **47 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -642,7 +712,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.2 with wire revision 39. Use only a
+and waypoint. Keep all peers on 4.3 with wire revision 40. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -885,7 +955,11 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–18. Format 18 is for copies with areas added
+The game reads formats 4–19. New islands with vaults, copies that add
+them and islands where you first place a light part use format 19.
+The first upgrade in place from 7–18 to 19 preserves the last save as
+`isleN.lw.pre43-<checksum>`. Keep it in the profile. Without Lightworks,
+format 18 is for copies with areas added
 through New Trails. You can keep playing the original on its previous
 version. On other islands your first cookbook meal uses format 17.
 On the first upgrade in place from 7–16 to 17 the previous island
@@ -1589,7 +1663,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.2-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.3-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1609,7 +1683,7 @@ cc -std=c11 -O2 -DHEADLESS src/railsoak.c -lm -o src/build/railsoak
 
 For a repeatable offscreen comparison, run `./src/build/renderwalk`
 after the host suite. It checks the color and depth of each frame on
-22 camera paths with one and two render threads. Use
+40 camera paths with one and two render threads. Use
 `./src/build/renderwalk --time > walk.csv` to time only the two-thread
 pass. The measurements cover drawing and the HUD, excluding display
 sync, simulation, sound and disk writes. The test builds its islands
@@ -1629,7 +1703,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.2 ZIP and the existing three-game launcher, follow the
+For the 4.3 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1679,10 +1753,13 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Show the recipe in Tips, return to the offer | A, B | Enter, Escape |
 | Accept the selected offer in the trade list | A | Enter |
 | Trail lights in the surface Atlas | Select → R2 | M → T |
+| Prism Vaults from Glowdeep on the Atlas | Y → R2 | Q → T |
+| Turn a prism, collect a cache | L2 | R or right-click |
 | Atlas and journal | Select then right | M then right |
 | Match a block in solo play | Right stick click | Middle mouse |
 | Crew rally | Right stick click | P or middle mouse |
 | Open plans | Start, then L1 | Escape, then left bracket |
+| Previous or next plan set | L2 / R2 in plans | R / T |
 | Rotate, find supplies | X, Y in plans | E, Q |
 | Toggle unlocked flight | D-pad up | F |
 | Pause or save | Start | Escape |

@@ -2883,3 +2883,71 @@ checks. The last panel and ALSA output checks were on
 
 The SHA-256 of `Lumenwild-4.2-Tekko.zip` was
 `6b1765a80ddc3202ba8120137fdff539f411aacc4430cd05bee09e64282ea83e`.
+
+## Lightworks 4.3
+
+[The 2 minute 16 second controller run](measurements/lightworks-4.3.mp4)
+follows a new Haven save. The game draws the route, arrows, materials
+and rewards during play. The recording takes 15 samples per second
+from the 320 × 240 desktop image and uses the game mix. It shows an
+SDL virtual pad run. The physical Tekko last ran
+[Wind and Hearth 4.1](#wind-and-hearth-41).
+
+### Rooms and building
+
+* Three pad runs started on islands 1701, 1705 and 1750. They turned
+  17, 24 and 15 prisms, collected all three rewards, tried the matching
+  plans, put on Lamplighter and reopened the checkpoint. The first run
+  reached Amber Turn in 27.17 seconds, Twin Tide in 54.53 and Star Loom
+  in 88.13. Its output peak was 19,233 in signed 16-bit audio.
+* The extended hall test covered 768 room layouts across both map
+  sizes, both orientations and all four modes. Its 64 trips from camp
+  to the vaults and back used 1,391 L2 actions. No trips needed a
+  reset or terrain change. Island 1750 exercises a path where the
+  guide had switched back to a surface route partway down the stairs.
+* Tests covered fixed walls, linked turns, exact door and cache
+  sightlines, full inventories, duplicate claims, half-completed rooms,
+  held-open doors, shared rewards, the coat, guides, and changing the
+  order of the rooms. A blocked copy leaves the source untouched.
+  Tested conflicts include excavations, beds, crew, pets and fishing.
+* Sun Arch uses 24 planks, four glass, two lanterns and one sunstone.
+  All eight personal plan orientations passed. Fixtures cover glass and
+  water, two sources, unpowered loops, range and map edges, exact
+  refunds, history after automatic door changes and all 192 parts.
+  The 123-sample mixer test peaked at 24,728.
+
+### Persistence and co-op
+
+Format 19 appends four bytes to the old 3,276-byte body. Unmodified
+older worlds keep the format required by their own contents.
+The tests verified the old file byte for byte after an in-place
+upgrade, recovery and a worker save. All peers use wire revision 40.
+
+Two game processes with separate directories connected over local TCP.
+One player lit each side of Twin Tide. The guest saved a copy and left.
+After the host reopened, the guest rejoined and collected the reward.
+A repeat request left both packs unchanged. Both players' copies
+reopened with the correct materials, score and outfit. This checks
+host authority on a local computer. The test used no USB cable.
+
+### Release checks
+
+The full desktop test run produced 431 lines starting with
+`PASS`, including 90 occupied slots and 2,238 durable checkpoints.
+Both worker configurations produced the same 21 verifier captures.
+The survey covered all 16 scene and range combinations. A separate
+compile treated warnings as errors for 55 gameplay tests. Address
+and undefined behavior sanitizers passed 49 checks in six executables
+covering light parts, vaults, classic copies, trail navigation,
+builder history and live crew saves.
+
+The ARM archive passed extraction and the seven checksums.
+The packaged game completed the expedition, lifecycle, grove, lagoon,
+Glowdeep and general routes under QEMU. ARM builds of the vault, light,
+render and crew tests also passed. On each architecture the two render
+modes agreed on 2,560 moving views and 200 close-up resident views.
+Panel pacing, speaker sound and real stick feel await another device
+session.
+
+The SHA-256 of `Lumenwild-4.3-Tekko.zip` was
+`35c855313bed6afbcc5020891012331401fe82ead63d3efa5d89d418c3af0c12`.
