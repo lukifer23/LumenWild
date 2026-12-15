@@ -693,15 +693,17 @@ static void hud(bool external) {
   }
   Hit h=aim(p);
   int target=attack_target(p,h);
+  int hello=!training && !builder.on && target<0 && h.t>4 && !a.timer ?
+            resident_contact(p,h) : -1;
   bool cast=target<0 && cast_cell(p,h)>=0;
-  bool busy=hud_busy(p,target);
+  bool busy=hud_busy(p,max(target,hello));
   if (busy) vitals(p);
   if (challenging(me) && !s.loss) hunt_hud(p);
   else if (!training && (busy || s.mode==3)) sundial(p);
   if (busy || needle.active) compass(p);
   side_readout();
   if (!training && busy) draw_belt(p);
-  reticle(p,h,target,cast);
+  reticle(p,h,max(target,hello),cast);
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
   // advertise mining the wall that the defeated wisp just revealed.
@@ -719,6 +721,10 @@ static void hud(bool external) {
     char line[42];
     snprintf(line,sizeof line,"%s   Y TALK   %s",ports[port_kind(pilot)].guide,ports[port_kind(pilot)].name);
     caption(actionY,GOLD,line);
+  } else if (hello>=0) {
+    char line[40];
+    snprintf(line,sizeof line,"%s   Y TALK AND TRADE",resident(hello));
+    caption(actionY,TEAL,line);
   } else if (showAction && target<0 && distant_wisp(p,h)) {
     box(67,actionY,186,12,INK);
     text(-1,actionY+2,GOLD,1,"%s",challenging(me) ? "MOVE CLOSER TO STRIKE" : "WISP   MOVE CLOSER TO STRIKE");
@@ -811,7 +817,8 @@ static void hud(bool external) {
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
   if (builder.on && !p->ttl && !a.timer) note=pattern ?
     "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   R3 PICK   SELECT END";
-  if (!builder.on && intro) note="R2 ATTACK / MINE    L2 USE / PLACE";
+  if (!builder.on && intro) note=hello>=0 ? "LEFT STICK MOVE   RIGHT STICK LOOK   A JUMP" :
+      "R2 ATTACK / MINE    L2 USE / PLACE";
   if (!p->ttl && s.cloud.won && !p->ground && !p->fly && get(p->pos)==AIR && !s.far.sailing[me] && !builder.on)
     note=s.cloud.gust[me] ? "WINDSTEP" : s.cloud.spent[me] ? "WINDSTEP RECHARGING" : "L3 WINDSTEP";
   if (!p->ttl && s.far.layout && s.far.sailing[me])

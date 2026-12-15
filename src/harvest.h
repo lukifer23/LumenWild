@@ -5,6 +5,16 @@ static const char *resident(int i) {
   if (s.crit[i].kind==TRADER) return "PIP";
   return s.crit[i].kind==FARMER ? (i<8 ? "MOSS" : "IVY") : (i<8 ? "SOL" : "KIO");
 }
+// Conversation reaches across the low altar at spawn. Only Y and the
+// resulting quote use this reach. Tools, feeding, and quick trades stay
+// at arm's length. Recheck terrain and crew between opening and accepting.
+static int resident_contact(Player *p,Hit h) {
+  const float reach=5.25f;
+  float stop=clip_players(p-s.p,eyes(p),dir(p),reach);
+  int j=in_sight(p,h,stop);
+  if(j<0 || s.crit[j].kind<TRADER || s.crit[j].kind==MOTH) return -1;
+  return j;
+}
 typedef struct { int pay, cost, product, count; } Trade;
 static Trade quote(int role,int item) {
   if (role==FARMER) {
@@ -115,7 +125,7 @@ static void barter(Player *p,int code) {
   int id=code&31,pay=(code>>5)&63;
   if (id>=M || !pay || pay>=ITEMS || s.crit[id].kind<TRADER || s.crit[id].kind==MOTH) return;
   Mob *m=s.crit+id;
-  if (aimed_mob(p,aim(p))!=id) { msg(p,"MOVE CLOSER AND FACE THE TRADER"); return; }
+  if (resident_contact(p,aim(p))!=id) { msg(p,"MOVE CLOSER AND FACE THE TRADER"); return; }
   Trade t=offer(m,pay);
   if (t.pay!=pay || deal_id(id,t)!=code) { msg(p,"OFFER CHANGED - CHECK THE LIST"); return; }
   if (p->inv[pay]<t.cost) { msg(p,"NOT ENOUGH IN YOUR PACK"); return; }

@@ -130,6 +130,43 @@ static void lanes(void) {
   }
   puts("PASS four residents reroute around grazers, wait at doors, pass after opening and avoid missing floors");
 }
+static void first_conversation(void) {
+  for (int layout=0;layout<=GEOLOGIES;layout++) {
+    generate(1701+layout*731,0);
+    if (layout) assert(expand_world(layout,0));
+    openpage(PLAY);
+    Player *p=self();
+    assert(talk_target()==10 && aimed_mob(p,aim(p))<0 && attack_target(p,aim(p))<0);
+    if (!layout) shot("arrival");
+    p->food=6;
+    button(3);
+    assert(page==TALK && speaker==10 && !(next.bits&ACT));
+    int id=deal_id(10,offer(s.crit+10,BUSH));
+    while(cur<dealCount-1 && deals[cur]!=id) button(12);
+    assert(deals[cur]==id);
+    put(64,19,63,GLASS);
+    assert(talk_target()==-1);
+    button(0);
+    assert(p->inv[SAND]==0 && p->inv[BUSH]==4);
+    put(64,19,63,AIR);
+    s.p[1].active=true; s.p[1].pos=v(64.5f,18,63.5f);
+    assert(talk_target()==-1);
+    command(p,BARTER,id);
+    assert(p->inv[SAND]==0 && p->inv[BUSH]==4);
+    s.p[1].active=false;
+    assert(talk_target()==10);
+    button(0);
+    assert(p->inv[SAND]==3 && p->inv[BUSH]==2 && p->food==6);
+    button(1);
+    p->pos.z+=1;
+    assert(talk_target()==-1);
+    p->yaw=PI;
+    button(3);
+    assert(page==PLAY && (next.bits&ACT));
+    next.bits=0;
+  }
+  puts("PASS Y talks to Pip from arrival across all charts, closed trade behind glass or a player, aiming away keeps snack");
+}
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
   strcpy(basepath,argv[1]);
@@ -138,4 +175,5 @@ int main(int argc,char **argv) {
   village_help();
   guest_offer();
   lanes();
+  first_conversation();
 }

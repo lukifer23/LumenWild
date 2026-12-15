@@ -576,6 +576,7 @@ static void generate(D seed, int mode) {
     }
     m->hp = 3;
     m->a = rnd() % 63 * .1f;
+    if (m->kind==TRADER) m->a=PI;
     if (i==FERN) {
       m->pos=v(GROVE_X+.5f,GROVE_Y,TRAIL_HEAD+.5f);
       m->hp=WAITING_FERN;

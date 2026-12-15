@@ -1,9 +1,7 @@
 #pragma once
 static int speaker;
 static int talk_target(void) {
-  Hit h=aim(self());
-  int j=aimed_mob(self(),h);
-  return j>=0 && s.crit[j].kind>=TRADER && s.crit[j].kind!=MOTH ? j : -1;
+  return resident_contact(self(),aim(self()));
 }
 static int deals[ITEMS],dealCount;
 static void list_deals(void) {
