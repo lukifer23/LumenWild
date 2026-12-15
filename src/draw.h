@@ -336,7 +336,7 @@ static void panel(int x, int y, int w, int h) {
   box(x + 2, y + 2, w - 4, 1, 0x253449);
 }
 static const char alphabet[] =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+/<>:!?[]=%";
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+/<>:!?[]=%#";
 static const U letters[][5] = {
     {126, 9, 9, 9, 126},   {127, 73, 73, 73, 54},  {62, 65, 65, 65, 34},
     {127, 65, 65, 34, 28}, {127, 73, 73, 73, 65},  {127, 9, 9, 9, 1},
@@ -354,7 +354,7 @@ static const U letters[][5] = {
     {96, 16, 8, 4, 3},     {8, 20, 34, 65, 0},     {0, 65, 34, 20, 8},
     {0, 54, 54, 0, 0},     {0, 0, 95, 0, 0},       {2, 1, 81, 9, 6},
     {0, 127, 65, 65, 0},   {0, 65, 65, 127, 0},    {20, 20, 20, 20, 20},
-    {99, 19, 8, 100, 99}};
+    {99, 19, 8, 100, 99}, {20, 127, 20, 127, 20}};
 static void text(int x, int y, D c, int size, const char *fmt, ...) {
   char a[120];
   va_list v;

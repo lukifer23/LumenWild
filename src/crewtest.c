@@ -210,6 +210,7 @@ static void host_process(const char *out) {
 #include "vaultlink.h"
 #include "beltlink.h"
 #include "bracelink.h"
+#include "songlink.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<550 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
@@ -228,4 +229,5 @@ int main(int argc,char **argv) {
   vault_link(argv[1]);
   belt_link(argv[1]);
   brace_link(argv[1]);
+  duet_link(argv[1]);
 }

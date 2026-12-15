@@ -5,6 +5,23 @@ typedef struct { V eye, right, up, forward; const Slice *slice; } Lens;
 typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
 #include "motion.h"
+// The main thread samples the music once before the terrain pass. Both
+// halves of a split resident must see the same pose even on a beat edge.
+static struct {
+  bool live;
+  int cell;
+  V center;
+  float step,sway,pulse;
+} houseBeat;
+static bool hears_box(V pos,float height) {
+  if(!houseBeat.live) return false;
+  pos.y+=height;
+  V d=add(houseBeat.center,mul(pos,-1));
+  // One bounded trace per nearby listener. Closed walls stop the dance,
+  // open doorways let it through. Never move an actor's collision body.
+  return dot(d,d)<16 && trace(pos,d,1.f,BODY_RAY).k==houseBeat.cell;
+}
+
 static float swing, windup, equipDip;
 static float pilotBank,pilotPitch,pilotBoost;
 static bool prismSail,racing;
@@ -654,9 +671,12 @@ static void resident_model(Player *cam,Mob m,int id,D beat,bool portrait,const S
   D apron=ivy ? 0xb8d868 : kio ? 0x233d58 : baker ? WHITE : 0xb96a37;
   D skin=ivy ? 0x81422e : kio ? 0xe9a765 : farmer ? 0xb9744a : 0xab5b3b;
   bool fair=(farmer || baker) && night_market(id>=8);
-  bool dancing=!portrait && fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f;
-  float sway=dancing ? sinf(t*(2*PI/36)+id*PI) : 0;
-  float spring=dancing ? .5f-.5f*cosf(t*(2*PI/18)) : 0;
+  bool musicGuest=!portrait && !m.wait && (pip || market_hours() || fair || sun()<.36f) &&
+                  (!worker || !workerGaits[id-6].valid || workerGaits[id-6].to.pace<.1f) &&
+                  hears_box(m.pos,1.08f);
+  bool dancing=musicGuest || (!portrait && fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f);
+  float sway=musicGuest ? (id%2 ? -1 : 1)*houseBeat.sway : dancing ? sinf(t*(2*PI/36)+id*PI) : 0;
+  float spring=musicGuest ? houseBeat.pulse : dancing ? .5f-.5f*cosf(t*(2*PI/18)) : 0;
   bool friend=worker && shared(id-6);
   bool thanks=friend && m.wait>45;
   float nod=thanks ? (portrait ? .45f+.4f*sinf(t*(2*PI/42)) : sinf((65-m.wait)*PI/20)) : 0;
@@ -734,7 +754,8 @@ static void resident_model(Player *cam,Mob m,int id,D beat,bool portrait,const S
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
     if (dancing && i==-1) arm=bank(arm,-.66f-.5f*spring);
     if (thanks) arm=bank(arm,-i*.61f);
-    if (pip && i==1 && hello>0)
+    if (musicGuest && pip && i==1) arm=bank(arm,.59f+.84f*spring);
+    else if (pip && i==1 && hello>0)
       arm=bank(arm,hello*(2.51f+.36f*sinf(beat*.285f)));
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,lit(cloth,310));
     cube(l,arm,0,-.44f,0,.17f,.16f,.18f,skin);
@@ -750,6 +771,7 @@ static void resident_model(Player *cam,Mob m,int id,D beat,bool portrait,const S
     }
   }
   Joint head=pivot(root,0,1.43f,0,.05f*sinf(t*(2*PI/70))-.18f*reach-.22f*nod);
+  if(musicGuest) head=bank(head,.15f*sway);
   cube(l,head,0,0,0,.5f,.47f,.47f,skin);
   cube(l,head,0,.23f,0,kio ? .58f : .86f,.09f,kio ? .56f : .8f,ivy ? 0x47784d : GOLD);
   cube(l,head,0,.33f,0,.5f,.17f,.49f,kio ? 0x293650 : baker ? WHITE : farmer ? 0x228755 : 0xeb9238);

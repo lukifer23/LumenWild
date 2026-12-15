@@ -1,5 +1,6 @@
 // Real map edits, clocked automation and checkpoints. Each test platform
 // is a temporary build over a generated island and all save slots are private.
+#define LW_LIGHT_REFERENCE
 #define main lumenwild_entry
 #include "main.c"
 #undef main
@@ -303,7 +304,9 @@ static void light_seams(void) {
     }
     D z=digest((const U*)depth,sizeof depth);
     float phase=(s.tick%72+.375f)/12.f;
+    referenceBeams=true;
     light_columns(l,phase,true,0,SW);
+    referenceBeams=false;
     D color=digest((const U*)pixels,sizeof pixels);
     variation^=color;
     for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) pixels[y][x]=0x19252e;
@@ -315,7 +318,55 @@ static void light_seams(void) {
   assert(variation);
   set_projection(195);
   stop_worker();SDL_Quit();
-  printf("PASS %d split and full-width beam renders with crossed light, near-vertical views, depth and seam checks\n",count);
+  printf("PASS %d vector and reference beam renders with crossed light, near-vertical views, depth and seam checks\n",count);
+}
+
+// Compare the fast direction against the original scalar math using
+// the same depth and ink. Sweep clipping at every lane alignment,
+// half-pixel rounding, reverse travel, moving pulses and occlusion.
+static void beam_samples(void) {
+  static D initial[SH][SW],reference[SH][SW];
+  D key=0x14578b;
+  for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) {
+    key=hash(key+1);
+    initial[y][x]=key&0xffffff;
+    depth[y][x]=(key%13==0) ? .1f : (key%191)*.25f;
+  }
+  D before=digest((const U*)depth,sizeof depth);
+  int samples=0;
+  int batches=getenv("LW_BEAM_STRESS") ? 576 : 20;
+  for(int batch=0;batch<batches;batch++) {
+    D seed=key;
+    for(int pass=0;pass<2;pass++) {
+      key=seed;
+      referenceBeams=!pass;
+      memcpy(pixels,initial,sizeof initial);
+      set_projection((float[]){97,131,195,293,585}[batch%5]);
+      for(int i=0;i<192;i++) {
+        D a=key=hash(key+1),b=key=hash(key+1),c=key=hash(key+1);
+        int left=a%212,right=left+1+b%(SW-left-1);
+        if(i<8) { left=i;right=SW-1-(i%3); }
+        float p0=left-.49f+.97f*(a%31)/30;
+        float p1=right+.49f-.97f*(b%31)/30;
+        float q0=i%5 ? ((int)(c%2240)-160)*.125f : i%2 ? -.5f : 239.5f;
+        float slope=i%7==0 ? 0 : i%4==1 ? ((int)(b%2001)-1000)*.001f :
+                                         ((int)(b%2001)-1000)*.000129f;
+        float q1=q0+slope*(p1-p0);
+        float iz=i%2 ? .0277f+(c%1420)*.0001f : .17f+(a%3970)*.001f;
+        float end=i%2 ? .028f+(b%1420)*.0001f : .035f+(c%2358)*.001f;
+        if(i&2) { float t=p0;p0=p1;p1=t; }
+        float phase=(c%7200)/1200.f;
+        stroke_strip(false,left,right,p0,q0,q1,iz,end,fabsf(p1-p0),1.f/(p1-p0),
+                     .07f,1.f+(a%140)*.1f,phase,b&0xffffff,true,left,right+1);
+        if(pass) samples+=right-left+1;
+      }
+      if(!pass) memcpy(reference,pixels,sizeof reference);
+      else assert(!memcmp(reference,pixels,sizeof reference));
+    }
+  }
+  assert(!referenceBeams && digest((const U*)depth,sizeof depth)==before);
+  set_projection(195);
+  printf("PASS %d beam samples at five zooms, exact scalar color, unchanged depth\n",samples);
 }
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<sizeof basepath);
@@ -328,5 +379,6 @@ int main(int argc,char **argv) {
   check_relay_builds();
   resume_light();
   light_seams();
+  beam_samples();
   return 0;
 }

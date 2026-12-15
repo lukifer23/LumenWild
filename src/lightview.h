@@ -1,4 +1,10 @@
 #pragma once
+#include "lightquad.h"
+#ifdef LW_LIGHT_REFERENCE
+static bool referenceBeams;
+#else
+enum { referenceBeams=0 };
+#endif
 // Clip once, then draw a narrow strip in screen space. Interpolate 1/z
 // and distance/z so the bright flecks travel at the same world speed
 // even on a grazing view. No voxel or character under the beam is edited.
@@ -10,6 +16,8 @@ static inline __attribute__((always_inline)) void fine_strip(bool swap,int left,
   int minU=swap ? x0 : 0,h=swap ? x1 : SH;
   D core=mix(color,WHITE,89);
   float df=(end-iz)*span,dv=(q1-q0)*span;
+  if(!referenceBeams && !swap && fabsf(dv)<.13f && right-left>=3)
+    left=fine_lanes(left,right,p0,q0,iz,df,dv,color,core);
   for(int i=left;i<=right;i++) {
     float v=q0+(i-p0)*dv,f=iz+(i-p0)*df;
     int u=fl(v+.5f);
@@ -33,6 +41,8 @@ static inline __attribute__((always_inline)) void stroke_strip(
     fine_strip(swap,left,right,p0,q0,q1,iz,end,span,color,startX,stopX);
     return;
   }
+  if(!referenceBeams && !swap && dense && right-left>=3)
+    left=thick_lanes(left,right,p0,q0,q1,iz,end,span,lo,hi,clock,color);
   for(int i=left;i<=right;i++) {
     float t=limit((i-p0)*span,0,1);
     float f=iz+t*(end-iz),d=1/f;

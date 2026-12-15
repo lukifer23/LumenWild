@@ -19,8 +19,9 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO
 };
+#include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
@@ -297,6 +298,7 @@ static void sendop(int op, int item) {
 #include "planbook.h"
 #include "trialbook.h"
 #include "toolbelts.h"
+#include "recordcase.h"
 #include "airtrail.h"
 #include "crew.h"
 #include "workshop.h"
@@ -1004,6 +1006,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
         label=fast_crop(h.k) ? (a==BLOOM ? "PUMPED BLOOM   2X GROWTH" : "PUMPED SEED   2X GROWTH") :
               watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
     }
+    if(use.action==Y_MUSIC && !mounts_sensor(h,pattern)) {
+      int id=box_song(h.k);
+      snprintf(action,sizeof action,"%s   Y EDIT %s SONG",
+               light_control(h.k) ? "LIGHT LINK" : world[h.k]==MUSIC_ON ? "L2 STOP" : "L2 PLAY",
+               recordLabels[id]);
+      label=action;
+    }
     if(bridgeHint) label=bridgeHint;
     char timer[36];
     if (fern(target)) label=fern_prompt();
@@ -1370,7 +1379,7 @@ static void menuart(void) {
          rail_plan(pattern) ? "L2 LAY TRACK   Y RIDE FROM ON TOP" :
          pattern>=GARDEN ? "AIM AT NEAR EDGE OF LEVEL 3X3" :
          pattern==CLOCKWORK ? "1 PLANK   L2 FORECAST" :
-         pattern==CHIMES ? "1 PLANK   L2 PLAY OR STOP" :
+         pattern==CHIMES ? "1 PLANK   L2 PLAY   Y EDIT SONG" :
          pattern==KILN ? "1 BRICK   FEED FRUIT AND PLANK" :
          pattern==ENTRY ? "2 PLANKS   L2 OPEN OR CLOSE" :
          pattern==LIBRARY ? "1 PLANK   L2 READ" :

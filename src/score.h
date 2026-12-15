@@ -153,21 +153,11 @@ static void play_beat(int step) {
   if (!reprise && !afterDark && scene<=EAST && !(beat&1))
     note(11,beat%4 ? 65 : 48,beat%4 ? 1200 : 3000,45,2600,4);
 }
-static int music_sample(void) {
-  static int step, cursor;
-  static float room[9137], volume;
-  static int tap;
-  volume += (scoreLevel / 7.f - volume) * .001f;
-  if (!scoreLevel && volume < .0001f)
-    return 0;
-  if (!cursor) {
-    play_beat(step);
-    step = (step+1) % 512;
-  }
-  cursor = (cursor+1) % EIGHTH;
+#include "songvoice.h"
+static float mix_parts(Part *parts,int count) {
   float sum = 0;
-  for (int i = 0; i < LEN(band); i++) {
-    Part *p = band+i;
+  for (int i = 0; i < count; i++) {
+    Part *p = parts+i;
     if (!p->left)
       continue;
     int age = p->length - p->left;
@@ -189,6 +179,18 @@ static int music_sample(void) {
       amp*=tail*tail*tail;
       tone+=.34f*waveTable[(a*4)>>21]+.17f*waveTable[(a*7)>>21];
       break;
+    case 7: { // Three short claps over a soft membrane.
+      float air=(hash(age+927)&2047)/1024.f-1.f;
+      amp*=tail*tail;
+      tone=air*(age<120 || (age>=233 && age<345) || age>=464 ? .88f : .24f)+.25f*fundamental;
+      break;
+    }
+    case 8: {
+      float grain=((int)(hash(age)&1023)-(int)(hash(age+1)&1023))/1024.f;
+      amp*=tail*tail;
+      tone=.87f*grain+.14f*second;
+      break;
+    }
     case 4:
       amp *= tail*tail;
       tone = p->length == 1200 ? (hash(age)&1023)/512.f-1 : fundamental;
@@ -198,6 +200,50 @@ static int music_sample(void) {
     sum += p->gain * amp * tone;
     p->phase += p->pitch;
     p->left--;
+  }
+  return sum;
+}
+static int music_sample(void) {
+  static int step, cursor;
+  static float room[9137], volume;
+  static int tap;
+  volume += (scoreLevel / 7.f - volume) * .001f;
+  bool custom=sequencer.input.source!=0;
+  bool audible=scoreLevel || volume>=.0001f;
+  if(custom) advance_song(audible);
+  if(!audible) {
+    if(sequencer.blend>0) {
+      memset(sequencer.parts,0,sizeof sequencer.parts);
+      sequencer.blend=0;
+      sequencer.fade=0;
+    }
+    return 0;
+  }
+  float blend=sequencer.blend;
+  bool wasPlaying=blend>0;
+  if(custom && blend<1) blend=fminf(blend+.002f,1);
+  if(!custom && blend>0) blend=fmaxf(blend-.002f,0);
+  // Rejoin the regional score on a fresh beat after a long performance.
+  if(blend==1 && sequencer.blend<1) {
+    memset(band,0,sizeof band);
+    cursor=0;
+  }
+  sequencer.blend=blend;
+  float sum=0;
+  if(blend<1) {
+    if (!cursor) {
+      play_beat(step);
+      step = (step+1) % 512;
+    }
+    cursor = (cursor+1) % EIGHTH;
+    sum=mix_parts(band,LEN(band))*(1-blend);
+    if(!blend && wasPlaying)
+      memset(sequencer.parts,0,sizeof sequencer.parts);
+  }
+  if(blend>0) sum+=mix_parts(sequencer.parts,LEN(sequencer.parts))*blend;
+  if(sequencer.fade) {
+    sum+=mix_parts(sequencer.release,LEN(sequencer.release))*blend*(sequencer.fade/(float)RELEASE_SAMPLES);
+    sequencer.fade--;
   }
   float echo = room[tap];
   room[tap] = sum + echo*.22f;

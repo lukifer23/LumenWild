@@ -31,7 +31,7 @@ static void brace_guest(const char *folder,int port,int pass) {
   crew_request();SPIN(awaiting && stamp.ack[1]==awaiting);
   assert(!crew_copy(1+pass));
   netreset();
-  assert(openworld(basepath,1+pass,0,0)==1 && !me && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1+pass,0,0)==1 && !me && committedHeader.magic==BRACE_MAGIC);
   assert(s.brace[0].perfect==1 && !s.brace[1].worn && self()->inv[STAR]==2);
   closeworld();
 }

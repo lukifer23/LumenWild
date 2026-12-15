@@ -8,21 +8,24 @@ static int breeze, patter, habitat, natureGain;
 // A working stage plays the village fair at home. When two music
 // boxes overlap, listen to the closest one. Crossing a block boundary
 // or rebuilding an instrument invalidates this small neighborhood.
+static int activeBox=-1;
 static int house_song(Player *p,int fallback) {
-  static struct { int cell,width,track; D revision; bool unlocked,ready; } a;
+  static struct { int cell,width,track,box; D revision; bool unlocked,ready; } a;
   int x=fl(p->pos.x),y=fl(p->pos.y),z=fl(p->pos.z),k=idx(x,y,z);
   bool festival=gift_known(MOON_TART);
   if (!a.ready || a.revision!=terrainRevision || a.cell!=k || a.width!=W || a.unlocked!=festival) {
     int best=100;
-    a.track=-1;
+    a.track=a.box=-1;
     for(int h=-2;h<=2;h++) for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++) {
       int cost=i*i+h*h+j*j;
       if (cost>=best || at(x+i,y+h,z+j)!=MUSIC_ON) continue;
       best=cost;
+      a.box=idx(x+i,y+h,z+j);
       a.track=stage_facing(x+i,y+h,z+j)<0 ? CARILLON : FESTIVAL;
     }
     a.ready=true;a.revision=terrainRevision;a.cell=k;a.width=W;a.unlocked=festival;
   }
+  activeBox=a.box;
   return a.track<0 ? fallback : a.track;
 }
 static int landscape(Player *p) {
@@ -35,6 +38,18 @@ static int landscape(Player *p) {
   }
   return nearby(p,SEA) ? COAST : ISLES;
 }
+// Choose one arrangement without modifying the underlying box or
+// interrupting a course, mine cart or guardian score.
+static Arrangement song_source(int track) {
+  if(page==STUDIO)
+    return (Arrangement){*studio_audio(),JAM_EDITOR,studio.listening,studio.replay};
+  if(page==PLAY && (track==CARILLON || track==FESTIVAL) &&
+     valid_cell(activeBox) && world[activeBox]==MUSIC_ON) {
+    int id=box_song(activeBox);
+    if(s.songs[id].pages) return (Arrangement){s.songs[id],id+1,true,0};
+  }
+  return (Arrangement){0};
+}
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
@@ -42,12 +57,13 @@ static void soundtrack(void) {
                 (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page==COOKBOOK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
-  int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
+  int level = (playingWorld || page==STUDIO) ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
   int dark = sun() < .36f;
   Player *p=self();
   int motor=playingWorld && !s.loss && p->mine && p->inv[PICK] && valid_cell(p->aim) ? sound : 0;
   int load=motor && cost(p,world[p->aim])>=7;
   int wind=0, drops=0, place=ISLES, track=ISLES, volume=0;
+  activeBox=-1;
   if (playingWorld) {
     V pos=self()->pos;
     bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
@@ -70,9 +86,17 @@ static void soundtrack(void) {
   }
   bool dive=playingWorld && get(eyes(self()))==SEA;
   if (dive) { volume=0; wind=0; drops=0; }
-  if (!audio || (motor==motorLevel && load==motorLoad && dive==submerged && place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == playingWorld))
+  static Arrangement currentSong;
+  Arrangement song=song_source(track);
+  bool changed=song.source!=currentSong.source || song.play!=currentSong.play ||
+               song.restart!=currentSong.restart || memcmp(&song.song,&currentSong.song,sizeof(Song));
+  if (!audio || (!changed && motor==motorLevel && load==motorLoad && dive==submerged && place==habitat && track==region && volume==natureGain && wind == breeze && drops==patter && level == last && dark == night && playing == playingWorld))
     return;
   SDL_LockAudioDevice(audio);
+  if(changed) {
+    launch_score(song);
+    currentSong=song;
+  }
   motorLevel=motor;
   motorLoad=load;
   submerged=dive;

@@ -71,7 +71,9 @@ static void grazer_pose(Lens l,Joint root,Mob m,int id,float beat,int collar,boo
   float sleep=!portrait && b->order==AT_HOME && !b->stride && sheltered_grazer(id) ?
               limit((.36f-sun())*4,0,1) : 0;
   float cycle=portrait ? 0 : guide ? (m.hp==LEADING_FERN && !m.wait ? sinf(m.pos.z*PI) : 0) : gait;
-  float bob=.038f*fabsf(cycle)+.07f*joy*fabsf(sinf(beat*.36f));
+  bool listening=!portrait && !guide && !digging && sleep==0 && !b->stride && hears_box(m.pos,.68f);
+  float bop=listening ? houseBeat.pulse : 0;
+  float bob=.038f*fabsf(cycle)+.07f*joy*fabsf(sinf(beat*.36f))+.047f*bop;
   root.pos.y+=bob-.216f*sleep;
   for(int i=-1;i<=1;i+=2) for(int k=-1;k<=1;k+=2) {
     float sweep=-1.19f*k*sleep+.46f*cycle*i*k+(k==1 && i==1 ? paw*1.02f : 0);
@@ -103,6 +105,7 @@ static void grazer_pose(Lens l,Joint root,Mob m,int id,float beat,int collar,boo
   float nod=digging ? -.81f-.51f*paw : .047f*sinf(phase)+.073f*cycle+.12f*joy;
   if (!portrait && !digging && (!b->order || b->order==AT_HOME || b->order==STAYING) &&
       m.wait && joy<.06f) nod-=.32f-.23f*sinf(beat*.18f);
+  if(listening) nod+=.23f*bop-.09f;
   nod+=(-.54f-nod+.05f*sinf(phase))*sleep;
   float reach=.291f;
   if (!portrait && !far) {
@@ -130,7 +133,7 @@ static void grazer_pose(Lens l,Joint root,Mob m,int id,float beat,int collar,boo
     cube(l,head,i*.148f,.051f,.351f,.081f,blink?.022f:.104f,.024f,0x21192f);
     if (detail && !blink) cube(l,head,i*.148f-.012f,.081f,.367f,.034f,.034f,.014f,WHITE);
     if (!far) {
-      Joint ear=bank(pivot(head,i*.229f,.11f,.124f,0),i*(.18f+.19f*sinf(phase*1.56f+i)+joy*.33f-.57f*sleep));
+      Joint ear=bank(pivot(head,i*.229f,.11f,.124f,0),i*(.18f+.19f*sinf(phase*1.56f+i)+joy*.33f-.57f*sleep+.36f*bop));
       cube(l,ear,i*.089f,0,0,.192f,.114f,.141f,f.hide);
       if(detail) cube(l,ear,i*.092f,0,.068f,.119f,.058f,.022f,0xff997f);
       if (!guide && kind%2)

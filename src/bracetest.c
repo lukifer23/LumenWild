@@ -25,7 +25,7 @@ static void fit_and_reopen(void) {
   p->inv[COPPER]=2;p->inv[GLASS]=1;
   button(0);
   assert(p->inv[COPPER]==2 && p->inv[GLASS]==1);
-  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==MAGIC);
+  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==BRACE_MAGIC);
   char archive[700];
   snprintf(archive,sizeof archive,"%s.pre45-%08x",savefile,old.sum);
   State prior;

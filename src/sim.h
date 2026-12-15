@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -60,7 +60,7 @@ typedef struct {
   D surface;
   // These requests are mutually exclusive. Ordinary movement stays
   // at 32 bytes and a full personal plan still takes 160 bytes.
-  union { Design design; U layout[8]; };
+  union { Design design; U layout[8]; Song song; };
 } Cmd;
 static Cmd in[N];
 static bool dirty;
@@ -417,6 +417,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "fishing.h"
 #include "quickuse.h"
 #include "cook.h"
+#include "tunebox.h"
 #include "foraging.h"
 #include "companions.h"
 static void open_parcel(Player *p,int k) {
@@ -1017,8 +1018,11 @@ static void player(Player *p, Cmd c) {
   p->cool = max(0, p->cool - 1);
   p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
-  brace_tick(p,c.op==WEAR_BELT ? 0 : c.bits);
-  if (c.op==WEAR_BELT) {
+  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG ? 0 : c.bits);
+  if(c.op==WRITE_SONG) {
+    inscribe(p,c);
+    c=(Cmd){.slot=-1};
+  } else if (c.op==WEAR_BELT) {
     // A use or mining tap can arrive in the same host tick. Neither
     // the old nor the replacement item should be acted on by surprise.
     c.bits&=~(USE|DIG|ACT|BUILD_MASK|CONTACT_MASK);

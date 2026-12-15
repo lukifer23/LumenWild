@@ -403,6 +403,39 @@ typedef struct {
   U meal,stars;
 } Cook;
 _Static_assert(sizeof(Cook)==12,"cook save layout");
+// A song belongs to its island. The floor under a music box selects
+// one of four arrangements, including after a rebuild or island copy.
+// One pitch (1..8) or a rest (0) per instrument and step. A byte holds
+// two steps. A cleared song keeps its revision to reject a stale edit.
+enum { HOME_SONG, PLANK_SONG, GLASS_SONG, BRICK_SONG, SONGS,
+       SONG_STEPS=32, SONG_SPEEDS=5, SONG_KEYS=4, SONG_SWINGS=3 };
+enum { CHIME_LEAD, REED_LEAD, STRING_LOW, HAND_DRUM, PARTS };
+typedef struct {
+  D revision;
+  U pages,speed,key,swing;
+  U notes[PARTS][SONG_STEPS/2];
+} Song;
+_Static_assert(sizeof(Song)==72,"compact music score");
+static int pitch_at(const Song *a,int track,int step) {
+  return (a->notes[track][step/2]>>((step&1)*4))&15;
+}
+static inline void set_pitch(Song *a,int track,int step,int pitch) {
+  int shift=(step&1)*4;
+  U *pair=&a->notes[track][step/2];
+  *pair=(*pair&~(15<<shift))|(pitch<<shift);
+}
+static bool music_written(const Song *a) {
+  for(int j=0;j<PARTS;j++)
+    for(int i=0;i<SONG_STEPS/2;i++) if(a->notes[j][i]) return true;
+  return false;
+}
+static bool song_contents(const Song *a) {
+  if(a->pages>2 || a->speed>=SONG_SPEEDS || a->key>=SONG_KEYS || a->swing>=SONG_SWINGS) return false;
+  if(!a->pages) return !a->speed && !a->key && !a->swing && !music_written(a);
+  for(int j=0;j<PARTS;j++) for(int i=0;i<SONG_STEPS;i++)
+    if(pitch_at(a,j,i)>(i>=16*a->pages ? 0 : 8)) return false;
+  return music_written(a);
+}
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -435,11 +468,16 @@ typedef struct {
   D trails; // Landmarks added to an independent copy of a classic island.
   D lightworks; // New materials require a reader that understands the circuits.
   Sunbrace brace[N];
+  Song songs[SONGS];
 } State;
 static int sunrise_count(const State *t) {
   int catches=0;
   for(int i=0;i<N;i++) catches+=t->brace[i].catches;
   return catches;
+}
+static bool has_songs(const State *t) {
+  static const Song empty[SONGS];
+  return memcmp(t->songs,empty,sizeof empty)!=0;
 }
 static bool has_brace(const State *t) {
   for(int i=0;i<N;i++) if(t->brace[i].worn) return true;

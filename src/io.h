@@ -18,7 +18,8 @@
 #define COOK_MAGIC 0x484e574cU
 #define TRAIL_MAGIC 0x494e574cU
 #define LIGHT_MAGIC 0x4a4e574cU
-#define MAGIC 0x4b4e574cU
+#define BRACE_MAGIC 0x4b4e574cU
+#define MAGIC 0x4c4e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -34,10 +35,12 @@ _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
 #endif
 _Static_assert(offsetof(State,lightworks)==3276 && offsetof(State,brace)==3280,"preserve v18 and v19 bodies");
-_Static_assert(sizeof(Sunbrace)==12 && sizeof(State)==3328,"v20 Sunbraces");
-#define WIRE_REV 42
-enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design), BELT_CMD=QUOTED_CMD+8 };
-_Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && sizeof(Cmd)==160,"control message sizes");
+_Static_assert(sizeof(Sunbrace)==12 && offsetof(State,songs)==3328,"v20 Sunbraces");
+_Static_assert(sizeof(State)==3616,"v21 song book");
+#define WIRE_REV 43
+enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
+       BELT_CMD=QUOTED_CMD+8, SONG_CMD=QUOTED_CMD+sizeof(Song) };
+_Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
@@ -105,7 +108,8 @@ static const SaveFormat save_formats[]={
   {COOK_MAGIC,    offsetof(State,trails),"41"},
   {TRAIL_MAGIC,   offsetof(State,lightworks),"42"},
   {LIGHT_MAGIC,   offsetof(State,brace),"43"},
-  {MAGIC,         sizeof(State),"45"}
+  {BRACE_MAGIC,   offsetof(State,songs),"45"},
+  {MAGIC,         sizeof(State),"46"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -130,7 +134,8 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=has_brace(state) ? MAGIC : state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
+  D magic=has_songs(state) ? MAGIC : has_brace(state) ? BRACE_MAGIC :
+          state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
           fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC :
@@ -253,6 +258,10 @@ static bool valid(State *t) {
         f->best[i]>RACE_CUTOFF) return false;
   for (int i=0;i<4;i++)
     if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
+  for(int i=0;i<SONGS;i++) {
+    const Song *a=t->songs+i;
+    if(!song_contents(a) || (a->pages && !a->revision)) return false;
+  }
   for (int i=0;i<N;i++)
     if (!valid_brace(&t->brace[i]) || (t->outfit[i]==DAYBREAK && sunrise_count(t)<SUN_GOAL) ||
         t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
@@ -944,6 +953,10 @@ static bool join(const char *ip, int port, int id) {
   return true;
 }
 static void merge(Cmd *d, Cmd c) {
+  // A score is one transaction. A queued aim, use or release cannot
+  // replace its contents or move its target in the same tick.
+  if(c.op==WRITE_SONG) { *d=c;return; }
+  if(d->op==WRITE_SONG) return;
   // A release must retain the shortcuts. A second hand action in
   // the same tick cannot reinterpret a layout as a personal build.
   if(c.op==WEAR_BELT || (!c.op && d->op==WEAR_BELT)) {
@@ -1053,10 +1066,13 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       dirty=milestone=true;
       return true;
     }
-    if (kind!=2 || (n!=BASIC_CMD && n!=QUOTED_CMD && n!=BELT_CMD && n!=sizeof(Cmd))) return false;
+    if (kind!=2 || (n!=BASIC_CMD && n!=QUOTED_CMD && n!=BELT_CMD && n!=SONG_CMD && n!=sizeof(Cmd))) return false;
     Cmd c={0};
     memcpy(&c,a,n);
-    if (n==BELT_CMD || c.op==WEAR_BELT) {
+    if(n==SONG_CMD || c.op==WRITE_SONG) {
+      if(n!=SONG_CMD || c.op!=WRITE_SONG || c.slot!=-1 || c.bits ||
+         c.dx || c.dz || c.yaw || c.pit || !valid_score(c)) return false;
+    } else if (n==BELT_CMD || c.op==WEAR_BELT) {
       if(n!=BELT_CMD || c.op!=WEAR_BELT || c.slot!=-1 || !valid_layout(c.layout,c.item) ||
          (c.bits&(USE|ACT|DIG|BUILD_MASK|TAP_MASK|CONTACT_MASK))) return false;
     } else if (c.bits&QUOTED_USE) {
@@ -1111,6 +1127,11 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       t.far.rules!=s.far.rules || has_line(&t)!=has_line(&s) || t.railway.kind<s.railway.kind || !t.p[me].active) return false;
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
+  for(int j=0;j<SONGS;j++) {
+    const Song *old=s.songs+j,*a=t.songs+j;
+    if(a->revision<old->revision ||
+       (a->revision==old->revision && memcmp(a,old,sizeof *a))) return false;
+  }
   if((s.lightworks&~t.lightworks)!=0 || has_halls(&s)!=has_halls(&t)) return false;
   for(int j=0;j<N;j++)
     if(t.brace[j].worn<s.brace[j].worn || t.brace[j].catches<s.brace[j].catches ||
@@ -1250,7 +1271,8 @@ static void pump(void) {
 static void transmit(Cmd c) {
   if (!joined)
     return;
-  int bytes=c.op==WEAR_BELT ? BELT_CMD : c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
+  int bytes=c.op==WRITE_SONG ? SONG_CMD : c.op==WEAR_BELT ? BELT_CMD :
+            c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
   memcpy(packet+16,&c,bytes);
   enqueue(peers,wrap(2,bytes));
 }

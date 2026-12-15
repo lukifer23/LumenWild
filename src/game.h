@@ -1,10 +1,12 @@
 #pragma once
-#define LUMENWILD_VERSION "4.5"
+#define LUMENWILD_VERSION "4.6"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
 #include "camera.h"
 #include "preview.h"
+#include "songactions.h"
+#include "songview.h"
 #ifdef LW_PAD_TEST
 #include "record.h"
 static SDL_atomic_t input_ready;
@@ -106,6 +108,8 @@ static void rain(Player *cam) {
 #include "outingview.h"
 #include "cookview.h"
 static void paint(void) {
+  houseBeat.live=false;
+  if(page==STUDIO) { music_panel(millis());return; }
   if(page==BELTS) { belt_panel();return; }
   if (page==COOKBOOK) {
     D time=millis();
@@ -173,12 +177,14 @@ static void paint(void) {
       external=true;
     } else external = (sky.active || (third && s.far.time[me])) ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
     if (page==PLAY && liveEffects && !external) climb_view(&cam,self(),millis());
+    if(page==PLAY && activeBox>=0) music_pose(millis());
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
     if(page==PLAY && !sky.active && !training) {
       rail_scene(&cam);
       light_scene(lens(&cam),poseFraction);
+      if(activeBox>=0) box_performance(lens(&cam));
     }
     if(page==PLAY && riding(me) && !s.loss && !down(me)) {
       draw_motes(&cam);
@@ -447,6 +453,7 @@ static void sleep_controls(bool sleeping) {
 #include "railinput.h"
 static void trigger_edge(int t) {
   if (freeze) return;
+  if(page==STUDIO) { studio_history(t);return; }
   if(page==BAG && t) { belt_page();cue(FXPack,.44f,1,0);return; }
   if(page==PLANS) {
     switch_plans(t ? 1 : -1);
@@ -494,6 +501,7 @@ static void interact(void) {
     greeting(i);
     break;
   case Y_GRAZER: grazer_open(i,false); break;
+  case Y_MUSIC: studio_open(i);break;
   case Y_COOK: start_cooking(i); break;
   case Y_TANK: tide_open(-1,i); break;
   case Y_ALTAR: hunt_open(i); break;
@@ -506,6 +514,7 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if(page==STUDIO) { music_button(b);return; }
   if(page==BELTS) { belt_button(b);return; }
   if(page==MAP && !cur && vaultPage) {
     vault_button(b);
@@ -828,7 +837,7 @@ static void key(SDL_Scancode k) {
     if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
     break;
   case SDL_SCANCODE_TAB:
-    if (page==TITLE) button(6);
+    if (page==TITLE || page==STUDIO) button(6);
     else if (page==MAP || page==CROSSINGS) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
@@ -885,7 +894,7 @@ static void key(SDL_Scancode k) {
       next.bits |= FLY;
     break;
   case SDL_SCANCODE_R:
-    if (page==PLANS) trigger_edge(0);
+    if (page==PLANS || page==STUDIO) trigger_edge(0);
     if (page==MAP) atlas_herd();
     if (page == PLAY)
       next.bits |= USE;
@@ -1152,6 +1161,7 @@ static int game(int argc, char **argv) {
       center_read(millis(),pad!=NULL,(int)(axis(2*padEdit.which)*32768),(int)(axis(2*padEdit.which+1)*32768));
     if (page==PLAY || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
     else if (page==BELTS) screen+=100*rack.page;
+    else if (page==STUDIO) screen+=100*studio.mode;
     else if (page==FIELD_LENS) screen=film.screen==COMPOSE ? 0 : screen+100*film.screen;
     else if (page==MAP && marking) screen+=100;
     else if (page==NAME_ENTRY && entry.number) screen+=100;
@@ -1240,6 +1250,8 @@ static int game(int argc, char **argv) {
       if(!practice_input(&c)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
       cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
+      if(c.op==WRITE_SONG)
+        c=(Cmd){.op=WRITE_SONG,.item=c.item,.slot=-1,.surface=c.surface,.song=c.song};
       if(c.op==WEAR_BELT) {
         c.bits&=~(USE|ACT|DIG|CONTACT_MASK|BUILD_MASK|TAP_MASK);
         c.slot=-1;
@@ -1351,6 +1363,7 @@ static int game(int argc, char **argv) {
     port_feedback(page==PLAY || client || listenfd>=0);
     gate_feedback(page==PLAY || client || listenfd>=0);
     combat_feedback(page==PLAY || client || listenfd>=0);
+    if(page==STUDIO) studio_reply(now);
     soundtrack();
     if (page==PLAY && priorSeals>=0 && (s.seals>priorSeals || s.won>priorWon))
       seal_chord(s.seals,s.won>priorWon);
