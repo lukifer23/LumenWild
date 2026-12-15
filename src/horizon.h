@@ -130,5 +130,5 @@ static inline AirRow clear_air(V o,RayRow row,float far,float speed) {
 static inline Hit render_hit(V o,V d,float far,RayRow row,AirRow *a) {
   float skip=a->any ? a->start[sector(d)] : 0;
   if (skip>=far || above_horizon(d)) return (Hit){-1,-1,0,far};
-  return trace_row(o,d,far,VISUAL_RAY,row,skip);
+  return sight_line(o,d,far,row,skip);
 }

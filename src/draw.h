@@ -346,6 +346,7 @@ static void sprite(V o, V f, V rt, V up, V pos, float height, int kind,
       }
     }
 }
+#include "sight.h"
 #include "horizon.h"
 // Festival decorations live above the market road. Their phase is shared
 // by everyone and they never edit the terrain or consume simulation RNG.
@@ -424,7 +425,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     horizon=mix(horizon,0xff9269,dusk);
     high=mix(high,0x664a9b,dusk/2);
   }
-  const int count=lightCount;
+  const int count=lightCount,aimCell=p->mine ? picture_index(p->aim) : -1;
   const D ocean=lit(terrain_tint(textureStyle,SEA),64+day*3/4);
   for (;;) {
     int start=SDL_AtomicAdd(&nextRow, 6);
@@ -445,7 +446,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     for (int i = 0; i < SW; i += step) {
       V d = add(base, mul(rt, rayOffset[i]));
       Hit a = aerial ? render_hit(o,d,far,row,&air) :
-              above_horizon(d) ? (Hit){-1,-1,0,far} : trace_row(o,d,far,VISUAL_RAY,row,0);
+              above_horizon(d) ? (Hit){-1,-1,0,far} : sight_line(o,d,far,row,0);
       D col;
       if (a.k < 0) {
         col = sky;
@@ -474,7 +475,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           }
         }
       } else {
-        int m = world[a.k];
+        int m = renderGrid[a.k];
         V pt = add(o, mul(d, a.t));
         int tx = (int)((a.side == 0 ? pt.z : pt.x) * 8) & 7,
             ty = a.side == 1 ? (int)(pt.z * 8) & 7 : 7 - ((int)(pt.y * 8) & 7);
@@ -515,7 +516,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           if (a.t>6) col=mix(col,horizon,min(74,(int)a.t*4-24));
         }
         col = lit(col, light);
-        if (a.k == p->aim && p->mine > 0) {
+        if (a.k == aimCell && p->mine > 0) {
           // Branching fracture spreads outwards as the block weakens.
           static const U cracks[8][8] = {
             {8,0,0,0,0,7,0,0}, {0,7,0,0,6,0,0,0},
@@ -585,6 +586,7 @@ static void stop_worker(void) {
 #include "dockmodel.h"
 #include "pollinators.h"
 static void draw_rows(Player *p) {
+  prepare_landscape();
   // Each renderer owns disjoint scanlines. No mutation until both return.
   if (worker && focal>=195) survey(eyes(p),min(SURVEY_MAX,2+(int)(1.44f*farclip)));
   SDL_AtomicSet(&nextRow,0);

@@ -4,7 +4,7 @@
 static int fast,miss,hits,rays;
 static void compare_ray(V o,V d,float far,RayRow row,AirRow *a) {
   Hit h=render_hit(o,d,far,row,a),ref=trace(o,d,far,VISUAL_RAY);
-  assert(h.k==ref.k && h.prev==ref.prev && h.side==ref.side && h.t==ref.t);
+  assert(h.k==picture_index(ref.k) && h.prev==picture_index(ref.prev) && h.side==ref.side && h.t==ref.t);
   if (a->start[sector(d)]>0) {
     fast++;
     if (h.k>=0) hits++;
@@ -12,7 +12,46 @@ static void compare_ray(V o,V d,float far,RayRow row,AirRow *a) {
   if (a->start[sector(d)]>=far || above_horizon(d)) miss++;
   rays++;
 }
+// The visual grid owns a sentinel on all six sides. Cross the wide-map
+// seam in both directions, switch worlds and edit before/after staging.
+static void check_border(void) {
+  for (int pass=0;pass<3;pass++) {
+    generate(129+pass,1);
+    if(pass==1) assert(expand_world(6,0));
+    prepare_landscape();
+    for (int y=-1;y<=H;y++) for(int z=-1;z<=W;z++) for(int x=-1;x<=W;x++) {
+      int k=picture_cell(x,y,z);
+      assert(renderGrid[k]==(inside(x,y,z) ? world[idx(x,y,z)] : OUTSIDE));
+    }
+    int cut=W/2;
+    for(int m=0;m<6;m++) {
+      int x=m%2 ? cut : cut-1;
+      int k=idx(x,28,0);
+      int a=((int[]){SEA,GLASS,SPROUT,OPEN_DOOR,ROCK,AIR})[m];
+      nc=0;
+      assert(change(k,a));
+      if(m%2) stage_world();
+      prepare_landscape();
+      assert(renderGrid[picture_index(k)]==a);
+      if(!(m%2)) assert(unstaged[k/SAVE_PAGE]);
+    }
+    for(int end=0;end<8;end++) {
+      int x=end&1 ? W-1 : 0,y=end&2 ? H-1 : 0,z=end&4 ? W-1 : 0;
+      put(x,y,z,AIR);
+      prepare_landscape();
+      V o=v(x?x+.99997f:-0.f,y?y+.99997f:-0.f,z?z+.99997f:-0.f);
+      for(int dx=-1;dx<=1;dx++) for(int dy=-1;dy<=1;dy++) for(int dz=-1;dz<=1;dz++) {
+        V d=v(dx,dy,dz);
+        Hit h=sight_line(o,d,56,ray_row(o,dy),0),ref=trace(o,d,56,VISUAL_RAY);
+        assert(h.k==picture_index(ref.k) && h.prev==picture_index(ref.prev) &&
+               h.side==ref.side && h.t==ref.t);
+      }
+    }
+  }
+  puts("PASS six borders, signed zero, corner ties, changing sizes and independent save and display edits");
+}
 int main(void) {
+  check_border();
   start_worker(); assert(worker);
   for (int seed=1;seed<=5+GEOLOGIES;seed++) {
     generate(seed*1701,1);
@@ -23,6 +62,7 @@ int main(void) {
       for (int pass=0;pass<3;pass++) {
         if (pass==1) assert(change(idx(x,32,z),GLASS));
         if (pass==2) o.y=34+rnd()%14;
+        prepare_landscape();
         sky_bounds(o);
         for (int j=0;j<32;j++) {
           float y=j<3 ? (j-1)*1.e-8f : ((int)(rnd()%24001)-12000)*.0001f;

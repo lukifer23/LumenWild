@@ -132,6 +132,9 @@ static U world[MAX_CELLS];
 enum { SAVE_PAGE=4096 };
 _Static_assert(MAX_CELLS%SAVE_PAGE==0 && HOME_SIDE*HOME_SIDE*H%SAVE_PAGE==0,"whole save pages");
 static U unstaged[MAX_CELLS/SAVE_PAGE];
+// Display and disk consume edits independently. A save can run before
+// the first draw of a changed page, or thousands of draws later.
+static U redraw[MAX_CELLS/SAVE_PAGE];
 // Upper bound for sky culling. Includes non-solid blocks like blossoms.
 static U skyline[WIDE_SIDE*WIDE_SIDE];
 static D skyRevision;
@@ -139,7 +142,7 @@ static D skyRevision;
 // hints on every edit, including replicated changes and bulk loads.
 static D terrainRevision;
 static void refresh_column(int k) {
-  unstaged[k/SAVE_PAGE]=1;
+  unstaged[k/SAVE_PAGE]=redraw[k/SAVE_PAGE]=1;
   gate_edit(k);
   terrainRevision++;
   int c=k%(W*W), h=H;
@@ -149,6 +152,7 @@ static void refresh_column(int k) {
 }
 static void refresh_sky(void) {
   memset(unstaged,1,sizeof unstaged);
+  memset(redraw,1,sizeof redraw);
   terrainRevision++;
   // Walk contiguous layers for bulk rebuilds. A per-column scan strides
   // 16 KiB on every read, thrashing the handheld's cache.
@@ -175,7 +179,7 @@ static void put(int x, int y, int z, int a) {
     terrainRevision++;
     int k=idx(x,y,z);
     world[k]=a;
-    unstaged[k/SAVE_PAGE]=1;
+    unstaged[k/SAVE_PAGE]=redraw[k/SAVE_PAGE]=1;
     if (a && y>=skyline[x+z*W]) {
       skyline[x+z*W]=y+1;
       skyRevision++;
