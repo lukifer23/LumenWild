@@ -19,6 +19,7 @@ static void switch_owner(State *t,int id) {
     else if (*leader==id+1) *leader=1;
   }
   TRADE_SEATS(fitted);
+  TRADE_SEATS(brace);
   TRADE_SEATS(impact);
   int owner=pin_column(t,0),guestPin=pin_column(t,id);
   set_pin(t,id,owner); set_pin(t,0,guestPin);

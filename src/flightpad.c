@@ -30,11 +30,12 @@ static void duel_frame(double hz) {
     frames++;
   }
   if (stage==5 && now-wait<350) {
-    assert(page==SKY_MAP && freeze && axis(5)>.95f && !next.bits);
+    assert(page==SKY_MAP && !sky.active && axis(5)>.95f && !next.bits);
+    if(now-wait>140) assert(!freeze);
     guarded++;
     return;
   }
-  if (stage==5 && freeze) throttle(false,false);
+  if (stage==5 && axis(5)>.95f) throttle(false,false);
   if (freeze) return;
   assert(pad && stick==SDL_GameControllerGetJoystick(pad));
   switch(stage) {

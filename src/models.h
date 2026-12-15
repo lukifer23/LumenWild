@@ -166,6 +166,7 @@ static Joint bank(Joint j,float a) {
 #include "edges.h"
 #include "rod.h"
 #include "focusmodel.h"
+#include "braceart.h"
 #include "keepermodel.h"
 static void cinder(Lens l,V from,V pos,float yaw,int id,bool portrait) {
   if (!portrait && (terrain_overlap(pos,(Body){.17f,-.13f,.17f}) ||
@@ -424,6 +425,13 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
       float push=side<0 ? ride.brake : ride.throttle;
       phase=0;reach=.46f+.17f*push;elbow=1.35f-.21f*push;
     }
+    Sunbrace b=s.brace[id];
+    float lift=side<0 && b.worn && !tram && !wet && !portrait ? unfolding(b) : 0;
+    if(lift>0) {
+      phase*=1-lift;
+      reach+=(.99f-reach)*lift;
+      elbow+=(1.14f-elbow)*lift;
+    }
     Joint upper=pivot(root,side*(tram ? .272f : .37f),1.18f,0,reach-phase*.57f);
     if (!wet) upper=bank(upper,side*(.065f+.38f*crouch+.78f*m.wing*(1-action))
                         -side*sinf(m.phase)*m.side*.21f);
@@ -440,6 +448,16 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     int item = p->belt[p->slot];
     if (tram || (mine && racing)) continue;
     Charm *charm=s.journey.charm+id;
+    if(side<0 && b.worn && !angling && !wet && z<12) {
+      if(lift>0) {
+        Joint mirror=pivot(arm,0,-.51f,.0f,-2.13f);
+        mirror.pos=add(mirror.pos,mul(mirror.forward,.167f));
+        sun_dial(l,bank(mirror,.61f*(1-lift)),b,.6f*lift,1,z<6);
+        continue;
+      }
+      cube(l,arm,0,-.36f,.118f,.188f,.109f,.048f,0x124861);
+      cube(l,arm,0,-.36f,.148f,.09f,.081f,.032f,b.cool ? GOLD : TEAL);
+    }
     if (side<0 && charm->equipped) {
       float active=charm->flash/12.f;
       Joint hold=pivot(arm,0,-.56f,.21f,-.58f+active*.55f);
@@ -541,7 +559,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if(outfit==LAMPLIGHTER) lamplighter(l,head,root,coat,z<9);
+  if(outfit==DAYBREAK) daybreak_coat(l,head,root,z<9);
+  else if(outfit==LAMPLIGHTER) lamplighter(l,head,root,coat,z<9);
   else if (outfit==PASTRY_CHEF) pastry_chef(l,head,root,id,coat,z<9);
   else if (outfit==CONDUCTOR) conductor(l,head,root,id,coat);
   else if (outfit==MARINER) {
@@ -873,6 +892,17 @@ static void wisp(Player *cam,Mob m,int id) {
   D glow=flare ? WHITE : id%2 ? 0xe990ff : 0xffab4b;
   D shell=flare ? PINK : id%2 ? 0x804ac4 : 0xb94150;
   Joint root=upright(add(m.pos,v(0,.62f+.065f*sinf(t),0)),m.a);
+  // Tip toward a nearby explorer. At contact the player is looking
+  // down from almost a block above the wisp's face.
+  float nearest;
+  Player *prey=wisp_prey(s.crit+id,&nearest);
+  V delta=prey ? add(eyes(prey),mul(root.pos,-1)) : v(0,0,0);
+  if(dot(delta,delta)<36) {
+    float reach=fmaxf(.7f,dot(delta,root.forward));
+    float watch=limit(dot(delta,root.forward)*1.25f,0,1);
+    float tilt=watch*limit(delta.y/reach,-.32f,.66f);
+    root=pivot(root,0,0,0,tilt);
+  }
   float pulse=flare ? .12f : .025f*cosf(t);
   cube(l,root,0,0,0,.55f+pulse,.54f+pulse,.49f,shell);
   cube(l,root,0,0,.25f,.44f,.26f,.05f,INK);

@@ -115,6 +115,21 @@ static float hand_clearance(Player *p) {
   }
   return best*best*(3-2*best);
 }
+static void raise_sunbrace(Lens l,Sunbrace b,float bob) {
+  float t=unfolding(b);
+  if(t<=0) return;
+  float swing=t*t*(3-2*t);
+  float hit=b.flash ? sinf((BRACE_SPARK-b.flash+poseFraction)*.54f)*b.flash/BRACE_SPARK : 0;
+  Joint arm={v(-.222f+.092f*swing,-.391f+.334f*swing+bob-.017f*hit,
+              .348f+.035f*swing-.012f*hit),
+              v(.98f,0,.199f),v(0,1,0),v(-.199f,0,.98f)};
+  arm=bank(arm,-.44f+.555f*swing+.13f*hit);
+  cube(l,arm,0,-.127f,-.029f,.139f,.211f,.143f,jacket(s.outfit[me],me));
+  cube(l,arm,0,-.084f,-.057f,.142f,.048f,.143f,0xe99b47);
+  cube(l,arm,0,0,-.01f,.147f,.147f,.135f,0x20364c);
+  Joint plate=bank(pivot(arm,0,.021f,-.089f,.31f),.52f*(1-swing));
+  sun_dial(l,plate,b,.124f+.023f*swing,-1,true);
+}
 static void draw_hand(Player *p) {
   lineTip=v(0,0,0);
   Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1),NULL};
@@ -126,6 +141,7 @@ static void draw_hand(Player *p) {
   float bob = .012f*walking*cosf(gait*2) + breath;
   float recoil=mining && !punch && p->inv[PICK] ? .009f*swing*cosf(time*2.45f) : 0;
   bob-=m.wing*.041f;
+  if(s.brace[me].worn && brace_free(p)) raise_sunbrace(l,s.brace[me],bob);
   if (strike) bob+=.031f*swing-.015f*windup;
   D since=s.tick-s.impact[me].hurtTick;
   if (s.impact[me].cause && since<8) bob-=.034f*(1-since/8.f);

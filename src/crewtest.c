@@ -1,5 +1,9 @@
 // A host and a guest on two processes with separate save folders. The
 // only messages on the TCP link are the normal game protocol.
+// Ask the OS for a free port so sanitizer, ARM and desktop runs can
+// coexist. The real crew menu still opens the listener on loopback.
+static int testPort;
+#define LW_TEST_PORT testPort
 #define main lumenwild_entry
 #include "main.c"
 #undef main
@@ -154,7 +158,12 @@ static void host_process(const char *out) {
   openpage(PLAY); button(6); button(10);
   show_room("solo");
   button(0); assert(stamp.tick==s.tick && !dirty);
+  testPort=0;
   button(2); assert(listenfd>=0);
+  struct sockaddr_in local;
+  socklen_t len=sizeof local;
+  assert(!getsockname(listenfd,(struct sockaddr*)&local,&len) && local.sin_port);
+  testPort=ntohs(local.sin_port);
   show_room("open");
   pid_t pid=fork();
   assert(pid>=0);
@@ -200,6 +209,7 @@ static void host_process(const char *out) {
 #include "milllink.h"
 #include "vaultlink.h"
 #include "beltlink.h"
+#include "bracelink.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<550 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
@@ -217,4 +227,5 @@ int main(int argc,char **argv) {
   kitchen_link(argv[1]);
   vault_link(argv[1]);
   belt_link(argv[1]);
+  brace_link(argv[1]);
 }

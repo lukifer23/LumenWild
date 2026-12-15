@@ -46,26 +46,55 @@ static void charm_meter(void) {
   box(x+3,y+24,18,3,PURPLE);
   box(x+3,y+24,18*(total-min(wait,total))/total,3,wait ? DIM : hue);
 }
+// The white marker reaches the right edge on contact. A gold catch is
+// earned only by tapping inside the last six ticks, after facing the light.
+static void brace_meter(Player *p,int enemy) {
+  Sunbrace *b=s.brace+me;
+  if(!mirror_trial() && b->flash>2 && !p->ttl) {
+    bool gold=b->grade==2;
+    int y=153;
+    plate(108,y,104,14,gold ? GOLD : TEAL);
+    text(-1,y+3,gold ? GOLD : TEAL,1,"%s",gold ? "PERFECT CATCH" : "CAUGHT");
+  }
+  if(b->cool && !b->window && !b->flash) {
+    box(8,185,26,5,INK);
+    box(9,186,24*(BRACE_WAIT-b->cool)/BRACE_WAIT,3,TEAL);
+  }
+  if(enemy<0) return;
+  Mob *m=s.crit+enemy;
+  V d=add(m->pos,mul(p->pos,-1));
+  float angle=remainderf(atan2f(d.x,-d.z)-p->yaw,2*PI);
+  bool face=face_wisp(p,m),ready=brace_free(p);
+  if(fabsf(angle)>.6f) {
+    int x=angle<0 ? 5 : 235;
+    box(x,112,80,16,0x5e2142);
+    text(x+5,116,WHITE,1,"%s",angle<0 ? "< WISP LEFT" : "WISP RIGHT >");
+  }
+  if(!ready || b->flash || !face) return;
+  int left=54-wisp_beat(enemy);
+  // Stay out of the way when a wisp is visibly charging but cannot
+  // reach the explorer by the end of this flash.
+  if(dist(p->pos,m->pos)>1.27f+.034f*left) return;
+  bool raised=b->window!=0;
+  bool gold=left<=BRACE_GOLD;
+  D hue=raised ? TEAL : b->cool ? PINK : gold ? GOLD : WHITE;
+  const char *label=raised ? (b->window>left ? "BRACED" : "DODGE") :
+                    b->cool ? "DODGE" : gold ? "B PERFECT" : "TAP B";
+  bool trial=mirror_trial();
+  int unit=trial ? 8 : 5,y=trial ? 61 : 152,x=160-7*unit;
+  int track=y+(trial ? 15 : 11);
+  plate(x-9,y,18+14*unit,trial ? 22 : 16,hue);
+  text(-1,y+(trial ? 4 : 2),hue,1,"%s",label);
+  if(b->cool && !raised) return;
+  box(x,track,14*unit,trial ? 4 : 2,0x397b88);
+  box(x+unit*(14-BRACE_GOLD),track,unit*BRACE_GOLD,trial ? 4 : 2,GOLD);
+  box(x+unit*(14-left),track-1,3,trial ? 6 : 4,WHITE);
+}
 static void combat_hud(int target,AimPixel cursor) {
   Impact h=s.impact[me];
   D age=s.tick-h.hurtTick;
-  // A charging wisp can be outside the narrow handheld field of view.
-  // Only point toward an imminent, unshielded attack with a clear path.
   Player *p=self();
-  if (sun()<.36f && !s.won && !hearth_shelter(p->pos) && !p->hurt) {
-    for (int j=0;j<M;j++) {
-      Mob *m=s.crit+j;
-      if (m->kind!=2 || !visible_mob(m) || !wisp_flare(j) ||
-          dist(m->pos,p->pos)>2.4f || !can_reach(m,p) || nearby(p,LAMP)) continue;
-      V d=add(m->pos,mul(p->pos,-1));
-      float angle=remainderf(atan2f(d.x,-d.z)-p->yaw,2*PI);
-      if (fabsf(angle)<.6f) continue;
-      int x=angle<0 ? 5 : 241;
-      box(x,112,74,16,0x5e2142);
-      text(x+5,116,WHITE,1,"%s",angle<0 ? "< WISP LEFT" : "WISP RIGHT >");
-      break;
-    }
-  }
+  brace_meter(p,wisp_threat(p,true));
   if (h.cause && age<30) {
     if (age<10) {
       int width=5-(int)age/2;

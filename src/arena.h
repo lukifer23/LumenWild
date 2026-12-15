@@ -5,10 +5,17 @@
 enum { RING_X=92, RING_Z=40, RING_TIME=90*30, FIRST_WISP=11 };
 typedef struct {
   int wave,cleared,ticks,delay;
-  bool paused;
+  bool paused,mirror,ready,newBest,recordError,turning;
+  int mistakes;
+  U marks[6];
 } Ring;
 static Ring arena;
 static int bestRing,ringBests[FOCUS_COUNT],ringLoadout;
+typedef struct { D version,best[FOCUS_COUNT],ticks,perfect,misses,sum; } TrialBook;
+static TrialBook ringBook;
+static void practice_cue(bool begin,float pitch);
+static void read_ring_records(void);
+static void finish_ring_record(void);
 static bool ring_over(void) {
   return arena.cleared>=6 || down(me) || arena.ticks>=RING_TIME;
 }
@@ -30,11 +37,27 @@ static void ring_wave(void) {
     }
   }
 }
-static void begin_ring(void) {
+static float gate_heading(int i) {
+  const float turn[]={0,.91f,-.76f,-2.15f,2.66f,.15f};
+  return turn[i];
+}
+static void mirror_gate(void) {
+  // First catch straight ahead. Learn quarter turns, then cross the
+  // far side of the circle. No changes to the simulation attack clock.
+  int i=arena.cleared;
+  float angle=gate_heading(i);
+  V p=self()->pos;
+  Mob *m=s.crit+FIRST_WISP+i;
+  V q=add(p,v(sinf(angle)*2.45f,.12f,-cosf(angle)*2.45f));
+  *m=(Mob){.pos=q,.kind=2,.hp=1,.a=angle+PI};
+  if(i) practice_cue(false,.92f+.078f*i);
+}
+static void start_practice(bool mirror) {
   if (savefile[0] || client || listenfd>=0) return;
   front();
   training=true;
-  arena=(Ring){.wave=1};
+  arena=(Ring){.wave=1,.mirror=mirror};
+  read_ring_records();
   s.tick=6600;
   s.days=0;
   memset(in,0,sizeof in);
@@ -67,14 +90,61 @@ static void begin_ring(void) {
   p->inv[LAMP]=0;
   p->inv[BOARD]=12;
   p->inv[BUSH]=2;
-  if (ringLoadout) tune_charm(p,ringLoadout);
-  bestRing=ringBests[ringLoadout];
-  ring_wave();
+  if(mirror) {
+    s.brace[0].worn=1;
+    p->inv[BOARD]=p->inv[BUSH]=0;
+    p->food=6;
+    p->pitch=-.44f;
+    s.tick+=(56-wisp_beat(FIRST_WISP))%54;
+    mirror_gate();
+  } else {
+    if (ringLoadout) tune_charm(p,ringLoadout);
+    bestRing=ringBests[ringLoadout];
+    ring_wave();
+  }
   openpage(PLAY);
   freeze=1;
 }
+static void begin_ring(void) { start_practice(false); }
+static bool mirror_trial(void) { return training && arena.mirror; }
+static bool practice_input(Cmd *c) {
+  if(!training) return true;
+  if(!arena.mirror) return arena.ticks || (c->bits&DIG);
+  // A fixed stance on the gold tile keeps each run comparable.
+  // Use the same look, button edges, telegraphs and catches as the island.
+  *c=(Cmd){.slot=-1,.yaw=c->yaw,.pit=c->pit,.bits=c->bits&BRACE_TAP};
+  // Optional face assist for low sensitivity. A fresh stick deflection
+  // always wins, and catching still takes a separate, timed B press.
+  if(fabsf(c->yaw)+fabsf(c->pit)>.0001f) arena.turning=false;
+  if(arena.turning && arena.cleared<6) {
+    Player *p=self();
+    float heading=gate_heading(arena.cleared);
+    if(!arena.delay) {
+      V d=add(s.crit[FIRST_WISP+arena.cleared].pos,mul(p->pos,-1));
+      heading=atan2f(d.x,-d.z);
+    }
+    float turn=remainderf(heading-p->yaw,PI*2),rise=-.46f-p->pitch;
+    c->yaw=limit(turn*.36f,-.11f,.11f);c->pit=limit(rise*.36f,-.075f,.075f);
+    if(fabsf(turn)+fabsf(rise)<.015f) arena.turning=false;
+  }
+  return arena.ready;
+}
 static void ring_progress(void) {
   ++arena.ticks;
+  if(arena.mirror) {
+    if(arena.delay) {
+      if(!--arena.delay) mirror_gate();
+      return;
+    }
+    Sunbrace *f=s.brace+me;
+    if(s.impact[me].cause && s.impact[me].hurtTick==s.tick) arena.mistakes++;
+    if(f->catches<=arena.cleared) return;
+    arena.marks[arena.cleared++]=f->grade;
+    arena.turning=false;
+    if(arena.cleared==6) finish_ring_record();
+    else arena.delay=37+arena.cleared*2;
+    return;
+  }
   if (arena.delay) {
     if (!--arena.delay) { arena.wave++; ring_wave(); }
     return;
@@ -84,18 +154,21 @@ static void ring_progress(void) {
   for (int j=0;j<n;j++) arena.cleared+=s.crit[FIRST_WISP+j].hp<=0;
   if (arena.cleared<n) return;
   if (n==6) {
-    if (!bestRing || arena.ticks<bestRing) ringBests[ringLoadout]=bestRing=arena.ticks;
+    finish_ring_record();
   } else arena.delay=90;
 }
 // B never exits while moving. Start pauses, so an accidental press is safe.
 static bool ring_button(int b) {
-  if (!arena.ticks && !arena.paused && (b==9 || b==10)) {
+  if(!arena.ticks && !arena.paused && !arena.ready && b==2) {
+    start_practice(!arena.mirror);
+    practice_cue(false,arena.mirror ? 1.19f : .87f);
+  } else if (!arena.mirror && !arena.ticks && !arena.paused && (b==9 || b==10)) {
     ringLoadout=(ringLoadout+(b==9 ? FOCUS_COUNT-1 : 1))%FOCUS_COUNT;
     tune_charm(self(),ringLoadout);
     self()->ttl=0;
     bestRing=ringBests[ringLoadout];
   } else if (ring_over()) {
-    if (b==0) begin_ring();
+    if (b==0) start_practice(arena.mirror);
     else if (b==1 || b==6) front();
   } else if (arena.paused) {
     if (b==0 || b==6) { arena.paused=false; freeze=1; }
@@ -103,6 +176,12 @@ static bool ring_button(int b) {
   } else if (b==6) {
     arena.paused=true;
     next=(Cmd){.slot=-1};
+  } else if(arena.mirror) {
+    if(!arena.ready && b==0) {
+      arena.ready=true;freeze=1;
+      practice_cue(true,1.15f);
+    } else if(arena.ready && b==0) arena.turning=true;
+    else if(arena.ready && b==1) next.bits|=BRACE_TAP;
   } else return b!=0 && b!=1 && b!=3 && b!=13 && b!=14;
   return true;
 }
@@ -115,10 +194,12 @@ static void ring_hud(void) {
     text(-1,57,won ? GOLD : TEAL,2,"%s",arena.paused ? "RING PAUSED" :
          won ? "RING CLEARED" : down(me) ? "WISP STRIKE" : "TIME UP");
     text(-1,89,WHITE,1,"%d/6 WISPS   %d.%d SECONDS",arena.cleared,arena.ticks/30,arena.ticks/3%10);
-    if (bestRing) text(-1,107,GOLD,1,"SESSION BEST  %d.%d SECONDS",bestRing/30,bestRing/3%10);
+    if (bestRing) text(-1,107,GOLD,1,"%s  %d.%d SECONDS",arena.recordError ? "SESSION BEST" :
+                       arena.newBest ? "NEW BEST" : "BEST",bestRing/30,bestRing/3%10);
     else text(-1,107,TEAL,1,"HOLD R2   Y EAT   L2 PLACE COVER");
     text(-1,137,WHITE,1,"%s    B TITLE",arena.paused ? "A RESUME" : "A TRY AGAIN");
-    text(-1,170,DIM,1,"PRACTICE   NO ISLAND SAVED");
+    text(-1,170,arena.recordError ? PINK : DIM,1,"%s",arena.recordError ?
+         "CHECK PROFILE   BEST TIME NOT SAVED" : "PRACTICE   NO ISLAND SAVED");
     return;
   }
   int seconds=(RING_TIME-arena.ticks+29)/30;
@@ -133,9 +214,10 @@ static void ring_hud(void) {
   text(187,211,WHITE,1,"Y EAT  %d",p->inv[BUSH]);
   text(187,223,DIM,1,"START PAUSE");
   if (!arena.ticks) {
-    box(30,38,260,34,INK);
+    box(30,38,260,47,INK);
     text(-1,44,GOLD,1,"HOLD R2 OR D PAD RIGHT TO START");
     text(-1,58,focusBook[ringLoadout].color,1,"L1 R1 CHARM   < %s >",focusBook[ringLoadout].name);
+    text(-1,71,TEAL,1,"X   SUNBRACE TRIAL");
   } else if (arena.delay) {
     box(50,43,220,16,INK);
     text(-1,47,GOLD,1,"WAVE %d IN %d   Y EAT   L2 BUILD",arena.wave+1,(arena.delay+29)/30);
@@ -149,6 +231,7 @@ static void ring_hud(void) {
         d=add(m->pos,mul(p->pos,-1));
       }
     }
+    if(nearest==1000) return;
     float angle=remainderf(atan2f(d.x,-d.z)-p->yaw,2*PI);
     if (fabsf(angle)>.45f || nearest>4) {
       box(95,42,130,15,INK);

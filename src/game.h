@@ -1,7 +1,8 @@
 #pragma once
-#define LUMENWILD_VERSION "4.4"
+#define LUMENWILD_VERSION "4.5"
 #include "ui.h"
 #include "effects.h"
+static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
 #include "camera.h"
 #include "preview.h"
 #ifdef LW_PAD_TEST
@@ -228,7 +229,7 @@ static void paint(void) {
       if (liveEffects) { fishing_scene(&cam); grazer_scene(&cam); }
       draw_motes(&cam);
       if (draftMode && !s.loss && !down(me)) draft_scene(&cam);
-      else if (!sky.active && (builder.on || guide_aim(self())<0)) preview(&cam);
+      else if (!sky.active && !mirror_trial() && (builder.on || guide_aim(self())<0)) preview(&cam);
       if (wide) set_projection(normalFocal);
       if (!sky.active && !external && !down(me) && !wide) {
         cinder_view(&cam);
@@ -754,6 +755,7 @@ static void button(int b) {
   case 1:
     // Keep a short B + trigger chord even if both edges land between ticks.
     next.bits |= DOWN;
+    if(s.brace[me].worn) next.bits|=BRACE_TAP;
     break;
   case 2:
     openpage(BAG);
@@ -1017,7 +1019,7 @@ static int game(int argc, char **argv) {
   D last = millis(), counter = last, autosave = last;
   int frames = 0, rel = 0;
   MenuMotion navigation={0};
-  bool trigger[2]={false,false};
+  bool trigger[2]={0},blockedTrigger[2]={0};
   bool sleeping=false;
 #if defined(TEKKO) || defined(LW_PANEL_TEST)
   D checkedPanel=last-250u;
@@ -1061,7 +1063,7 @@ static int game(int argc, char **argv) {
       if (e.type==SDL_CONTROLLERAXISMOTION && e.caxis.axis>=4 && e.caxis.axis<=5 &&
           pad && e.caxis.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
         int t=e.caxis.axis-4;
-        if (latch_trigger(&trigger[t],e.caxis.value/32768.f)) trigger_edge(t);
+        if (gated_trigger(&trigger[t],&blockedTrigger[t],e.caxis.value/32768.f,freeze)) trigger_edge(t);
       }
       if (e.type == SDL_WINDOWEVENT &&
           e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -1129,9 +1131,10 @@ static int game(int argc, char **argv) {
       SDL_SetRelativeMouseMode(rel);
     }
     const U *k = SDL_GetKeyboardState(NULL);
+    if(freeze) for(int t=0;t<2;t++)
+      gated_trigger(&trigger[t],&blockedTrigger[t],axis(4+t),true);
     if (freeze && !sleeping && !btn(0) && !btn(1) && !btn(2) && !btn(3) && !btn(6) &&
-        !btn(9) && !btn(10) && !btn(13) && !btn(14) && axis(4) < .2f &&
-        axis(5) < .2f && !k[SDL_SCANCODE_T] && !k[SDL_SCANCODE_R] &&
+        !btn(9) && !btn(10) && !btn(13) && !btn(14) && !k[SDL_SCANCODE_T] && !k[SDL_SCANCODE_R] &&
         !k[SDL_SCANCODE_SPACE] && !k[SDL_SCANCODE_LCTRL] &&
         !k[SDL_SCANCODE_LEFTBRACKET] && !k[SDL_SCANCODE_RIGHTBRACKET] &&
         !(SDL_GetMouseState(NULL,NULL)&(SDL_BUTTON_RMASK|SDL_BUTTON_LMASK)))
@@ -1157,7 +1160,7 @@ static int game(int argc, char **argv) {
                               page==MAP && !cur && marking);
     if (direction) button(direction);
     for (int t=0;t<2;t++)
-      if (latch_trigger(&trigger[t],axis(4+t))) trigger_edge(t);
+      if (gated_trigger(&trigger[t],&blockedTrigger[t],axis(4+t),freeze)) trigger_edge(t);
     pump();
     if (neterr) link_interrupted();
     if (draftMode && !free_to_plan()) {
@@ -1234,7 +1237,7 @@ static int game(int argc, char **argv) {
         continue;
       }
       if (idle_pause(now,c)) continue;
-      if (training && !arena.ticks && !(c.bits&DIG)) continue;
+      if(!practice_input(&c)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
       cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
       if(c.op==WEAR_BELT) {

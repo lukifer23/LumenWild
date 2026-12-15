@@ -1,18 +1,19 @@
 #pragma once
 // Pack gear reuses the ordinary recipes and vault counts. Fitted items
 // stay with an explorer, so they cannot be duplicated through a vault.
-enum { HEADLAMP=1, FINS=2 };
+enum { HEADLAMP=1, FINS=2, SUNBRACE=4 };
 // Each explorer can choose a different outfit. Outfits 4 through 7 need
 // the corresponding crew seal. Clothing never replaces functional gear.
 typedef struct { const char *name; D coat,scarf; } Outfit;
-enum { MARINER=8, CONDUCTOR, PASTRY_CHEF, LAMPLIGHTER };
+enum { MARINER=8, CONDUCTOR, PASTRY_CHEF, LAMPLIGHTER, DAYBREAK };
 static const Outfit outfits[]={
   {"VOYAGER",0x27b6a8,0xf46240},{"SUNSET",0xdb5242,0xffbe4a},
   {"TIDELINE",0x3264bb,0x77eae3},{"MARIGOLD",0xf69d32,0x533188},
   {"FROST",0x62aeef,0xfff7d0},{"ECHO",0x8053bc,0xf7b15c},
   {"PEARL",0xef7195,0x94f8dc},{"CEDAR",0x46925e,0xe2b852},
   {"MARINER",0x275076,0x51e2db},{"CONDUCTOR",0x345274,0xe04739},
-  {"PASTRY CHEF",0xb44549,0xffcc61},{"LAMPLIGHTER",0x1e5867,0xffb940}
+  {"PASTRY CHEF",0xb44549,0xffcc61},{"LAMPLIGHTER",0x1e5867,0xffb940},
+  {"DAYBREAK",0x69377c,0x63f1e4}
 };
 static bool line_complete(const State *t) {
   for(int i=0;i<N;i++) if(t->railway.log[i].trips) return true;
@@ -20,6 +21,7 @@ static bool line_complete(const State *t) {
 }
 // The original islands without a railway have no conductor row.
 static bool style_visible(int id) {
+  if(id==DAYBREAK) return has_brace(&s);
   if(id==CONDUCTOR) return has_line(&s);
   if(id==PASTRY_CHEF) return dishes_served(&s)>0;
   if(id==LAMPLIGHTER) return claimed_rooms(&s)>0;
@@ -37,6 +39,7 @@ static int style_id(int row) {
   return -1;
 }
 static bool outfit_ready(int index) {
+  if (index==DAYBREAK) return sunrise_count(&s)>=SUN_GOAL;
   if (index==LAMPLIGHTER) return claimed_rooms(&s)==HALLS;
   if (index==PASTRY_CHEF) return dishes_served(&s)==DISHES;
   if (index==CONDUCTOR) return line_complete(&s);
@@ -57,10 +60,12 @@ static const Equipment gear[]={
   {"BOOTS","RUN FASTER AND LAND SAFELY",BOOTS,10,0,{0}},
   {"CLOAK","RESIST DAMAGE AND STORM HUNGER",COAT,11,0,{0}},
   {"HEADLAMP","LIGHT YOUR PATH IN DARK PLACES",LAMP,0,HEADLAMP,{0,1,LAMP,2,GLASS,1}},
-  {"REEF FINS","SWIM AND DIVE FASTER",ROSE,0,FINS,{0,1,WOOL,2,ROSE,2}}
+  {"REEF FINS","SWIM AND DIVE FASTER",ROSE,0,FINS,{0,1,WOOL,2,ROSE,2}},
+  {"SUNBRACE","FACE THE WISP   TAP B WHEN IT FLASHES",GLASS,0,SUNBRACE,{0,1,COPPER,2,GLASS,1}}
 };
 static bool wearing(Player *p,int index) {
   Equipment e=gear[index];
+  if(e.flag==SUNBRACE) return s.brace[p-s.p].worn;
   return e.flag ? (s.fitted[p-s.p]&e.flag)!=0 : p->inv[e.icon]>0;
 }
 static Recipe gear_cost(int n) {
@@ -80,9 +85,10 @@ static void make_gear(Player *p,int n) {
       p->inv[r.a]-=r.na;
       p->inv[r.b]-=r.nb;
     }
-    s.fitted[p-s.p]|=e.flag;
+    if(e.flag==SUNBRACE) s.brace[p-s.p].worn=1;
+    else s.fitted[p-s.p]|=e.flag;
     p->score+=10;
-    msg(p,e.flag==HEADLAMP ? "HEADLAMP FITTED" : "REEF FINS FITTED");
+    msg(p,e.flag==SUNBRACE ? "SUNBRACE   TAP B ON A WISP FLASH" : e.flag==HEADLAMP ? "HEADLAMP FITTED" : "REEF FINS FITTED");
   }
   if (wearing(p,n)) milestone=true;
 }

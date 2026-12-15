@@ -60,7 +60,7 @@ static void title_draft(void) {
   button(2); button(2); assert(newLayout);
   button(11); frame("new");
   button(0); assert(page==PLAY && s.seed==seed && s.far.layout && !strcmp(newName,s.name));
-  assert(committedHeader.magic==MAGIC && has_halls(&s) && has_line(&s) && valid_line_blocks(&s,world) && harbors() && valid(&s));
+  assert(committedHeader.magic==LIGHT_MAGIC && has_halls(&s) && has_line(&s) && valid_line_blocks(&s,world) && harbors() && valid(&s));
   puts("PASS animated title with untouched simulation, cancel, both keyboards, digit wrap, exact seed and named island");
 }
 static void owner(void) {

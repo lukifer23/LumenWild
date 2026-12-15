@@ -190,9 +190,9 @@ static void gear_panel(void) {
   text(13,11,GOLD,2,"GEAR");
   text(174,15,TEAL,1,"L1 R1   WISP CHARMS >");
   for(int n=0;n<LEN(gear);n++) {
-    int y=43+n*23;
-    box(12,y-4,148,22,cur==n ? 0x28465f : INK);
-    if(cur==n) box(12,y-4,3,22,GOLD);
+    int y=41+n*20;
+    box(12,y-3,148,19,cur==n ? 0x28465f : INK);
+    if(cur==n) box(12,y-3,3,19,GOLD);
     icon(19,y-1,gear[n].icon,2);
     text(42,y+3,n==cur ? GOLD : WHITE,1,"%s",gear[n].name);
     text(124,y+3,wearing(p,n) ? TEAL : DIM,1,"%s",wearing(p,n) ? "ON" : "MAKE");
@@ -210,6 +210,15 @@ static void gear_panel(void) {
   text(176,110,WHITE,1,"%s",gear[cur].flag ? "FITTED TO YOU" : "STAYS IN PACK");
   text(176,129,TEAL,1,"%s",have ? "ACTIVE" : "A MAKE AND EQUIP");
   text(-1,162,WHITE,1,"%s",gear[cur].effect);
+  if(gear[cur].flag==SUNBRACE) {
+    Sunbrace f=s.brace[me];
+    text(-1,177,GOLD,1,"GOLD TIMING   RESTORE 1 HP   CLEAR WISP");
+    text(-1,191,TEAL,1,"YOU   %u CAUGHT     %u PERFECT",f.catches,f.perfect);
+    text(-1,207,GOLD,1,"%s",p->ttl ? p->note : sunrise_count(&s)>=SUN_GOAL ?
+         "DAYBREAK OUTFIT UNLOCKED" : "CATCH SIX TO UNLOCK DAYBREAK");
+    text(-1,224,WHITE,1,"A MAKE   Y OUTFIT   X PACK   B PLAY");
+    return;
+  }
   for(int i=0;i<4;i++) {
     int x=15+149*(i%2),y=178+i/2*13;
     box(x,y,7,7,boon(i) ? TEAL : PURPLE);
@@ -260,6 +269,7 @@ static void style_panel(void) {
   if(style==LAMPLIGHTER) text(-1,198,GOLD,1,"LIGHTS YOUR WAY   %d/3 VAULT CACHES",claimed_rooms(&s));
   else if (style==PASTRY_CHEF && !outfit_ready(style)) text(-1,198,GOLD,1,"SERVE ALL FOUR DISHES   %d/4",dishes_served(&s));
   else if (style==CONDUCTOR && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
+  else if (style==DAYBREAK && !outfit_ready(style)) text(-1,198,GOLD,1,"CATCH %d MORE WISPS   B ON FLASH",SUN_GOAL-sunrise_count(&s));
   else if (style==MARINER && !outfit_ready(style)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
   else if (!outfit_ready(style)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[style-4]);
   else text(-1,198,TEAL,1,"%s",self()->ttl ? self()->note :

@@ -81,6 +81,15 @@ static bool latch_trigger(bool *held,float value) {
   *held=true;
   return true;
 }
+// Keep a trigger held across a page change quiet until it releases.
+// A resting finger on R2 must never disable Start, the other trigger,
+// the menu, or the sticks. Share this latch across SDL edges and polls.
+static bool gated_trigger(bool *held,bool *blocked,float value,bool changing) {
+  if(value<.24f) *blocked=false;
+  else if(changing) *blocked=true;
+  if(*blocked) { *held=false;return false; }
+  return latch_trigger(held,value);
+}
 // A press can start with mining and meet an approaching wisp. After a
 // creature is acquired, let go before digging or changing creature type.
 // The host still checks both the ray and the target on the action tick.

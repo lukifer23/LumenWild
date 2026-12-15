@@ -17,7 +17,8 @@
 #define RAIL_MAGIC 0x474e574cU
 #define COOK_MAGIC 0x484e574cU
 #define TRAIL_MAGIC 0x494e574cU
-#define MAGIC 0x4a4e574cU
+#define LIGHT_MAGIC 0x4a4e574cU
+#define MAGIC 0x4b4e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -27,9 +28,14 @@ _Static_assert(offsetof(State,cloud)==2516,"preserve v12 body");
 _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
+#ifdef LW_TEST_PORT
+#define PORT LW_TEST_PORT
+#else
 #define PORT 36470
-_Static_assert(offsetof(State,lightworks)==3276 && sizeof(State)==3280,"preserve v18 body");
-#define WIRE_REV 41
+#endif
+_Static_assert(offsetof(State,lightworks)==3276 && offsetof(State,brace)==3280,"preserve v18 and v19 bodies");
+_Static_assert(sizeof(Sunbrace)==12 && sizeof(State)==3328,"v20 Sunbraces");
+#define WIRE_REV 42
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design), BELT_CMD=QUOTED_CMD+8 };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
@@ -98,7 +104,8 @@ static const SaveFormat save_formats[]={
   {RAIL_MAGIC,    offsetof(State,cook),"40"},
   {COOK_MAGIC,    offsetof(State,trails),"41"},
   {TRAIL_MAGIC,   offsetof(State,lightworks),"42"},
-  {MAGIC,         sizeof(State),"43"}
+  {LIGHT_MAGIC,   offsetof(State,brace),"43"},
+  {MAGIC,         sizeof(State),"45"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -123,7 +130,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->lightworks ? MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
+  D magic=has_brace(state) ? MAGIC : state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
           fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC :
@@ -145,6 +152,16 @@ static int snapshot(int slot) {
 }
 static bool finiteV(V p,int width) {
   return p.x >= 0 && p.x < width && p.z >= 0 && p.z < width && p.y >= 0 && p.y < H;
+}
+static bool valid_brace(const Sunbrace *f) {
+  static const Sunbrace empty;
+  if(!f->worn) return !memcmp(f,&empty,sizeof *f);
+  if(f->worn!=1 || f->reserved || f->perfect>f->catches || f->cool>BRACE_WAIT ||
+     f->window>BRACE_OPEN || (f->window && f->cool!=BRACE_WAIT-BRACE_OPEN+f->window) ||
+     f->grade>2 || f->flash>BRACE_SPARK || f->target>M) return false;
+  if(!f->flash) return !f->grade && !f->target;
+  if(f->flash>f->cool || (f->grade==2 && f->flash!=f->cool)) return false;
+  return !f->window && f->target && f->grade && f->catches && (f->grade!=2 || f->perfect);
 }
 static bool valid_ports(const State *t) {
   const Harbors *f=&t->cloud;
@@ -237,7 +254,8 @@ static bool valid(State *t) {
   for (int i=0;i<4;i++)
     if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
   for (int i=0;i<N;i++)
-    if (t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
+    if (!valid_brace(&t->brace[i]) || (t->outfit[i]==DAYBREAK && sunrise_count(t)<SUN_GOAL) ||
+        t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
         (t->outfit[i]==LAMPLIGHTER && claimed_rooms(t)!=HALLS) ||
         (t->outfit[i]==PASTRY_CHEF && dishes_served(t)!=DISHES) ||
         (t->outfit[i]==MARINER && tide_count(t)<4) || (t->outfit[i]==CONDUCTOR && !line_complete(t)) ||
@@ -940,7 +958,7 @@ static void merge(Cmd *d, Cmd c) {
     c.bits&=~hands;
     d->slot=-1;
   }
-  int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS);
+  int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS | BRACE_TAP);
   // A press and release can arrive together over the cable. Keep the
   // press for one tick, independently of the most recent held state.
   edges |= d->bits & TAP_MASK;
@@ -1094,6 +1112,9 @@ static bool handle(Peer *p, int kind, U *a, int n) {
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
   if((s.lightworks&~t.lightworks)!=0 || has_halls(&s)!=has_halls(&t)) return false;
+  for(int j=0;j<N;j++)
+    if(t.brace[j].worn<s.brace[j].worn || t.brace[j].catches<s.brace[j].catches ||
+       t.brace[j].perfect<s.brace[j].perfect) return false;
   bool hallEdits=false;
   int devices=lightGrid.count;
   bool checkLights=false;

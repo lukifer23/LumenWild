@@ -34,7 +34,7 @@ enum {
   WINDSTEP = 1 << 19,
   SKATE_KEYS = 15 << 20,
   PERSONAL_PLAN = 1 << 24, FLIP_PLAN = 1 << 25,
-  QUOTED_USE = 1 << 28,
+  QUOTED_USE = 1 << 28, BRACE_TAP = 1 << 29,
   TAP_SHIFT = 26, // 8..13 are the building shape
   TAP_MASK = (JUMP | DIG) << TAP_SHIFT,
   // A held attack must not turn into an instruction to excavate the
@@ -237,7 +237,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -718,6 +718,7 @@ static const char *dig_limit(Player *p,int k) {
   return NULL;
 }
 #include "charms.h"
+#include "sunbrace.h"
 static void dig_action(Player *p, Hit h, int intent) {
   if (guide_aim(p)>=0) { p->mine=0; msg(p,"Y TALK   CLOUD HARBOR"); return; }
   int j=attack_target(p,h);
@@ -816,6 +817,7 @@ static void damage(Player *p, int n,int cause) {
   if (!p->hp) {
     p->deaths++;
     s.journey.charm[p-s.p].flight=0;
+    s.brace[p-s.p].window=0;
     disembark(p-s.p);
     stow_cart(p-s.p);
     s.lastFall[p-s.p]=(FallSite){fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),cause};
@@ -1015,6 +1017,7 @@ static void player(Player *p, Cmd c) {
   p->cool = max(0, p->cool - 1);
   p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
+  brace_tick(p,c.op==WEAR_BELT ? 0 : c.bits);
   if (c.op==WEAR_BELT) {
     // A use or mining tap can arrive in the same host tick. Neither
     // the old nor the replacement item should be acted on by surprise.
@@ -1179,11 +1182,9 @@ static void mobs(void) {
     }
     Player *p = NULL;
     float d = 1000;
-    for (int j = 0; j < N; j++)
+    if (bad) p=wisp_prey(m,&d);
+    else for (int j = 0; j < N; j++)
       if (present_player(j)) {
-        // Protected players cannot lure wisps onto the camp spawn or
-        // divert them from an exposed teammate.
-        if (bad && hearth_shelter(s.p[j].pos)) continue;
         float l = dist(s.p[j].pos, m->pos);
         bool bait = !fern(i) && m->kind==1 && !m->wait && l < 8 &&
                     s.p[j].belt[s.p[j].slot] == BUSH && s.p[j].inv[BUSH];
@@ -1304,7 +1305,7 @@ static void step(void) {
       c.bits |= (c.bits & TAP_MASK) >> TAP_SHIFT;
       player(s.p + j, c);
       if (s.cook[j].left && !down(j)) cook_tick(j);
-      in[j].bits &= ~(USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS | BUILD_MASK | TAP_MASK);
+      in[j].bits &= ~(USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS | BRACE_TAP | BUILD_MASK | TAP_MASK);
       if (!(in[j].bits&DIG)) in[j].bits&=~CONTACT_MASK;
       in[j].op = 0;
       in[j].yaw = in[j].pit = 0;

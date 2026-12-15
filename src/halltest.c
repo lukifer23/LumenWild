@@ -297,7 +297,7 @@ static void old_islands(void) {
   assert(openworld(basepath,1,1,0)==1 && !has_halls(&s) && digest(world,SZ)==before);
   assert(committedHeader.magic==TRAIL_MAGIC && committedHeader.sum==sum);
   closeworld();
-  assert(openworld(basepath,2,1,0)==1 && has_halls(&s) && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,2,1,0)==1 && has_halls(&s) && committedHeader.magic==LIGHT_MAGIC);
   assert(at(40,23,44)==GLASS && s.p[1].inv[STAR]==47 && s.vault[LOG]==105 && valid(&s));
   closeworld();
   fixture_world(1702,0,false,false);
@@ -318,7 +318,7 @@ static void checkpoint_vaults(void) {
   int k=crystal_cell(m.mirror[0],W);
   use_light(self(),k);drive_receivers();
   int old=world[k];
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==LIGHT_MAGIC);
   closeworld();
   assert(openworld(basepath,5,1,0)==1 && world[k]==old && room_taken(&s,1));
   assert(!room_clear(&s,2) && !room_taken(&s,0));

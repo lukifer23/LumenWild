@@ -473,17 +473,15 @@ static void skiff_audio(void) {
 }
 static void animate_crew(void) {
   if (liveEffects && s.far.layout) skiff_audio();
-  static D lastWarning;
-  if (liveEffects && sun()<.36f && !s.loss && !hearth_shelter(self()->pos) &&
-      s.tick-lastWarning>=24) {
-    for(int j=0;j<M;j++) {
-      Mob *m=s.crit+j;
-      if (m->kind!=2 || !visible_mob(m) || !wisp_flare(j) ||
-          dist(m->pos,self()->pos)>2.4f || !can_reach(m,self()) || nearby(self(),LAMP)) continue;
+  static D lastWarning,warningSeed;
+  static int lastEnemy=-1;
+  if(liveEffects && sun()<.36f && !s.loss) {
+    int j=wisp_threat(self(),true);
+    if(j>=0 && (s.seed!=warningSeed || s.tick-lastWarning>=24 ||
+                (j!=lastEnemy && s.tick-lastWarning>=7))) {
       cue(FXCreak,.36f,1.7f,0);
       cue(FXChink,.31f,.62f,82);
-      lastWarning=s.tick;
-      break;
+      lastWarning=s.tick;warningSeed=s.seed;lastEnemy=j;
     }
   }
   for (int i=0;i<N;i++) {
@@ -520,6 +518,29 @@ static void greeting(int id) {
   cue(FXChink,.27f,root*(n%2 ? .84f : 1.26f),160);
 }
 static D lastHit[N],lastPain;
+static int braceCues,returnCues;
+static void brace_feedback(int i,bool playing) {
+  static Sunbrace prior[N];
+  Sunbrace f=s.brace[i],old=prior[i];
+  prior[i]=f;
+  if(!playing || !f.worn) return;
+  float vol=i==me ? 1 : .58f*limit(1-dist(s.p[i].pos,self()->pos)/10,0,1);
+  if(vol<=0) return;
+  if(f.window>old.window) {
+    braceCues++;
+    cue(FXLatch,.40f*vol,1.41f,0);
+    chime(CHIME_GLINT,.38f*vol,1.09f,27);
+  }
+  if(f.flash && (f.flash>old.flash || f.catches!=old.catches)) {
+    returnCues++;
+    chime(CHIME_ARMOR,.58f*vol,1.54f,0);
+    chime(CHIME_GLINT,.55f*vol,1.24f,42);
+    if(f.grade==2) {
+      chime(CHIME_GLINT,.66f*vol,1.55f,124);
+      chime(CHIME_GLINT,.58f*vol,1.86f,204);
+    }
+  }
+}
 static unsigned hitCues,hurtCues,swingCues;
 static void swing_sound(void) {
   cue(FXRustle,.57f,1.64f,0);
@@ -587,6 +608,7 @@ static void combat_feedback(bool playing) {
   court_feedback(playing);
   for(int i=0;i<N;i++) {
     charm_audio(i,playing || page==CHARMS);
+    brace_feedback(i,playing);
     Impact h=s.impact[i];
     if (playing && h.target && h.hitTick!=lastHit[i] && s.tick-h.hitTick<12) {
       Mob *m=&s.crit[h.target-1];

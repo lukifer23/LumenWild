@@ -241,7 +241,7 @@ static void resume_light(void) {
   p->pos=v(66.5f,deckY,63.5f);
   assert(change(source,SUN_N));drive_receivers();
   assert(world[relay]==SENSOR_WAIT && !blocked(p->pos));
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==LIGHT_MAGIC);
   char path[720];
   snprintf(path,sizeof path,"%s.pre43-%08x",savefile,old.sum);
   State prior;

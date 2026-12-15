@@ -248,6 +248,15 @@ typedef struct {
   U target,cause,pain,lost;
 } Impact;
 typedef struct { U press,grace,held; } JumpWindow;
+// A Sunbrace is fitted to one explorer. Its short action and recovery
+// are authoritative on the same 30 Hz clock as an incoming wisp.
+enum { BRACE_OPEN=15, BRACE_GOLD=6, BRACE_WAIT=42, BRACE_SPARK=18, SUN_GOAL=6 };
+typedef struct {
+  uint16_t catches,perfect;
+  U worn,window,cool,flash;
+  U target,grade;
+  uint16_t reserved;
+} Sunbrace;
 // A fall site is separate from the hand-placed waypoint and the crew pin.
 // The cause also marks whether a site exists, including at X0 Z0.
 typedef struct { U x,y,z,cause; } FallSite;
@@ -425,7 +434,17 @@ typedef struct {
   D favors; // One shared recipe plan per neighbor, earned by any seat.
   D trails; // Landmarks added to an independent copy of a classic island.
   D lightworks; // New materials require a reader that understands the circuits.
+  Sunbrace brace[N];
 } State;
+static int sunrise_count(const State *t) {
+  int catches=0;
+  for(int i=0;i<N;i++) catches+=t->brace[i].catches;
+  return catches;
+}
+static bool has_brace(const State *t) {
+  for(int i=0;i<N;i++) if(t->brace[i].worn) return true;
+  return false;
+}
 enum { ADD_TOWNS=1, ADD_ROOSTS=2, ADD_LAGOON=4, ADD_GROVE=8, ADD_COURTS=16,
        ALL_TRAILS=31 };
 static State s;

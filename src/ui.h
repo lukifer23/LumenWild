@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=26 };
+enum { GUIDE_PAGES=27 };
 enum {
   TITLE,
   CREATE,
@@ -295,6 +295,7 @@ static void sendop(int op, int item) {
 #include "crossings.h"
 #include "notebook.h"
 #include "planbook.h"
+#include "trialbook.h"
 #include "toolbelts.h"
 #include "airtrail.h"
 #include "crew.h"
@@ -744,6 +745,7 @@ static void trail(Player *p) {
 #include "interaction.h"
 #include "feedback.h"
 #include "instruments.h"
+#include "mirrorhud.h"
 #include "belt.h"
 // Resolve the focus and route once for both the 3D guide and the HUD.
 typedef struct { Hit hit; int target,water; bool focused; } HudAim;
@@ -761,6 +763,7 @@ static HudAim prepare_hud(void) {
 }
 static void hud(Player *cam,bool external,HudAim focusAim) {
   Player *p = self();
+  if (mirror_trial()) { mirror_hud();return; }
   if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
   if (down(me) && !s.loss) { respawn_card(p); return; }
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
@@ -886,7 +889,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     const char *label = target < 0 ? names[world[h.k]]
         : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
         : s.crit[target].kind >= TRADER ? resident(target)
-        : s.crit[target].kind == 2 ? (wisp_flare(target) ? "DODGE - R2 ATTACK" : target%2 ? "VIOLET WISP - R2 ATTACK" : "EMBER WISP - R2 ATTACK")
+        : s.crit[target].kind == 2 ? (wisp_flare(target) ? (brace_free(p) ? "WISP   R2 ATTACK" : "DODGE - R2 ATTACK") : target%2 ? "VIOLET WISP - R2 ATTACK" : "EMBER WISP - R2 ATTACK")
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
     char action[44],lightAction[44];
@@ -1237,7 +1240,13 @@ static void guide(void) {
        "D PAD UP DOWN   CHOOSE A SETTING", "LEFT RIGHT ADJUST   MOVE STICK TO TEST",
        "RAISE DEAD ZONE TO STOP DRIFT", "LOWER FULL TILT TO REACH TOP SPEED",
        "RAISE FINE CONTROL TO AIM MORE SLOWLY", "X RESET THIS STICK   B CANCEL CHANGES",
-       "A SAVES BOTH STICKS ON THIS DEVICE"}};
+       "A SAVES BOTH STICKS ON THIS DEVICE"},
+      {"SUNBRACE   PRACTICE WITH X X AT TITLE", "A BEGIN   RIGHT STICK TURN   A FACE",
+       "FACE THE WISP   TAP B ON THE FLASH", "TAP IN GOLD TO CLEAR IT AND HEAL 1",
+       "RELEASE B BETWEEN CATCHES", "TURN TOWARD THE NEXT WISP",
+       "X X GEAR   TWO COPPER AND ONE GLASS", "CATCH ON FOOT   LANTERNS KEEP YOU SAFE",
+       "NIGHT WISPS   EXPEDITION OR DUSK RUSH", "SIX ISLAND CATCHES EARN DAYBREAK",
+       "CATCHES DO NOT STOP COURT ATTACKS"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)

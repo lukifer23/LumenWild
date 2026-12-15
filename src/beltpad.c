@@ -30,7 +30,7 @@ static void duel_frame(double hz) {
     abort();
   }
   D ms=now-last;
-  if(stage==26 && ms>350) trigger(1,false);
+  // Keep R2 down after equipping. Movement must work while mining stays quiet.
   if(freeze || ms<(makeFilm ? 410u : 148u))return;
   Player *p=self();
   switch(stage) {
@@ -73,9 +73,11 @@ static void duel_frame(double hz) {
     case 26:
       if(ms<650)return;
       assert(page==PLAY && p->belt[1]==CHEST && p->belt[2]==BOARD && p->slot==2);
-      assert(!p->mine && !p->cool && !memcmp(p->inv,before,sizeof before));
+      assert(axis(5)>.95f && !freeze && !p->mine && !p->cool && !memcmp(p->inv,before,sizeof before));
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,-24200);break;
     case 27:
+      assert(!p->mine && !p->cool && !memcmp(p->inv,before,sizeof before));
+      trigger(1,false);
       // The southwest arch post ends at x=63. Stand flush against
       // its face, then look into the open cell beside the hearth.
       if(p->pos.x>63.281f)return;

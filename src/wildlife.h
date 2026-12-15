@@ -50,7 +50,12 @@ static void settle_wildlife(void) {
   }
 }
 static int wisp_beat(int i) { return (s.tick+i*17)%54; }
-static bool wisp_flare(int i) { return !guardian_id(i) && wisp_beat(i)>=40 && !s.crit[i].wait; }
+static bool wisp_flare(int i) {
+  int beat=wisp_beat(i);
+  // If the recovery ends by contact, give the full warning even
+  // when a hit has just interrupted this wisp's approach.
+  return !guardian_id(i) && beat>=40 && s.crit[i].wait<=54-beat;
+}
 static bool can_reach(Mob *m,Player *p) {
   V from=add(m->pos,v(0,.62f,0)),to=add(p->pos,v(0,.8f,0));
   V delta=add(to,mul(from,-1));
@@ -58,8 +63,11 @@ static bool can_reach(Mob *m,Player *p) {
 }
 static void haunt(Mob *m,int i,Player *p,float d) {
   int beat=wisp_beat(i);
-  if (d<1.27f && beat==0 && !m->wait && can_reach(m,p)) {
-    if (!nearby(p,LAMP)) damage(p,s.far.rules&TOUGH_NIGHTS ? 3 : 2,WISP);
+  if (d<1.27f && beat==0 && !m->wait && wisp_lane(i,p)) {
+    if (!nearby(p,LAMP)) {
+      if(turn_wisp(p,i)) return;
+      damage(p,s.far.rules&TOUGH_NIGHTS ? 3 : 2,WISP);
+    }
     m->wait=32;
   }
   // Amber wisps accelerate after a pause. Violet wisps weave, then

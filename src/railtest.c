@@ -383,7 +383,7 @@ static void rejoin_cart(void) {
   tracking=0;
   assert(openworld(basepath,slot,0,1)==1);
   restore_route(false);
-  assert(committedHeader.magic==MAGIC && has_halls(&s) && riding(0) && !movedOnLoad && tracking==LINE_ROUTE);
+  assert(committedHeader.magic==LIGHT_MAGIC && has_halls(&s) && riding(0) && !movedOnLoad && tracking==LINE_ROUTE);
   assert(!memcmp(&old,s.railway.cart,sizeof old) && tick==s.tick && !memcmp(&who,self(),sizeof who));
 }
 static int follow_route(bool check,bool fast) {

@@ -64,7 +64,7 @@ static void duel_frame(double hz) {
         stage,page,draftMode,p->pos.x,p->pos.y,p->pos.z,aim(p).k);
     abort();
   }
-  if (freeze && page==VAULT && stage==37) left_trigger(false);
+  if (page==VAULT && stage==37) left_trigger(false);
   if (freeze) return;
   assert(pad && stick==SDL_GameControllerGetJoystick(pad));
   if (stage==22 && desk.widen==1) {
