@@ -1,4 +1,4 @@
-# Lumenwild 4.3 for Tekko One
+# Lumenwild 4.4 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,36 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Steady Hands
+
+Open **X → R2** on the Pack tab. Up and Down browse belts. **L1 / R1**
+switch between four presets and six personal slots. Pink marks an
+empty stack. Teal marks the saved starting slot. Left and Right choose
+a starting slot for this trip. **A** equips the belt and returns to
+single-block placement. Release both triggers, then try **L2** with a
+plank selected. Items come from the current island's Pack.
+
+**X** copies your current belt. **Y** edits the selection. In the
+editor, **L1 / R1** change slots. Pick an item with the D-pad, then
+press **A** to pin it and advance. **Select** marks the starting
+slot. **X** opens the keyboard. Apply the name with **Start**. **Y**
+changes the destination slot and **Start** saves. Click the right
+stick on the shelf to remove a layout. **Start** confirms removal or
+replacement. **B** goes back.
+
+If the camera drifts, try **Settings → Y → X**. **L1 / R1** select
+a stick. Press **Y**, release the stick and hold still until the bar
+fills. Compare the raw gold outline with the teal game response. Up
+and Down choose a setting. Left and Right change it. Raise Dead Zone
+to ignore drift, lower Full Tilt to reach full speed sooner or raise
+Fine Control to slow small turns. **X** resets just the selected stick.
+**A** saves both. **B** cancels the measurement or discards the edits.
+
+Keep `settings`, `belts-a.lwb` and `belts-b.lwb` with the profile.
+The belt files alternate as you save. One file is normal after the
+first save. A damaged copy can leave you with an earlier layout. The
+four presets work even if the game cannot read either file.
 
 ## Lightworks
 
@@ -364,13 +394,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.3. The host saves the building with the world. Names and the rest of
+4.4. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.3**.
+* Start **Games → Lumenwild**. The title should show **4.4**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -458,8 +488,8 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.3 on the host and every guest. Shared checkpoints use wire revision
-40. The game reads formats 4–19. New islands, copies with Prism Vaults
+Use 4.4 on the host and every guest. Shared checkpoints use wire revision
+41. The game reads formats 4–19. New islands, copies with Prism Vaults
 and islands with your own light parts use format 19. On the first
 upgrade in place from 7–18 to 19 the game keeps
 `isleN.lw.pre43-<checksum>`. Keep that file with your profile.
@@ -498,7 +528,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.3 profile
+save. To roll back, close the game, archive the current 4.4 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.3.
+the backup. Keep the new profile for later use with 4.4.

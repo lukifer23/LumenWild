@@ -26,15 +26,26 @@ sha256sum -c SHA256SUMS
 # the managed files above and a short field guide beside the folder.
 python3 - "${files[@]}" SHA256SUMS <<'PY'
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
-import sys
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+import os, sys, time
 build = Path.cwd().parents[2]
-dest = build / 'Lumenwild-4.3-Tekko.zip'
+dest = build / 'Lumenwild-4.4-Tekko.zip'
 temp = dest.with_suffix('.zip.new')
 with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
-    package.write(build.parents[1] / 'launcher/TEKKO.md', 'TEKKO.md')
+    # Explicit modes and one UTC timestamp keep the ZIP independent
+    # of the build directory, timezone, file timestamps and umask.
+    epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "315532800"))
+    when = time.gmtime(max(315532800, epoch))[:6]
+    def add(path, name, mode):
+        entry = ZipInfo(name, date_time=when)
+        entry.create_system = 3
+        entry.external_attr = (0o100000 | mode) << 16
+        package.writestr(entry, Path(path).read_bytes(),
+                         compress_type=ZIP_DEFLATED, compresslevel=9)
+    add(build.parents[1] / 'launcher/TEKKO.md', 'TEKKO.md', 0o644)
     for item in sys.argv[1:]:
-        package.write(item, 'lumenwild-v2/' + item)
+        mode = 0o644 if item == 'SHA256SUMS' else 0o755
+        add(item, 'lumenwild-v2/' + item, mode)
 with ZipFile(temp, 'r') as package:
     if package.testzip() is not None:
         raise SystemExit('Archive verification failed')

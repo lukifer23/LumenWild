@@ -2951,3 +2951,84 @@ session.
 
 The SHA-256 of `Lumenwild-4.3-Tekko.zip` was
 `35c855313bed6afbcc5020891012331401fe82ead63d3efa5d89d418c3af0c12`.
+
+## Steady Hands 4.4
+
+The [controller run](measurements/steady-hands-4.4.mp4) and
+[320 × 240 captures](measurements/steady-hands-4.4.png) use the desktop
+game. The most recent physical measurements are still in
+[Wind and Hearth](#wind-and-hearth-41). No panel timing or real stick
+calibration was measured for this build.
+
+### Movement and controls
+
+* The contact test exercised 10,250 presentations with local and guest
+  input, turns at four refresh rates, both stair approaches and a clock
+  wrap. The camera must keep the simulation's target and placement face.
+  A separate contact sweep covered 13,239 wall and floor projections
+  within half a pixel on each axis.
+* On a 15-second, 55.13 Hz simulated pan at 0.075 radians per tick,
+  three blocks from a square wall, the aim changed faces 107 times.
+  An instrumented comparison with 4.3 counted 53 backwards steps and
+  17 stationary steps locally, then zero of either with the new camera.
+  The same guest trace went from 54 backwards and 90 stationary to
+  zero of either. A step of 1 is the distance of a perfectly even turn.
+
+| Trace | RMS deviation from 1 in 4.3 | RMS deviation from 1 in 4.4 | Steps over 1.7 in 4.3 | Steps over 1.7 in 4.4 |
+| --- | ---: | ---: | ---: | ---: |
+| Local | 0.608 | 0.313 | 76 | 36 |
+| Guest | 0.909 | 0.307 | 146 | 36 |
+
+Short forward corrections can still occur at a contact change. These
+checks model the interval between display updates. They do not measure
+the time it takes the console to produce a frame.
+
+* 132,098 default stick readings matched the original calculation exactly.
+  Both curves and travel limits, drift at center, unplugging, interrupted
+  samples, old preferences, damaged extensions and retry after a failed
+  settings write passed. The controller script edited both sticks,
+  canceled, saved, reset and reopened the profile.
+* A scripted SDL controller opened the Pack and the belt editor, wrote
+  a name, canceled a replacement and equipped with R2 held. It moved up
+  to the arch, stopped at X 63.28 and placed one plank with L2, leaving
+  15 of the 16 planks. A second island saw the same layout and its own
+  counts. The shelf exercised all 27 choices, six slots, stale writes,
+  damaged or newer records, lock conflicts and interrupted saves.
+
+### Rendering
+
+Two render threads and a single thread agreed on both color and depth
+over 2,560 moving views. All 40 desktop scene checksums matched 4.3.
+Another 144 views exercised crossed beams, steep pitches and the center
+seam. The stress route also checked 768 vault layouts and 64 round trips
+from camp with 1,391 L2 actions.
+
+For a development comparison the desktop renderer replayed 64 camera
+poses after eight warm-up frames. It timed 18 consecutive calls of the
+lighting pass per pose, with six runs of each version in alternating
+order. The median of the six run medians in the 192-lamp scene fell
+from 0.720 to 0.442 ms. The corresponding single-arch results were
+0.0025 and 0.0021 ms. Both implementations produced the same color
+checksums for each comparison. The desktop was also compiling tests.
+These numbers isolate the lighting code and give no handheld FPS estimate.
+
+### Release checks
+
+* The desktop suite completed with 441 PASS lines including the
+  21 matching captures. All 57 game test sources passed the separate
+  warning-as-error syntax check.
+* The complete AddressSanitizer and UndefinedBehaviorSanitizer rerun of
+  eight programs passed with 64 PASS lines. The first attempt overlapped
+  an emulated test on the same local TCP port and stopped at host startup.
+  The successful run included the co-op tests and the SDL belt session.
+* ARM builds of the camera, stick, lighting, scene, co-op and belt tests
+  passed under QEMU. A guest equipped a saved layout with the 44-byte
+  command, kept a copy and rejoined. The island format remains 19.
+  The link uses revision 41 on both ends.
+* Two independently staged packages with different permissions and
+  timezones matched byte for byte. The extracted ARM game passed its file
+  integrity check and Expedition, lifecycle, grove, lagoon, Glowdeep and
+  general runs under QEMU.
+
+The SHA-256 of `Lumenwild-4.4-Tekko.zip` was
+`332fcd3e39af92184e4597052440438ff836191db17cf46e4d40e5a156f50cdb`.

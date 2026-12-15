@@ -24,7 +24,28 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#lightworks-43)
+[Validation record](VALIDATION.md#steady-hands-44)
+
+## What to try in 4.4
+
+[Watch the belt editor and placement](measurements/steady-hands-4.4.mp4)
+or [follow the controls](README.md#switch-jobs-without-sorting-the-pack).
+
+1. Use **Settings → Y → X**. Lightly move the right stick. Look for a
+   smaller teal movement inside the gold outline. Take a center reading,
+   switch sticks, cancel, then reopen to check the old values. Repeat
+   with **A** to keep the settings across a restart.
+2. Open **X → R2**, highlight Caves and press **Y**. Choose slot three,
+   press **Select**, name the layout, save and equip it. The plank
+   should already be in your hand. Hold R2 through the return to play.
+   Nothing should break until you release and press it again.
+3. Look down. Tap **L2** once. Check the single new plank and the
+   inventory count. Try the saved belt on a second island and compare
+   its counts with that island's Pack.
+4. Turn slowly along a wall and across a resident. Watch for backwards
+   steps near corners, flickering action prompts or hits through stone.
+   Look across two crossing beams as you turn through the middle of
+   the screen. Try the two Detail settings in a crowded area.
 
 ## What to try in 4.3
 
@@ -245,7 +266,7 @@ without opening a menu.
 | --- | --- | --- |
 | Left stick and click | Move and sprint | Navigate menus |
 | Right stick and click | Aim, then match a block solo or rally the crew online | Check travel on the Controller page |
-| R2 / L2 | Attack or mine / use, pick up or place | Squeeze on the Controller page to test |
+| R2 / L2 | Attack or mine / use, pick up or place | R2 opens Tool Belts from Pack |
 | L1 / R1 | Previous / next belt slot | Cycle locations, turn an outfit or move one vault item |
 | A / B | Jump and swim up / guard ledges and dive | Confirm / back |
 | X / Y | Pack / talk to a resident or eat | X again for Gear, then Y for Outfits |
@@ -257,8 +278,9 @@ On a rail, **Y** boards a cart and **Select** opens the guide. In
 the cart, **L2** brakes and **R2** accelerates. **B** gets off.
 
 These are SDL names. **Settings → Y** shows both stick positions, trigger
-thresholds and the button map. **A** tests the hurt sound. Stick response
-uses a circular 16% dead zone and lower sensitivity near center for aiming.
+thresholds and the button map. **A** tests the hurt sound. The default
+stick response uses a circular 16% dead zone and lower sensitivity near
+center for aiming. Press **X** on the Controller page to tune either stick.
 A trigger activates at 44% and rearms below 24%. Use the D-pad alternatives
 if the device reports no trigger axis. The [field guide](README.md#field-guide)
 also lists keyboard and mouse controls.

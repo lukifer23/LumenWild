@@ -11,8 +11,67 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#lightworks-43) ·
+[Release checks](VALIDATION.md#steady-hands-44) ·
 [Console measurements](VALIDATION.md#wind-and-hearth-41)
+
+## Steady Hands · 4.4
+
+![Caves preset, the belt editor, a saved belt, both stages of stick tuning and a plank placed with the new belt](measurements/steady-hands-4.4.png)
+
+[Watch a belt go from the Pack to the island](measurements/steady-hands-4.4.mp4).
+The clip uses the desktop game with SDL controller events and game audio.
+It includes both confirmation screens and a trip back to the Pack.
+
+### Switch jobs without sorting the Pack
+
+Open **X → R2** on the Pack tab. Use Up and Down to browse Trail,
+Caves, Workshop and Garden. **L1 / R1** jump between the presets
+and your six layouts. Pink dots mark slots with no stock here. The
+teal bar marks the saved starting slot. Left and Right pick a different
+start for this trip. **A** equips all eight shortcuts and returns to
+single-block placement. Release the triggers before your next action.
+
+* **X** copies what you carry into the editor. **Y** edits the selected
+  layout. Editing a preset makes a personal copy.
+* **L1 / R1** pick a slot. Use the D-pad to browse the 27 items and
+  **A** to pin one and advance. Press **Select** on the slot you want
+  ready when you equip this belt.
+* **X** names the layout. **Start** applies the name. **Y** in the
+  editor changes where the belt will be saved. Check the destination
+  and press **Start** to save.
+* On the shelf, click the right stick to remove a personal layout.
+  Replacing or removing a layout takes a separate **Start** confirmation.
+  **B** backs out.
+
+Try putting a plank first on the Caves belt for crossing a gap. A
+lantern in the next slot is then one shoulder tap away. Finish fishing
+and get back on foot before switching. Each island keeps its own stock.
+Only the eight shortcuts and active slot go to the host. Names and the
+other layouts stay on this device.
+
+### Tune a worn stick
+
+Open **Settings → Y → X**. **L1 / R1** switch between movement and aim.
+The gold outline follows the physical stick. The teal square shows
+what the game will use. Press **Y**, let go and keep the stick still
+while the bar fills. A moving or disconnected stick cancels the reading.
+You can skip this step if the stick already centers well.
+
+Use Up and Down to choose a setting and Left and Right to adjust it.
+
+* Raise **Dead Zone** just enough to stop drift at rest.
+* Lower **Full Tilt** if pushing to the rim never gives full speed.
+* Raise **Fine Control** for slower movement close to center. Try a
+  small turn and a full sweep on the live display.
+
+**X** restores the selected stick's defaults. **A** saves both.
+**B** cancels a measurement or discards the edits. The factory settings
+keep the original response. Recalibrate if you swap controllers.
+
+Turns now approach the next block face without stepping back to the
+old camera angle. Dense lantern builds share the work of drawing beams
+across two CPU threads. Native display sync is unchanged. See the
+[checks and limits](VALIDATION.md#steady-hands-44).
 
 ## Lightworks · 4.3
 
@@ -451,7 +510,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.3. The host saves the building with the world. Names and the rest of
+4.4. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -712,7 +771,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.3 with wire revision 40. Use only a
+and waypoint. Keep all peers on 4.4 with wire revision 41. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1663,7 +1722,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.3-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.4-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1703,7 +1762,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.3 ZIP and the existing three-game launcher, follow the
+For the 4.4 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1742,6 +1801,10 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Cook at an idle glazed oven | Y | Q |
 | Share an active meal in conversation | R1 | Right bracket |
 | Belt | L1 and R1 | Wheel or 1–8 |
+| Tool Belts | X → R2 on Pack | E → T |
+| Edit or copy a belt | Y or X on shelf | Q or E |
+| Default slot, save, remove from shelf | Select, Start, right stick click | M, Tab, G |
+| Stick tuning in Settings | Y → X | Q → E |
 | Pack, workbench | X, D-pad down | E, C |
 | Charms | X → X → R1 | E → E → ] |
 | Gear, outfits | X → X, then Y | E → E, then Q |
