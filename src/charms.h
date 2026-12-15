@@ -2,9 +2,7 @@
 static bool hearth_shelter(V pos);
 // R2 has its own reach. L2, trading and picking blocks continue to use
 // their ordinary short, exact rays. Friendly explorers block the beam.
-static int attack_target(Player *p,Hit hit) {
-  int id=p-s.p;
-  int j=aimed_mob(p,hit);
+static int strike_contact(Player *p,int id,int j) {
   if (j>=0) {
     V o=eyes(p),d=dir(p);
     if (clip_friends(id,o,d,4)<4) {
@@ -19,6 +17,9 @@ static int attack_target(Player *p,Hit hit) {
   float stop=trace(o,d,SPARK_RANGE,BODY_RAY).t;
   j=victim(p,clip_friends(id,o,d,stop));
   return j>=0 && s.crit[j].kind==2 ? j : -1;
+}
+static int attack_target(Player *p,Hit hit) {
+  return strike_contact(p,p-s.p,aimed_mob(p,hit));
 }
 static void reward_spirit(Player *p,Mob *m) {
   int drop=m->kind==1 ? WOOL : STAR;

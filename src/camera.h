@@ -263,14 +263,47 @@ typedef struct {
   D tick,observed;
   bool ready;
   float climb;
-  D climbed;
+  D climbed,phase;
+  float shown,catchup;
 } CameraTrack;
 static CameraTrack cameraTrack;
+// A rendered pose may sit on a block edge. Check the actual face, not
+// just its material. The same pane can hide a cache or a gate mid-turn.
+static bool same_focus(Player *p,Hit a,Player *out) {
+  Hit b=aim(out);
+  if (a.k!=b.k || a.prev!=b.prev) return false;
+  int target=aimed_mob(p,a);
+  if (target!=aimed_mob(out,b) || strike_contact(p,me,target)!=strike_contact(out,me,target)) return false;
+  if (target<0 && (a.t>4 || b.t>4 || (a.k>=0 && !solid(world[a.k]))) &&
+      speaker_in_view(p,a,me)!=speaker_in_view(out,b,me)) return false;
+  if (guide_in_view(p,me)!=guide_in_view(out,me) || gate_aim(p,a)!=gate_aim(out,b) ||
+      cast_cell(p,a)!=cast_cell(out,b)) return false;
+  Hit u=build_hit(p,a,pattern),v=build_hit(out,b,pattern);
+  return u.k==v.k && u.prev==v.prev;
+}
+static bool between_views(Player *p,Player *from,float f,Player *result) {
+  Player out=*p;
+  V delta=add(from->pos,mul(p->pos,-1));
+  out.pos=add(p->pos,mul(delta,1-f));
+  out.yaw+=remainderf(from->yaw-p->yaw,2*PI)*(1-f);
+  out.pitch+=(from->pitch-p->pitch)*(1-f);
+  if (blocked(out.pos)) out.pos.y=fmaxf(p->pos.y,from->pos.y);
+  if (blocked(out.pos) || get(eyes(&out))!=get(eyes(p))) return false;
+  *result=out;
+  return true;
+}
 static Player smooth_view(Player *p,D now,float fraction) {
   CameraTrack *t=&cameraTrack;
   if (!t->ready || s.tick-t->tick>3 || dist(p->pos,t->to.pos)>1.6f) {
     *t=(CameraTrack){.from=*p,.to=*p,.tick=s.tick,.observed=now,.ready=true};
   } else if (s.tick!=t->tick) {
+    // A guest sees each update on the first poll after it arrives.
+    // Carry sub-tick lateness instead of resetting the clock on every
+    // packet. Rebase after a stall or a burst of queued updates.
+    D dt=now-t->observed,elapsed=dt*30+t->phase,duration=(s.tick-t->tick)*1000;
+    t->phase=client && dt<100 && elapsed>duration ? min(660,elapsed-duration) : 0;
+    t->shown=0;
+    t->catchup=0;
     t->from=t->to;
     float rise=p->pos.y-t->from.pos.y;
     if (rise>.74f && rise<1.08f && p->ground && t->from.ground && !p->fly && !s.far.sailing[me]) {
@@ -287,22 +320,27 @@ static Player smooth_view(Player *p,D now,float fraction) {
     t->climb=0;
     return *p;
   }
-  float f=limit(client ? (now-t->observed)*.03f : fraction,0,1);
-  Player out=*p;
-  V delta=add(t->from.pos,mul(p->pos,-1));
-  out.pos=add(p->pos,mul(delta,1-f));
-  out.yaw+=remainderf(t->from.yaw-p->yaw,2*PI)*(1-f);
-  out.pitch+=(t->from.pitch-p->pitch)*(1-f);
-  // A step is an L-shaped move. The interpolated capsule may cut a
-  // corner. Raise to the higher floor or snap back in a low doorway.
-  if (blocked(out.pos)) out.pos.y=fmaxf(p->pos.y,t->from.pos.y);
-  if (blocked(out.pos) || get(eyes(&out))!=get(eyes(p))) out.pos=p->pos;
-  if (sky.active || riding(me)) return out;
-  // Keep the reticle over the exact face or creature that USE will hit.
-  Hit a=aim(p),b=aim(&out);
-  if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&out,b))
-    return *p;
-  return out;
+  float frame=limit(client ? (now-t->observed)*.03f+t->phase*.001f : fraction,0,1);
+  float f=limit(frame+(1-frame)*t->catchup,t->shown,1);
+  Player out;
+  bool clear=between_views(p,&t->from,f,&out);
+  if (sky.active || riding(me)) return clear ? out : *p;
+  t->shown=f;
+  Hit a=aim(p);
+  if(clear && same_focus(p,a,&out)) return out;
+  // A new block may come into focus halfway through a turn. Move only
+  // as far as needed to show that contact. Never wind the camera back
+  // on a later presentation of this same tick.
+  float stop=1;
+  Player best=*p;
+  for(int i=0;i<7;i++) {
+    float mid=.5f*(f+stop);
+    if(between_views(p,&t->from,mid,&out) && same_focus(p,a,&out)) { best=out;stop=mid; }
+    else f=mid;
+  }
+  t->shown=stop;
+  if(frame<1) t->catchup=(stop-frame)/(1-frame);
+  return best;
 }
 // Ease an automatic step across several presentations. Only the camera
 // is lowered. The body is already standing on the new block. Suppress the
@@ -316,10 +354,11 @@ static void climb_view(Player *cam,Player *p,D now) {
   float remaining=1-smooth((elapsed+16)/164.f);
   low.pos.y=p->pos.y-t->climb*remaining;
   V eye=eyes(&low);
-  if (get(eye)!=AIR || get(eyes(p))!=AIR || terrain_overlap(eye,(Body){.12f,-.14f,.14f})) return;
-  Hit a=aim(p),b=aim(&low);
-  if (a.k!=b.k || a.prev!=b.prev || aimed_mob(p,a)!=aimed_mob(&low,b) ||
-      gate_aim(p,a)!=gate_aim(&low,b)) return;
+  if (get(eye)!=AIR || get(eyes(p))!=AIR || terrain_overlap(eye,(Body){.12f,-.14f,.14f}) ||
+      !same_focus(p,aim(p),&low)) {
+    t->climb=0;
+    return;
+  }
   *cam=low;
 }
 static float renderFraction;

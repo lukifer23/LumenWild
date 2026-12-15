@@ -30,20 +30,23 @@ static WalkCue walk_toward(Player *p,V q,int reach) {
 // A winged spark hovers above a bend. It catches the eye even when
 // the foot of the turn is below the screen. Its two wings are attached
 // to the path in world space and fold up and back as the core bobs.
-static void trail_glint(Lens l,V q,float scale,D ink,int power) {
+static void clipped_glint(Lens l,V q,float scale,D ink,int power,int left,int right) {
   V delta=add(q,mul(l.eye,-1));
   float z=dot(l.forward,delta);
   if(z<.52f || z>farclip) return;
   int x=(int)(160.5f+focal*dot(l.right,delta)/z),y=(int)(120.5f-focal*dot(l.up,delta)/z);
   int r=(int)limit(scale*focal/z+.5f,1,11);
-  if(x< -r || x>=SW+r || y< -r || y>=SH+r) return;
+  if(x<left-r || x>=right+r || y< -r || y>=SH+r) return;
   int height=r*r+1;
-  for(int v=max(0,y-r);v<=min(SH-1,y+r);v++) for(int u=max(0,x-r);u<=min(SW-1,x+r);u++) {
+  for(int v=max(0,y-r);v<=min(SH-1,y+r);v++) for(int u=max(left,x-r);u<=min(right-1,x+r);u++) {
     int h=height-(v-y)*(v-y)-(u-x)*(u-x);
     if(h<=0 || z>depth[v][u]+.006f) continue;
     int strength=power*h/height;
     pixels[v][u]=mix(pixels[v][u],ink,min(256,strength));
   }
+}
+static void trail_glint(Lens l,V q,float scale,D ink,int power) {
+  clipped_glint(l,q,scale,ink,power,0,SW);
 }
 static void trail_wings(Lens l,int i,float phase) {
   V pos=paw_center(walkRoute.steps[i]);

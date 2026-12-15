@@ -35,15 +35,16 @@ static void dock_routine(void) {
     }
   }
 }
-static int guide_aim(Player *p) {
-  if (!harbors() || aloft(p-s.p) || coast_at(p->pos)<0) return -1;
+static int guide_in_view(Player *p,int seat) {
+  if (!harbors() || aloft(seat) || coast_at(p->pos)<0) return -1;
   V o=eyes(p),d=dir(p);
   int i=-1;
   float t=clip_dock(o,d,4.6f,&i);
-  if (i<0 || trace(o,d,t,BODY_RAY).k>=0 || clip_players(p-s.p,o,d,t)<t ||
+  if (i<0 || trace(o,d,t,BODY_RAY).k>=0 || clip_players(seat,o,d,t)<t ||
       victim(p,t)>=0) return -1;
   return i;
 }
+static int guide_aim(Player *p) { return guide_in_view(p,p-s.p); }
 static bool can_board(Player *p,int i) {
   if (!harbors() || (unsigned)i>=SHORES || challenging(p-s.p) ||
       s.far.time[p-s.p] || down(p-s.p) || s.loss) return false;

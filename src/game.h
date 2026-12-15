@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.3"
+#define LUMENWILD_VERSION "4.4"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -33,6 +33,7 @@ static float axis(int n) {
 #include "gatefx.h"
 #include "dawn.h"
 static void attach(void) {
+  if(padEdit.sampling) center_cancel("PAD CHANGED   CENTER CHECK STOPPED");
   if (pad)
     SDL_GameControllerClose(pad);
   pad = NULL;
@@ -81,6 +82,8 @@ static void rain(Player *cam) {
 #include "fieldpages.h"
 #include "harbor.h"
 #include "register.h"
+#include "beltpage.h"
+#include "beltview.h"
 #include "renewal.h"
 #include "drafting.h"
 #include "draftview.h"
@@ -102,6 +105,7 @@ static void rain(Player *cam) {
 #include "outingview.h"
 #include "cookview.h"
 static void paint(void) {
+  if(page==BELTS) { belt_panel();return; }
   if (page==COOKBOOK) {
     D time=millis();
     if (liveEffects) pan_present(time);
@@ -442,6 +446,7 @@ static void sleep_controls(bool sleeping) {
 #include "railinput.h"
 static void trigger_edge(int t) {
   if (freeze) return;
+  if(page==BAG && t) { belt_page();cue(FXPack,.44f,1,0);return; }
   if(page==PLANS) {
     switch_plans(t ? 1 : -1);
     cue(FXTurn,.46f,t ? 1.15f : .9f,0);
@@ -500,6 +505,7 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if(page==BELTS) { belt_button(b);return; }
   if(page==MAP && !cur && vaultPage) {
     vault_button(b);
     cue(b==1 ? FXBack : FXTurn,.42f,1,0);
@@ -589,11 +595,14 @@ static void button(int b) {
     return;
   }
   if (page==OPTIONS && b==3) {
+    memset(&padEdit,0,sizeof padEdit);
     padReturn=cur;
     openpage(PAD);
     return;
   }
   if (page==PAD) {
+    if(padEdit.open) { tune_button(b);return; }
+    if(b==2) { edit_sticks();return; }
     if (b==6 || b==1) { openpage(OPTIONS); cur=padReturn; freeze=1; }
     if (b==0) hurt_sound(false,false);
     return;
@@ -786,6 +795,8 @@ static void button(int b) {
   }
 }
 static void key(SDL_Scancode k) {
+  if(page==BELTS && (k==SDL_SCANCODE_TAB ||
+      (rack.page>=BELT_REPLACE && k==SDL_SCANCODE_RETURN))) { button(6);return; }
   if (page==NAME_ENTRY) { inscription_key(k); return; }
   if (page==MY_PLANS && (desk.screen==REPLACE_PLAN || desk.screen==ERASE_PLAN) &&
       k==SDL_SCANCODE_RETURN) { button(6); return; }
@@ -808,7 +819,7 @@ static void key(SDL_Scancode k) {
   case SDL_SCANCODE_G:
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
-    } else if (page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS) button(8);
+    } else if (page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
     break;
   case SDL_SCANCODE_Z:
   case SDL_SCANCODE_Y:
@@ -1054,6 +1065,7 @@ static int game(int argc, char **argv) {
       }
       if (e.type == SDL_WINDOWEVENT &&
           e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+        if(padEdit.sampling) center_cancel("CENTER CHECK PAUSED   Y RETRY");
         escapePlay();
         freeze = 1;
       }
@@ -1132,12 +1144,16 @@ static int game(int argc, char **argv) {
     if (page==REST && dozing) rest_action(0,0,now);
     if (page==FIELD_LENS) handle_lens(now,k);
     int screen=page+1;
-    if (page==PLAY || page==PAD || sleeping || freeze) screen=0;
+    bool tuning=page==PAD && padEdit.open;
+    if(tuning && padEdit.sampling && !sleeping)
+      center_read(millis(),pad!=NULL,(int)(axis(2*padEdit.which)*32768),(int)(axis(2*padEdit.which+1)*32768));
+    if (page==PLAY || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
+    else if (page==BELTS) screen+=100*rack.page;
     else if (page==FIELD_LENS) screen=film.screen==COMPOSE ? 0 : screen+100*film.screen;
     else if (page==MAP && marking) screen+=100;
     else if (page==NAME_ENTRY && entry.number) screen+=100;
     else if ((page==CREW || page==LOST_LINK) && copyTo) screen+=100;
-    int direction=menu_motion(&navigation,screen,axis(0),axis(1),held_menu_key(k),now,
+    int direction=menu_motion(&navigation,screen,tuning ? 0 : menu_axis(0),tuning ? 0 : menu_axis(1),held_menu_key(k),now,
                               page==MAP && !cur && marking);
     if (direction) button(direction);
     for (int t=0;t<2;t++)
@@ -1221,6 +1237,10 @@ static int game(int argc, char **argv) {
       if (training && !arena.ticks && !(c.bits&DIG)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
       cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
+      if(c.op==WEAR_BELT) {
+        c.bits&=~(USE|ACT|DIG|CONTACT_MASK|BUILD_MASK|TAP_MASK);
+        c.slot=-1;
+      }
       if (c.bits&USE) c.bits&=~DIG;
       bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0;
       Hit target=hit ? aim(p) : (Hit){.k=-1};

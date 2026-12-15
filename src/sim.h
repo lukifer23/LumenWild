@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -58,7 +58,9 @@ typedef struct {
   // A bound action keeps its quoted target. Personal plans add a complete
   // design. The host checks the target again for either kind of request.
   D surface;
-  Design design;
+  // These requests are mutually exclusive. Ordinary movement stays
+  // at 32 bytes and a full personal plan still takes 160 bytes.
+  union { Design design; U layout[8]; };
 } Cmd;
 static Cmd in[N];
 static bool dirty;
@@ -168,6 +170,29 @@ static int nearby(Player *p, int a) {
 }
 static bool can_pin(int a) {
   return placeable(a) || a==BEAN || a==FOOD || a==FRUIT;
+}
+static bool valid_layout(const U slots[8],int first) {
+  if((unsigned)first>=8) return false;
+  for(int i=0;i<8;i++) if(!can_pin(slots[i])) return false;
+  return true;
+}
+// Only the shortcuts change. A slot can point at a material that has
+// run out, just like a stack emptied by building. Never create stock.
+static bool wear_belt(Player *p,const U slots[8],int first) {
+  int id=p-s.p;
+  if(!valid_layout(slots,first)) return false;
+  if(s.anglers[id].timer) { msg(p,"FINISH FISHING FIRST");return false; }
+  if(down(id) || s.loss || training || riding(id) || aloft(id)) return false;
+  int stocked=0;
+  for(int i=0;i<8;i++) stocked+=p->inv[slots[i]]>0;
+  memcpy(p->belt,slots,sizeof p->belt);
+  p->slot=first;
+  p->mine=0;
+  char line[44];
+  snprintf(line,sizeof line,"BELT READY   %d/8 IN STOCK",stocked);
+  msg(p,line);
+  dirty=true;
+  return true;
 }
 static int craft_batches(Player *p,int i,bool kiln) {
   if (!recipe_known(i) || (needs_oven(i) && !kiln)) return 0;
@@ -990,7 +1015,13 @@ static void player(Player *p, Cmd c) {
   p->cool = max(0, p->cool - 1);
   p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
-  if ((unsigned)c.slot < 8)
+  if (c.op==WEAR_BELT) {
+    // A use or mining tap can arrive in the same host tick. Neither
+    // the old nor the replacement item should be acted on by surprise.
+    c.bits&=~(USE|DIG|ACT|BUILD_MASK|CONTACT_MASK);
+    wear_belt(p,c.layout,c.item);
+    c.op=0;
+  } else if ((unsigned)c.slot < 8)
     p->slot = c.slot;
   if (s.cloud.spent[p-s.p]) s.cloud.spent[p-s.p]--;
   if (riding(p-s.p) && c.op==RECALL) stow_cart(p-s.p);

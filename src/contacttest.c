@@ -206,8 +206,10 @@ static void visual_step(void) {
   poseFraction=1;
   puts("PASS eased stair, exact reticle, same player state, direct camera, wrapped limb phase and interpolated impact");
 }
+#include "viewtest.h"
 int main(int argc,char **argv) {
   (void)argc; (void)argv;
+  camera_checks();
   generate(7739,1);
   faces(64); walls(64); stairs(); residents(); lamp_corner(); stair_grazers(); visual_step();
   generate(7302,1);

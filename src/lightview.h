@@ -5,25 +5,58 @@
 // In a dense build, a distant shaft is already narrower than a terrain
 // sample. Blend its two nearest pixels and keep the travelling bright
 // spots. Multiplying by inverse depth avoids a division per sample.
-static void fine_strip(bool swap,int left,int right,float p0,float q0,float q1,
-                       float iz,float end,float span,D color) {
-  int h=swap ? SW : SH;
+static inline __attribute__((always_inline)) void fine_strip(bool swap,int left,int right,float p0,float q0,float q1,
+                       float iz,float end,float span,D color,int x0,int x1) {
+  int minU=swap ? x0 : 0,h=swap ? x1 : SH;
   D core=mix(color,WHITE,89);
   float df=(end-iz)*span,dv=(q1-q0)*span;
   for(int i=left;i<=right;i++) {
     float v=q0+(i-p0)*dv,f=iz+(i-p0)*df;
     int u=fl(v+.5f);
-    if((unsigned)u>=(unsigned)h) continue;
+    if(u<0 || u>=(swap ? SW : SH)) continue;
     int x=swap ? u : i,y=swap ? i : u;
-    if((depth[y][x]+.012f)*f>=1) pixels[y][x]=core;
+    if(u>=minU && u<h && (depth[y][x]+.012f)*f>=1) pixels[y][x]=core;
     int k=u+(u<v ? 1 : -1);
-    if((unsigned)k>=(unsigned)h) continue;
+    if(k<minU || k>=h) continue;
     x=swap ? k : i; y=swap ? i : k;
     if((depth[y][x]+.012f)*f>=1)
       pixels[y][x]=mix(pixels[y][x],color,64+(int)(292*fabsf(v-u)));
   }
 }
-static void light_strip(Lens l,V base,V axis,float length,float clock,D color,bool dense) {
+// Fix the major axis outside the sample loop. Straight strokes
+// visit adjacent columns, steep ones visit adjacent rows.
+static inline __attribute__((always_inline)) void stroke_strip(
+    bool swap,int left,int right,float p0,float q0,float q1,float iz,float end,
+    float spanLength,float span,float lo,float hi,float clock,D color,bool dense,int startX,int stopX) {
+  int height=swap ? stopX : SH;
+  if(dense && iz<.17f && end<.17f && spanLength>1) {
+    fine_strip(swap,left,right,p0,q0,q1,iz,end,span,color,startX,stopX);
+    return;
+  }
+  for(int i=left;i<=right;i++) {
+    float t=limit((i-p0)*span,0,1);
+    float f=iz+t*(end-iz),d=1/f;
+    float v=q0+t*(q1-q0);
+    int center=fl(v+.5f);
+    if(center<(swap ? startX : 0)-8 || center>height+8) continue;
+    float u=(lo*iz+t*(hi*end-lo*iz))*d;
+    float wave=(u-clock)*.5f;
+    wave-=fl(wave);
+    float pulse=limit(1-(wave<.5f ? wave : 1-wave)*10,0,1);
+    float radius=limit(.023f*focal*f,.85f,3.2f)+pulse*.87f;
+    int outer=min(8,(int)(radius*2+2));
+    float core=radius*(.4f+.47f*pulse);
+    for(int k=max(swap ? startX : 0,center-outer);k<=min(height-1,center+outer);k++) {
+      int x=swap ? k : i,y=swap ? i : k;
+      if(d>depth[y][x]+.012f) continue;
+      float r=fabsf(k-v);
+      D ink=r<core ? WHITE : color;
+      int strength=r<=radius ? 227 : (int)(93*(outer+.5f-r)/(outer+.5f-radius));
+      pixels[y][x]=mix(pixels[y][x],ink,strength);
+    }
+  }
+}
+static void light_strip(Lens l,V base,V axis,float length,float clock,D color,bool dense,int startX,int stopX) {
   if(length<.03f) return;
   V a=add(base,mul(l.eye,-1));
   float z=dot(l.forward,a),dz=dot(l.forward,axis);
@@ -41,55 +74,23 @@ static void light_strip(Lens l,V base,V axis,float length,float clock,D color,bo
   float iz=1/(z+dz*lo),end=1/(z+dz*hi);
   float x0=160+focal*dot(l.right,one)*iz,y0=120-focal*dot(l.up,one)*iz;
   float x1=160+focal*dot(l.right,two)*end,y1=120-focal*dot(l.up,two)*end;
-  if((x0< -9 && x1< -9) || (x0>SW+9 && x1>SW+9) ||
+  if((x0<startX-9 && x1<startX-9) || (x0>stopX+9 && x1>stopX+9) ||
      (y0< -9 && y1< -9) || (y0>SH+9 && y1>SH+9)) return;
   bool swap=fabsf(y1-y0)>fabsf(x1-x0);
   float p0=swap ? y0 : x0,p1=swap ? y1 : x1;
   float q0=swap ? x0 : y0,q1=swap ? x1 : y1;
-  int width=swap ? SH : SW,height=swap ? SW : SH;
-  int left=max(0,fl(fminf(p0,p1)+.5f)),right=min(width-1,fl(fmaxf(p0,p1)+.5f));
+  int width=swap ? SH : stopX;
+  int left=max(swap ? 0 : startX,fl(fminf(p0,p1)+.5f)),right=min(width-1,fl(fmaxf(p0,p1)+.5f));
+  if(left>right) return;
   float span=fabsf(p1-p0)>.0001f ? 1/(p1-p0) : 0;
-  if(dense && iz<.17f && end<.17f && fabsf(p1-p0)>1) {
-    fine_strip(swap,left,right,p0,q0,q1,iz,end,span,color);
-    return;
-  }
-  for(int i=left;i<=right;i++) {
-    float t=limit((i-p0)*span,0,1);
-    float f=iz+t*(end-iz),d=1/f;
-    float v=q0+t*(q1-q0);
-    int center=fl(v+.5f);
-    if(center< -8 || center>height+8) continue;
-    float u=(lo*iz+t*(hi*end-lo*iz))*d;
-    float wave=(u-clock)*.5f;
-    wave-=fl(wave);
-    float pulse=limit(1-fminf(wave,1-wave)*10,0,1);
-    float radius=limit(.023f*focal*f,.85f,3.2f)+pulse*.87f;
-    int outer=min(8,(int)(radius*2+2));
-    for(int k=max(0,center-outer);k<=min(height-1,center+outer);k++) {
-      int x=swap ? k : i,y=swap ? i : k;
-      if(d>depth[y][x]+.012f) continue;
-      float r=fabsf(k-v);
-      D ink=r<radius*(.4f+.47f*pulse) ? WHITE : color;
-      int strength=r<=radius ? 227 : (int)(93*(outer+.5f-r)/(outer+.5f-radius));
-      pixels[y][x]=mix(pixels[y][x],ink,strength);
-    }
-  }
+  if(swap) stroke_strip(true,left,right,p0,q0,q1,iz,end,fabsf(p1-p0),span,lo,hi,clock,color,dense,startX,stopX);
+  else stroke_strip(false,left,right,p0,q0,q1,iz,end,fabsf(p1-p0),span,lo,hi,clock,color,dense,startX,stopX);
 }
 #include "vaultglow.h"
-static void light_scene(Lens l,float fraction) {
-  vault_lights(l,fraction);
-  if(!lightGrid.count) return;
-  trace_lights();
-  float t=(s.tick%72+fraction)/12.f;
-  int nearbyBeams=0;
-  if(lightGrid.count>24) for(int i=0;i<lightGrid.count;i++) {
-    if(lightGrid.distance[i]<=1) continue;
-    int k=lightGrid.cells[i];
-    if(fabsf(k/(W*W)+.5f-l.eye.y)>14) continue;
-    float area=farclip+lightGrid.distance[i]*.5f;
-    if(fabsf(k%W+.5f-l.eye.x)<area && fabsf(k/W%W+.5f-l.eye.z)<area) nearbyBeams++;
-  }
-  bool dense=nearbyBeams>24;
+// When several shafts cross, alpha blends must stay in block order.
+// Give the worker a disjoint set of columns, including the glints on
+// the seam. The camera and traced lights remain fixed until the join.
+static void light_columns(Lens l,float t,bool dense,int left,int right) {
   for(int i=0;i<lightGrid.count;i++) {
     int k=lightGrid.cells[i],a=world[k];
     V q=v(k%W+.5f,k/(W*W)+.5f,k/W%W+.5f);
@@ -104,7 +105,7 @@ static void light_scene(Lens l,float fraction) {
         for(int j=0;j<4;j++) {
           float angle=phase+PI*.5f*j;
           V corner=v(cosf(angle)*.59f,.51f+.11f*sinf(angle*2),sinf(angle)*.59f);
-          trail_glint(l,add(q,corner),.058f,j&1 ? TEAL : WHITE,382);
+          clipped_glint(l,add(q,corner),.058f,j&1 ? TEAL : WHITE,382,left,right);
         }
       }
       continue;
@@ -115,18 +116,18 @@ static void light_scene(Lens l,float fraction) {
     if(active && lightGrid.distance[i]>1) {
       V start=add(q,mul(axis,.51f));
       float len=.5f*lightGrid.distance[i]-.52f;
-      light_strip(l,start,axis,len,t,col,dense);
+      light_strip(l,start,axis,len,t,col,dense,left,right);
       if(len>1 && z<14 && z>-len && fabsf(diff.y)<9) {
         for(float run=fmodf(t,2);run<len;run+=2) {
           V pulse=add(start,mul(axis,run));
-          trail_glint(l,pulse,.096f,col,118);
-          trail_glint(l,pulse,.038f,WHITE,318);
+          clipped_glint(l,pulse,.096f,col,118,left,right);
+          clipped_glint(l,pulse,.038f,WHITE,318,left,right);
         }
       }
       if(lightGrid.distance[i]<2*LIGHT_SPAN) {
         V hit=add(start,mul(axis,len));
-        trail_glint(l,hit,.16f,col,113);
-        trail_glint(l,hit,.061f,WHITE,396);
+        clipped_glint(l,hit,.16f,col,113,left,right);
+        clipped_glint(l,hit,.061f,WHITE,396,left,right);
       }
     }
     if(!close || z>9 || k+W*W>=SZ || solid(world[k+W*W])) continue;
@@ -139,15 +140,44 @@ static void light_scene(Lens l,float fraction) {
       col=GOLD;
       for(int side=-1;side<=1;side+=2) {
         V fleck=add(above,mul(cross,.34f*side));
-        trail_glint(l,fleck,.078f,GOLD,323);
-        trail_glint(l,fleck,.038f,WHITE,370);
+        clipped_glint(l,fleck,.078f,GOLD,323,left,right);
+        clipped_glint(l,fleck,.038f,WHITE,370,left,right);
       }
     }
     for(int j=-3;j<=3;j++)
-      trail_glint(l,add(above,mul(axis,j*.084f)),.072f,j==3 ? WHITE : col,408);
+      clipped_glint(l,add(above,mul(axis,j*.084f)),.072f,j==3 ? WHITE : col,408,left,right);
     for(int j=0;j<=1;j++) for(int sign=-1;sign<=1;sign+=2) {
       V wing=add(mul(axis,.165f-j*.084f),mul(cross,sign*(.09f+j*.084f)));
-      trail_glint(l,add(above,wing),.070f,col,412);
+      clipped_glint(l,add(above,wing),.070f,col,412,left,right);
     }
   }
+}
+
+static struct { Lens lens; float clock; } beamPass;
+static void right_lights(void) {
+  light_columns(beamPass.lens,beamPass.clock,true,SW/2,SW);
+}
+static void light_scene(Lens l,float fraction) {
+  vault_lights(l,fraction);
+  if(!lightGrid.count) return;
+  trace_lights();
+  float t=(s.tick%72+fraction)/12.f;
+  int nearbyBeams=0;
+  if(lightGrid.count>24) for(int i=0;i<lightGrid.count;i++) {
+    if(lightGrid.distance[i]<=1) continue;
+    int k=lightGrid.cells[i];
+    if(fabsf(k/(W*W)+.5f-l.eye.y)>14) continue;
+    float area=farclip+lightGrid.distance[i]*.5f;
+    if(fabsf(k%W+.5f-l.eye.x)<area && fabsf(k/W%W+.5f-l.eye.z)<area) nearbyBeams++;
+  }
+  bool dense=nearbyBeams>24;
+  if(worker && dense) {
+    beamPass.lens=l;
+    beamPass.clock=t;
+    rowJob=right_lights;
+    SDL_SemPost(begin_rows);
+    light_columns(l,t,true,0,SW/2);
+    SDL_SemWait(rows_done);
+    rowJob=NULL;
+  } else light_columns(l,t,dense,0,SW);
 }

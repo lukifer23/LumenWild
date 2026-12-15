@@ -28,19 +28,32 @@ static bool valid_book(const Portfolio *p) {
 }
 // Missing is fine. Never overwrite a symlink, inaccessible or newer file.
 enum { UNAVAILABLE=-2, CORRUPT=-1, ABSENT=0, READABLE=1 };
-static int plan_revision(int i,Portfolio *p) {
+static int profile_revision(const char *leaf,void *out,size_t size,D version) {
   char path[680];
-  snprintf(path,sizeof path,"%s/%s",basepath,planFiles[i]);
+  snprintf(path,sizeof path,"%s/%s",basepath,leaf);
   int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
   if (fd<0) return errno==ENOENT ? ABSENT : UNAVAILABLE;
   struct stat st;
-  if (fstat(fd,&st) || !S_ISREG(st.st_mode)) { close(fd); return UNAVAILABLE; }
-  ssize_t n;
-  do { n=read(fd,p,sizeof *p); } while(n<0 && errno==EINTR);
+  if(fstat(fd,&st) || !S_ISREG(st.st_mode)) { close(fd);return UNAVAILABLE; }
+  size_t done=0;
+  while(done<size) {
+    ssize_t n=read(fd,(U*)out+done,size-done);
+    if(n<0 && errno==EINTR) continue;
+    if(n<0) { close(fd);return UNAVAILABLE; }
+    if(!n) break;
+    done+=(size_t)n;
+  }
   close(fd);
-  if (n<0 || (n>=4 && p->version!=PLAN_VERSION && (p->version&0xffffff)==(PLAN_VERSION&0xffffff)))
-    return UNAVAILABLE;
-  return n==sizeof *p && st.st_size==(off_t)sizeof *p && valid_book(p) ? READABLE : CORRUPT;
+  if(done>=sizeof(D)) {
+    D id;
+    memcpy(&id,out,sizeof id);
+    if(id!=version && (id&0xffffff)==(version&0xffffff)) return UNAVAILABLE;
+  }
+  return done==size && st.st_size==(off_t)size ? READABLE : CORRUPT;
+}
+static int plan_revision(int i,Portfolio *p) {
+  int health=profile_revision(planFiles[i],p,sizeof *p,PLAN_VERSION);
+  return health==READABLE && !valid_book(p) ? CORRUPT : health;
 }
 static bool read_plans(PlanBook *dst) {
   *dst=(PlanBook){.book.version=PLAN_VERSION,.source=-1};

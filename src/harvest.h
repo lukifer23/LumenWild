@@ -8,13 +8,14 @@ static const char *resident(int i) {
 // Conversation reaches across the low altar at spawn. Only Y and the
 // resulting quote use this reach. Tools, feeding, and quick trades stay
 // at arm's length. Recheck terrain and crew between opening and accepting.
-static int resident_contact(Player *p,Hit h) {
+static int speaker_in_view(Player *p,Hit h,int id) {
   const float reach=5.25f;
-  float stop=clip_players(p-s.p,eyes(p),dir(p),reach);
+  float stop=clip_players(id,eyes(p),dir(p),reach);
   int j=in_sight(p,h,stop);
   if(j<0 || s.crit[j].kind<TRADER || s.crit[j].kind==MOTH) return -1;
   return j;
 }
+static int resident_contact(Player *p,Hit h) { return speaker_in_view(p,h,p-s.p); }
 typedef struct { int pay, cost, product, count; } Trade;
 static Trade quote(int role,int item) {
   if (role==FARMER) {

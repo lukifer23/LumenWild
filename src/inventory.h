@@ -176,7 +176,7 @@ static void inventory_panel(void) {
   text(-1,187,p->ttl ? GOLD : WHITE,1,"%s",p->ttl ? p->note :
        page==BOOK ? (n ? recipe_hint(p,cur) : "SELECT TO CLEAR THE FILTER") :
        page==VAULT ? "TEAL PACK    GOLD SHARED VAULT" : "X GEAR    GOLD FRAME IS ACTIVE SLOT");
-  text(-1,204,TEAL,1,"%s",page==BAG ? "L1 R1 SLOT    A PIN    Y NEXT STOCK" :
+  text(-1,204,TEAL,1,"%s",page==BAG ? "L1 R1 SLOT   A PIN   Y NEXT STOCK   R2 BELTS" :
        page==BOOK ? (pinnedRecipe==cur ? "A CRAFT   Y BATCH   X UNPIN RECIPE" : "A CRAFT   Y BATCH   X PIN RECIPE") :
        "A MOVE ALL   Y TAKE ALL   L1 STORE 1   R1 TAKE 1");
   text(-1,222,DIM,1,"UP DOWN BROWSE   SELECT FILTER   B %s",

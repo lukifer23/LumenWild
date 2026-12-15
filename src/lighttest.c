@@ -267,6 +267,56 @@ static void resume_light(void) {
   closeworld();
   puts("PASS upgrade with exact rollback copy, paused in doorway, reopened and relit, worker save and rejected missing tag");
 }
+// At the seam a single shaft can cover both halves. Test all four
+// directions, near-vertical views, moving flecks, clipped endpoints,
+// multiple crossed beams, and the "fine" path for distant strokes.
+static void light_seams(void) {
+  generate(544,1);
+  for(int x=43;x<=84;x++) for(int z=43;z<=84;z++) for(int y=26;y<44;y++)
+    put(x,y,z,AIR);
+  for(int n=0;n<48;n++) {
+    int offset=54+n%20,y=30+n/20;
+    put(52,y,offset,SUN_E);
+    put(75,y,offset,SUN_W);
+    put(offset,y,52,SUN_S);
+    put(offset,y,75,SUN_N);
+    put(70,y,offset,n%2 ? GLASS : ROCK);
+  }
+  refresh_sky();trace_lights();
+  assert(lightGrid.count==LIGHT_LIMIT);
+  assert(!SDL_Init(SDL_INIT_TIMER));
+  start_worker();assert(worker);
+  Player *p=self();
+  int count=0;
+  D variation=0;
+  for(int i=0;i<144;i++) {
+    float u=i*PI/12;
+    p->pos=v(64.5f+8*sinf(u),28.9f+9*cosf(i*.19f),64.5f+10*cosf(u));
+    p->yaw=remainderf(u*1.53f,2*PI);
+    p->pitch=(i%3==0 ? -.78f : 1.32f)*cosf(i*.47f);
+    s.tick=71+i;
+    set_projection(i%3 ? 195 : 131);
+    Lens l=lens(p);
+    for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) {
+      depth[y][x]=i%2 ? 42.f : (float)((x*13+y*7)%29);
+      pixels[y][x]=0x19252e;
+    }
+    D z=digest((const U*)depth,sizeof depth);
+    float phase=(s.tick%72+.375f)/12.f;
+    light_columns(l,phase,true,0,SW);
+    D color=digest((const U*)pixels,sizeof pixels);
+    variation^=color;
+    for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) pixels[y][x]=0x19252e;
+    light_scene(l,.375f);
+    assert(color==digest((const U*)pixels,sizeof pixels) && z==digest((const U*)depth,sizeof depth));
+    assert(!rowJob);
+    count++;
+  }
+  assert(variation);
+  set_projection(195);
+  stop_worker();SDL_Quit();
+  printf("PASS %d split and full-width beam renders with crossed light, near-vertical views, depth and seam checks\n",count);
+}
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<sizeof basepath);
   strcpy(basepath,argv[1]);
@@ -277,5 +327,6 @@ int main(int argc,char **argv) {
   music_and_tools();powered_history();
   check_relay_builds();
   resume_light();
+  light_seams();
   return 0;
 }

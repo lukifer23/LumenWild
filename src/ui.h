@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=24 };
+enum { GUIDE_PAGES=26 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -138,8 +138,8 @@ static void openpage(int i) {
     slotinfo();
   filtered=false;
   // A quick tab change or return to play must not discard a queued co-op action.
-  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS) &&
-                (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || (i>=BAG && i<=VAULT));
+  bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==BELTS) &&
+                (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || i==BELTS || (i>=BAG && i<=VAULT));
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
         i==BOOK ? bench_focus(self()) : 0;
@@ -295,6 +295,7 @@ static void sendop(int op, int item) {
 #include "crossings.h"
 #include "notebook.h"
 #include "planbook.h"
+#include "toolbelts.h"
 #include "airtrail.h"
 #include "crew.h"
 #include "workshop.h"
@@ -303,8 +304,9 @@ static void sendop(int op, int item) {
 #include "bedtime.h"
 #include "talk.h"
 #include "huntpanel.h"
+#include "stickprofile.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
-static void prefs(bool save) {
+static bool prefs(bool save) {
   char filename[650];
   optionspath(filename);
   if (save)
@@ -314,15 +316,19 @@ static void prefs(bool save) {
     char temp[680];
     snprintf(temp,sizeof temp,"%s.XXXXXX",filename);
     int fd=mkstemp(temp);
-    if (fd<0) { warn("SETTINGS NOT SAVED"); return; }
+    if (fd<0) { warn("SETTINGS NOT SAVED"); return false; }
     bool ok=dprintf(fd,"%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", hd, farclip, sense, sound,
-        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning, hudStyle, hideLights)>0 && !fsync(fd);
+        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning, hudStyle, hideLights)>0 &&
+        write_sticks(fd) && !fsync(fd);
     if (close(fd) || !ok || rename(temp,filename)) {
       unlink(temp);
       warn("SETTINGS NOT SAVED");
-    } else if (!sync_folder(basepath)) warn("CHECK SETTINGS AFTER RESTART");
-    return;
+      return false;
+    }
+    if (!sync_folder(basepath)) warn("CHECK SETTINGS AFTER RESTART");
+    return true;
   }
+  padProfile=factoryPad;
   FILE *f = fopen(filename,"r");
   if (f) {
     int a, b, c, d, e;
@@ -345,9 +351,11 @@ static void prefs(bool save) {
       keepRunning=fscanf(f,"%d",&flag)==1 && flag!=0;
       hudStyle=fscanf(f,"%d",&flag)==1 && (unsigned)flag<HUD_COUNT ? flag : HUD_FIELD;
       hideLights=fscanf(f,"%d",&flag)==1 && flag==1;
+      read_sticks(f);
     }
     fclose(f);
   }
+  return true;
 }
 static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == PLAY)
@@ -1217,7 +1225,19 @@ static void guide(void) {
        "TURN PRISM   ADD GLASS","RECEIVER   ADD A LANTERN",
        "BEAMS TRAVEL 24 BLOCKS THROUGH GLASS","L2 TURN A LAMP OR PRISM A QUARTER TURN",
        "MOUNT A RECEIVER ON A DOOR OR MUSIC BOX","TURN THE LIGHT AWAY TO SWITCH IT OFF",
-       "TRY THE SUN ARCH   L2 AT ITS LEFT PRISM"}};
+       "TRY THE SUN ARCH   L2 AT ITS LEFT PRISM"},
+      {"TOOL BELTS   X PACK THEN R2", "UP DOWN   FOUR PRESETS AND SIX OF YOURS",
+       "LEFT RIGHT CHOOSE THE STARTING ITEM", "A EQUIP   PINK DOT MEANS OUT OF STOCK",
+       "X COPY CURRENT   Y EDIT THE HIGHLIGHT", "D PAD PICK ITEM   L1 R1 PICK SLOT",
+       "A PIN   SELECT CHOOSE STARTING SLOT", "X NAME   Y CHOOSE SAVE DESTINATION",
+       "START SAVE   B CANCEL   R3 REMOVE", "BELTS WORK ACROSS ALL YOUR WORLDS",
+       "ONLY SHORTCUTS TRAVEL BETWEEN ISLANDS"},
+      {"TUNE STICKS   SETTINGS THEN Y THEN X", "L1 R1   LEFT MOVE OR RIGHT LOOK",
+       "RELEASE THE STICK AND TAP Y TO CENTER", "GOLD INPUT   TEAL GAME MOVEMENT",
+       "D PAD UP DOWN   CHOOSE A SETTING", "LEFT RIGHT ADJUST   MOVE STICK TO TEST",
+       "RAISE DEAD ZONE TO STOP DRIFT", "LOWER FULL TILT TO REACH TOP SPEED",
+       "RAISE FINE CONTROL TO AIM MORE SLOWLY", "X RESET THIS STICK   B CANCEL CHANGES",
+       "A SAVES BOTH STICKS ON THIS DEVICE"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)

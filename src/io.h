@@ -29,9 +29,9 @@ _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
 _Static_assert(offsetof(State,lightworks)==3276 && sizeof(State)==3280,"preserve v18 body");
-#define WIRE_REV 40
-enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design) };
-_Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && sizeof(Cmd)==160,"control message sizes");
+#define WIRE_REV 41
+enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design), BELT_CMD=QUOTED_CMD+8 };
+_Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
@@ -926,6 +926,20 @@ static bool join(const char *ip, int port, int id) {
   return true;
 }
 static void merge(Cmd *d, Cmd c) {
+  // A release must retain the shortcuts. A second hand action in
+  // the same tick cannot reinterpret a layout as a personal build.
+  if(c.op==WEAR_BELT || (!c.op && d->op==WEAR_BELT)) {
+    if(!c.op) {
+      c.op=d->op;
+      c.item=d->item;
+      memcpy(c.layout,d->layout,sizeof c.layout);
+    }
+    c.slot=-1;
+    int hands=USE|ACT|DIG|(DIG<<TAP_SHIFT)|CONTACT_MASK|BUILD_MASK;
+    d->bits&=~hands;
+    c.bits&=~hands;
+    d->slot=-1;
+  }
   int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS);
   // A press and release can arrive together over the cable. Keep the
   // press for one tick, independently of the most recent held state.
@@ -1021,10 +1035,13 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       dirty=milestone=true;
       return true;
     }
-    if (kind!=2 || (n!=BASIC_CMD && n!=QUOTED_CMD && n!=sizeof(Cmd))) return false;
+    if (kind!=2 || (n!=BASIC_CMD && n!=QUOTED_CMD && n!=BELT_CMD && n!=sizeof(Cmd))) return false;
     Cmd c={0};
     memcpy(&c,a,n);
-    if (c.bits&QUOTED_USE) {
+    if (n==BELT_CMD || c.op==WEAR_BELT) {
+      if(n!=BELT_CMD || c.op!=WEAR_BELT || c.slot!=-1 || !valid_layout(c.layout,c.item) ||
+         (c.bits&(USE|ACT|DIG|BUILD_MASK|TAP_MASK|CONTACT_MASK))) return false;
+    } else if (c.bits&QUOTED_USE) {
       if (n!=QUOTED_CMD || !(c.bits&USE) || (c.bits&PERSONAL_PLAN)) return false;
     } else if (c.bits&PERSONAL_PLAN) {
       if (n!=sizeof(Cmd) || !(c.bits&USE)) return false;
@@ -1212,7 +1229,7 @@ static void pump(void) {
 static void transmit(Cmd c) {
   if (!joined)
     return;
-  int bytes=c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
+  int bytes=c.op==WEAR_BELT ? BELT_CMD : c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
   memcpy(packet+16,&c,bytes);
   enqueue(peers,wrap(2,bytes));
 }

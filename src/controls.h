@@ -1,17 +1,30 @@
 #pragma once
-// Normalize the pair after removing a circular dead zone. Slow rotation
-// gets more physical stick travel without reducing the maximum turn rate.
+// Preserve the travel to each physical end after subtracting a measured
+// center. Apply the dead zone to the length, never to each axis separately.
 typedef struct { float x,y; } Stick;
-static Stick response(float x,float y,bool look) {
-  float r=hypotf(x,y);
-  const float dead=.16f;
-  if (r<=dead) return (Stick){0};
-  float t=limit((r-dead)/(.97f-dead),0,1);
-  float gain=(look ? t*(.37f+.63f*t) : t)/r;
+static float centered(float value,int zero) {
+  if(!zero) return value;
+  float start=zero*(1.f/32768);
+  return limit((value-start)/(value>=start ? 1-start : 1+start),-1,1);
+}
+static Stick stick_response(float x,float y,StickProfile v) {
+  x=centered(x,v.x);
+  y=centered(y,v.y);
+  float r=hypotf(x,y),dead=v.dead/100.f;
+  if(r<=dead) return (Stick){0};
+  float t=limit((r-dead)/(v.full/100.f-dead),0,1);
+  float gain=t*((100-v.curve)/100.f+(v.curve/100.f)*t)/r;
   return (Stick){x*gain,y*gain};
+}
+static Stick response(float x,float y,bool look) {
+  return stick_response(x,y,padProfile.stick[look]);
 }
 static Stick read_stick(int first) {
   return response(axis(first),axis(first+1),first==2);
+}
+static float menu_axis(int n) {
+  StickProfile v=padProfile.stick[0];
+  return centered(axis(n),n ? v.y : v.x);
 }
 // Menus share the D-pad path, including selectors with their own tabs.
 // Ignore a walk carried into a menu until the stick comes back to center.
@@ -172,7 +185,7 @@ static double display_hz(SDL_Window *win) {
 // after an idle scan. Include both painting and presenting in the budget.
 static bool moving_finder(void);
 // Taps at the stove need the same presentation cadence as walking.
-static bool live_scene(void) { return page==PLAY || page==COOKBOOK || moving_finder(); }
+static bool live_scene(void) { return page==PLAY || page==PAD || page==COOKBOOK || moving_finder(); }
 static bool frame_due(Cadence *c,Uint64 now,Uint64 freq,double hz,bool synced) {
   int mode=live_scene() ? 1+frameRate : 0;
   if (mode!=c->mode) *c=(Cadence){.mode=mode};
@@ -193,8 +206,13 @@ static bool frame_due(Cadence *c,Uint64 now,Uint64 freq,double hz,bool synced) {
 
 // Inspect the SDL mapping actually opened on this handheld. This panel
 // reads controls without moving a player or issuing world commands.
+#include "tuning.h"
 static int padReturn;
 static void pad_panel(void) {
+  if(padEdit.open) {
+    tuning_panel(millis(),axis(2*padEdit.which),axis(2*padEdit.which+1),pad!=NULL);
+    return;
+  }
   box(0,0,SW,SH,0x091423);
   text(14,10,GOLD,2,"CONTROLLER");
   text(216,14,pad ? TEAL : PINK,1,"%s",pad ? "PAD CONNECTED" : "NO PAD FOUND");
@@ -232,7 +250,7 @@ static void pad_panel(void) {
     box(x,y,70,13,on ? TEAL : 0x203850);
     text(x+4,y+3,on ? INK : WHITE,1,"%s",names[i]);
   }
-  text(-1,205,DIM,1,"WHITE MARK ON EACH BAR IS THE TRIGGER POINT");
-  text(-1,222,!audio || !sound ? PINK : TEAL,1,"%s",!audio ? "AUDIO UNAVAILABLE   B OR START BACK" :
-       !sound ? "SFX MUTED   B OR START BACK" : "A TEST HURT SOUND   B OR START BACK");
+  text(-1,205,padEdit.note ? GOLD : DIM,1,"%s",padEdit.note ? padEdit.note : "WHITE MARK IS THE TRIGGER POINT");
+  text(-1,222,!audio || !sound ? PINK : TEAL,1,"%s",!audio ? "X TUNE STICKS   AUDIO UNAVAILABLE   B BACK" :
+       !sound ? "X TUNE STICKS   SFX MUTED   B BACK" : "X TUNE STICKS   A HURT SOUND   B BACK");
 }
