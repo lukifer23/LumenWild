@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -145,6 +145,7 @@ static void apply_blocks(const int *cells,const U *blocks,int count) {
   for(int j=0;j<count;j++) change(cells[j],blocks[j]);
   effect_group(0);
 }
+static const char clockPlaced[]="RUN CLOCK   L2 START   Y COURSE CARD";
 static void give(Player *p, int a, int n) {
   if (a > 0 && a < ITEMS)
     p->inv[a] = min(999, p->inv[a] + n);
@@ -212,6 +213,7 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "tram.h"
 #include "placement.h"
 #include "design.h"
+#include "kit.h"
 #include "lightworks.h"
 #include "bells.h"
 #include "gear.h"
@@ -658,7 +660,7 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
     if (rail_plan(plan.shape))
       msg(p,record ? "SELECT END BUILD   THEN Y ON TRACK" : "STAND ON TRACK   Y RIDE   B LEAVE");
     if(race_plan(plan.shape) && plan.shape!=DECK_TILE) msg(p,plan.shape==JUMP_TILE ? "SPRING MAT   A LEAP   HOLD B TO LAND" :
-       plan.shape==CHIME_TILE ? "BELL TILE   PAIR WITH A RUN CLOCK" : "RUN CLOCK   L2 START   Y COURSE CARD");
+       plan.shape==CHIME_TILE ? "BELL TILE   PAIR WITH A RUN CLOCK" : clockPlaced);
     if (plan.shape==SUN_ARCH) msg(p,"L2 TURN THE PRISM ON THE LEFT");
     if (light_plan(plan.shape)) msg(p,plan.shape==LIGHT_CATCH ?
       "AIM A LIGHT AT THE RECEIVER" : plan.shape==BEAM_LAMP ?
@@ -1079,8 +1081,11 @@ static void player(Player *p, Cmd c) {
   p->cool = max(0, p->cool - 1);
   p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
-  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG || c.op==HOST_VISIT ? 0 : c.bits);
-  if(c.op==HOST_VISIT) {
+  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG || c.op==HOST_VISIT || c.op==PREPARE_KIT ? 0 : c.bits);
+  if(c.op==PREPARE_KIT) {
+    prepare_kit(p,c);
+    c=(Cmd){.slot=-1};
+  } else if(c.op==HOST_VISIT) {
     host_visit(p,c);
     c=(Cmd){.slot=-1};
   } else if(c.op==WRITE_SONG) {

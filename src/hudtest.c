@@ -2,6 +2,37 @@
 #include "main.c"
 #undef main
 
+static void letter_edges(void) {
+  static D expected[SH][SW];
+  for(int pass=0;pass<4;pass++) {
+    memset(expected,0x37,sizeof expected);
+    memset(pixels,0x37,sizeof pixels);
+    for(int j=0;j<LEN(letters);j++) {
+      int size=pass==0 ? 1 : pass==1 ? 2 : pass==2 ? 3 : 1;
+      int x=j%10*31-2,y=j/10*31+5;
+      if(pass==3) {
+        int edge=j%4;
+        x=edge==0 ? -3 : edge==1 ? SW-3 : j/4*14;
+        y=edge==2 ? -4 : edge==3 ? SH-4 : j/4*14;
+      }
+      D ink=hash(j)&0xffffff;
+      text(x,y,ink,size,"%c",alphabet[j]);
+      for(int r=0;r<7*size;r++) for(int c=0;c<5*size;c++)
+        if((unsigned)(y+r)<SH && (unsigned)(x+c)<SW && (letters[j][c/size]>>(r/size)&1))
+          expected[y+r][x+c]=ink;
+    }
+    assert(!memcmp(expected,pixels,sizeof pixels));
+  }
+  assert(strchr(alphabet,'*') && strchr(alphabet,','));
+  static D centered[SH][SW];
+  memset(pixels,0,sizeof pixels);
+  text(-1,39,GOLD,1,"CUT STONE 15/24");
+  memcpy(centered,pixels,sizeof pixels);
+  memset(pixels,0,sizeof pixels);
+  text(-1,39,GOLD,1,"%s %d/%d",names[BLOCK],15,24);
+  assert(!memcmp(centered,pixels,sizeof pixels));
+  printf("PASS all %d glyphs at three sizes, four screen edges and centered inventory totals\n",LEN(letters));
+}
 static void scene(const char *name) {
   paint();
   D sum=digest((U*)pixels,sizeof pixels);
@@ -133,7 +164,7 @@ static void layouts(void) {
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<540 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
-  strcpy(basepath,argv[1]); textures(); front(); preferences(); new_mode(0);
+  strcpy(basepath,argv[1]); textures(); letter_edges(); front(); preferences(); new_mode(0);
   layouts();
   return 0;
 }

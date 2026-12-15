@@ -49,6 +49,10 @@ static void leave_plans(void) {
 static bool store_drawing(const Drawing *d) {
   const char *err=write_drawing(&desk.library,personalSlot,d);
   if(err) { warn(err); cue(FXBack,.46f,.75f,0); return false; }
+  if(kitPin.drawing==personalSlot+1) {
+    if(memcmp(&kitPin.copy.form,&d->form,sizeof d->form)) kitPin=(BuildPin){0};
+    else kitPin.copy=*d;
+  }
   desk.screen=BROWSE_PLANS;
   desk.offset=0;
   cue(FXSetGlass,.45f,1.2f,0);

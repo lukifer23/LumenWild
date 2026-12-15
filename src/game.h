@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.8"
+#define LUMENWILD_VERSION "4.9"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -111,8 +111,10 @@ static void rain(Player *cam) {
 #include "postcards.h"
 #include "outingview.h"
 #include "cookview.h"
+#include "kitmenu.h"
 static void paint(void) {
   houseBeat.live=false;
+  if(kitDesk.open) { kit_panel();return; }
   if(page==COURSE_CARD) { clock_panel();return; }
   if(page==GUESTBOOK) { room_panel(liveEffects ? millis() : s.tick*33u);return; }
   if(page==STUDIO) { music_panel(millis());return; }
@@ -151,13 +153,14 @@ static void paint(void) {
   poseFraction=page==PLAY && liveEffects && !rawCamera ? limit(renderFraction,0,1) : 1;
   if (page==PLAY) animate_crew();
   // These panels cover the whole screen. No terrain work while browsing.
+  if (page==HELP) { guide();return; }
   if (inventory_page()) { inventory_panel(); return; }
   if (page==CHARMS) { charm_panel(liveEffects ? millis() : s.tick*33); return; }
   if (page==GEAR) { gear_panel(); return; }
   if (page==STYLE) { style_panel(); return; }
   if (page==TALK) { conversation(liveEffects ? millis()/33u : s.tick); return; }
   if (page == CONNECT || page == WAITING ||
-      ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
+      (page == OPTIONS && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
     // The menu background is static until the view settings change.
     static D panorama[SH][SW];
@@ -460,6 +463,7 @@ static void sleep_controls(bool sleeping) {
 #include "railinput.h"
 static void trigger_edge(int t) {
   if (freeze) return;
+  if(kitDesk.open) { kit_button(t ? 16 : 15);return; }
   if(page==STUDIO) { studio_history(t);return; }
   if(page==BAG && t) { belt_page();cue(FXPack,.44f,1,0);return; }
   if(page==PLANS) {
@@ -523,6 +527,14 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if(kitDesk.open) { kit_button(b);return; }
+  if(page==PLANS && (b==6 || (catalogOrigin>=0 && b!=7))) {
+    if(plan_index_button(b)) cue(b==0 ? FXPack : b==1 ? FXBack : FXTurn,.42f,1,0);
+    return;
+  }
+  if(b==7 && (page==PLANS || inventory_page() || (page==MY_PLANS && desk.screen==BROWSE_PLANS))) {
+    open_kit();return;
+  }
   if(page==COURSE_CARD) { clock_button(b);return; }
   if(page==GUESTBOOK) { room_button(b);return; }
   if(page==STUDIO) { music_button(b);return; }
@@ -844,6 +856,7 @@ static void key(SDL_Scancode k) {
   }
   switch (k) {
   case SDL_SCANCODE_G:
+    if(kitDesk.open) { button(8);break; }
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
     } else if (page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
@@ -853,7 +866,7 @@ static void key(SDL_Scancode k) {
     if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
     break;
   case SDL_SCANCODE_TAB:
-    if (page==TITLE || page==STUDIO || page==GUESTBOOK || page==COURSE_CARD) button(6);
+    if (page==TITLE || page==STUDIO || page==GUESTBOOK || page==COURSE_CARD || page==PLANS || kitDesk.open) button(6);
     else if (page==MAP || page==CROSSINGS) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
@@ -905,12 +918,12 @@ static void key(SDL_Scancode k) {
     button(4);
     break;
   case SDL_SCANCODE_F:
-    if (page==MAP || page==PAUSED || page==FIELD_LENS) button(7);
+    if (page==MAP || page==PAUSED || page==FIELD_LENS || page==PLANS || page==MY_PLANS || inventory_page()) button(7);
     if (page == PLAY)
       next.bits |= FLY;
     break;
   case SDL_SCANCODE_R:
-    if (page==PLANS || page==STUDIO) trigger_edge(0);
+    if (page==PLANS || page==STUDIO || kitDesk.open) trigger_edge(0);
     if (page==MAP) atlas_herd();
     if (page == PLAY)
       next.bits |= USE;
@@ -1179,6 +1192,8 @@ static int game(int argc, char **argv) {
     if(tuning && padEdit.sampling && !sleeping)
       center_read(millis(),pad!=NULL,(int)(axis(2*padEdit.which)*32768),(int)(axis(2*padEdit.which+1)*32768));
     if (page==PLAY || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
+    else if (kitDesk.open) screen+=100*(1+!!kitDesk.quote);
+    else if (catalogOrigin>=0 || indexCursor>=0) screen+=300;
     else if (page==BELTS) screen+=100*rack.page;
     else if (page==COURSE_CARD) screen+=100*courseCard.tab;
     else if (page==GUESTBOOK) screen+=100*stay.mode;
@@ -1271,6 +1286,8 @@ static int game(int argc, char **argv) {
       if(!practice_input(&c)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
       cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
+      if(c.op==PREPARE_KIT)
+        c=(Cmd){.op=PREPARE_KIT,.item=c.item,.slot=-1,.surface=c.surface,.design=c.design};
       if(c.op==HOST_VISIT)
         c=(Cmd){.op=HOST_VISIT,.item=c.item,.slot=-1,.surface=c.surface,.meeting=c.meeting};
       if(c.op==WRITE_SONG)
@@ -1402,6 +1419,7 @@ static int game(int argc, char **argv) {
     fishing_feedback();
     grazer_feedback();
     outing_feedback();
+    kit_feedback();
     int glow=bonded(s.crit+WEST_MOTH) | (bonded(s.crit+EAST_MOTH)<<1);
     if (page==PLAY && priorGlow>=0 && (glow & ~priorGlow)) {
       cue(FXChink,.46f,1.17f,0);

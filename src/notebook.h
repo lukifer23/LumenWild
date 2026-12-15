@@ -67,6 +67,7 @@ static void restore_route(bool fresh) {
   Player *p=self();
   memset(&journal,0,sizeof journal);
   pinnedRecipe=-1;
+  kitPin=(BuildPin){0};
   tracking=!s.won && !s.loss && (s.mode==0 || s.mode==3) ? 3 : 0;
   if (fresh || slot<1 || slot>SLOTS) return;
   Notebook book;
@@ -74,6 +75,7 @@ static void restore_route(bool fresh) {
   Bookmark b=book.island[slot-1];
   if (!b.used || b.seed!=s.seed || b.mode!=s.mode || !p->active) return;
   if (b.recipe<=LEN(recipes)) pinnedRecipe=(int)b.recipe-1;
+  else if(b.recipe==255 && s.mode!=2) load_kit_pin();
   if (b.route>0 && b.route<3 && s.crit[6].kind!=FARMER) return;
   if (visit_route(b.route)) {
     tracking=visit_open(b.route-VISIT_ROUTE) ? b.route : 0;
@@ -96,7 +98,8 @@ static bool remember_route(void) {
   Notebook book;
   bool valid=read_notebook(&book);
   lastIsland=slot;
-  Bookmark b={s.seed,s.mode,tracking,pinnedRecipe+1,1};
+  if(kitPin.kit.count && !store_kit_pin()) return false;
+  Bookmark b={s.seed,s.mode,tracking,kitPin.kit.count ? 255 : pinnedRecipe+1,1};
   if (valid && (int)book.last==slot && !memcmp(book.island+slot-1,&b,sizeof b)) return true;
   book.last=slot;
   book.island[slot-1]=b;

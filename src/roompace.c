@@ -7,8 +7,9 @@
 #include "drmread.h"
 #include "lodgestress.h"
 #include "runstress.h"
+#include "kitstress.h"
 
-enum { CAMP_BOX, MELODY_GRID, RECORDS, BEAMS, VERANDA, COAT_VIEW, RACE_FIRST, RACE_CHASE, ROOM_SAMPLES=240 };
+enum { CAMP_BOX, MELODY_GRID, RECORDS, BEAMS, VERANDA, COAT_VIEW, RACE_FIRST, RACE_CHASE, GATHER_VIEW, BILL_VIEW, ROOM_SAMPLES=240 };
 typedef struct {
   Uint64 start,painted,end;
   struct drm_crtc_get_sequence scan;
@@ -42,6 +43,8 @@ static void prepare_room(int scene) {
     }
     studio.mode=PIANO_CASE;
     studio_play(true);
+  } else if(scene>=GATHER_VIEW) {
+    supply_setup(scene==BILL_VIEW);
   } else if(scene>=RACE_FIRST) {
     circuit_setup(scene==RACE_CHASE);
   } else if(scene>=VERANDA) {
@@ -72,7 +75,8 @@ static void room_turn(int scene,int i) {
     if(!(i%60)) music_button(10);
   } else if(scene==RECORDS) {
     if(!(i%30)) { music_button(12);music_button(2); }
-  } else if(scene>=RACE_FIRST) circuit_view(a);
+  } else if(scene>=GATHER_VIEW) supply_turn(a,i);
+  else if(scene>=RACE_FIRST) circuit_view(a);
   else if(scene>=VERANDA) veranda_turn(a);
   else {
     p->pos=v(64.5f+8.f*sinf(a),30+.91f*(1+cosf(a)),89.f+.65f*cosf(a));
@@ -108,7 +112,7 @@ int main(int argc,char **argv) {
   char path[650];snprintf(path,sizeof path,"%s/frames.csv",argv[1]);
   FILE *out=fopen(path,"w");assert(out);
   fputs("scene,rate,frame,interval_ms,paint_ms,flip_ms,scans,scan_ms,tick_delta,phase_ms\n",out);
-  const char *labels[]={"music-box","editor","record-case","projectors","lodge","innkeeper","bell-run","skyrunner"};
+  const char *labels[]={"music-box","editor","record-case","projectors","lodge","innkeeper","bell-run","skyrunner","gather","receipt"};
   for(int scene=0;scene<LEN(labels);scene++) {
     prepare_room(scene);
     D tick=s.tick;
@@ -126,7 +130,7 @@ int main(int argc,char **argv) {
         if(i==35) assert(begin_autosave());
         assert(finish_write(false)>=0);
       } else if(scene==BEAMS) s.tick=desired;
-      else if(scene>=VERANDA) while(s.tick<desired) step();
+      else if(scene>=VERANDA && scene!=BILL_VIEW) while(s.tick<desired) step();
       poseFraction=(float)fmod((before-start)*30./freq,1.);
       room_turn(scene,i);
       soundtrack();paint();

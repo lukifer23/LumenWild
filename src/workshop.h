@@ -155,7 +155,9 @@ static void switch_plans(int step) {
   cur=planSets[id].start;
   notice[0]=0;
 }
+#include "planindex.h"
 static void plans_panel(void) {
+  if(catalogOrigin>=0) {plan_index();return;}
   static const char *tips[]={
     "ONE BLOCK", "3 WIDE", "3 WIDE  2 HIGH", "3X3 FLOOR", "3 STEPS",
     "5X5 PITCHED ROOF", "L2 OPEN OR CLOSE", "L2 READ TIPS", "L2 BAKE PIES",
@@ -232,8 +234,9 @@ static void plans_panel(void) {
   else if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
   else text(136,188,TEAL,1,"%s",tips[cur]);
   if(notice[0]) text(-1,210,PINK,1,"%s",notice);
-  else text(-1,210,DIM,1,"UP DOWN %02d/%02d   L2 R2 SET   %s",cur+1,PLAN_COUNT,
-            !client && listenfd<0 ? "SELECT BUILD MODE" : "LEFT RIGHT SKIP 4");
+  else text(-1,210,DIM,1,"%02d/%02d   L2 R2 SET   START INDEX   %s",cur+1,PLAN_COUNT,
+            !client && listenfd<0 ? "SELECT BUILD" : "< > SKIP 4");
   if(gift) text(-1,225,WHITE,1,"Y %s   A HINT   X TURN   B BACK",tracking==VISIT_ROUTE+cur-MOSS_MILL ? "UNTRACK" : "TRACK GIFT");
-  else text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");
+  else text(-1,225,WHITE,1,"%s",unlocked(cur) ?
+            "A USE   X TURN   Y SUPPLIES   L3 LIST   B BACK" : "A HINT   X TURN   Y HINT   B BACK");
 }

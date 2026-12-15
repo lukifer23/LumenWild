@@ -41,7 +41,7 @@ _Static_assert(sizeof(Sunbrace)==12 && offsetof(State,songs)==3328,"v20 Sunbrace
 _Static_assert(offsetof(State,guests)==3616,"v21 song book");
 _Static_assert(offsetof(State,runs)==3696,"v22 lodge register");
 _Static_assert(sizeof(State)==4004,"v23 bell courses");
-#define WIRE_REV 45
+#define WIRE_REV 46
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -963,10 +963,10 @@ static bool join(const char *ip, int port, int id) {
   return true;
 }
 static void merge(Cmd *d, Cmd c) {
-  // A visit or score is one transaction. A queued aim, use or release cannot
+  // A visit, batch of supplies or score is one transaction. A queued aim, use or release cannot
   // replace its contents or move its target in the same tick.
-  if(c.op==WRITE_SONG || c.op==HOST_VISIT) { *d=c;return; }
-  if(d->op==WRITE_SONG || d->op==HOST_VISIT) return;
+  if(c.op==WRITE_SONG || c.op==HOST_VISIT || c.op==PREPARE_KIT) { *d=c;return; }
+  if(d->op==WRITE_SONG || d->op==HOST_VISIT || d->op==PREPARE_KIT) return;
   // A release must retain the shortcuts. A second hand action in
   // the same tick cannot reinterpret a layout as a personal build.
   if(c.op==WEAR_BELT || (!c.op && d->op==WEAR_BELT)) {
@@ -1079,7 +1079,11 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     if (kind!=2 || (n!=BASIC_CMD && n!=QUOTED_CMD && n!=BELT_CMD && n!=SONG_CMD && n!=sizeof(Cmd))) return false;
     Cmd c={0};
     memcpy(&c,a,n);
-    if(c.op==HOST_VISIT) {
+    if(c.op==PREPARE_KIT) {
+      if(n!=(personal_kit(kit_from(c.item)) ? (int)sizeof c : QUOTED_CMD) ||
+         c.slot!=-1 || c.bits || c.dx || c.dz || c.yaw || c.pit ||
+         !valid_kit_cmd(c)) return false;
+    } else if(c.op==HOST_VISIT) {
       if(n!=VISIT_CMD || c.slot!=-1 || c.bits || c.dx || c.dz || c.yaw || c.pit ||
          !valid_visit(c)) return false;
     } else if(n==SONG_CMD || c.op==WRITE_SONG) {
@@ -1292,7 +1296,8 @@ static void pump(void) {
 static void transmit(Cmd c) {
   if (!joined)
     return;
-  int bytes=c.op==HOST_VISIT ? VISIT_CMD : c.op==WRITE_SONG ? SONG_CMD : c.op==WEAR_BELT ? BELT_CMD :
+  int bytes=c.op==PREPARE_KIT ? (personal_kit(kit_from(c.item)) ? (int)sizeof c : QUOTED_CMD) :
+            c.op==HOST_VISIT ? VISIT_CMD : c.op==WRITE_SONG ? SONG_CMD : c.op==WEAR_BELT ? BELT_CMD :
             c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
   memcpy(packet+16,&c,bytes);
   enqueue(peers,wrap(2,bytes));

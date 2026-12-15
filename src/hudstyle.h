@@ -15,6 +15,9 @@ static void route_mark(float turn) {
   needle.active=true;
   needle.angle=turn;
 }
+#if defined(__GNUC__)
+__attribute__((format(printf,2,3)))
+#endif
 static void route_line(D color,const char *fmt,...) {
   needle.color=color;
   va_list args;

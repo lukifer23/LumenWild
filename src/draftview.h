@@ -71,8 +71,8 @@ static void desk_panel(void) {
     text(-1,193,PINK,1,"%s   %s ?",erase ? "REMOVE" : "OVERWRITE",drawing_title(saved_drawing()));
   } else if(notice[0]) text(-1,193,strstr(notice,"SAVED") || strstr(notice,"REMOVED") ? TEAL:PINK,1,"%s",notice);
   else text(-1,193,DIM,1,"%s",review ? "L1 R1 VIEW   X DISCARD   B ADJUST" :
-      stored ? (desk.face&4 ? "L1 R1 TURN   R3 UNMIRROR   SELECT REMOVE" :
-                              "L1 R1 TURN   R3 MIRROR   SELECT REMOVE") :
+      stored ? (desk.face&4 ? "L1 R1 TURN  R3 UNMIRROR  L3 LIST  SELECT REMOVE" :
+                              "L1 R1 TURN  R3 MIRROR  L3 LIST  SELECT REMOVE") :
                "YOUR LIBRARY STAYS ON THIS DEVICE");
   box(0,208,SW,32,0x182d44);
   if (confirm) {

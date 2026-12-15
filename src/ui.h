@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=30 };
+#include "contents.h"
 static bool clockModifier;
 enum {
   TITLE,
@@ -35,7 +35,7 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "RUN CLOCK", "BELL TILE", "SPRING MAT", "BELL YARD", "KITE JUMP", "SKY CROWN", "TIDAL DECK"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
-static int draftMode,personalSlot;
+static int draftMode,personalSlot,catalogOrigin=-1;
 static void rename_drawing(const char *name);
 static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
@@ -64,6 +64,28 @@ static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1,giftRet
 static int paletteBack,paletteReturn=-1;
 static bool palettePlans;
 static int pinnedRecipe=-1,lastIsland,vaultReturn=-1;
+typedef struct { char name[ISLE_NAME]; Design form; } Drawing;
+typedef struct {
+  Kit kit;
+  int turns,drawing;
+  Drawing copy;
+} BuildPin;
+static BuildPin kitPin;
+static struct { int page,row; bool filtered; } planBack;
+static struct {
+  bool open;
+  BuildPin shown;
+  int selected;
+  D quote;
+  char hint[52];
+} kitDesk;
+static bool has_pin(void) { return pinnedRecipe>=0 || kitPin.kit.count; }
+static bool kit_hud(Player *p,Hit h);
+static bool kit_interrupted(void) {
+  return self()->hurt && s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
+}
+static bool store_kit_pin(void);
+static void load_kit_pin(void);
 static bool remember_route(void);
 static bool keeper_available(void);
 static void reset_flight(void);
@@ -114,6 +136,7 @@ static const char *slot_state(void) {
 #include "mineguide.h"
 static void open_chart(void);
 static void openpage(int i) {
+  kitDesk.open=false;
   stroke=(Stroke){0};
   sprintOn=false;
   idleTracking=false;
@@ -122,6 +145,8 @@ static void openpage(int i) {
     draftMode=HAND_FREE;
     builder.on=false;
   }
+  indexCursor=catalogOrigin=-1;
+  if(i!=PLANS && i!=BOOK && i!=MY_PLANS && !(i==NAME_ENTRY && page==MY_PLANS)) planBack.page=0;
   if (i!=BOOK) paletteReturn=-1;
   if (i!=PLANS && i!=BOOK) { palettePlans=false; journal.planFrom=0; giftReturn=vaultReturn=-1; }
   if (i==PLAY) ribbon=(HudMemory){0};
@@ -136,6 +161,7 @@ static void openpage(int i) {
     newLayout=newRules=copyLayout=0;
     memset(newName,0,sizeof newName);
     pinnedRecipe=-1;
+    kitPin=(BuildPin){0};
     lastShownDeath=-1;
   }
   if (i == CREATE)
@@ -144,6 +170,7 @@ static void openpage(int i) {
   // A quick tab change or return to play must not discard a queued co-op action.
   bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==BELTS) &&
                 (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || i==BELTS || (i>=BAG && i<=VAULT));
+  if((client || listenfd>=0) && next.op==PREPARE_KIT && i!=TITLE && i!=LOST_LINK) preserve=true;
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
         i==BOOK ? bench_focus(self()) : 0;
@@ -299,6 +326,7 @@ static void sendop(int op, int item) {
 #include "crossings.h"
 #include "notebook.h"
 #include "planbook.h"
+#include "kitprefs.h"
 #include "trialbook.h"
 #include "toolbelts.h"
 #include "recordcase.h"
@@ -399,6 +427,14 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       cur=row;
       return;
     }
+    if(back && planBack.page) {
+      int origin=planBack.page;
+      planBack.page=0;
+      openpage(origin);
+      cur=planBack.row;
+      filtered=planBack.filtered;
+      return;
+    }
     if (back) { openpage(PAUSED); return; }
     if (dx || dy) {
       cur=(cur+dy+4*dx+LEN(shapes))%LEN(shapes);
@@ -423,12 +459,23 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     tracking=tracking>=3 ? 1 : (tracking+1)%3;
     return;
   }
+  if(page==HELP && (tab || indexCursor>=0)) {
+    if(indexCursor<0) indexCursor=guide_position(cur);
+    else if(ok || back || tab) {
+      if(ok) cur=contents[indexCursor].id;
+      indexCursor=-1;
+    } else indexCursor=(indexCursor+dy+dx*GUIDE_ROWS+GUIDE_PAGES)%GUIDE_PAGES;
+    return;
+  }
   if (page == HELP || page == MAP) {
     int pages=page==HELP ? GUIDE_PAGES : 4;
     if (dx || dy || tab)
       cur = (cur + (dx<0 || dy<0 ? pages-1 : 1)) % pages;
-    if (ok || back)
+    if(ok || back) {
+      bool book=page==HELP;
       openpage(returnto);
+      if(book && (returnto==TITLE || returnto==PAUSED)) cur=returnto==TITLE ? 3 : 2;
+    }
     return;
   }
   if (page==TALK) { talk_menu(dy,ok,back,tab); return; }
@@ -456,6 +503,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page==BOOK && tab) {
     if (inventory_move(0)) {
       pinnedRecipe=pinnedRecipe==cur ? -1 : cur;
+      kitPin=(BuildPin){0};
       self()->ttl=0;
     }
     return;
@@ -753,6 +801,7 @@ static void trail(Player *p) {
 #include "mirrorhud.h"
 #include "belt.h"
 #include "runhud.h"
+static void gather_brackets(AimPixel cursor);
 // Resolve the focus and route once for both the 3D guide and the HUD.
 typedef struct { Hit hit; int target,water; bool focused; } HudAim;
 static HudAim prepare_hud(void) {
@@ -801,7 +850,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     }
   }
   if (needle.line[0]) caption(50,needle.color,needle.line);
-  if (!builder.on && !s.loss && !training && !challenging(me) && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
+  bool collecting=false;
+  if (!builder.on && !s.loss && !training && !challenging(me)) {
+    if(pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
+    else if(kitPin.kit.count && !s.runs.run[me].mode && !kit_interrupted() && target<0 && hello<0 &&
+            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM)
+      collecting=kit_hud(p,h);
+  }
   if (diskFault || writer.thread) {
     box(5,32,67,13,INK);
     text(9,35,diskFault ? PINK : GOLD,1,"%s",diskFault ? "SAVE ERROR" : "SAVING...");
@@ -845,13 +900,14 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   Mob *subject=use.action==Y_PILOT && guide_aim(p)==use.target ? s.cloud.guide+use.target : focus>=0 ? s.crit+focus : NULL;
   AimPixel cursor=aim_pixel(external ? cam : NULL,p,h,subject,cast);
   reticle(p,h,focus,cast,cursor);
+  if(collecting) gather_brackets(cursor);
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
   // advertise mining the wall that the defeated wisp just revealed.
   int actionY=external ? 82 : 139;
   // Close-up care and aquarium labels go above the subject. Both
   // route text and the pin can be present at the same time.
-  int closeY=pinnedRecipe<0 ? 69 : needle.line[0] ? 84 : 50;
+  int closeY=!has_pin() ? 69 : needle.line[0] ? 84 : 50;
   bool showAction=!a.timer && (target>=0 || !p->cool || !s.impact[me].target);
   if (challenging(me) && (guardian_id(target) || (target<0 && h.k>=0 && !cast))) {
     showAction=false;
@@ -1064,7 +1120,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     bool racing=s.runs.run[me].mode && target<0 && h.k>=0 && !p->mine && !builder.on &&
           (label==generic || world[h.k]==RUN_BELL || world[h.k]==SPRING_MAT ||
            (world[h.k]==RUN_CLOCK && s.runs.run[me].mode==RUN_LIVE));
-    if (!wall && !racing && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
+    bool placementTip=use.action==Y_COURSE && !clockModifier && p->ttl && !strcmp(p->note,clockPlaced);
+    if (!placementTip && !wall && !racing && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
       caption(y,fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
@@ -1173,12 +1230,12 @@ static void guide(void) {
        "START PAUSE   X RETRY   B COURSES","SELECT ON COURSE PAGE   BEST GHOST",
        "FINISH ALL FOUR FOR PRISM WINGS","SIX DEEDS OR CREATIVE   SOLO ONLY",
        "SELECT LEFT Y   FLY KEEPER CIRCUIT"},
-      {"START THEN L1   OPEN BUILD PLANS","UP DOWN CHOOSE   LEFT RIGHT SKIP 4",
+      {"START L1 PLANS   START AGAIN FOR INDEX","UP DOWN CHOOSE   L2 R2 SWITCH SETS",
        "L1 R1   CHANGE MATERIAL ON BASIC PLANS","X ROTATE   A SELECT   B BACK",
        "Y FIND A MISSING RECIPE   B TO RETURN","TEAL OUTLINE READY   PINK BLOCKED",
        "R3 MATCH BLOCK SOLO   R3 RALLY ONLINE","L2 PLACE   R2 MINE TO CHANGE IT",
        "LOOKOUT   HOLD A ON THE LADDER","LIGHT PIER   AIM AT OPEN WATER",
-       "TRAIL POST   TWO PLANKS AND A LANTERN"},
+       "L3 BUILD LIST   R3 MY PLANS IN THIS MENU"},
       {"SOLO BUILDER   START THEN R3","A EQUIP BLOCK   Y RECIPE OR SOURCE",
        "X PLANS   A SELECT   Y TURN WHILE BUILDING","TAP L2 PLACE   HOLD L2 AND STRAFE FOR ROWS",
        "R3 MATCH   LEFT UNDO   RIGHT REDO","X BLOCKS   SELECT RETURN TO NORMAL",
@@ -1304,11 +1361,25 @@ static void guide(void) {
        "L2 ARM   STAND ON CLOCK   MOVE TO START","STEP ON EACH GOLD TILE IN ANY ORDER",
        "A LEAP FROM RED MATS   HOLD B TO LAND","RETURN TO THE CLOCK WITHIN 120 SECONDS",
        "L2 CANCEL   B AND L2 BUILD ON THE CLOCK","RING FOUR   TRY A TWO BLOCK CLIMB",
-       "EARN THREE RIBBONS FOR THE SKYRUNNER"}};
+       "EARN THREE RIBBONS FOR THE SKYRUNNER"},
+      {"START L1   PICK A PLAN   L3 LIST","R3 MY PLANS   L3 ON A SAVED DRAWING",
+       "L1 R1   COUNT UP TO NINE COPIES","L2 R2   CHANGE MATERIAL ON BASIC PLANS",
+       "GOLD EDGE FOR FINISHED PARTS","BLUE EDGE FOR RECIPE INGREDIENTS",
+       "PINK NUMBERS SHOW WHAT TO GATHER","A TO CHECK EACH MISSING ITEM",
+       "Y PIN THE LIST   START TO PLAY","LOOK FOR A GOLD CROSSHAIR AS YOU MINE",
+       "DOWN THEN L3 TO SEE YOUR LIST AGAIN"},
+      {"THE LIST CHECKS YOUR PACK FIRST","BY A VAULT   X TO INCLUDE SHARED ITEMS",
+       "LEFT RIGHT   CHANGE AN OVEN RECIPE","OVEN BATCHES NEED AN IDLE OVEN NEARBY",
+       "A REVIEW   UP DOWN TO CHECK EACH LINE","TAKE FROM VAULT   USE IN RECIPES",
+       "END SHOWS YOUR PACK AFTER CRAFTING","B CANCEL   A CONFIRM ALL BATCHES",
+       "EXTRA PARTS STAY IN YOUR PACK","A EQUIP THE PLAN   L2 PLACE ONE COPY",
+       "CREATIVE   EQUIP FREE WITHOUT CRAFTING"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
-  text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
-  for (int i = 0; i < 11; i++)
-    text(-1, 49 + i * 13, i % 2 ? WHITE : TEAL, 1, "%s", lines[cur][i]);
+  if(indexCursor>=0) { guide_index(cur);return; }
+  guide_title(contents+guide_position(cur));
+  for(int i=0;i<11;i++)
+    text(-1,43+i*15,i%2 ? WHITE : TEAL,1,"%s",lines[cur][i]);
+  text(-1,222,WHITE,1,"< > PAGE     X INDEX     B CLOSE");
 }
 static void atlas(void) {
   if (cur==3) { beacon_journal(); return; }
@@ -1399,8 +1470,6 @@ static void menuart(void) {
     text(170,25,WHITE,1,"RIGHT OUTINGS");
     text(251,25,GOLD,1,"%d/8",stamp_count());
   } else text(-1, 22, GOLD, 2, "%s", labels[page]);
-  if (page == HELP)
-    guide();
   if (page == MAP)
     atlas();
   if (page == PAUSED) {
@@ -1491,6 +1560,5 @@ static void menuart(void) {
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"
        : page == MAP && cur==1 && !s.loss ? "Y GUARDIANS   LEFT RIGHT TABS   B BACK"
        : page == MAP && cur==3 && keeper_available() && savefile[0] ? "Y FLY KEEPER CIRCUIT   B BACK"
-       : page == HELP ? "LEFT RIGHT PAGE   B CLOSE"
                       : "LEFT RIGHT CHANGE    B BACK");
 }

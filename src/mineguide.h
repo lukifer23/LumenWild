@@ -22,6 +22,20 @@ static int beacon_recipe(Player *p) {
 }
 static int bench_focus(Player *p) {
   if (pinnedRecipe>=0) return pinnedRecipe;
+  if(kitPin.kit.count) {
+    Bill bill=kit_bill(p,kitPin.kit,&kitPin.copy.form);
+    bool oven=nearby(p,OVEN);
+    int first=-1;
+    for(int i=0;i<LEN(recipes);i++) if(bill.batches[i]) {
+      if(first<0) first=i;
+      if(craft_batches(p,i,oven)) return i;
+    }
+    if(first>=0) return first;
+    for(int t=1;t<ITEMS;t++) if(bill.direct[t]) {
+      int i=kit_recipe(kitPin.kit,t);
+      if(i>=0) return i;
+    }
+  }
   if (outing_route(tracking)) return max(0,trip_recipe(tracked_trip(),p));
   return tracking==3 ? max(0,beacon_recipe(p)) : 0;
 }

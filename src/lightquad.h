@@ -76,13 +76,16 @@ static int thick_lanes(int left,int right,float p0,float q0,float q1,float iz,fl
     BeamI outer=out-((out-8)&(out>8));
     BeamF core=radius*(.4f+.47f*pulse);
     BeamF edge=beam_float(outer)+.5f;
+    // Every sample in a column uses the same falloff. Match stroke_strip
+    // exactly, including the point where we round to a float.
+    BeamF slope=93.f/(edge-radius);
     int limit=max(max(outer[0],outer[1]),max(outer[2],outer[3]));
     for(int k=max(0,start-limit);k<=min(SH-1,stop+limit);k++) {
       BeamF dist=beam_abs((float)k-v);
       BeamD active=(BeamD)((c-outer<=k)&(c+outer>=k)&(d<=beam_depth(k,left)));
       BeamD inner=(BeamD)(dist<core);
       BeamD shade=(inner&WHITE)|(~inner&ink);
-      BeamF halo=93.f*(edge-dist)/(edge-radius);
+      BeamF halo=(edge-dist)*slope;
       BeamD alpha=(BeamD)beam_int(beam_choose(dist<=radius,zero+227.f,halo));
       BeamD base=beam_color(k,left);
       beam_store(k,left,base,beam_mix(base,shade,alpha),active);

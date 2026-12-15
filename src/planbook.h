@@ -2,7 +2,6 @@
 // Two small alternating copies, independent of island saves. There is
 // always a complete prior revision while a new revision is published.
 enum { PLAN_SLOTS=16, PLAN_VERSION=0x31504c57 };
-typedef struct { char name[ISLE_NAME]; Design form; } Drawing;
 typedef struct {
   D version,revision;
   Drawing slots[PLAN_SLOTS];

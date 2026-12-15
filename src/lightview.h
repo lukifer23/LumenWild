@@ -56,12 +56,13 @@ static inline __attribute__((always_inline)) void stroke_strip(
     float radius=limit(.023f*focal*f,.85f,3.2f)+pulse*.87f;
     int outer=min(8,(int)(radius*2+2));
     float core=radius*(.4f+.47f*pulse);
+    float edge=outer+.5f,slope=93.f/(edge-radius);
     for(int k=max(swap ? startX : 0,center-outer);k<=min(height-1,center+outer);k++) {
       int x=swap ? k : i,y=swap ? i : k;
       if(d>depth[y][x]+.012f) continue;
       float r=fabsf(k-v);
       D ink=r<core ? WHITE : color;
-      int strength=r<=radius ? 227 : (int)(93*(outer+.5f-r)/(outer+.5f-radius));
+      int strength=r<=radius ? 227 : (int)((edge-r)*slope);
       pixels[y][x]=mix(pixels[y][x],ink,strength);
     }
   }

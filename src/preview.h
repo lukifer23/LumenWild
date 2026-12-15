@@ -39,6 +39,9 @@ static void preview(Player *cam) {
   if (gate_aim(p,h)>=0) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = place_against(p,h,pattern,buildTurns,clockModifier);
+  // Racing always owns the foreground. During a result banner, leave
+  // valid builds available but keep rejected footprints off the finish.
+  if(!builder.on && s.runs.run[me].mode && (running_course(me) || plan.error)) return;
   if (!plan.n && h.k>=0 && world[h.k]==STEPS && plan.shape>=GARDEN) return;
   if (!plan.n && !plan.error)
     return;
@@ -95,7 +98,7 @@ static void preview(Player *cam) {
                   (w>=170 && (showfps || client || listenfd>=0)) || (w>=252 && sprintOn) ||
                   (p->food<=2 && (s.mode==0 || s.mode==3));
     bool guide=tracking || court_at(fl(p->pos.x),fl(p->pos.z))>=0;
-    int y=builder.on ? (reserved ? 65 : 34) : training || (reserved && guide && pinnedRecipe>=0) ? 154 :
+    int y=builder.on ? (reserved ? 65 : 34) : training || (reserved && guide && has_pin()) ? 154 :
           reserved ? (guide ? 67 : 50) : 34;
     caption(y,color,label);
   }

@@ -114,7 +114,10 @@ static void inventory_panel(void) {
   }
   text(14,35,filtered ? TEAL : DIM,1,"SELECT  %s",!filtered ? "ALL" : page==BOOK ? "READY" : "STOCKED");
   text(128,35,WHITE,1,"%2d/%02d",n ? selected+1 : 0,n);
-  text(184,35,DIM,1,"LEFT RIGHT   TABS");
+  text(174,35,DIM,1,"< > TABS");
+  bool kitShortcut=kitPin.kit.count || (page==BOOK && planReturn>=0);
+  if(kitShortcut || page!=BOOK || (tradeReturn<0 && paletteReturn<0))
+    text(244,35,kitShortcut ? GOLD : TEAL,1,"L3 %s",kitShortcut ? "LIST" : "PLANS");
   int start=max(0,min(n-7,selected-3));
   for (int i=start;i<min(n,start+7);i++) {
     int y=51+13*(i-start), id=rows[i], t=page==BOOK ? recipes[id].out : id+1;

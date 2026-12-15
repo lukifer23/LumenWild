@@ -38,7 +38,9 @@ static D terrain_tint(int style,int block) {
   return tint[block];
 }
 #include "railtiles.h"
+static void prepare_font(void);
 static void textures(void) {
+  prepare_font();
   rail_textures();
   textureStyle=terrain_style(&s);
   for (int i = 0; i < MATERIALS; i++)
@@ -385,7 +387,7 @@ static void panel(int x, int y, int w, int h) {
   box(x + 2, y + 2, w - 4, 1, 0x253449);
 }
 static const char alphabet[] =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+/<>:!?[]=%#";
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+/<>:!?[]=%#*,";
 static const U letters[][5] = {
     {126, 9, 9, 9, 126},   {127, 73, 73, 73, 54},  {62, 65, 65, 65, 34},
     {127, 65, 65, 34, 28}, {127, 73, 73, 73, 65},  {127, 9, 9, 9, 1},
@@ -403,23 +405,46 @@ static const U letters[][5] = {
     {96, 16, 8, 4, 3},     {8, 20, 34, 65, 0},     {0, 65, 34, 20, 8},
     {0, 54, 54, 0, 0},     {0, 0, 95, 0, 0},       {2, 1, 81, 9, 6},
     {0, 127, 65, 65, 0},   {0, 65, 65, 127, 0},    {20, 20, 20, 20, 20},
-    {99, 19, 8, 100, 99}, {20, 127, 20, 127, 20}};
+    {99, 19, 8, 100, 99}, {20, 127, 20, 127, 20},
+    {20, 8, 62, 8, 20}, {0, 64, 48, 0, 0}};
+// The small HUD font dominates text work. Index its ink once, in row
+// order. Clipped and scaled glyphs still go through the same box clip.
+_Static_assert(sizeof alphabet==LEN(letters)+1,"one glyph per character");
+typedef struct { U x,y; } InkDot;
+typedef struct { InkDot dots[35]; U count; } Glyph;
+static Glyph glyphs[LEN(letters)];
+static const Glyph *typeMap[256];
+static void prepare_font(void) {
+  if(typeMap['A']) return;
+  for(int i=0;i<LEN(letters);i++) {
+    Glyph *g=glyphs+i;
+    for(int y=0;y<7;y++) for(int x=0;x<5;x++)
+      if(letters[i][x]&(1<<y)) g->dots[g->count++]=(InkDot){x,y};
+    typeMap[(U)alphabet[i]]=g;
+  }
+}
+#if defined(__GNUC__)
+__attribute__((format(printf,5,6)))
+#endif
 static void text(int x, int y, D c, int size, const char *fmt, ...) {
   char a[120];
-  va_list v;
-  va_start(v, fmt);
-  vsnprintf(a, sizeof a, fmt, v);
-  va_end(v);
-  if (x == -1)
-    x = (SW - ((int)strlen(a) * 6 - 1) * size) / 2;
-  for (char *p = a; *p; p++, x += size * 6) {
-    const char *l = strchr(alphabet, *p);
-    if (!l)
-      continue;
-    for (int i = 0; i < 5; i++)
-      for (int j = 0; j < 7; j++)
-        if (letters[l - alphabet][i] & (1 << j))
-          box(x + i * size, y + j * size, size, size, c);
+  const char *s=fmt;
+  if(strchr(fmt,'%')) {
+    va_list v;
+    va_start(v,fmt);
+    vsnprintf(a,sizeof a,fmt,v);
+    va_end(v);
+    s=a;
+  }
+  if(x==-1) x=(SW-((int)strlen(s)*6-1)*size)/2;
+  for(;*s;s++,x+=size*6) {
+    const Glyph *g=typeMap[(U)*s];
+    if(!g) continue;
+    if(size==1 && (unsigned)x<=SW-5 && (unsigned)y<=SH-7) {
+      for(int i=0;i<g->count;i++) pixels[y+g->dots[i].y][x+g->dots[i].x]=c;
+    } else {
+      for(int i=0;i<g->count;i++) box(x+g->dots[i].x*size,y+g->dots[i].y*size,size,size,c);
+    }
   }
 }
 static void icon(int x, int y, int a, int sz) {
