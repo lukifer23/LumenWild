@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=12 };
+enum { GUIDE_PAGES=13 };
 enum {
   TITLE,
   CREATE,
@@ -67,6 +67,7 @@ static void slotinfo(void) {
 static const char *slot_state(void) {
   return occupied==PENDING ? "PENDING" : occupied==BACKUP ? "BACKUP" : "SAVED";
 }
+#include "hudstyle.h"
 #include "mineguide.h"
 static void open_chart(void);
 static void openpage(int i) {
@@ -76,6 +77,7 @@ static void openpage(int i) {
   if (builder.on) end_stroke();
   if (i!=BOOK) paletteReturn=-1;
   if (i!=PLANS && i!=BOOK) palettePlans=false;
+  if (i==PLAY) ribbon=(HudMemory){0};
   if (i==MAP) open_chart();
   if (i!=BOOK) planReturn=tradeReturn=-1;
   if (i==PLANS) { previewTurns=buildTurns; planItem=0; }
@@ -141,7 +143,7 @@ static int entries(void) {
   case CONNECT:
     return 7;
   case OPTIONS:
-    return 14;
+    return 15;
   case CONFIRM:
   case FAILSAVE:
     return 2;
@@ -262,8 +264,8 @@ static void prefs(bool save) {
     snprintf(temp,sizeof temp,"%s.XXXXXX",filename);
     int fd=mkstemp(temp);
     if (fd<0) { warn("SETTINGS NOT SAVED"); return; }
-    bool ok=dprintf(fd,"%d %d %d %d %d %d %d %d %d %d %d %d %d\n", hd, farclip, sense, sound,
-        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning)>0 && !fsync(fd);
+    bool ok=dprintf(fd,"%d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", hd, farclip, sense, sound,
+        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning, hudStyle)>0 && !fsync(fd);
     if (close(fd) || !ok || rename(temp,filename)) {
       unlink(temp);
       warn("SETTINGS NOT SAVED");
@@ -290,6 +292,7 @@ static void prefs(bool save) {
       manualAim=fscanf(f,"%d",&flag)==1 && flag!=0;
       toggleSprint=fscanf(f,"%d",&flag)==1 && flag!=0;
       keepRunning=fscanf(f,"%d",&flag)==1 && flag!=0;
+      hudStyle=fscanf(f,"%d",&flag)==1 && (unsigned)flag<HUD_COUNT ? flag : HUD_FIELD;
     }
     fclose(f);
   }
@@ -566,6 +569,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     case 10: manualAim=!manualAim; break;
     case 11: toggleSprint=!toggleSprint; break;
     case 12: keepRunning=!keepRunning; break;
+    case 13: hudStyle=(hudStyle+dx+HUD_COUNT)%HUD_COUNT; break;
     }
     return;
   }
@@ -605,17 +609,15 @@ static void trail(Player *p) {
   if (s.far.layout && coast_bearing(p)) return;
   int i=court_at(fl(p->pos.x),fl(p->pos.z));
   if (i>=0 && !boon(i) && !s.loss) {
-    box(38,50,244,14,INK);
     if (locked_court(i)) {
-      if (i==ECHO) text(-1,53,GOLD,1,"ECHO HALL   L2 RING %d OF 3",bells_lit(i)+1);
-      else if (i==WEIR) text(-1,53,GOLD,1,"CEDAR WEIR   PLANK BLUE TILES %d/3",deck_count());
-      else text(-1,53,GOLD,1,"%s   %s",courts[i],trials[i]);
-    } else text(-1,53,TEAL,1,"%s   L2 TAKE GOLD SEAL",courts[i]);
+      if (i==ECHO) route_line(GOLD,"ECHO HALL   L2 RING %d OF 3",bells_lit(i)+1);
+      else if (i==WEIR) route_line(GOLD,"CEDAR WEIR   PLANK BLUE TILES %d/3",deck_count());
+      else route_line(GOLD,"%s   %s",courts[i],trials[i]);
+    } else route_line(TEAL,"%s   L2 TAKE GOLD SEAL",courts[i]);
     return;
   }
   if (tracking>=TRACK_PLACE) {
     if (tracking==TRACK_PLACE+CAVES && mine_here(p)>=0 && !at_mine_exit(p)) {
-      box(43,50,234,14,INK);
       mine_bearing(p,WANT_EXIT);
       return;
     }
@@ -626,7 +628,6 @@ static void trail(Player *p) {
   }
   if (tracking==3) {
     if (!s.loss && (!s.won || (s.court[0] && s.seals<4))) {
-      box(43,50,234,14,INK);
       beacon_course(p);
     }
     return;
@@ -638,26 +639,30 @@ static void trail(Player *p) {
   V goal=job ? s.crit[id+(job->role==BAKER)].pos : v(village_x(id)+.5f,18,64.5f);
   float dx=goal.x-p->pos.x,dz=goal.z-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
+  if (dx*dx+dz*dz>.16f) route_mark(angle);
   int distance=(int)hypotf(dx,dz);
   const char *turn=distance<2 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
-  box(43,50,234,14,INK);
   if (!job) {
-    text(-1,53,GOLD,1,"%s FAIR %s %d   %s",town ? "EAST":"WEST",turn,distance,
+    route_line(GOLD,"%s FAIR %s %d   %s",town ? "EAST":"WEST",turn,distance,
          night_market(town) ? "OPEN" : "AFTER DARK");
     return;
   }
   Trade t=job->deal;
-  text(-1,53,p->inv[t.pay]>=t.cost ? TEAL : GOLD,1,"%s %s %d   %s %d/%d",
+  route_line(p->inv[t.pay]>=t.cost ? TEAL : GOLD,"%s %s %d   %s %d/%d",
        resident(id+(job->role==BAKER)),turn,distance,names[t.pay],p->inv[t.pay],t.cost);
 }
 #include "feedback.h"
+#include "instruments.h"
+#include "belt.h"
 static void hud(bool external) {
   Player *p = self();
   if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
   if (down(me) && !s.loss) { respawn_card(p); return; }
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
+  needle=(RouteArrow){0};
   if (builder.on && !s.loss) builder_hud(p);
-  else if (!challenging(me)) trail(p);
+  else if (!training && !challenging(me)) trail(p);
+  if (needle.line[0]) caption(50,needle.color,needle.line);
   if (!builder.on && !s.loss && !training && !challenging(me) && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
     box(5,32,67,13,INK);
@@ -679,58 +684,17 @@ static void hud(bool external) {
     text(-1,36,WHITE,1,"%s",p->inv[BUSH] || p->inv[FOOD] || p->inv[FRUIT] ?
          "LOW FOOD   Y EAT" : "LOW FOOD   GATHER BERRIES");
   }
-  panel(5, 5, 87, 24);
-  text(10, 10, PINK, 1, "HP");
-  text(10, 19, GOLD, 1, "FD");
-  for (int i = 0; i < 10; i++) {
-    box(25 + i * 6, 10, 5, 6, i < p->hp ? PINK : PURPLE);
-    box(25 + i * 6, 20, 5, 5, i < p->food ? GOLD : PURPLE);
-  }
-  if (sprintOn && !training) {
-    box(96,19,21,9,INK);
-    text(97,20,TEAL,1,"RUN");
-  }
-  if (challenging(me) && !s.loss) hunt_hud(p);
-  else {
-    panel(204, 5, 110, 24);
-    text(209, 10, WHITE, 1, "DAY %d   %s", s.days + 1,
-         showers() ? (p->pos.y+1.57f>=24 ? "SNOW" : storm() ? "STORM" : "RAIN") : mist() ? "MIST" : sun() < .36 ? "NIGHT" : "LIGHT");
-    text(209, 19, TEAL, 1, s.won ? "BEACON LIT" : s.seals==4 ? "ALL 4 SEALS" : "SEALS %d/3", s.seals);
-  }
-  if (s.mode==3 && !s.won && !s.loss) {
-    int seconds=(3*DAY*day_scale()-s.tick+29)/30;
-    box(96,5,104,13,INK);
-    text(118,8,seconds<=60 ? PINK : GOLD,1,"DUSK %02d:%02d",seconds/60,seconds%60);
-  }
-  if (showfps && !(s.mode==3 && !s.won && !s.loss))
-    text(101, 9, GOLD, 1, "%d FPS", fps);
-  if (client || listenfd >= 0) {
-    int n = 0;
-    for (int j = 0; j < N; j++)
-      n += s.p[j].active;
-    text(123, 19, WHITE, 1, "CREW %d  P%d", n, me);
-  }
-  if (!training) for (int i = 0; i < 8; i++) {
-    int x = 43 + i * 29, m = p->belt[i], a = p->inv[m];
-    box(x, 204, 28, 32, i == p->slot ? GOLD : 0x4d5675);
-    box(x + 2, 206, 24, 28, INK);
-    icon(x + 6, 208, m, 2);
-    if (s.mode == 2)
-      text(x + 11, 226, TEAL, 1, "+");
-    else
-      text(x + 5, 226, a ? WHITE : PINK, 1, "%3d", a);
-  }
-  box(155, 119, 11, 3, INK);
-  box(159, 115, 3, 11, INK);
-  box(156, 120, 9, 1, WHITE);
-  box(160, 116, 1, 9, WHITE);
-  Hit h = aim(p);
-  if (p->mine && h.k >= 0) {
-    box(143, 129, 34, 4, INK);
-    box(144, 130, min(32, p->mine * 32 / cost(p, world[h.k])), 2, GOLD);
-  }
-  int target = attack_target(p,h);
+  Hit h=aim(p);
+  int target=attack_target(p,h);
   bool cast=target<0 && cast_cell(p,h)>=0;
+  bool busy=hud_busy(p,target);
+  if (busy) vitals(p);
+  if (challenging(me) && !s.loss) hunt_hud(p);
+  else if (!training && (busy || s.mode==3)) sundial(p);
+  if (busy || needle.active) compass(p);
+  side_readout();
+  if (!training && busy) draw_belt(p);
+  reticle(p,h,target,cast);
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
   // advertise mining the wall that the defeated wisp just revealed.
@@ -785,6 +749,7 @@ static void hud(bool external) {
       snprintf(action,sizeof action,"R2 MINE %s%s",names[world[h.k]],pick ? "   R3 PICK" : "");
       label=action;
     }
+    const char *generic=target<0 ? label : NULL;
     if (target<0 && door(world[h.k]))
       label=open_door(world[h.k]) ? "L2 CLOSE DOOR" : "L2 OPEN DOOR";
     if (target<0 && h.k>=0) {
@@ -826,11 +791,9 @@ static void hud(bool external) {
       snprintf(timer, sizeof timer, "GRAZER RESTING  %dS", (s.crit[target].wait+29)/30);
       label = timer;
     }
-    int w = strlen(label) * 6 + 10;
     bool hurt=s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
     int y=fern(target) && !hurt && !external ? 164 : actionY;
-    box(160 - w / 2, y, w, 12, INK);
-    text(-1, y+2, fern(target) ? GOLD : DIM, 1, "%s", label);
+    if (busy || label!=generic) caption(y,fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
@@ -845,14 +808,16 @@ static void hud(bool external) {
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
   if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
-  int nw = strlen(note) * 6 + 10;
-  box(160 - nw / 2, 188, nw, 13, INK);
-  text(-1, 191, p->ttl ? TEAL : WHITE, 1, "%s", note);
+  if (busy || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
+    caption(185,p->ttl ? TEAL : WHITE,note);
   if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
     box(94,168,132,13,INK);
     text(-1,171,TEAL,1,"HEARTH WARDS WISPS");
   }
-  if (!s.loss) combat_hud(target);
+  if (!s.loss) {
+    if (busy) charm_meter();
+    combat_hud(target);
+  }
   if (training) { ring_hud(); return; }
   if (s.won && s.victoryTicks > 0) {
     panel(36, 65, 248, 63);
@@ -942,7 +907,13 @@ static void guide(void) {
        "X TRACK COURT   A BEGIN OR LEAVE","B AND R2 TO MINE DURING THE TRIAL",
        "READ THE WARNING   DODGE OR TAKE COVER","R2 STRIKE   BONUS DAMAGE WHEN OPEN",
        "STAY WITHIN 17 BLOCKS   LIMIT 2 MIN","HAVEN AND CREATIVE GET THREE CHANCES",
-       "WIN A RELIC   Y TO WEAR OR STOW IT"}};
+       "WIN A RELIC   Y TO WEAR OR STOW IT"},
+      {"READING THE HUD","HEARTS FOR LIFE   AMBER FOR FOOD",
+       "THE DIAL SHOWS WORLD TIME AND WEATHER","SELECT THEN LEFT   X TRACK THE BEACON",
+       "ALIGN THE DIAMOND WITH THE GOLD NOTCH","SIDE ARROWS POINT TOWARD A HIDDEN GOAL",
+       "TRACK A PLACE FROM THE ATLAS","THE COMPASS FOLLOWS TURNS IN THE MINE",
+       "SETTINGS   HUD   TEXT FOR NUMBERS","QUIET STOWS YOUR BELT AFTER 3 SECONDS",
+       "L1 OR R1 TO BRING IT BACK"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1154,7 +1125,7 @@ static void menuart(void) {
       row(i, 44 + (i-first)*15,
           ((const char *[]){"DETAIL", "VIEW BLOCKS", "LOOK SPEED", "SFX",
                             "SHOW FPS", "CAMERA", "MUSIC", "FRAME RATE", "INVERT LOOK", "MOTION",
-                            "WISP AIM", "L3 SPRINT", "IDLE PAUSE", "RETURN"})[i],
+                            "WISP AIM", "L3 SPRINT", "IDLE PAUSE", "HUD", "RETURN"})[i],
           i == 0   ? (hd ? "320X240" : "160X120")
           : i == 4 ? (showfps ? "ON" : "OFF")
           : i == 5 ? (third ? "THIRD PERSON" : "FIRST PERSON")
@@ -1164,13 +1135,16 @@ static void menuart(void) {
           : i == 10 ? (manualAim ? "MANUAL" : "FOLLOW ON R2")
           : i == 11 ? (toggleSprint ? "TOGGLE" : "HOLD")
           : i == 12 ? (keepRunning ? "OFF" : "45 SECONDS")
-          : i == 13 ? ""
+          : i == 13 ? ((const char *[]){"FIELD","QUIET","TEXT"})[hudStyle]
+          : i == 14 ? ""
                    : a);
     }
     box(276,40,2,150,0x263953);
     box(276,40+first*150/entries(),2,1500/entries(),TEAL);
     text(-1,195,TEAL,1,"%s",cur==10 ? "STICK OVERRIDES FOLLOW" :
       cur==11 ? "STOP WALKING TO END A TOGGLED RUN" :
+      cur==13 ? (hudStyle==HUD_QUIET ? "STOW BELT AFTER 3S   L1 R1 TO SHOW" :
+                 hudStyle==HUD_TEXT ? "NUMBERS AND TRAVEL DIRECTIONS" : "COMPASS   LIFE   FOOD   LOCAL TIME") :
       cur==12 ? "SOLO WORLDS ONLY   CO-OP STAYS LIVE" :
       cur==7 ? (frameRate==FPS_HALF ? "ONE FRAME EVERY TWO DISPLAY SCANS" : "MATCH THE DISPLAY   FASTEST RESPONSE") :
       "UP DOWN FOR MORE");

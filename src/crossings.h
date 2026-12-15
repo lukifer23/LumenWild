@@ -149,8 +149,7 @@ static bool coast_bearing(Player *p) {
   }
   if (id<0 || tracking!=3) return false;
   Coast c=coasts[coast_kind(s.far.layout,id)];
-  box(43,50,234,14,INK);
-  text(-1,53,c.color,1,"%s   SELECT L3 TRIALS",c.name);
+  route_line(c.color,"%s   SELECT L3 TRIALS",c.name);
   return true;
 }
 static void channel_hud(Player *p) {

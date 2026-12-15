@@ -169,7 +169,7 @@ static void mine_lights(Player *cam,int wants) {
 static void mine_bearing(Player *p,int wants) {
   MinePlan *m=mine_plan(mine_here(p),wants);
   if (!m->count) {
-    text(-1,53,GOLD,1,"%s",wants==WANT_EXIT ? "EXIT BLOCKED   CLEAR STAIRS AT X68" :
+    route_line(GOLD,"%s",wants==WANT_EXIT ? "EXIT BLOCKED   CLEAR STAIRS AT X68" :
       wants==WANT_STAR ? "SEEK BLUE ORE OR DEFEAT WISPS" :
       "NO CLEAR ROUTE   CHECK MAP OR DIG");
     return;
@@ -178,6 +178,7 @@ static void mine_bearing(Player *p,int wants) {
   V q=mine_next(m);
   float dx=q.x-p->pos.x,dz=q.z-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
+  if (dx*dx+dz*dz>.16f) route_mark(angle);
   const char *turn=fabsf(angle)<.25f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
   D color=!ore ? TEAL : star ? 0x86d5ff : 0xffad70;
   if (ore) {
@@ -186,11 +187,9 @@ static void mine_bearing(Player *p,int wants) {
       float pit=atan2f(q.y-eyes(p).y,hypotf(dx,dz))-p->pitch;
       if (aim(p).k==m->ore) action="R2 MINE";
       else if (fabsf(angle)<.18f) action=fabsf(pit)<.15f ? "AIM AT GLOW" : pit<0 ? "LOOK DOWN" : "LOOK UP";
-      text(-1,53,color,1,"%s %d/3   %s",names[world[m->ore]],p->inv[world[m->ore]],action);
+      route_line(color,"%s %d/3   %s",names[world[m->ore]],p->inv[world[m->ore]],action);
     } else {
-      text(-1,53,color,1,"%s %d/3   %s   %d AWAY",names[world[m->ore]],p->inv[world[m->ore]],turn,m->count);
+      route_line(color,"%s %d/3   %s   %d AWAY",names[world[m->ore]],p->inv[world[m->ore]],turn,m->count);
     }
-  } else text(-1,53,color,1,"EXIT STAIRS   %s   %d AWAY",turn,m->count-1);
-  box(54,62,212,1,0x435577);
-  box(158+(int)(angle*103/PI),61,5,3,color);
+  } else route_line(color,"EXIT STAIRS   %s   %d AWAY",turn,m->count-1);
 }

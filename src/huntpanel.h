@@ -110,13 +110,13 @@ static void hunt_hud(Player *p) {
   Mob *m=s.crit+GUARDIAN;
   bool warn=h->phase==WINDUP,open=h->phase==WEAK,cast=h->phase==RELEASING;
   D accent=warn || cast ? 0xff8863 : open ? GOLD : k->glow;
-  panel(204,5,110,24);
-  text(210,9,k->glow,1,"%s",k->name);
-  text(288,9,WHITE,1,"%3d",m->hp);
-  box(210,19,98,6,0x46314e);
-  int width=(98*m->hp+h->capacity-1)/h->capacity;
-  box(210,19,width,6,m->wait>5 ? WHITE : accent);
-  box(210,23,width,2,lit(accent,150));
+  plate(220,4,95,25,accent);
+  text(225,9,k->glow,1,"%s",k->name);
+  text(292,9,WHITE,1,"%3d",m->hp);
+  box(225,19,85,6,0x46314e);
+  int width=(85*m->hp+h->capacity-1)/h->capacity;
+  box(225,19,width,6,m->wait>5 ? WHITE : accent);
+  box(225,23,width,2,lit(accent,150));
   int time=(HUNT_LIMIT-h->age+29)/30;
   box(65,49,190,17,cast ? 0x683448 : INK);
   text(71,53,time<16 ? PINK : DIM,1,"%d:%02d",time/60,time%60);
@@ -131,6 +131,8 @@ static void hunt_hud(Player *p) {
   }
   V target=add(m->pos,mul(p->pos,-1));
   float a=remainderf(atan2f(target.x,-target.z)-p->yaw,2*PI);
+  route_mark(a);
+  needle.color=accent;
   if (fabsf(a)>.7f) {
     int x=a<0 ? 5 : SW-19;
     box(x,111,14,17,INK);

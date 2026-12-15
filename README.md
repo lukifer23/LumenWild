@@ -13,6 +13,22 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#court-guardians-33)
 
+## Navigating on the handheld
+
+**Settings → HUD** has three layouts. **Field** shows hearts, food and the
+island clock. The gold notch points straight ahead. Follow the colored
+diamond to your tracked destination or turn toward its arrow if the
+target is behind you. Inside Glowdeep it follows the next turn. In a
+challenge it follows the guardian. **Text** adds numeric health and food
+and spells out directions.
+
+**Quiet** stows the belt and dials after three seconds. Switch items with
+**L1/R1** to bring them back. Combat, mining, low health, low food,
+swimming with limited air, and building keep the important cues visible.
+A filled jewel to the right of the belt means a relic is ready. Read them
+across, top to bottom, in guardian order. The bar tracks the Briar Buckle.
+A pink dash means you need berries.
+
 ## Court Guardians · 3.3
 
 [Watch the encounters with sound](measurements/guardians-3.3.mp4)

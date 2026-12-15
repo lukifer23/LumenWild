@@ -265,12 +265,13 @@ static void bearing(Player *p,Place t) {
   if (!t.name) return;
   float dx=t.x+.5f-p->pos.x,dz=t.z+.5f-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
+  if (dx*dx+dz*dz>.16f) route_mark(angle);
   int d=(int)hypotf(dx,dz);
   const char *turn=d<3 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
-  box(49,50,222,15,INK);
-  if (tracking==TRACK_PLACE+LAST_FALL)
-    text(-1,53,t.color,1,"%s   %s  %d   Y%d",t.name,turn,d,s.lastFall[me].y);
-  else text(-1,53,t.color,1,"%s   %s  %d",t.name,turn,d);
-  box(54,62,212,1,0x435577);
-  box(158+(d<3 ? 0 : (int)(angle*103/PI)),61,5,3,t.color);
+  if (hudStyle!=HUD_TEXT && d>=3) {
+    if (tracking==TRACK_PLACE+LAST_FALL) route_line(t.color,"%s  %dM   Y%d",t.name,d,s.lastFall[me].y);
+    else route_line(t.color,"%s  %dM",t.name,d);
+  } else if (tracking==TRACK_PLACE+LAST_FALL)
+    route_line(t.color,"%s   %s  %d   Y%d",t.name,turn,d,s.lastFall[me].y);
+  else route_line(t.color,"%s   %s  %d",t.name,turn,d);
 }

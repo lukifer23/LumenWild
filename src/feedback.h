@@ -33,7 +33,7 @@ static void charm_meter(void) {
   int total=ward ? WARD_TICKS : choice==STAR_ROD ? 15 : 13;
   int wait=ward ? f.guard : self()->cool;
   int x=5,y=204;
-  panel(x,y,24,31);
+  plate(x,y,26,32,hue);
   D rim=wait ? 0x536588 : hue;
   for(int i=-6;i<=6;i++) {
     int size=choice==STAR_ROD ? 7-abs(i) : ward ? 6-i*i/9 : 5+i/3;
@@ -47,7 +47,6 @@ static void charm_meter(void) {
   box(x+3,y+24,18*(total-min(wait,total))/total,3,wait ? DIM : hue);
 }
 static void combat_hud(int target) {
-  charm_meter();
   Impact h=s.impact[me];
   D age=s.tick-h.hurtTick;
   // A charging wisp can be outside the narrow handheld field of view.

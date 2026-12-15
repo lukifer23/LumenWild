@@ -85,15 +85,15 @@ static void preview(Player *cam) {
       snprintf(label,sizeof label,"L2 %s  %d BLOCKS",shapes[plan.shape],plan.n);
     else
       snprintf(label,sizeof label,"L2 %s  %d %s",shapes[plan.shape],plan.n,names[plan.item]);
-    int w = 10 + 6 * strlen(label);
+    int w = 14 + 6 * strlen(label);
     // Save status, food, air and bait share the first row. Do not
     // draw a building error under one of them or a route / wave banner.
     bool reserved=ang.airUsed || p->belt[p->slot]==BEAN || diskFault || writer.thread ||
+                  (w>=170 && (showfps || client || listenfd>=0)) || (w>=252 && sprintOn) ||
                   (p->food<=2 && (s.mode==0 || s.mode==3));
     bool guide=tracking || court_at(fl(p->pos.x),fl(p->pos.z))>=0;
     int y=builder.on ? (reserved ? 65 : 34) : training || (reserved && guide && pinnedRecipe>=0) ? 154 :
           reserved ? (guide ? 67 : 50) : 34;
-    box(160-w/2,y,w,13,INK);
-    text(-1,y+3,color,1,"%s",label);
+    caption(y,color,label);
   }
 }

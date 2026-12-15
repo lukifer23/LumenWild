@@ -44,7 +44,7 @@ static void beacon_course(Player *p) {
   const char *goal="CAMP ALTAR";
   int recipe=beacon_recipe(p);
   if (recipe>=0) {
-    text(-1,53,TEAL,1,"%s   CRAFT %s",bench_focus(p)==recipe ? "DOWN" : "DOWN   FIND",names[recipes[recipe].out]);
+    route_line(TEAL,"%s   CRAFT %s",bench_focus(p)==recipe ? "DOWN" : "DOWN   FIND",names[recipes[recipe].out]);
     return;
   }
   int needs=mine_needs(p);
@@ -54,11 +54,11 @@ static void beacon_course(Player *p) {
   }
   if (!s.won && !p->inv[CORE]) {
     if (!p->inv[PICK] && p->inv[BOARD]<4) {
-      text(-1,53,GOLD,1,"MINE CEDAR   CRAFT 4 PLANKS");
+      route_line(GOLD,"MINE CEDAR   CRAFT 4 PLANKS");
       return;
     }
     if (!glowdeep() || p->pos.y<14) {
-      text(-1,53,GOLD,1,"R2 MINE   COPPER %d/3   SUNSTONE %d/3",min(3,p->inv[COPPER]),min(3,p->inv[STAR]));
+      route_line(GOLD,"R2 MINE   COPPER %d/3   SUNSTONE %d/3",min(3,p->inv[COPPER]),min(3,p->inv[STAR]));
       return;
     }
     goal="CAVE"; x=MOUTH; z=58;
@@ -72,8 +72,10 @@ static void beacon_course(Player *p) {
   }
   float dx=x+.5f-p->pos.x,dz=z+.5f-p->pos.z;
   float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
+  if (dx*dx+dz*dz>.16f) route_mark(angle);
   int distance=(int)hypotf(dx,dz);
   const char *turn=distance<3 ? (z==58 ? "DESCEND" : "L2 USE") :
     fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
-  text(-1,53,GOLD,1,"%s %d %d   %s   %d",goal,x,z,turn,distance);
+  if (hudStyle!=HUD_TEXT && distance>=3) route_line(GOLD,"%s  %dM",goal,distance);
+  else route_line(GOLD,"%s %d %d   %s   %d",goal,x,z,turn,distance);
 }

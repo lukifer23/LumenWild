@@ -122,9 +122,9 @@ static void ring_hud(void) {
     return;
   }
   int seconds=(RING_TIME-arena.ticks+29)/30;
-  panel(204,5,110,24);
-  text(210,10,TEAL,1,"WAVE %d/3    %d/6",arena.wave,arena.cleared);
-  text(210,19,seconds<=15 ? PINK : GOLD,1,"%02d:%02d     RING",seconds/60,seconds%60);
+  plate(220,4,95,25,TEAL);
+  text(225,9,TEAL,1,"WAVE %d/3   %d/6",arena.wave,arena.cleared);
+  text(225,18,seconds<=15 ? PINK : GOLD,1,"%02d:%02d    RING",seconds/60,seconds%60);
   box(32,205,256,31,INK);
   icon(40,212,BOARD,2);
   text(61,211,WHITE,1,"L2 PLACE %d",p->inv[BOARD]);
