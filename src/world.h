@@ -270,6 +270,16 @@ typedef struct {
   D age;
   V origin,mark;
 } Hunt;
+// Only personal bests belong to the island. The photographs themselves
+// live on the photographer's device and are never part of a network tick.
+enum { STUDY_GRAZER, STUDY_FERN, STUDY_MERCHANT, STUDY_FARMER, STUDY_BAKER, STUDY_MOTH,
+       STUDY_SUNFIN, STUDY_WISP, STUDY_KEEPER, STUDY_JAY, STUDY_BEE, STUDY_GLINT, STUDIES };
+typedef struct { U best[STUDIES]; } FieldBook;
+static int studied(const FieldBook *b) {
+  int n=0;
+  for(int i=0;i<STUDIES;i++) n+=b->best[i]!=0;
+  return n;
+}
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -291,6 +301,7 @@ typedef struct {
   Voyage far;
   Journey journey;
   Hunt hunt;
+  FieldBook book;
 } State;
 static State s;
 static bool guardian_id(int j) { return s.hunt.area && j==GUARDIAN; }

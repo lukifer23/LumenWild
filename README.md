@@ -13,6 +13,28 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#court-guardians-33)
 
+## Field Lens · 3.4
+
+Pause a local world and press **L3** (desktop **Esc → F**). Aim with
+the right stick, use the left for small adjustments, and zoom with
+**L1/R1**. **L3** turns the camera for a portrait. **R3** resets it.
+Up and down adjust brightness. Left and right switch color treatments.
+**Select** hides the guides. **A** saves, **X** opens your album, and
+**Y** opens the twelve-subject wildlife journal. **Start** resumes.
+
+Find Dawnjays in the canopy or put a leaf block on a plank. Hold seeds
+to attract their attention. Bellbees visit flowering plants in daylight.
+Water your sunfruit and plant a leaf-capped post within two tiles, with
+its leaf one block higher than the crop. On a clear day, check for
+the extra yield before harvesting. Glints gather above outdoor lanterns
+after dark. Keep the sky clear above the habitat.
+
+Photograph 2, 4, 6 or 8 distinct subjects to unlock the Jay Roost,
+Apiary, Tide Hut and Star Loft in **Start → L1**. Creative has all
+plans. Journal bests and plans travel with copied worlds. The twelve
+photos in each album stay in the original profile as BMP files.
+When full, choose a frame and confirm with **Y** to replace it.
+
 ## Navigating on the handheld
 
 **Settings → HUD** has three layouts. **Field** shows hearts, food and the
@@ -89,7 +111,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **28 plans** include a planted nursery, a workshed with an oven,
+The **32 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -193,7 +215,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.3 with wire revision 29. Use only a
+and waypoint. Keep all peers on 3.4 with wire revision 30. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -436,7 +458,7 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads save formats 4–10. Unmodified compact maps use format
+The game reads save formats 4–11. A recorded subject upgrades the world to format 11 and preserves its last format 7–10 file as a `.pre34-<checksum>` archive. Unmodified compact maps use format
 7 and expanded maps use format 8. Charms use format 9. The first
 guardian challenge upgrades the slot to format 10 and preserves the last
 format 7, 8 or 9 save as an exact `.pre33-<checksum>` archive. A first write to a pre-7 slot keeps
@@ -1119,7 +1141,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.3-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.4-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1141,7 +1163,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.3 ZIP and the existing three-game launcher, follow the
+For the 3.4 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

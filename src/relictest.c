@@ -166,7 +166,7 @@ static void resume_tests(void) {
     assert(s.hunt.phase==WINDUP && valid(&s));
     State before=s;
     D check=digest(world,SZ);
-    assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==MAGIC);
+    assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==HUNT_MAGIC);
     State earlier;
     assert(loadfile(a,&earlier)==1 && !earlier.hunt.entered && earlier.seed==s.seed);
     assert(!memcmp(&old,packet,sizeof old));

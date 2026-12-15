@@ -5,8 +5,8 @@ static void speck(Lens l,V point,float size,D color,int strength) {
   V d=add(point,mul(l.eye,-1));
   float z=dot(d,l.forward);
   if (z<.25f || z>farclip || strength<=0) return;
-  int x=160+195*dot(l.right,d)/z,y=120-195*dot(l.up,d)/z;
-  int r=min(6,max(1,fl(195*size/z)));
+  int x=160+focal*dot(l.right,d)/z,y=120-focal*dot(l.up,d)/z;
+  int r=min(6,max(1,fl(focal*size/z)));
   if (x<-r || x>=SW+r || y<-r || y>=SH+r) return;
   int radius=r*r;
   for (int v=max(-y,-r);v<=r && y+v<SH;v++) for(int u=max(-x,-r);u<=r && x+u<SW;u++) {

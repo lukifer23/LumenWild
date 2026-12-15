@@ -59,6 +59,10 @@ static void facet(Vertex a, Vertex b, Vertex c, D color) {
           float t=1/iz;
           depth[y][x]=depth[y+1][x]=depth[y][x+1]=depth[y+1][x+1]=t;
           pixels[y][x]=pixels[y+1][x]=pixels[y][x+1]=pixels[y+1][x+1]=color;
+          if (finder) {
+            U (*f)[SW]=finder->image;
+            f[y][x]=f[y+1][x]=f[y][x+1]=f[y+1][x+1]=finder->ink;
+          }
           continue;
         }
         if (depth[y][x]<=-iz) continue;
@@ -79,6 +83,7 @@ static void facet(Vertex a, Vertex b, Vertex c, D color) {
       if (iz * depth[y][x] > 1) {
         depth[y][x] = 1/iz;
         pixels[y][x] = color;
+        if (finder) finder->image[y][x]=finder->ink;
       }
     }
   }
@@ -93,7 +98,7 @@ static void cube(Lens l, Joint j, float x,float y,float z,
     float t = dot(l.forward,d);
     if (t < .045f)
       return;
-    float iz=1/t,scale=195*iz;
+    float iz=1/t,scale=focal*iz;
     corner[i] = (Vertex){160+scale*dot(l.right,d),120-scale*dot(l.up,d),iz};
   }
   static const U sides[6][4] = {{0,2,3,1},{4,5,7,6},{0,4,6,2},
@@ -547,6 +552,7 @@ static void glowmoth(Player *cam,Mob m,int id) {
 }
 
 static void sunfin(Lens l,V pos,float yaw,int id) {
+  subject_tag(STUDY_SUNFIN);
   Joint fish=upright(pos,yaw);
   D scales=id%2 ? 0xff8e48 : 0xffcf55;
   cube(l,fish,0,0,0,.21f,.30f,.52f,scales);
@@ -559,6 +565,7 @@ static void sunfin(Lens l,V pos,float yaw,int id) {
   Joint tail=upright(local_point(fish,0,0,-.25f),yaw+.6f*sinf(s.tick*.39f+id));
   cube(l,tail,0,0,-.08f,.06f,.19f,.18f,scales);
   cube(l,tail,0,0,-.19f,.045f,.31f,.10f,0xee553e);
+  subject_tag(-1);
 }
 static void waterside(Player *cam) {
   Lens l=lens(cam);

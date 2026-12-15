@@ -62,7 +62,7 @@ static void rain(Player *cam) {
     V d=add(v(x,y,z),mul(l.eye,-1));
     float depthZ=dot(l.forward,d);
     if (depthZ<.6f) continue;
-    int u=160+195*dot(l.right,d)/depthZ, b=120-195*dot(l.up,d)/depthZ;
+    int u=160+focal*dot(l.right,d)/depthZ, b=120-focal*dot(l.up,d)/depthZ;
     if ((unsigned)u>=SW) continue;
     int length=snow ? 2 : min(12,22/depthZ);
     for (int j=0;j<length;j++) {
@@ -72,7 +72,10 @@ static void rain(Player *cam) {
     }
   }
 }
+#include "fieldlens.h"
+#include "fieldpages.h"
 static void paint(void) {
+  if (page==FIELD_LENS) { field_page(); return; }
   bool external=false;
   if (page==REST) { rest_panel(millis()); return; }
   if (page==GUARDIANS) { hunt_panel(liveEffects ? millis() : s.tick*33); return; }
@@ -311,7 +314,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -339,6 +342,8 @@ static void sleep_controls(bool sleeping) {
   if (audio) SDL_PauseAudioDevice(audio,sleeping);
 }
 static void button(int b) {
+  if (page==FIELD_LENS) { lens_button(b); return; }
+  if (page==PAUSED && b==7) { open_lens(); return; }
   if (trial_button(b)) return;
   if (page==CROSSINGS) { crossing_button(b); return; }
   if (page==MAP && cur==1 && b==3 && !s.loss) {
@@ -603,7 +608,7 @@ static void key(SDL_Scancode k) {
   case SDL_SCANCODE_G:
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
-    } else if (page==PAUSED) button(8);
+    } else if (page==PAUSED || page==FIELD_LENS) button(8);
     break;
   case SDL_SCANCODE_Z:
   case SDL_SCANCODE_Y:
@@ -656,7 +661,7 @@ static void key(SDL_Scancode k) {
     button(4);
     break;
   case SDL_SCANCODE_F:
-    if (page==MAP) button(7);
+    if (page==MAP || page==PAUSED || page==FIELD_LENS) button(7);
     if (page == PLAY)
       next.bits |= FLY;
     break;
@@ -746,7 +751,7 @@ static int game(int argc, char **argv) {
   }
   SDL_RendererInfo ri;
   SDL_GetRendererInfo(r, &ri);
-  printf("Lumenwild 3.3 SDL video=%s renderer=%s\n",
+  printf("Lumenwild 3.4 SDL video=%s renderer=%s\n",
          SDL_GetCurrentVideoDriver(), ri.name);
   SDL_RenderSetLogicalSize(r, 320, 240);
   SDL_ShowCursor(0);
@@ -874,6 +879,11 @@ static int game(int argc, char **argv) {
             e.key.keysym.scancode > SDL_SCANCODE_UP)
           key(e.key.keysym.scancode);
       }
+      if (page==FIELD_LENS && !freeze && film.screen==COMPOSE) {
+        if (e.type==SDL_MOUSEMOTION) rotate_lens(e.motion.xrel*.003f,e.motion.yrel*.003f);
+        if (e.type==SDL_MOUSEWHEEL) button(e.wheel.y<0 ? 9 : 10);
+        if (e.type==SDL_MOUSEBUTTONDOWN && e.button.button==SDL_BUTTON_LEFT) button(0);
+      }
       if (e.type == SDL_MOUSEMOTION && page == PLAY && !freeze) {
         next.yaw += e.motion.xrel * .003f;
         next.pit += e.motion.yrel * (invertLook ? .003f : -.003f);
@@ -893,8 +903,9 @@ static int game(int argc, char **argv) {
       cameraTrack.ready=false;
       digHeld = strafeLeft = strafeRight = false;
     }
-    if (rel != (page == PLAY)) {
-      rel = page == PLAY;
+    bool mouseLook=page==PLAY || (page==FIELD_LENS && film.screen==COMPOSE);
+    if (rel != mouseLook) {
+      rel = mouseLook;
       SDL_SetRelativeMouseMode(rel);
     }
     const U *k = SDL_GetKeyboardState(NULL);
@@ -914,9 +925,11 @@ static int game(int argc, char **argv) {
     int move = (navx + navy * 3);
     D now = millis();
     if (page==REST && dozing) rest_action(0,0,now);
-    if (page != PLAY && page!=PAD && !freeze && move &&
+    if (page==FIELD_LENS) handle_lens(now,k);
+    if (page != PLAY && page!=PAD && !(page==FIELD_LENS && film.screen==COMPOSE) && !freeze && move &&
         (move != prior || now - repeat > (page==MAP && !cur && marking ? 50u : 190u))) {
-      menu(navy, navy ? 0 : navx, 0, 0, 0);
+      if (page==FIELD_LENS) button(navy ? (navy<0 ? 11 : 12) : navx<0 ? 13 : 14);
+      else menu(navy, navy ? 0 : navx, 0, 0, 0);
       repeat = now;
     }
     prior = move;
@@ -1217,7 +1230,7 @@ static int game(int argc, char **argv) {
 #endif
       frames++;
     } else
-      SDL_Delay(page==PLAY || client || listenfd>=0 ? 1 : 5);
+      SDL_Delay(page==PLAY || moving_finder() || client || listenfd>=0 ? 1 : 5);
   }
   int rc = crewCheck && !crew_pass ? 3 : 0;
   if (!client && savefile[0] && dirty && !savegame()) {

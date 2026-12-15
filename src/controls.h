@@ -122,8 +122,9 @@ static double display_hz(SDL_Window *win) {
 // Full refresh can follow hardware sync directly. Half refresh must
 // schedule starts two scans apart even if SDL's vsync returns immediately
 // after an idle scan. Include both painting and presenting in the budget.
+static bool moving_finder(void);
 static bool frame_due(Cadence *c,Uint64 now,Uint64 freq,double hz,bool synced) {
-  int mode=page==PLAY ? 1+frameRate : 0;
+  int mode=(page==PLAY || moving_finder()) ? 1+frameRate : 0;
   if (mode!=c->mode) *c=(Cadence){.mode=mode};
   if (now<c->deadline) return false;
   if (mode==1 && synced) return true;

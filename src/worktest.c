@@ -122,6 +122,7 @@ static Hit clear_site(void) {
   generate(1701,1);
   for (int i=0;i<N;i++) in[i]=(Cmd){.slot=-1};
   s.trust[0]=3;
+  memset(s.book.best,80,sizeof s.book.best);
   for (int z=58;z<78;z++) for (int x=55;x<75;x++)
     for (int y=29;y<H;y++) put(x,y,z,y==29 ? ROCK : AIR);
   refresh_sky();

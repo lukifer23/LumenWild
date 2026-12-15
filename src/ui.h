@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=13 };
+enum { GUIDE_PAGES=14 };
 enum {
   TITLE,
   CREATE,
@@ -19,12 +19,13 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
-  "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL"};
+  "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
+  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1;
@@ -770,7 +771,7 @@ static void hud(bool external) {
       if (a==VEIN) label="R2 BREAK SALT FOR GLASS";
       if (a==PRISM || a==GLEAM) label="L2 FLIP WITH NEIGHBORS";
       if (a==CHEST) label="L2 OPEN VAULT   B AND L2 BUILD";
-      if (a==FRUIT) label="L2 HARVEST SUNFRUIT";
+      if (a==FRUIT) label=bee_garden(h.k) ? "L2 HARVEST   BEE BONUS +1" : "L2 HARVEST SUNFRUIT";
       if (a==STAR && !p->inv[PICK]) label="SUNSTONE - NEED A DRILL";
       if (a==HEART) label=s.seals<3 ? "FIND 3 SEALS - SELECT THEN LEFT" :
         p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
@@ -913,7 +914,13 @@ static void guide(void) {
        "ALIGN THE DIAMOND WITH THE GOLD NOTCH","SIDE ARROWS POINT TOWARD A HIDDEN GOAL",
        "TRACK A PLACE FROM THE ATLAS","THE COMPASS FOLLOWS TURNS IN THE MINE",
        "SETTINGS   HUD   TEXT FOR NUMBERS","QUIET STOWS YOUR BELT AFTER 3 SECONDS",
-       "L1 OR R1 TO BRING IT BACK"}};
+       "L1 OR R1 TO BRING IT BACK"},
+      {"FIELD LENS   SOLO ONLY","START THEN L3 TO PAUSE FOR A PHOTO",
+       "RIGHT STICK PAN   LEFT FOR FINE AIM","L1 R1 ZOOM   L3 PORTRAIT   R3 RESET",
+       "LEFT RIGHT TINT   UP DOWN LIGHT","SELECT CLEAN VIEW   A SAVE   X ALBUM",
+       "Y JOURNAL   D PAD FOR HABITAT HINTS","FIND 2 4 6 8 SUBJECTS FOR BUILD PLANS",
+       "SCORES REWARD SIZE AND CENTERING","KEEP ALL OF THE SUBJECT IN THE FRAME",
+       "B BACK TO CAMP MENU   START RESUME"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1022,7 +1029,7 @@ static void menuart(void) {
     if (notice[0]) text(-1,211,PINK,1,"%s",notice);
     else if (lastIsland) text(-1,211,TEAL,1,"START RESUME %02d   R1 NEW ISLAND",lastIsland);
     else text(-1,211,TEAL,1,"R1 NEW ISLAND     A SELECT");
-    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.3");
+    text(-1,226,GOLD,1,"X TRAINING RING   Y SKY TRAILS   3.4");
     return;
   }
   if (page==MAP && cur==0) { chart(); return; }
@@ -1090,7 +1097,8 @@ static void menuart(void) {
   }
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
-      row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i], "");
+      row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i],
+          !i && !client && listenfd<0 ? "L3 FIELD LENS" : "");
     if (!client && listenfd<0)
       text(-1,184,TEAL,1,"R3 %s   Y %s   R1 CREW",builder.on ? "EXIT" : "BUILD",shapes[pattern]);
     else text(-1,184,TEAL,1,"Y CYCLE  < %s >    R1 CREW",shapes[pattern]);

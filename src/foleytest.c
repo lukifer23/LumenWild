@@ -28,7 +28,7 @@ static void charm_samples(void) {
   chime(CHIME_FIT,1,1,0);
   assert(before==voiceIndex);
   sound=6;
-  printf("PASS %d distinct rendered charm and court sounds, peaks and mute\n",CHIME_COUNT);
+  printf("PASS %d distinct rendered charm, court and wildlife sounds, peaks and mute\n",CHIME_COUNT);
 }
 static void court_samples(void) {
   generate(71,1);

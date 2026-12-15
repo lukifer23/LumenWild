@@ -2,7 +2,8 @@
 // Use the same cell list in the renderer and the authoritative simulation.
 enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE,
        CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR,
-       TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL, PLAN_COUNT };
+       TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL,
+       JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, PLAN_COUNT };
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT,
        TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK };
 _Static_assert(PLAN_COUNT<=32,"plan id on the wire");
@@ -102,6 +103,46 @@ static Blueprint blueprint(int shape) {
     component(&b,0,0,0,DOOR);
     component(&b,0,1,0,DOOR_TOP);
     component(&b,0,2,0,GLASS);
+  } else if (shape==JAY_ROOST) {
+    // The leaf cap on a timber post is a perch, even if built by hand.
+    for(int i=-1;i<=1;i+=2) {
+      component(&b,i,0,1,BOARD);
+      component(&b,i,1,1,BOARD);
+      component(&b,i,2,1,LEAF);
+    }
+    component(&b,0,1,1,BOARD);
+    component(&b,0,0,2,CANE);
+    component(&b,0,1,2,TRELLIS);
+  } else if (shape==APIARY) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      if (!x && z==1) { component(&b,x,0,z,SEA); continue; }
+      bool post=x && z!=1;
+      component(&b,x,0,z,post ? BOARD : DIRT);
+      if (!post) component(&b,x,1,z,SPROUT);
+      else if (z==2) {
+        component(&b,x,1,z,BOARD);
+        component(&b,x,2,z,LEAF);
+      }
+    }
+  } else if (shape==TIDE_HUT) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,0,z,x==0 && z==1 ? GLASS : BOARD);
+      if (x && z!=1) for(int y=1;y<=2;y++) component(&b,x,y,z,BOARD);
+      if (!x || z==1) component(&b,x,3,z,GLASS);
+    }
+    component(&b,0,1,2,OVEN);
+    component(&b,-1,1,1,BED);
+  } else if (shape==STAR_LOFT) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      if (x && z==2) for(int y=0;y<4;y++) component(&b,x,y,z,BOARD);
+      if (!x && !z) continue;
+      component(&b,x,4,z,x && !z ? LAMP : BOARD);
+    }
+    for(int y=0;y<=4;y++) component(&b,0,y,0,STEPS);
+    component(&b,0,0,2,MUSIC_BOX);
+    component(&b,0,1,2,CLOCK_BLOCK);
+    component(&b,-1,5,2,LEAF);
+    component(&b,1,5,2,LEAF);
   } else if (shape==SPIRAL) {
     const int ring[][2]={{0,0},{1,0},{1,1},{1,2},{0,2},{-1,2},{-1,1},{-1,0}};
     for(int i=0;i<8;i++) {
@@ -164,7 +205,7 @@ static Blueprint blueprint(int shape) {
   return b;
 }
 static int required_material(int shape) {
-  if (shape==GARDEN || shape==NURSERY) return DIRT;
+  if (shape==GARDEN || shape==NURSERY || shape==APIARY) return DIRT;
   if (shape==KILN) return BRICK;
   return shape>=GARDEN || shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES ? BOARD : 0;
 }
@@ -196,8 +237,9 @@ static void turn_plan(int *dx,int *dz,int turns) {
 }
 // The pier sits above the surface, preserving the water below the deck.
 // Other shapes still let a diver select blocks on the seabed.
+static bool floats(int shape) { return shape==WHARF || shape==TIDE_HUT; }
 static Hit build_hit(Player *p,Hit h,int shape) {
-  if (shape==WHARF && construction(p->belt[p->slot]) && get(eyes(p))!=SEA) {
+  if (floats(shape) && construction(p->belt[p->slot]) && get(eyes(p))!=SEA) {
     Hit surface=trace(eyes(p),dir(p),6,false);
     if (surface.k>=0 && surface.t<h.t && surface.side==1 && world[surface.k]==SEA) return surface;
   }
@@ -206,12 +248,14 @@ static Hit build_hit(Player *p,Hit h,int shape) {
 static bool dive_well(int x,int z) {
   return abs(x-px[PEARL])<=2 && abs(z-pz[PEARL]-6)<=2 && locked_court(PEARL);
 }
+static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static bool unlocked(int shape) {
+  if (shape>=JAY_ROOST) return shape<PLAN_COUNT && (s.mode==2 || studied(&s.book)>=research_cost(shape));
   return shape<GARDEN || shape>INN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
 }
 static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   Plan plan={.item=required_material(shape),.shape=shape};
-  if (!unlocked(shape)) { plan.error="COMPLETE VILLAGE REQUESTS"; return plan; }
+  if (!unlocked(shape)) { plan.error=shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
   if (p->belt[p->slot]!=plan.item) {
     plan.error=plan.item==DIRT ? "SELECT EARTH" : "SELECT PLANKS";
     return plan;
@@ -222,8 +266,8 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   int sign=(south ? -cosf(p->yaw) : sinf(p->yaw))<0 ? -1 : 1;
   int dx=south ? 0 : sign,dz=south ? sign : 0;
   turn_plan(&dx,&dz,turns);
-  int high=shape==GARDEN || shape==NURSERY ? 1 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
-           (shape==INN || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
+  int high=shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
+           (shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
   int half=shape==TRAIL_POST ? 0 : 1, length=(shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 : 3;
   // Reserve the whole site including the space above a ladder or deck.
   for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {
@@ -233,9 +277,9 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
       return plan;
     }
     int floor=at(x,cy-1,z);
-    if ((!solid(floor) && !(shape==WHARF && floor==SEA)) || door(floor))
-      plan.error=shape==WHARF ? "NEED LEVEL SHORE OR WATER" : "NEED LEVEL GROUND";
-    if (shape==WHARF && floor==SEA && dive_well(x,z)) plan.error="RING THE DIVE BELL FIRST";
+    if ((!solid(floor) && !(floats(shape) && floor==SEA)) || door(floor))
+      plan.error=floats(shape) ? "NEED LEVEL SHORE OR WATER" : "NEED LEVEL GROUND";
+    if (floats(shape) && floor==SEA && dive_well(x,z)) plan.error="RING THE DIVE BELL FIRST";
     for (int y=cy;y<=cy+high;y++) {
       if (at(x,y,z)!=AIR) plan.error="CLEAR THE SITE";
       const char *reason=occupied_by(x,y,z);

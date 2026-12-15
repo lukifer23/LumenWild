@@ -2061,3 +2061,27 @@ retained `pre-3.3` rollback. The ordinary launcher entry opened 3.3,
 reported the GA36-MB gamepad, running ALSA stream and native sync, and
 returned to the launcher with status 0. All 15 files of the private
 profile matched the verified pre-update backup.
+
+## Field Lens 3.4
+
+The GA36-MB Panel 2 ran the controller test on a temporary profile.
+Scripted SDL input used both sticks, the shoulders, the shutter, journal,
+album, portrait and resume. Time stayed paused during composition.
+The Dawnjay scored 83 on device and desktop and the record survived
+restart. The short moving-camera sample measured 55.13 FPS over 80
+intervals, none longer than 1.5 scans. Its longest interval was 20.85 ms.
+This was a scripted sample, not an all-scene frame-rate guarantee.
+
+The release executable rendered 21 matching images with one and two
+terrain threads on desktop and under ARM emulation. The journal tests
+covered all twelve subjects, visibility at four zoom levels, upgrading
+v7 and v10 files, the album limit, replacement, damaged photos and
+copying a world. All 32 construction plans passed the four-orientation
+and undo tests. The full long-duration soak was last run for 3.3.
+
+The installed release and pre-3.4 rollback each passed seven file checks.
+The normal launcher path opened the 3.4 title with ALSA, GA36-MB input,
+two terrain threads and native 55.13 Hz sync. The process exited with
+code 0 and the launcher resumed. All fifteen profile hashes matched
+the pre-installation set. The package SHA-256 is
+`51f77eca7c94f6bb3616c42079b550207e92c0479314be73bd0d74ffd880c1eb`.

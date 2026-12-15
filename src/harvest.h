@@ -142,6 +142,18 @@ static bool watered(int k) {
   return at(x-1,y,z)==SEA || at(x+1,y,z)==SEA ||
          at(x,y,z-1)==SEA || at(x,y,z+1)==SEA;
 }
+// Open-air fruit gets an extra yield from daylight visitors. Any
+// leaf-capped plank within two tiles works, including hand-built ones.
+static bool bee_garden(int k) {
+  if (sun()<.36f || storm() || !watered(k) || !outdoors(k)) return false;
+  int x=k%W,z=k/W%W,y=k/(W*W);
+  for(int dz=-2;dz<=2;dz++) for(int dx=-2;dx<=2;dx++) {
+    int a=x+dx,b=z+dz;
+    if (abs(dx)+abs(dz)>2 || !inside(a,y+1,b)) continue;
+    if (skyline[a+b*W]==y+2 && at(a,y+1,b)==LEAF && at(a,y,b)==BOARD) return true;
+  }
+  return false;
+}
 static void grow(int k) {
   if (nc==LEN(changes)) return;
   int x=k%W,y=k/(W*W),z=k/W%W;

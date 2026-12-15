@@ -54,7 +54,7 @@ static int material_recipe(int item) {
 }
 // Opening a recipe never spends materials or changes a user's pinned goal.
 static void plan_supplies(void) {
-  if (!unlocked(cur)) { warn("EARN TRUST IN ONE VILLAGE"); return; }
+  if (!unlocked(cur)) { warn(cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE"); return; }
   Blueprint b=layout(cur,offered_item(cur));
   int material=0,recipe=-1;
   bool kiln=s.mode==2 || nearby(self(),OVEN);
@@ -73,7 +73,7 @@ static void plan_supplies(void) {
   else warn("ALL MATERIALS READY   A SELECT");
 }
 static void select_plan(void) {
-  if (!unlocked(cur)) { warn("EARN TRUST IN ONE VILLAGE"); return; }
+  if (!unlocked(cur)) { warn(cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE"); return; }
   int shape=cur,item=offered_item(cur);
   bool change=shape!=SINGLE || planItem;
   if (change && !stocked(item)) {
@@ -172,7 +172,9 @@ static void plans_panel(void) {
     "3X3 GLASS GARDEN", "3X3 RENEWING BERRIES", "1X1 PATH LIGHT", "3X3 HOLD A TO CLIMB",
     "3X5 AIM AT WATER", "3 WIDE   L2 ON SUNSTONE",
     "3X3 FOUR WATERED CROPS", "3X3 OVEN VAULT AND CLOCK",
-    "3X3 L2 PLAY THE MUSIC BOX", "3X3 DOOR AND LIT CANOPY", "3X3 EIGHT STEPS UP"
+    "3X3 L2 PLAY THE MUSIC BOX", "3X3 DOOR AND LIT CANOPY", "3X3 EIGHT STEPS UP",
+    "3X3 JAYS AND BERRIES", "3X3 BEES AT BLOOM", "3X3 BED AND OVEN ON WATER",
+    "3X3 CLIMB ABOVE THE CHIMES"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
@@ -187,7 +189,7 @@ static void plans_panel(void) {
       box(14,y-4,3,15,TEAL);
     }
     text(22,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
-    if (!unlocked(i)) text(100,y,PINK,1,"%d",i-GARDEN+1);
+    if (!unlocked(i)) text(100,y,PINK,1,"%d",i>=JAY_ROOST ? research_cost(i) : i-GARDEN+1);
     else if (i==pattern) text(100,y,TEAL,1,"*");
   }
   box(114,40,2,156,0x273b56);
@@ -208,7 +210,9 @@ static void plans_panel(void) {
     else text(237,y,ready ? TEAL : PINK,1,"%3d / %2d",have,b.cost[i]);
   }
   if (!required_material(cur)) text(136,165,DIM,1,"L1 R1 MATERIAL");
-  if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
+  if (!unlocked(cur) && cur>=JAY_ROOST)
+    text(136,188,PINK,1,"PHOTO SUBJECTS %d/%d",studied(&s.book),research_cost(cur));
+  else if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
   else text(136,188,TEAL,1,"%s",tips[cur]);
   text(-1,210,notice[0] ? PINK : DIM,1,"%s",notice[0] ? notice : !client && listenfd<0 ? "UP DOWN PLAN   SELECT FOR BUILD MODE" : "UP DOWN PLAN    LEFT RIGHT SKIP 4");
   text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");

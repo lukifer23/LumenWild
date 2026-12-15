@@ -432,14 +432,16 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   }
   if (m == FRUIT) {
     if (nc==LEN(changes)) return;
-    if (s.mode != 2 && (p->inv[FRUIT] > 996-boon(WEIR) || p->inv[BEAN] == 999)) {
+    bool pollinated=bee_garden(k);
+    int yield=3+boon(WEIR)+pollinated;
+    if (s.mode != 2 && (p->inv[FRUIT] > 999-yield || p->inv[BEAN] == 999)) {
       msg(p, "MAKE ROOM FOR FRUIT AND SEED");
       return;
     }
     change(k, AIR);
-    give(p, FRUIT, 3+boon(WEIR));
+    give(p, FRUIT, yield);
     give(p, BEAN, 1);
-    msg(p, "SUNFRUIT HARVEST");
+    msg(p,pollinated ? "BELLBEE HARVEST   +1 SUNFRUIT" : "SUNFRUIT HARVEST");
     deed(1);
     return;
   }

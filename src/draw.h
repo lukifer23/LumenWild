@@ -12,6 +12,7 @@
 #define PINK 0xff8489
 static D pixels[SH][SW], tex[MATERIALS][3][64];
 static float depth[SH][SW];
+#include "viewfinder.h"
 static int third, music = 7;
 static int hd = 0, farclip = 36, sense = 5, sound = 6, showfps = 0, fps;
 static D mix(D a, D b, int k) {
@@ -307,8 +308,8 @@ static void sprite(V o, V f, V rt, V up, V pos, float height, int kind,
   float z = dot(f, a);
   if (z < .25f || z >= farclip)
     return;
-  int h = min(300, 195 * height / z), x = 160 + 195 * dot(rt, a) / z - h / 2,
-      y = 120 - 195 * dot(up, a) / z - h / 2;
+  int h = min(300, focal * height / z), x = 160 + focal * dot(rt, a) / z - h / 2,
+      y = 120 - focal * dot(up, a) / z - h / 2;
   static const char *art[][12] = {
       {"            ", "            ", "  22    22  ", "  23333332  ",
        "   333333   ", " 333131313  ", "3333222222  ", "3333244422  ",
@@ -409,7 +410,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     int start=SDL_AtomicAdd(&nextRow, 6);
     if (start>=SH) break;
     for (int j=start;j<start+6;j+=step) {
-    V base = add(f, mul(up, (120 - j) / 195.f));
+    V base = add(f, mul(up, rayOffset[280-j]));
     RayRow row=ray_row(o,base.y);
     // Adding the horizontal camera vector cannot shorten the horizontal
     // projection. At least one axis covers 1/sqrt(2) of that projection.
@@ -422,7 +423,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     float reach=!wet && base.y<-.001f && o.y>15 ? (15-o.y)/base.y : 0;
     D waterline=reach>0 ? mix(ocean,horizon,(int)limit(52+reach*6,52,256)) : sky;
     for (int i = 0; i < SW; i += step) {
-      V d = add(base, mul(rt, (i - 160) / 195.f));
+      V d = add(base, mul(rt, rayOffset[i]));
       Hit a = aerial ? render_hit(o,d,far,row,&air) :
               above_horizon(d) ? (Hit){-1,-1,0,far} : trace_row(o,d,far,VISUAL_RAY,row,0);
       D col;
@@ -559,9 +560,11 @@ static void stop_worker(void) {
     SDL_DestroySemaphore(rows_done);
 }
 #include "models.h"
+#include "pollinators.h"
 static void view(Player *p) {
   // Each renderer owns disjoint scanlines. No mutation of the world until both
   // have returned.
+  set_projection(focal);
   if (textureStyle!=terrain_style(&s)) textures();
   collect_lights(p);
   if (worker) survey(eyes(p),min(SURVEY_MAX,2+(int)(1.44f*farclip)));
@@ -577,6 +580,7 @@ static void view(Player *p) {
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
   waterside(p);
+  garden_visitors(p);
   fair_lanterns(p);
   bell_lights(p);
   for (int i = 0; i < M; i++) {
@@ -591,6 +595,7 @@ static void view(Player *p) {
     float ahead=dot(center,f);
     if (ahead < -1.7f || fabsf(dot(center,rt))>ahead*.821f+2.2f ||
         fabsf(dot(center,up))>ahead*.616f+2.f) continue;
+    if (finder) subject_tag(study_kind(i));
     if (m.kind==MOTH) {
       if (z>.35f && z<farclip && fabsf(dot(relative,rt))<z+1) glowmoth(p,m,i);
       continue;
@@ -609,19 +614,21 @@ static void view(Player *p) {
       }
       continue;
     }
-    if (m.kind==2 && z>.35f && z<min(farclip,10) && fabsf(dot(relative,rt))<z+1) {
+    if (m.kind==2 && z>.35f && z<(finder ? farclip : min(farclip,10)) && fabsf(dot(relative,rt))<z+1) {
       wisp(p,m,i);
       continue;
     }
-    if (m.kind == 1 && z > .45f && z < min(15,farclip) &&
+    if (m.kind == 1 && z > .45f && z < (finder ? farclip : min(15,farclip)) &&
         fabsf(dot(relative,rt)) < z+1) {
       grazer(p,m,i);
       continue;
     }
+    if (finder) continue;
     sprite(o, f, rt, up,
            add(m.pos, v(0, .57f + sinf((s.tick + i) * .1f) * .06f, 0)), 1.35f,
            m.kind - 1, m.kind == 1 ? 0xab5536 : i%2 ? 0x9c51c4 : 0xff9742);
   }
+  subject_tag(-1);
   // A nearby crew member can fill the screen. Match their 3D samples
   // to the terrain in standard detail, keeping distant faces crisp.
   for (int i = 0; i < N; i++)

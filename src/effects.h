@@ -18,7 +18,7 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
+  bool atCamp = page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
@@ -301,7 +301,7 @@ static void draw_motes(Player *p) {
     float z = dot(f, a);
     if (z < .3f)
       continue;
-    int x = 160 + 195 * dot(rt, a) / z, y = 120 - 195 * dot(up, a) / z;
+    int x = 160 + focal * dot(rt, a) / z, y = 120 - focal * dot(up, a) / z;
     int radius = min(3, (15 - age) * .38f / z);
     for (int j = max(0, y-radius); j <= min(SH-1, y+radius); j++)
       for (int u = max(0, x-radius); u <= min(SW-1, x+radius); u++)
@@ -323,7 +323,7 @@ static void beacon_light(Player *cam) {
     V d=add(point,mul(l.eye,-1));
     float z=dot(l.forward,d);
     if (z<.4f || z>farclip) continue;
-    int x=160+195*dot(l.right,d)/z,y=120-195*dot(l.up,d)/z;
+    int x=160+focal*dot(l.right,d)/z,y=120-focal*dot(l.up,d)/z;
     int radius=min(10,1+12/z);
     for(int b=-radius;b<=radius;b++) for(int a=-radius;a<=radius;a++) {
       int u=x+a,w=y+b,dist=abs(a)+abs(b);
@@ -436,7 +436,32 @@ static void hurt_sound(bool water,bool defeat) {
   }
 }
 #include "huntmusic.h"
+// Check at most twice a second, outside the mixer. Keep creature calls
+// quiet, distance-based, and inaudible behind a closed wall.
+static void garden_calls(void) {
+  static D lastTick,lastCall;
+  if (!audio || !sound || page!=PLAY || training || sky.active || storm() ||
+      challenging(me) || s.tick-lastTick<15 || s.tick-lastCall<90) return;
+  lastTick=s.tick;
+  V eye=eyes(self());
+  if (get(eye)==SEA) return;
+  look_for_nests(eye);
+  for(int i=0;i<roost.n;i++) {
+    Perch a=roost.sites[i];
+    bool jay=a.kind==STUDY_JAY,bee=a.kind==STUDY_BEE;
+    V d=add(v(a.x+.5f,a.y+.49f,a.z+.5f),mul(eye,-1));
+    float range=bee ? 4 : jay ? 10 : 6,dd=dot(d,d);
+    if (dd>=range*range || (a.seed+s.tick/15)%9 || trace(eye,d,1,BODY_RAY).k>=0) continue;
+    float vol=(1-sqrtf(dd)/range)*(bee ? .38f : .25f);
+    int call=jay ? CHIME_JAY : bee ? CHIME_BEE : CHIME_GLINT;
+    chime(call,vol,.9f+.035f*((a.seed>>9)&7),0);
+    if (jay) chime(call,vol*.8f,1.15f,332);
+    lastCall=s.tick;
+    return;
+  }
+}
 static void combat_feedback(bool playing) {
+  garden_calls();
   court_feedback(playing);
   for(int i=0;i<N;i++) {
     charm_audio(i,playing || page==CHARMS);

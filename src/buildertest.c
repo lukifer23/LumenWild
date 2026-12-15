@@ -67,6 +67,7 @@ static Hit site(int shape,int turns) {
   Player *p=self();
   p->pos=v(64.5f,30,73.5f); p->yaw=0; p->pitch=-atan2f(1.57f,5.f); p->ground=1;
   s.trust[0]=3;
+  memset(s.book.best,80,sizeof s.book.best);
   for(int i=1;i<ITEMS;i++) p->inv[i]=50;
   p->belt[0]=required_material(shape) ? required_material(shape) : BOARD;
   Hit h=aim(p);

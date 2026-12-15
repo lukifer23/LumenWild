@@ -2,7 +2,7 @@
 // Render once before the audio callback starts. Even in a crowded fight
 // playing a note costs one ordinary mono sample voice.
 enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT, CHIME_ALARM, CHIME_ICE, CHIME_OWL,
-       CHIME_SPRAY, CHIME_BARK, CHIME_ARMOR, CHIME_COUNT };
+       CHIME_SPRAY, CHIME_BARK, CHIME_ARMOR, CHIME_SHUTTER, CHIME_JAY, CHIME_BEE, CHIME_GLINT, CHIME_ENTRY, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -27,7 +27,15 @@ static void tune_samples(void) {
       a*expf(-6*t)*(.71f*sinf((587-652*t)*u)+.4f*sinf((293-321*t)*u)),
       a*expf(-7*t)*(.53f*grain+.5f*sinf(533*u+4*sinf(56*u))+.23f*sinf(314*u)),
       crisp*(.58f*grain+.45f*sinf(211*u))+tin*.72f*sinf((155-84*t)*u),
-      crisp*(.75f*sinf(312*u)+.52f*sinf(781*u)+.26f*grain)
+      crisp*(.75f*sinf(312*u)+.52f*sinf(781*u)+.26f*grain),
+      // Two short, damped curtain snaps with different pitches.
+      (.52f*grain+.41f*sinf(813*u))*crisp*expf(-95*t)+
+          (.45f*grain+.32f*sinf(406*u))*expf(-96*fabsf(t-.068f)),
+      a*(.7f*expf(-19*fabsf(t-.093f))+.64f*expf(-29*fabsf(t-.284f)))*
+          sinf((1904-535*t)*u+13*sinf(36*t)),
+      a*.45f*expf(-9*fabsf(t-.17f))*(sinf(182*u+3*sinf(28*t))+.49f*sinf(369*u+4*sinf(26*t))),
+      tin*(.61f*sinf(1280*u)+.33f*sinf(1920*u))+.18f*crisp*sinf(2300*u),
+      a*expf(-6*t)*(.5f*sinf(659*u)+.36f*sinf(988*u)+.27f*sinf(1318*u))
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));
