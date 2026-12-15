@@ -137,7 +137,10 @@ int main(int argc,char **argv) {
     }
     // A real new world is staged at its first save, an existing one at
     // load. Keep a separate stress mode for a completely dirty 3 MiB map.
-    if(ports && !getenv("LW_COLD_CHECKPOINT")) stage_world();
+    if(ports && !getenv("LW_COLD_CHECKPOINT")) {
+      checkpoint_bytes(packet,&s,world);
+      prime_world();
+    }
     for(frameRate=0;frameRate<FPS_COUNT;frameRate++) {
       if (getenv("LW_NATIVE_ONLY") && frameRate!=FPS_NATIVE) continue;
       Cadence c={0};

@@ -64,7 +64,19 @@ static int wrap(int kind, int n) {
   memcpy(packet, &h, 16);
   return n + 16;
 }
-static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
+static int state_size(D magic) {
+  return magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
+            magic==GLOW_MAGIC ? offsetof(State,anglers) :
+            magic==ISLAND_MAGIC ? offsetof(State,court) :
+            magic==SKY_MAGIC ? offsetof(State,far) :
+            magic==COAST_MAGIC ? offsetof(State,journey) :
+            magic==CHARM_MAGIC ? offsetof(State,hunt) :
+            magic==HUNT_MAGIC ? offsetof(State,book) :
+            magic==FIELD_MAGIC ? offsetof(State,name) :
+            magic==NAME_MAGIC ? offsetof(State,cloud) : sizeof(State);
+}
+typedef int (*TerrainEncoder)(U *,const U *,int);
+static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEncoder encode) {
   // Keep compact saves byte-compatible with 2.0. The worker receives
   // its own state and never reads the current map's dimensions.
   static const Journey empty;
@@ -74,13 +86,15 @@ static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
   bool recent=state->name[0]!=0;
   bool airborne=state->cloud.site[0]!=0;
   D magic=airborne ? MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
-  int bytes=airborne ? sizeof *state : recent ? offsetof(State,cloud) : fieldwork ? offsetof(State,name) : hunt ? offsetof(State,book) : extended ? offsetof(State,hunt) :
-            state->far.layout ? offsetof(State,journey) : offsetof(State,far);
+  int bytes=state_size(magic);
   memcpy(out+16,state,bytes);
-  int n=bytes+pack(out+16+bytes,blocks,volume_of(state));
+  int n=bytes+encode(out+16+bytes,blocks,volume_of(state));
   Head h={magic,n,digest(out+16,n),10};
   memcpy(out,&h,16);
   return n+16;
+}
+static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
+  return encode_checkpoint(out,state,blocks,pack);
 }
 static int snapshot(int slot) {
   U *a = packet + 16;
@@ -243,15 +257,7 @@ static bool valid(State *t) {
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
-  int bytes=magic==PREVIOUS_MAGIC ? offsetof(State,trust) :
-            magic==GLOW_MAGIC ? offsetof(State,anglers) :
-            magic==ISLAND_MAGIC ? offsetof(State,court) :
-            magic==SKY_MAGIC ? offsetof(State,far) :
-            magic==COAST_MAGIC ? offsetof(State,journey) :
-            magic==CHARM_MAGIC ? offsetof(State,hunt) :
-            magic==HUNT_MAGIC ? offsetof(State,book) :
-            magic==FIELD_MAGIC ? offsetof(State,name) :
-            magic==NAME_MAGIC ? offsetof(State,cloud) : sizeof t;
+  int bytes=state_size(magic);
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -377,7 +383,7 @@ static int lockfd = -1;
 #include <SDL.h>
 static int finish_write(bool wait);
 static bool diskFault;
-static void stage_world(void);
+static void prime_world(void);
 #endif
 static void closeworld(void) {
 #ifndef HEADLESS
@@ -469,6 +475,9 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
     Head h;
     memcpy(&h,packet,sizeof h);
     committedHeader=h;
+#ifndef HEADLESS
+    prime_world();
+#endif
     if (h.magic!=MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
@@ -490,9 +499,6 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
   stamp=(SaveStamp){.tick=r ? s.tick : 0};
   memset(requested,0,sizeof requested);
   awaiting=0;
-#ifndef HEADLESS
-  if (r) stage_world();
-#endif
   return r;
 }
 static int openworld(const char *base, int slot, int mode, D seed) {
@@ -542,28 +548,110 @@ static int write_checkpoint(const U *data,int n,bool protectBackup) {
   return sync_directory();
 }
 #ifndef HEADLESS
-// Autosaves take one fixed-size copy on the main thread. The worker
-// never touches the simulation, SDL renderer or network scratch buffers.
+// Autosaves only copy changed terrain pages on the main thread. The worker
+// owns this image until joined. A nonzero page length holds that many
+// compressed bytes. A zero length means the page contains raw voxels.
 static struct {
   State state;
   U blocks[MAX_CELLS], bytes[CAP];
   bool protectBackup;
   int stagedBytes;
-  D tokens[N];
+  uint16_t length[MAX_CELLS/SAVE_PAGE];
+  D revision,tokens[N];
   SDL_Thread *thread;
   SDL_atomic_t finished;
 } writer;
-// Coalesce adjacent dirty pages. Full loads and the first manual save
-// prime this buffer off the gameplay path. Clearing a mark after copying
-// is safe on failure too, because retry uses the same complete image.
+// Each page is compressed independently, but saves and network copies
+// must have the exact byte stream and checksum of a single contiguous run.
+// If a run crosses a page edge, restore its 255-byte groups first.
+static int append_run(U *out,int n,int count,U material) {
+  if (n && out[n-1]==material) {
+    int add=min(count,255-out[n-2]);
+    out[n-2]+=add;
+    count-=add;
+  }
+  if (count) {
+    out[n++]=count;
+    out[n++]=material;
+  }
+  return n;
+}
+static int stitch_page(U *out,int n,const U *src,int bytes) {
+  while (n && bytes && out[n-1]==src[1] && out[n-2]!=255) {
+    n=append_run(out,n,src[0],src[1]);
+    src+=2;
+    bytes-=2;
+  }
+  memcpy(out+n,src,bytes);
+  return n+bytes;
+}
+// A manual save primes the cache from the authoritative map.
+// No allocation or live map access on the worker, even on a failed retry.
+// Highly fragmented pages stay raw so the cache never exceeds one world.
+static int pack_pages(U *out,const U *blocks,int cells) {
+  U scratch[2*SAVE_PAGE];
+  int n=0;
+  for (int i=0;i<cells/SAVE_PAGE;i++) {
+    U *cached=writer.blocks+i*SAVE_PAGE;
+    const U *page=cached;
+    int bytes=writer.length[i];
+    if (blocks!=writer.blocks || !bytes) {
+      const U *raw=blocks+i*SAVE_PAGE;
+      bytes=pack(scratch,raw,SAVE_PAGE);
+      if (bytes<SAVE_PAGE) {
+        memcpy(cached,scratch,bytes);
+        writer.length[i]=bytes;
+      } else {
+        if (raw!=cached) memcpy(cached,raw,SAVE_PAGE);
+        writer.length[i]=0;
+        page=scratch;
+      }
+    }
+    n=stitch_page(out,n,page,bytes);
+  }
+  return n;
+}
+// The locked slot has just passed digest, block and length validation.
+// Split its existing runs at page boundaries instead of re-encoding the
+// entire island on load. A run can straddle at most two pages.
+static void prime_world(void) {
+  Head h;
+  memcpy(&h,packet,sizeof h);
+  int page=0,filled=0,n=0;
+  U *dest=writer.blocks;
+  for(int k=state_size(h.magic);k<(int)h.len;k+=2) {
+    int run=packet[sizeof h+k];
+    U material=packet[sizeof h+k+1];
+    while(run) {
+      int take=min(SAVE_PAGE-filled,run);
+      if (n<SAVE_PAGE) n=append_run(dest,n,take,material);
+      filled+=take;
+      run-=take;
+      if (filled==SAVE_PAGE) {
+        if (n==SAVE_PAGE) {
+          memcpy(dest,world+page*SAVE_PAGE,SAVE_PAGE);
+          n=0;
+        }
+        writer.length[page]=n;
+        unstaged[page++]=0;
+        dest+=SAVE_PAGE;
+        filled=n=0;
+      }
+    }
+  }
+}
+// Coalesce adjacent dirty pages. Clearing a mark after copying is safe on
+// failure too, because a retry uses the same complete image.
 static void stage_world(void) {
   int pages=SZ/SAVE_PAGE;
   writer.stagedBytes=0;
+  writer.revision=terrainRevision;
   for (int i=0;i<pages;) {
     if (!unstaged[i]) { i++; continue; }
     int start=i;
     do unstaged[i++]=0; while (i<pages && unstaged[i]);
     int offset=start*SAVE_PAGE,bytes=(i-start)*SAVE_PAGE;
+    memset(writer.length+start,0,(i-start)*sizeof writer.length[0]);
     memcpy(writer.blocks+offset,world+offset,bytes);
     writer.stagedBytes+=bytes;
   }
@@ -573,7 +661,7 @@ static int run_write(void *unused) {
 #ifdef TEKKO
   SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
 #endif
-  int n=checkpoint_bytes(writer.bytes,&writer.state,writer.blocks);
+  int n=encode_checkpoint(writer.bytes,&writer.state,writer.blocks,pack_pages);
   int ok=write_checkpoint(writer.bytes,n,writer.protectBackup);
   SDL_AtomicSet(&writer.finished,1);
   return ok ? 0 : 1;
@@ -589,7 +677,7 @@ static int finish_write(bool wait) {
   release_original();
   badmain=0;
   // Any intervening simulation tick or paused inventory edit stays dirty.
-  if (!memcmp(&s,&writer.state,sizeof s) && !memcmp(world,writer.blocks,SZ)) dirty=false;
+  if (writer.revision==terrainRevision && !memcmp(&s,&writer.state,sizeof s)) dirty=false;
   return 1;
 }
 #endif
@@ -597,11 +685,11 @@ static int savegame(void) {
   if (lockfd < 0 || !savefile[0]) return 0;
 #ifndef HEADLESS
   if (finish_write(true)>0 && !dirty && !memcmp(stamp.ack,requested,sizeof requested)) return 1;
-#endif
-#ifndef HEADLESS
-  stage_world();
-#endif
+  int n=encode_checkpoint(packet,&s,world,pack_pages);
+  memset(unstaged,0,SZ/SAVE_PAGE);
+#else
   int n=checkpoint_bytes(packet,&s,world);
+#endif
   int ok=write_checkpoint(packet,n,badmain);
   checkpoint_result(ok,s.tick,requested);
 #ifndef HEADLESS
