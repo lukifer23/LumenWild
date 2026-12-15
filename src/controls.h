@@ -13,6 +13,53 @@ static Stick response(float x,float y,bool look) {
 static Stick read_stick(int first) {
   return response(axis(first),axis(first+1),first==2);
 }
+// Menus share the D-pad path, including selectors with their own tabs.
+// Ignore a walk carried into a menu until the stick comes back to center.
+// Lock the dominant axis across a diagonal so a small wobble can't switch
+// tabs while scrolling. A new direction is immediate, repeats take longer.
+typedef struct {
+  int screen,dir,digital;
+  D since;
+  bool center,release,repeating;
+} MenuMotion;
+static int menu_direction(float x,float y,int last) {
+  float ax=fabsf(x),ay=fabsf(y);
+  int hor=x<0 ? 13 : 14,ver=y<0 ? 11 : 12;
+  if (last==hor && ax>.38f && ay<ax+.18f) return hor;
+  if (last==ver && ay>.38f && ax<ay+.18f) return ver;
+  if (ax<.60f && ay<.60f) return 0;
+  return ax>ay ? hor : ver;
+}
+static int menu_motion(MenuMotion *m,int screen,float x,float y,int held,D now,bool fast) {
+  if (!screen || screen!=m->screen)
+    *m=(MenuMotion){.screen=screen,.center=true,.release=true};
+  if (!screen) return 0;
+  if (fabsf(x)<.38f && fabsf(y)<.38f) m->center=false;
+  if (!held) m->release=false;
+  // Keyboard and D-pad down events already issued their first step.
+  int d=held ? (m->release ? 0 : held) : m->center ? 0 : menu_direction(x,y,m->dir);
+  if (d!=m->dir || held!=m->digital) {
+    m->dir=d;
+    m->digital=held;
+    m->repeating=false;
+    m->since=now;
+    return held ? 0 : d;
+  }
+  if (!d || now-m->since<(m->repeating ? (fast ? 50u : 130u) : (fast ? 205u : 330u))) return 0;
+  m->since=now;
+  m->repeating=true;
+  // One deliberate step per toggle. Volume, range and look speed slide.
+  if (d>=13 && ((page==MAP_SETUP && cur) ||
+      (page==OPTIONS && cur!=1 && cur!=2 && cur!=3 && cur!=6))) return 0;
+  return d;
+}
+static int held_menu_key(const U *k) {
+  if (btn(11) || k[SDL_SCANCODE_UP]) return 11;
+  if (btn(12) || k[SDL_SCANCODE_DOWN]) return 12;
+  if (btn(13) || k[SDL_SCANCODE_LEFT]) return 13;
+  if (btn(14) || k[SDL_SCANCODE_RIGHT]) return 14;
+  return 0;
+}
 // Accept a short press from the SDL event stream even when both edges
 // arrived between polls. Re-arm only after the trigger is released.
 static bool latch_trigger(bool *held,float value) {

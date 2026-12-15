@@ -548,6 +548,10 @@ static void button(int b) {
   case 0:
     next.bits |= JUMP;
     break;
+  case 1:
+    // Keep a short B + trigger chord even if both edges land between ticks.
+    next.bits |= DOWN;
+    break;
   case 2:
     openpage(BAG);
     filtered=true;
@@ -646,6 +650,9 @@ static void key(SDL_Scancode k) {
     break;
   case SDL_SCANCODE_ESCAPE:
     button(page == PLAY ? 6 : 1);
+    break;
+  case SDL_SCANCODE_LCTRL:
+    if (page==PLAY) button(1);
     break;
   case SDL_SCANCODE_RETURN:
   case SDL_SCANCODE_SPACE:
@@ -794,8 +801,9 @@ static int game(int argc, char **argv) {
   int priorSeals=-1, priorWon=-1;
   int priorGlow=-1, priorLine=-1, priorFish=-1;
   unsigned phase = 0;
-  D last = millis(), counter = last, autosave = last, repeat = 0;
-  int frames = 0, prior = 0, rel = 0;
+  D last = millis(), counter = last, autosave = last;
+  int frames = 0, rel = 0;
+  MenuMotion navigation={0};
   bool trigger[2]={false,false};
   bool sleeping=false;
 #if defined(TEKKO) || defined(LW_PANEL_TEST)
@@ -920,19 +928,17 @@ static int game(int argc, char **argv) {
     if (!freeze && page == TITLE)
       SDL_AtomicSet(&input_ready, 1);
 #endif
-    int navx = (axis(0) > .6f) - (axis(0) < -.6f),
-        navy = (axis(1) > .6f) - (axis(1) < -.6f);
-    int move = (navx + navy * 3);
     D now = millis();
     if (page==REST && dozing) rest_action(0,0,now);
     if (page==FIELD_LENS) handle_lens(now,k);
-    if (page != PLAY && page!=PAD && !(page==FIELD_LENS && film.screen==COMPOSE) && !freeze && move &&
-        (move != prior || now - repeat > (page==MAP && !cur && marking ? 50u : 190u))) {
-      if (page==FIELD_LENS) button(navy ? (navy<0 ? 11 : 12) : navx<0 ? 13 : 14);
-      else menu(navy, navy ? 0 : navx, 0, 0, 0);
-      repeat = now;
-    }
-    prior = move;
+    int screen=page+1;
+    if (page==PLAY || page==PAD || sleeping || freeze) screen=0;
+    else if (page==FIELD_LENS) screen=film.screen==COMPOSE ? 0 : screen+100*film.screen;
+    else if (page==MAP && marking) screen+=100;
+    else if ((page==CREW || page==LOST_LINK) && copyTo) screen+=100;
+    int direction=menu_motion(&navigation,screen,axis(0),axis(1),held_menu_key(k),now,
+                              page==MAP && !cur && marking);
+    if (direction) button(direction);
     for (int t=0;t<2;t++)
       if (latch_trigger(&trigger[t],axis(4+t)) && page==PLAY && !freeze) {
         if (t) start_dig(); else next.bits|=USE;
