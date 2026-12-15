@@ -1,4 +1,4 @@
-# Lumenwild 4.7 for Tekko One
+# Lumenwild 4.8 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,69 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Bell Run
+
+**Try a first lap in Creative.** Press **Up** to land. Stand a few
+steps back from a flat 3 × 5 site. Leave room above it and keep other
+courses more than ten blocks away.
+
+1. Press **Start → L1**. From Single, press **L2** once to reach Bell
+   Run. Move **Down** three times to Bell Yard. Choose **A**, look at
+   the grass where the near edge should go and build with **L2**.
+2. Aim at the cyan clock near your feet. **Y** opens its map. The top
+   of the map is north. The white dot is you. Use the D-pad to check
+   each bell's position and height relative to the clock. **Y** shows
+   the rules, **X** shows the island times, and **B** goes back.
+3. On foot, use **L2** at the clock and stand on it. Take as long as
+   you need to look around within the two-minute ready period. Step
+   off to start. Touch every gold bell tile in any order. A chime,
+   sparks and the counter confirm each one. Return to the same clock
+   within two minutes. **L2** at a clock ends a live attempt.
+4. Aim at the clock and press **Y → A** to trace the fastest order.
+   The dotted line joins visits, including the return to the clock.
+   Use the D-pad to check the height at each stop.
+
+**Kite Jump** adds a three-block climb. Aim for the red mat, then use
+**A** to leap. Steer onto the upper deck with the left stick. If you
+drop back onto a mat, it bounces you. Hold **B** for a soft stop.
+Fleece also cushions falls. **Sky Crown** has two jumps. Start at
+the bell on your left, climb to the far corner, cross the middle
+deck and take the second mat up to the long side. Return to the
+clock from above.
+
+Each island has three ribbons. Finish a lap, finish one with four or
+more bells and finish one with a height difference of at least two
+blocks across the clock and bells. You can earn all three in one run.
+Open **X → X → Y** and press **Up** from the first outfit to try
+Skyrunner. Turn with **L1 / R1** and wear it with **A**.
+
+### Build your own course
+
+| Plan | Space | Materials |
+|---|---|---|
+| Run Clock | 1 tile | 1 plank and 1 lantern |
+| Bell Tile | 1 tile | 1 plank and 1 cut stone |
+| Spring Mat | 1 tile | 1 plank and 1 fleece |
+| Bell Yard | 3 × 5 | 15 planks, 3 cut stone and 1 lantern |
+| Kite Jump | 3 × 5 | 24 planks, 4 cut stone, 1 lantern and 1 fleece |
+| Sky Crown | 5 × 5 | 53 planks, 5 cut stone, 1 lantern and 2 fleece |
+| Tidal Deck | 1 tile | 1 plank |
+
+Use two to eight bells within ten tiles of the clock on each horizontal
+axis, up to ten blocks higher or six lower. Leave two clear spaces above
+each landing and more above a mat. The first sixteen mats get map markers.
+**B + L2** places against a clock. **R2** recovers the parts when your
+pack has room. **R3** picks a matching plan in build mode. You can copy
+a whole starter course using My Plans.
+
+A clock keeps a separate best for each arrangement of bells and mats.
+Changing one of those pieces ends the current attempt. Rebuilding a
+previous arrangement restores its best if it is still among the twelve
+layouts kept on the island. Changing scenery or deck finishes leaves
+the record in place. Ties keep the earlier order. In a crew, each runner
+has an individual timer and shares the island's fastest time and ribbons.
+The host keeps ticking while a guest reads the chart.
 
 ## Lantern Lodge
 
@@ -452,7 +515,7 @@ fight or **Y** on a completed entry to stow or wear your relic.
 ## Build a base
 
 Press **Start → R3** on a solo island. Choose a block with the D-pad.
-**Y** shows its recipe or where to find it. **X** opens the 51 plans.
+**Y** shows its recipe or where to find it. **X** opens the 58 plans.
 Choose one with **A**. Walk while holding **L2** to place a line of
 single blocks on the same plane. For a plan, tap **Y** to rotate it.
 **Left / Right** undo and redo unchanged placements. **X** reopens the
@@ -490,13 +553,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.7. The host saves the building with the world. Names and the rest of
+4.8. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.7**.
+* Start **Games → Lumenwild**. The title should show **4.8**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -584,8 +647,12 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.7 on the host and every guest. Shared checkpoints use wire revision
-44. The game reads formats 4–22. Inviting the first Lodge guest uses
+Use 4.8 on the host and every guest. Shared checkpoints use wire revision
+45. The game reads formats 4–23. Placing a race part or Tidal Deck
+uses format 23. An upgrade in place from 7–22 to 23 keeps the last
+save as `isleN.lw.pre48-<checksum>`. Keep this with the whole profile.
+Removing a course keeps its records. On islands without race parts
+or Tidal Deck, inviting the first Lodge guest uses
 format 22. An upgrade in place from 7–21 keeps the last save as
 `isleN.lw.pre47-<checksum>`. Keep this with the profile even after
 guests leave. Otherwise an island song uses format 21,
@@ -634,7 +701,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.7 profile
+save. To roll back, close the game, archive the current 4.8 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.7.
+the backup. Keep the new profile for later use with 4.8.

@@ -3272,3 +3272,87 @@ The 50-stage Music Room route and the packaged play test passed too.
 These isolated profiles exercise controller events and the game mixer.
 Physical button feel and speaker sound still need a player. All 15
 installer rehearsals passed, including interruption at each replacement.
+
+## Bell Run 4.8
+
+[Watch Sky Crown with game audio](measurements/bell-run-4.8.mp4) ·
+[See the two jumps, route and outfit](measurements/bell-run-4.8.png) ·
+[Build a first course](README.md#bell-run--48)
+
+Two independent builds of `Lumenwild-4.8-Tekko.zip` produced SHA-256
+`f909caf9d7e55d51afb970fad3af4994563b64aa39efc8cec00afddefe83351e`.
+The desktop suite printed 486 lines beginning with `PASS`. The 66 syntax
+checks treated warnings as errors. Fifteen programs ran under AddressSanitizer
+and UndefinedBehaviorSanitizer with 104 passing checks. Twelve ARM test
+programs and 24 checks on the packaged binaries passed under QEMU.
+
+### The island, the course and the crew
+
+* A fresh Haven on seed 1701 supplied the first Bell Yard. The player
+  dug stone, filled the holes, crafted cut stone, built the course, rang
+  all three bells, saved and reopened. The lap took 61 simulation ticks.
+  The complete route took 1,495 ticks.
+* The independent Sky Crown run used supplied stock on a natural site.
+  Its 62 controller stages covered the 3D preview, clock, course map,
+  instructions, spring jumps, five bells, record, order, Skyrunner
+  outfit and reopen. The accompanying video uses gameplay sound from
+  the game mixer.
+* 976 starts included jumping and moving on the same tick, all 81
+  sample positions on each spring and a custom lip. Another 2,304
+  launches covered walls, ceilings, hard falls, fleece, rebounds and
+  holding B. A player with or without boots could back away from
+  1,296 precarious positions at edges and corners.
+* A 13th course exercised the 12-record limit. A tie preserved the
+  earlier bell order. A 128-to-256 copy retained a running lap and its
+  prior record, then finished independently. The tests rejected 34
+  malformed maps and records. Moving an aimed block or changing the
+  held item invalidated a queued use.
+* A two-seat game over local TCP exercised simultaneous runners,
+  a guest finish, a single island bonus, independent saves and rejoin.
+  A release in the same packet group preserved the original B and L2
+  action. The state is 4,004 bytes, a command at most 160 bytes and
+  the wire revision is 45. This does not test a two-console cable.
+* The extended runs covered 768 vault layouts and 64 camp-to-vault
+  round trips with 1,391 actions. The lighting test compared 12,980,562
+  beam samples and 184,320 sparks with the scalar path.
+
+### Bell Run on Tekko
+
+The connected GA36-MB ran KMSDRM, OpenGL ES 2, ALSA and the GA36-MB
+Gamepad at native sync. The median scan period from the
+[display trace](measurements/display-4.8.csv) was 18.139 ms.
+1,916 of 1,920 intervals covered one scan. The remaining four
+covered two. Medians and p95 below measure game and drawing work.
+
+| Scene | Next scan | Median | p95 |
+| --- | ---: | ---: | ---: |
+| Music Box | 239 / 240 | 10.378 ms | 13.371 ms |
+| Music editor | 240 / 240 | 1.064 ms | 1.179 ms |
+| Record Case | 240 / 240 | 1.112 ms | 1.223 ms |
+| 192 projectors | 238 / 240 | 13.994 ms | 17.198 ms |
+| Four guests | 240 / 240 | 9.988 ms | 11.549 ms |
+| Innkeeper in shoulder view | 239 / 240 | 10.038 ms | 11.758 ms |
+| Bell Run | 240 / 240 | 8.738 ms | 10.329 ms |
+| Skyrunner in shoulder view | 240 / 240 | 9.409 ms | 11.172 ms |
+
+In the [moving camera tests](measurements/paint-4.8.csv), one and two
+threads matched for all 2,816 views and for 200 nearby residents.
+All 42 older routes retained their 4.7 color and depth hashes when
+compared on the same platform. The [packaged survey](measurements/tekko-4.8.csv)
+peaked at 27,780 KiB of resident memory. Over a separate 180 presents
+per mode, standard detail took 18 ms median and 19 ms p95 including
+sync. High detail measured 31 and 36 ms. All 21 packaged reference
+screens matched desktop byte for byte.
+
+On the console Sky Crown finished in 409 ticks (13.63 s) with a PCM
+peak of 18,571. The 68-stage Lodge and 50-stage Music Room tests
+passed. The packaged playtest also checked placing and mining, camera
+fallback against a wall, vault transfers, recovery, a rejected save
+and an independent copy. Scripted controller events and recorded
+mixer output cannot judge physical button feel or speaker balance.
+
+Fifteen local installer rehearsals covered a busy game, missing
+supervisor, read-only storage, damaged files, a backup collision
+and interruption at every replacement. The pre-update archive matched
+all 507 installed files. The scratch runs left all 15 profile files
+unchanged.

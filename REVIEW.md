@@ -24,7 +24,30 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#lantern-lodge-47)
+[Validation record](VALIDATION.md#bell-run-48)
+
+## What to try in 4.8
+
+[Watch the two jumps](measurements/bell-run-4.8.mp4) ·
+[See the winning line](measurements/bell-run-4.8.png) ·
+[Build a course](README.md#bell-run--48) ·
+[Run the first lap on Haven](README.md#earn-the-first-lap-on-haven)
+
+Try a late **B** at the edge of a deck. You can now back up even
+when the center of your stance has already passed the edge.
+On either raised course, try **A** and forward together, then try
+sprinting with boots. Notice where the spring launches you and
+how **B** changes a return landing.
+
+Build a bell one level higher, then put it back. The clock recognizes
+the old design and shows its previous record. Run in the opposite
+direction. A tied time keeps the earlier player's route. **Y → A**
+at the clock draws that order on the map. Cover a bell and try to
+start. The clock should identify the blocked landing.
+
+In the Lodge, ease the reticle across the top edge of a guest's
+head. The final camera sample should preserve the action that the
+simulation will accept, even when both rays hit the same wall.
 
 ## What to try in 4.7
 
@@ -462,7 +485,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–22. A guest invited to a room
+The 90-slot library reads formats 4–23. A course or Tidal Deck uses
+format 23. Otherwise a guest invited to a room
 uses format 22. Otherwise an island song uses format 21. Otherwise a fitted Sunbrace uses format
 20. Without one, light parts and the Prism
 Vaults use format 19. Without them, adding areas through New Trails

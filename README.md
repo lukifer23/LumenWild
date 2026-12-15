@@ -11,8 +11,89 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#lantern-lodge-47) ·
-[Console measurements](VALIDATION.md#lantern-lodge-on-tekko)
+[Release checks](VALIDATION.md#bell-run-48) ·
+[Console measurements](VALIDATION.md#bell-run-on-tekko)
+
+## Bell Run · 4.8
+
+![A buildable course, two spring jumps, the upper deck, the winning route and the Skyrunner outfit](measurements/bell-run-4.8.png)
+
+[Watch Sky Crown with game audio](measurements/bell-run-4.8.mp4) ·
+[Check the Tekko measurements](VALIDATION.md#bell-run-on-tekko)
+
+**Try a first lap in Creative.** Press **Up** to land. Stand a few
+steps back from a flat 3 × 5 site. Leave room above it and keep other
+courses more than ten blocks away.
+
+1. Press **Start → L1**. From Single, press **L2** once to reach Bell
+   Run. Move **Down** three times to Bell Yard. Choose **A**, look at
+   the grass where the near edge should go and build with **L2**.
+2. Aim at the cyan clock near your feet. **Y** opens its map. The top
+   of the map is north. The white dot is you. Use the D-pad to check
+   each bell's position and height relative to the clock. **Y** shows
+   the rules, **X** shows the island times, and **B** goes back.
+3. On foot, use **L2** at the clock and stand on it. Take as long as
+   you need to look around within the two-minute ready period. Step
+   off to start. Touch every gold bell tile in any order. A chime,
+   sparks and the counter confirm each one. Return to the same clock
+   within two minutes. **L2** at a clock ends a live attempt.
+4. Aim at the clock and press **Y → A** to trace the fastest order.
+   The dotted line joins visits, including the return to the clock.
+   Use the D-pad to check the height at each stop.
+
+**Kite Jump** adds a three-block climb. Aim for the red mat, then use
+**A** to leap. Steer onto the upper deck with the left stick. If you
+drop back onto a mat, it bounces you. Hold **B** for a soft stop.
+Fleece also cushions falls. **Sky Crown** has two jumps. Start at
+the bell on your left, climb to the far corner, cross the middle
+deck and take the second mat up to the long side. Return to the
+clock from above.
+
+Each island has three ribbons. Finish a lap, finish one with four or
+more bells and finish one with a height difference of at least two
+blocks across the clock and bells. You can earn all three in one run.
+Open **X → X → Y** and press **Up** from the first outfit to try
+Skyrunner. Turn with **L1 / R1** and wear it with **A**.
+
+### Build your own course
+
+| Plan | Space | Materials |
+|---|---|---|
+| Run Clock | 1 tile | 1 plank and 1 lantern |
+| Bell Tile | 1 tile | 1 plank and 1 cut stone |
+| Spring Mat | 1 tile | 1 plank and 1 fleece |
+| Bell Yard | 3 × 5 | 15 planks, 3 cut stone and 1 lantern |
+| Kite Jump | 3 × 5 | 24 planks, 4 cut stone, 1 lantern and 1 fleece |
+| Sky Crown | 5 × 5 | 53 planks, 5 cut stone, 1 lantern and 2 fleece |
+| Tidal Deck | 1 tile | 1 plank |
+
+Use two to eight bells within ten tiles of the clock on each horizontal
+axis, up to ten blocks higher or six lower. Leave two clear spaces above
+each landing and more above a mat. The first sixteen mats get map markers.
+**B + L2** places against a clock. **R2** recovers the parts when your
+pack has room. **R3** picks a matching plan in build mode. You can copy
+a whole starter course using My Plans.
+
+A clock keeps a separate best for each arrangement of bells and mats.
+Changing one of those pieces ends the current attempt. Rebuilding a
+previous arrangement restores its best if it is still among the twelve
+layouts kept on the island. Changing scenery or deck finishes leaves
+the record in place. Ties keep the earlier order. In a crew, each runner
+has an individual timer and shares the island's fastest time and ribbons.
+The host keeps ticking while a guest reads the chart.
+
+### Earn the first lap on Haven
+
+On a fresh Haven island with seed **1701**, you already have 16 planks
+and three lanterns. Leave camp by the north side, go west around the
+cedar and cut down through the three columns at X 60, Z 66 to 68.
+Stand to one side. Take the rock at height 14, then fill the holes
+with the Earth you collected. Use **Down** to craft four cut stone
+from three rock. Stand near X 65, Z 64 facing south. Build Bell Yard
+with the clock at X 65, Z 67. You should have a plank, two lanterns and
+one cut stone left. Run out to either side bell, touch the far one
+and come back by the opposite side. Save at the clock and reopen
+the island to challenge that time.
 
 ## Lantern Lodge · 4.7
 
@@ -681,7 +762,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.7. The host saves the building with the world. Names and the rest of
+4.8. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -838,7 +919,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **51 plans** include a planted nursery, a workshed with an oven,
+The **58 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -942,7 +1023,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.7 with wire revision 44. Use only a
+and waypoint. Keep all peers on 4.8 with wire revision 45. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1185,7 +1266,11 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–22. Inviting the first Lodge guest uses
+The game reads formats 4–23. Placing a course part or Tidal Deck
+uses format 23. On upgrading an island in place from formats 7–22
+to 23, the game keeps the prior save as `isleN.lw.pre48-<checksum>`.
+Keep it with the profile. Removing a course preserves the time book
+and format 23. Otherwise, inviting the first Lodge guest uses
 format 22. When upgrading an existing format 7–21 island in place,
 the game keeps the last save as `isleN.lw.pre47-<checksum>`. Keep
 that file with the island. Sending everyone home preserves progress
@@ -1904,7 +1989,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.7-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.8-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1944,7 +2029,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.7 ZIP and the existing three-game launcher, follow the
+For the 4.8 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
