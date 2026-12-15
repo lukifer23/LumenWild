@@ -3538,3 +3538,76 @@ a damaged package and restoration after each swap. On the idle
 Tekko, it checked seven live entries and seven retained 4.9 entries
 in `pre-5.0`. The installed title opened and returned to the
 launcher. All 15 original profile files kept their hashes.
+
+## Waymarks 5.1
+
+[See six Tekko screens](measurements/waymarks-5.1.png) ·
+[Watch the walk home with sound](measurements/waymarks-5.1.mp4) ·
+[Find the controls](README.md#waymarks--51)
+
+Two package builds produced `Lumenwild-5.1-Tekko.zip` with SHA-256
+`0ae83a6e3a1bb67904b8aa5592b4b76010e0e7dad4638306bb181d0cbc51ad9c`.
+The desktop suite printed 526 lines beginning with `PASS`. All
+73 programs passed syntax checks with warnings treated as errors.
+AddressSanitizer and UndefinedBehaviorSanitizer covered 25 programs
+with 157 passing checks. Twenty Cortex-A7 programs ran under QEMU
+with 116 passing checks. The packaged game passed 24 more.
+
+### The way home
+
+* Tests filled 12 adjacent posts and tried a thirteenth on both map
+  sizes. They covered all crests, dyes and directions, four sides of
+  a post, map zoom, deleting a sign while browsing, reusing its slot
+  and canceling a stale route. Taking down a sign leaves its two
+  planks and lamp. R2 and undo cannot remove signed supports.
+* Fourteen malformed snapshots were rejected. First signatures on
+  older islands kept the original in a checksum-named archive.
+  Tests introduced an archive collision, retried, rotated saves three
+  times, enlarged an island from 128 to 256 and renamed the copy.
+  The source island and turtle family survived. Across 11 existing
+  save files, both ARM builds restored the same state, wrote identical
+  island data and reopened without repositioning the player.
+* A host and guest edited the same sign over TCP. Only one competing
+  draft landed. The guest read the change, revised it, rejoined and
+  removed it. Both copies updated, including the compass. This used
+  local processes. Physical OTG play between two consoles remains untested.
+* The first-night route reached six catches and Daybreak on 25 seeds.
+  A separate four-seat simulation ran 14,848,000 ticks on 1,024 islands.
+
+### Waymarks on Tekko
+
+* [Menu timing](measurements/menu-5.1.csv) covered 64 title and 64
+  settings moves per build. Title median went from 30.2735 to 7.6865 ms
+  and p95 from 50.608 to 19.907 ms. Settings median went from 28.6085
+  to 8.4325 ms and p95 from 49.637 to 20.207 ms. This measures an
+  SDL event to presentation, excluding switch travel and scanout.
+  Both menus kept all selections in order.
+* [Display cadence](measurements/display-5.1.csv) covered 22 scenes,
+  240 frames each. At the normal detail and native sync settings,
+  5,276 of 5,280 presents took one scan. The four double scans occurred
+  in the projector scene (2), Lodge (1) and sign village (1). The five
+  new views gave 1,199 single scans in 1,200 frames, averaging 18.154 ms
+  per interval with a 12.677 ms p95 paint time.
+* [Moving views](measurements/paint-5.1.csv) compared color and depth
+  with one and two render threads over 3,712 frames. Both machines
+  passed, along with 200 resident close-ups. Festival had the largest
+  p95 paint time at 14.967 ms. On each machine all 53 previous scenes
+  kept their 5.0 hashes. A separate desktop-to-Tekko comparison found
+  168 differing pixels out of 285,081,600 across 23 frames. The largest
+  difference was 91 pixels in a stair descent.
+* [Packaged route](measurements/tekko-5.1.csv) recorded 27,948 KiB
+  peak RSS. At range 36, village p95 paint time was 14.075 ms. Across
+  180 presents, standard detail gave an 18 ms median and 19 ms p95.
+  High detail gave a 32 ms median and 38 ms p95. All 21 verification
+  images matched the desktop.
+* A 62-stage SDL controller replay built two posts in Haven, spelled
+  MOON CAMP, tested R2 protection, tracked a post from the Atlas,
+  walked home and reopened the save. The audio mix peaked at 21,667.
+  Turtle Cove, Build Lists, Sky Crown, the Lodge and the Music Room
+  passed on the same console using isolated saves. These tests drive
+  the game through events without a person pressing the controls.
+
+The installer passed 15 rehearsals and retained 5.0 in `pre-5.1`.
+The installed game reached the title and returned to the launcher.
+All 539 game and rollback entries passed verification. All 15
+profile files kept their hashes.

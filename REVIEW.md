@@ -26,6 +26,28 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#build-lists-49)
 
+## What to try in 5.1
+
+[Follow the controller run](measurements/waymarks-5.1.mp4) ·
+[See the Tekko screens](measurements/waymarks-5.1.png) ·
+[Read the checks](VALIDATION.md#waymarks-51)
+
+* Open Settings at the title. Give the D-pad single taps with a
+  pause between them, then hold a direction. Check both Native and
+  Half. After you stop, the menu goes back to 20 draws per second.
+* In Haven, build a Trail Post at the edge of camp with **Start → L2**
+  and **A** twice. Aim at open ground before tapping **L2**.
+  Choose **Y** on a plank. Try a custom name and a different crest.
+  Check all four sides in sunlight and at dusk. The lower edge moves.
+  Saving plays a short chime and sends stitches down the cloth.
+* Build a second post nearby. Select the first with **Start → L2**.
+  Compare the whole map with the **R3** close view. **A** starts or
+  stops tracking. Walk away, save and leave. After reopening the world,
+  the route and lettering should still be there.
+* Try **R2** on a named post. Check the explanation, then use **Y → R3**.
+  Cancel once. Return and confirm with **A**. The map entry should
+  disappear and the planks and lamp should be available to mine.
+
 ## What to try in 5.0
 
 [Watch the rescue](measurements/turtle-cove-5.0.mp4) ·
@@ -534,7 +556,9 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–24. The first hatchling call or edit to a
+The 90-slot library reads formats 4–25. Signing a Trail Post uses format
+25 and keeps the previous checkpoint for rollback. On other islands,
+the first hatchling call or edit to a
 cove's water or headroom saves the family's positions in format 24
 with an archive of the previous checkpoint. Otherwise a
 course or Tidal Deck uses

@@ -11,8 +11,49 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#turtle-cove-50) ·
-[Console measurements](VALIDATION.md#turtle-cove-on-tekko)
+[Release checks](VALIDATION.md#waymarks-51) ·
+[Console measurements](VALIDATION.md#waymarks-on-tekko)
+
+## Waymarks · 5.1
+
+![Making Moon Camp, tracking it from a second post and returning home on Tekko](measurements/waymarks-5.1.png)
+
+[Watch the controller route with sound](measurements/waymarks-5.1.mp4) ·
+[Read the Tekko measurements](VALIDATION.md#waymarks-on-tekko)
+
+A sign belongs to your island. It points to a favorite fishing hole,
+a garden or the way back to a home you built. You can share up to
+12 signs across the whole map, including the outer shores.
+
+1. Choose **Haven** and stand near camp. Press **Start → L2** to see
+   Trail Posts. **Y** opens the three-block plan. With an empty list
+   you can also press **A**. Press **A** in Plans to equip it.
+2. Look down at level ground a few blocks ahead. When the outline is
+   teal, tap **L2**. Each post costs two planks and one lantern.
+   Stacking the same blocks by hand works too.
+3. Aim at a plank or the lantern and press **Y**. Use **Left/Right**
+   for presets or **X** to write up to 15 characters. In the keyboard,
+   press **A** to add a character, **X** to delete and **Y** for space.
+   **Start** applies the text to the draft. **Down** moves between
+   name, crest, dye and compass direction. Press **A** to save.
+4. Put a second post near the woods. Open **Start → L2** again and
+   use **Up/Down** to select your first post. Press **R3** to zoom in
+   on a 32 × 32 area. **X** shows the selected post on the Atlas.
+   **Y** there returns to the list. **A** in the list tracks the post.
+   Look for the compass and trail lights on the walk back.
+
+You can edit a sign in person with **Y**. To remove it, click **R3**
+in the editor and confirm with **A**. The structure stays in place
+and can now be mined. The sign protects its three blocks until cleared.
+If a crew member changes the sign while you have it open, press **B**
+and aim again to review the new version. Each player can still use
+their own waypoint separately.
+
+Menu taps and stick repeats can now update on the next eligible frame.
+Idle menus still draw at 20 Hz. Live play keeps the display's native
+refresh or your chosen half rate. For short lessons, open the Field
+Guide and press **X** for its index. New pages cover footwork, personal
+waypoints, Trail Posts and making a copy of a save.
 
 ## Turtle Cove · 5.0
 
@@ -875,7 +916,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-5.0. The host saves the building with the world. Names and the rest of
+5.1. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -1136,7 +1177,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.0 with wire revision 47. Use only a
+and waypoint. Keep all peers on 5.1 with wire revision 48. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1379,7 +1420,13 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–24. Calling a hatchling or changing water
+The game reads formats 4–25. Your first signed Trail Post uses format
+25. For an upgrade in place from 7–24, the prior checkpoint is kept
+as `isleN.lw.pre51-<checksum>`. Keep this file with the whole profile.
+Browsing posts or placing an unsigned stack does not require format
+25. Clearing all the signs keeps the edit history for rejoining players.
+
+On islands without sign history, calling a hatchling or changing water
 or headroom in a turtle cove saves the family's locations in format 24.
 This keeps building work from moving a hatchling into another swimmer.
 For an upgrade in place from 7–23, the game saves the prior
@@ -2109,7 +2156,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.0-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.1-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -2149,7 +2196,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.0 ZIP and the existing three-game launcher, follow the
+For the 5.1 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -2183,6 +2230,11 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Care for a grazer, rename a friend | Y, then X | Q, then E |
 | Claim a find at the gold marker | Tap L2 on the grazer | Right mouse or R |
 | Tide Log | Start, then Select | Escape, then M |
+| Trail Posts, choose a plan | Start → L2, then Y | Escape → R, then Q |
+| Add or edit a sign, write a name | Y on a post, then X | Q, then E |
+| Apply name, save sign | Start, A | Enter, Enter |
+| Zoom in the post list, clear in editor | R3 | G |
+| Track a post, view it on Atlas | A, X from post list | Enter, E |
 | Cove Log | Start → Select → R3 | Escape → M → G |
 | Call or ask a hatchling to wait | Y | Q |
 | Chart or portrait in Cove Log | X | E |
