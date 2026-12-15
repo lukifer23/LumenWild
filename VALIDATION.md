@@ -2415,3 +2415,133 @@ script opened KMSDRM, GLES2 and ALSA, recognized the GA36-MB controller,
 used native 55.13 Hz sync and returned to the launcher with status 0.
 All 15 profile checksums stayed unchanged. Temporary test files were
 removed and the device storage synced.
+
+## Outings 3.9
+
+Tested release source `0447acd2d2972bc92fc6b12da48a46da20779db8` with the local
+`Lumenwild-3.9-Tekko.zip`. The archive SHA-256 is
+`744abd60a0877765daeddd21f3e51889ee0bac8a592537d8df73fb70ca34e217`.
+The installed ARM game's SHA-256 is
+`1426c8f021fd813000cb3547863efa0c02aba2e10454dd0c90e79317bc5402db`.
+
+The [42-second desktop run](measurements/outings-3.9.mp4) uses
+the game's controller events, sampled at 15 fps with game audio.
+The angler starts with two stamps and supplies for the tent. An
+independent [album run](measurements/outings-3.9.png) starts fresh.
+
+### From an empty slot to eight stamps
+
+* In Haven on seed 1701, the guide took a new character from the
+  boardwalk through a first catch, both moths, building a vault,
+  lost mail, the canal, photography, a companion's first dig and
+  the three seals to restored dawn. The test used regular player
+  commands and the starting pack, with no gifts of extra materials.
+  It took 16,676 simulation ticks with no deaths. Saving in the mine,
+  returning to the surface, reopening after dawn and checking the
+  wrist and pack crests passed. The island stayed at format 15.
+* Separate fixtures spent exact supplies on the tent and the spire.
+  They tested rest, a dry return point, the walk out through the door,
+  ladder ascent, the clock, saving on the observation deck and climbing
+  down without harm. The placement suite compared 4,096 sites, including
+  a missing foundation, an overhang and occupants inside a hollow room.
+  It also checked rotation and costs for all 35 stock plans.
+* A longer development sweep followed the moth guide in fresh Haven
+  worlds on seeds 1–65,536. The starting delay varied over
+  341 ticks, selected the berry shortcut, fed both moths and walked
+  back up the stairs. All returned successfully. The permanent tests
+  include the 13 previously blocked approaches, a second grazer
+  obstructing a sidestep and a landing on an animal under a low roof.
+* In desktop TCP play the host refused an early attempt to build a
+  locked tent. Building a vault on the host then unlocked the third
+  stamp for the guest. The guest paid for the tent, confirmed a host
+  save and reopened an independent copy. Both peers need wire revision 36.
+
+### Regression, rendering and saved worlds
+
+* The desktop suite recorded 345 passes including 42 extra
+  executables and 2,238 checkpoints in 90 occupied slots. Crew,
+  outings, construction, terrain, fishing and custom plans also passed
+  with AddressSanitizer and UndefinedBehaviorSanitizer.
+* With two identical views in a row the renderer stores the second
+  frame's static intersections. It reuses them on the third while
+  updating the light, sky, water, effects and moving models. On the
+  Tekko, desktop and ARM emulation, color and depth matched full
+  rendering through weather changes, mining, placing lamps and
+  glass under a roof, rotation, zoom and detail changes. The terrain
+  suite compared 8,110,080 rays and 544,000 light samples.
+* The physical handheld matched the desktop on 44 outing captures
+  and both test saves byte for byte. ARM emulation matched 42 images
+  exactly. The two views of Pip differed at a single pixel. One
+  floating-point value in each emulated save differed from desktop,
+  a grazer position by less than 0.000008 blocks and a camera angle
+  by less than 0.00000025 radians. All three systems opened each
+  of the four files unchanged, played 240 more ticks, saved and
+  reopened. For each input the continuation hashes agreed across
+  systems. Both islands kept their terrain, buildings, stamps and packs.
+
+### Native Tekko One measurements
+
+The [display traces](measurements/display-3.9.csv) used the DRM
+scan counter at 55.13 Hz, a four-island map, standard detail, range
+36, two terrain threads, full sound mixing with muted output and a
+save to temporary storage during each scene. Each row below covers
+180 intervals after warmup. Paint includes the simulation and drawing
+work before presentation. The second gallery run repeated the first.
+
+| Scene | Median paint ms | p95 paint ms | One scan | Two scans |
+|---|---:|---:|---:|---:|
+| Fishing at the pier | 6.37 | 11.42 | 180 | 0 |
+| Underwater lagoon | 10.34 | 11.68 | 180 | 0 |
+| Wide 60-block plan | 14.58 | 17.59 | 179 | 1 |
+| Walking with a follower | 11.37 | 13.92 | 180 | 0 |
+| Search and gold marker | 10.87 | 12.57 | 180 | 0 |
+| Sleeping grazers | 12.52 | 13.50 | 180 | 0 |
+| Two unreachable followers | 11.75 | 13.96 | 180 | 0 |
+| Sixteen tanks at noon | 13.91 | 19.09 | 178 | 2 |
+| Sixteen tanks at night | 15.05 | 16.46 | 177 | 3 |
+| Second night run | 14.93 | 16.74 | 177 | 3 |
+| Second distant gallery run | 15.03 | 17.15 | 176 | 4 |
+
+Across four runs, 5,383 of 5,400 gameplay intervals took one scan.
+Of the 17 that took two, 16 occurred while panning past full tanks
+and one in the wide preview. Menus target 20 fps and are separate in
+the trace. The stationary fishing scene fell from 10.60 ms median
+in 3.8 to 6.37 ms. The wide plan rose from 12.68 to 14.58 ms in these
+samples. These short routes vary with timing and camera angle.
+
+An isolated painting test on the same unit compared development
+builds before and after the ray reuse and aquarium changes. It ran
+without presentation or audio. Median work with a stationary camera
+fell from 9.36 to 5.02 ms at the pier and from 14.21 to 8.50 ms at
+the lit aquarium wall at night. With a moving camera the night wall
+went from 14.29 to 13.76 ms and the flight from 8.90 to 8.94 ms. All
+15 scene checksums matched. These figures measure the renderer alone.
+
+In the [packaged scene survey](measurements/tekko-3.9.csv), all
+21 images matched the desktop with one and two terrain threads,
+the physical handheld and ARM emulation. Across 16 combinations of
+scene and range, p95 presentation intervals ran from 18.26 to 19.06 ms.
+Peak resident memory was 23,040 KiB. A separate 180-frame sample gave
+18 ms median, 19 ms p95 and 23 ms peak at standard detail. At high
+detail it gave 31 ms median, 36 ms p95 and 48 ms peak.
+
+Three controller replays through the supervisor used SDL events with
+the real gamepad connected. The outings run visited all eight pages,
+tested locked rewards, held cast and reel, earned and pitched the tent,
+set home and reopened it. Three of 1,508 gameplay intervals exceeded
+1.5 frame times. None exceeded that threshold in the wide build preview
+(104 intervals) or companion test (396). All three recorded music and
+effects. Physical button feel and speaker quality still need a person
+playing on the unit. No second console was attached.
+
+### Installation
+
+The update rehearsal rejected a damaged stage, unexpected prior files
+and a running game. A simulated failure after moving the first binary
+restored the previous files. The live update from 3.8 replaced the
+game, playtest and checksum list. All seven managed files and their
+seven rollback copies passed verification. The installed launcher
+script started the game with KMSDRM, GLES2, ALSA, GA36-MB input and
+55.13 Hz native sync. It returned from the title with status 0. All
+15 profile checksums stayed unchanged. The temporary console test
+directory was removed and storage synced.
