@@ -155,7 +155,7 @@ static void crew_panel(void) {
   text(12,10,GOLD,2,"CREW");
   text(73,14,heldWorld ? PINK : WHITE,1,"%s",heldWorld ? "OFFLINE" : client ? "GUEST" : listenfd>=0 ? "HOSTING" : "SOLO");
   if (!client) text(141,14,TEAL,1,"SLOT %02d",slot);
-  text(228,14,DIM,1,"DAY %d",min(99999,s.days)+1);
+  text(206,14,DIM,1,"%s",*s.name ? s.name : island_name(s.seed));
   panel(10,34,300,99);
   text(19,42,DIM,1,"SEAT      STATUS    HP   X   Z      PLANKS");
   for (int i=0;i<N;i++) {
@@ -198,5 +198,5 @@ static void crew_panel(void) {
   text(-1,178,WHITE,1,"%s",client ? "A ASK HOST TO SAVE   Y KEEP A LOCAL COPY" : "A SAVE NOW    Y KEEP A SEPARATE COPY");
   text(-1,199,GOLD,1,"%s",client ? "HOST OWNS THE SHARED WORLD" :
        listenfd>=0 ? "X CLOSE HOSTING WHEN GUESTS LEAVE" : "X OPEN TO CO-OP ON TRUSTED NETWORK");
-  text(-1,220,notice[0] ? WHITE : DIM,1,"%s",notice[0] ? notice : "B BACK TO CAMP MENU");
+  text(-1,220,notice[0] ? WHITE : DIM,1,"%s",notice[0] ? notice : client ? "B BACK TO CAMP MENU" : "SELECT RENAME   B BACK TO CAMP MENU");
 }

@@ -275,6 +275,21 @@ typedef struct {
 enum { STUDY_GRAZER, STUDY_FERN, STUDY_MERCHANT, STUDY_FARMER, STUDY_BAKER, STUDY_MOTH,
        STUDY_SUNFIN, STUDY_WISP, STUDY_KEEPER, STUDY_JAY, STUDY_BEE, STUDY_GLINT, STUDIES };
 typedef struct { U best[STUDIES]; } FieldBook;
+// The name is display text only. Save, archive and album paths stay numeric.
+enum { ISLE_NAME=16 };
+static const char nameKeys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.+!";
+static bool name_ok(const char name[ISLE_NAME]) {
+  bool end=false;
+  for(int i=0;i<ISLE_NAME;i++) {
+    char c=name[i];
+    if (!c) {
+      if (i && name[i-1]==' ') return false;
+      end=true;
+    } else if (end || (c==' ' ? (!i || name[i-1]==' ') : !strchr(nameKeys,c)))
+      return false;
+  }
+  return end;
+}
 static int studied(const FieldBook *b) {
   int n=0;
   for(int i=0;i<STUDIES;i++) n+=b->best[i]!=0;
@@ -302,6 +317,7 @@ typedef struct {
   Journey journey;
   Hunt hunt;
   FieldBook book;
+  char name[ISLE_NAME];
 } State;
 static State s;
 static bool guardian_id(int j) { return s.hunt.area && j==GUARDIAN; }

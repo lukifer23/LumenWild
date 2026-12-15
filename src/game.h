@@ -76,7 +76,10 @@ static void rain(Player *cam) {
 #include "fieldlens.h"
 #include "fieldpages.h"
 #include "harbor.h"
+#include "register.h"
 static void paint(void) {
+  if (page==NAME_ENTRY) { inscription_panel(); return; }
+  if (page==CREATE) { world_select(); return; }
   if (page==TITLE) { harbor_menu(liveEffects ? millis() : 0); return; }
   if (page==FIELD_LENS) { field_page(); return; }
   bool external=false;
@@ -100,7 +103,7 @@ static void paint(void) {
   if (page==GEAR) { gear_panel(); return; }
   if (page==STYLE) { style_panel(); return; }
   if (page==TALK) { conversation(liveEffects ? millis()/33u : s.tick); return; }
-  if (page == CREATE || page == COPY_SLOT || page == CONNECT || page == WAITING ||
+  if (page == COPY_SLOT || page == CONNECT || page == WAITING ||
       ((page == HELP || page == OPTIONS) && returnto == TITLE)) {
     Player p = {.pos = {65, 28, 77}, .pitch = -.41f, .yaw = -.24f};
     // The menu background is static until the view settings change.
@@ -345,6 +348,8 @@ static void sleep_controls(bool sleeping) {
   if (audio) SDL_PauseAudioDevice(audio,sleeping);
 }
 static void button(int b) {
+  if (page==NAME_ENTRY) { inscription_button(b); return; }
+  if (b==4 && ((page==CREATE && !occupied) || (page==CREW && !client && !copyTo))) { start_inscription(); return; }
   if (page==FIELD_LENS) { lens_button(b); return; }
   if (page==PAUSED && b==7) { open_lens(); return; }
   if (trial_button(b)) return;
@@ -602,6 +607,7 @@ static void button(int b) {
   }
 }
 static void key(SDL_Scancode k) {
+  if (page==NAME_ENTRY) { inscription_key(k); return; }
   if (k==SDL_SCANCODE_ESCAPE && ((sky.active && (sky.paused || sky.over)) ||
       (training && (arena.paused || ring_over())))) { button(1); return; }
   if ((training || sky.active) && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
@@ -938,6 +944,7 @@ static int game(int argc, char **argv) {
     if (page==PLAY || page==PAD || sleeping || freeze) screen=0;
     else if (page==FIELD_LENS) screen=film.screen==COMPOSE ? 0 : screen+100*film.screen;
     else if (page==MAP && marking) screen+=100;
+    else if (page==NAME_ENTRY && entry.number) screen+=100;
     else if ((page==CREW || page==LOST_LINK) && copyTo) screen+=100;
     int direction=menu_motion(&navigation,screen,axis(0),axis(1),held_menu_key(k),now,
                               page==MAP && !cur && marking);

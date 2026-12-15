@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -52,6 +52,9 @@ static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static D preview_sum;
 static State info;
+static char newName[ISLE_NAME];
+static D slotMap[HOME_SIDE][HOME_SIDE];
+static void survey_slot(const State *saved,D map[HOME_SIDE][HOME_SIDE]);
 static void slotinfo(void) {
   occupied = 0;
   if (!basepath[0])
@@ -63,6 +66,7 @@ static void slotinfo(void) {
     Head header;
     memcpy(&header,packet,sizeof header);
     preview_sum=header.sum;
+    survey_slot(&info,slotMap);
   }
 }
 static const char *slot_state(void) {
@@ -86,6 +90,7 @@ static void openpage(int i) {
     close_builder();
     pattern = tracking = buildTurns = 0;
     newLayout=newRules=copyLayout=0;
+    memset(newName,0,sizeof newName);
     pinnedRecipe=-1;
     lastShownDeath=-1;
   }
@@ -213,6 +218,7 @@ static void launch(void) {
     } else warn(r == -2 ? "SAVE SLOT ALREADY OPEN" : "CANNOT OPEN - CHECK SAVES");
     return;
   }
+  if (!r) memcpy(s.name,newName,sizeof newName);
   if (!r && ((newLayout && !expand_world(newLayout,world_rules(mode,newRules))) || !savegame())) {
     closeworld();
     netreset();
@@ -1023,48 +1029,6 @@ static void menuart(void) {
     text(-1, 171, DIM, 1, "INCLUDES CREW PACKS AND VAULT");
     text(-1, 183, DIM, 1, "ORIGINAL WILL STAY IN PLACE");
   }
-  if (page == CREATE) {
-    snprintf(a, sizeof a, "< %02d >", slot);
-    row(0, 54, "SLOT  L1 R1 +9", a);
-    row(1, 77, "MODE", modes[occupied > 0 ? info.mode : mode]);
-    snprintf(a, sizeof a, "%06u", occupied > 0 ? info.seed : seed);
-    row(2, 100, occupied ? "SEED" : "SEED / A REROLL", a);
-    row(3, 123, hosting ? "HOST / RESUME" : "PLAY / RESUME", "A");
-    if (occupied < 0)
-      text(-1, 148, PINK, 1, "UNREADABLE SAVE - SLOT PROTECTED");
-    else if (occupied > 0)
-      text(-1, 148, GOLD, 1, "DAY %d   SEALS %d   %s", info.days + 1,
-           info.seals,
-           info.loss  ? "ENDED"
-           : info.won ? "RESTORED"
-                      : "RESUME");
-    else
-      text(-1, 148, TEAL, 1, "%s",
-           ((const char *[]){"RESTORE DAWN / SURVIVE AT NIGHT",
-                             "QUIET BUILDING / NO HUNGER",
-                             "ENDLESS MATERIALS / FLIGHT",
-                             "RESTORE DAWN IN THREE DAYS"})[mode]);
-    if (occupied > 0)
-      text(-1, 166, occupied > PRIMARY ? PINK : DIM, 1, "%s  HP %d  PLANKS %d",
-           slot_state(), info.p[0].hp, info.p[0].inv[BOARD]);
-    else if (!occupied) {
-      text(-1,166,GOLD,1,"%s   %s",newLayout ? "256 X 256" : "128 X 128",island_name(seed));
-      if (newLayout) text(-1,181,DIM,1,"%s   THREE OUTER ISLANDS",isles[newLayout-1]);
-      else text(-1,181,DIM,1,"COMPACT WORLD   ONE ISLAND");
-      text(-1,195,TEAL,1,"X WORLD SIZE AND RULES");
-    }
-    if (occupied>0) {
-      V q=info.p[0].pos;
-      text(-1,181,TEAL,1,"%s    X%d Y%d Z%d",saved_area(&info),fl(q.x),fl(q.y),fl(q.z));
-      if (info.far.layout)
-        text(-1,194,DIM,1,"256 X 256    %s    SCORE %d",isles[info.far.layout-1],info.p[0].score);
-      else if (info.court[0])
-        text(-1,194,DIM,1,"FISH %d    MOTHS %d/2    SCORE %d",info.anglers[0].fish,
-             bonded(&info.crit[WEST_MOTH])+bonded(&info.crit[EAST_MOTH]),info.p[0].score);
-      else text(-1,194,DIM,1,"CLASSIC   TITLE R1 FOR COURTS AND PARCELS");
-    }
-    if (hosting) text(-1,39,PINK,1,"HOST ON A TRUSTED LINK ONLY");
-  }
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i],
@@ -1134,7 +1098,6 @@ static void menuart(void) {
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
-       : page == CREATE ? (occupied>0 ? "Y ISLANDS   X COPY   A SELECT   B BACK" : "Y ISLANDS   A SELECT   B BACK")
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"

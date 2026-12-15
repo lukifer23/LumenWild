@@ -195,7 +195,7 @@ static void continuity(void) {
   FieldBook earned=s.book;
   assert(studied(&earned)==10);
   assert(begin_autosave() && finish_write(true)==1);
-  assert(committedHeader.magic==MAGIC);
+  assert(committedHeader.magic==FIELD_MAGIC);
   D sum=committedHeader.sum;
   closeworld();
   assert(!copy_slot(basepath,slot,slot+1,PRIMARY,sum));
@@ -224,7 +224,7 @@ static void remaining_subjects(void) {
   snprintf(oldpath,sizeof oldpath,"%s.pre34-%08x",savefile,committedHeader.sum);
   face(add(s.crit[GUARDIAN].pos,v(0,1,0)));
   take(STUDY_KEEPER,0);
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==FIELD_MAGIC);
   State prior;
   assert(loadfile(oldpath,&prior)==1 && prior.hunt.area==1 && !studied(&prior.book));
   assert(openworld(basepath,slot,1,0)==1 && s.book.best[STUDY_KEEPER] && challenging(me));

@@ -52,9 +52,12 @@ static void read_card(int row) {
   c->version=read_slot(path,&c->state);
   c->loaded=true;
   if (c->version<=0) return;
+  survey_slot(&c->state,c->map);
+}
+static void survey_slot(const State *saved,D map[HOME_SIDE][HOME_SIDE]) {
   // read_slot leaves the validated, unpacked terrain in work.
   // Browsing a different size must not switch the live world's stride.
-  int side=side_of(&c->state),scale=side/HOME_SIDE;
+  int side=side_of(saved),scale=side/HOME_SIDE;
   int north[HOME_SIDE]={0};
   for (int z=0;z<HOME_SIDE;z++) {
     int west=0;
@@ -64,7 +67,7 @@ static void read_card(int row) {
       int block=work[base+y*side*side];
       int slope=(z ? y-north[x] : 0)+(x ? y-west : 0);
       int shade=block==SEA ? 210 : 212+min(42,max(-64,slope*18))+min(y,24);
-      c->map[z][x]=lit(terrain_tint(terrain_style(&c->state),block),shade);
+      map[z][x]=lit(terrain_tint(terrain_style(saved),block),shade);
       north[x]=west=y;
     }
   }
@@ -94,7 +97,13 @@ static void island_library(void) {
       continue;
     }
     State *t=&c->state;
-    text(39,y+6,focus ? GOLD : WHITE,1,"%s",modes[t->mode]);
+    bool named=*t->name && c->version==PRIMARY;
+    text(39,y+6,focus ? GOLD : WHITE,1,"%s",named ? t->name : modes[t->mode]);
+    if (named) {
+      if(t->won || t->loss) text(136,y+6,t->loss ? PINK : TEAL,1,"%s",t->loss ? "END" : "WON");
+      else box(148,y+8,4,4,TEAL);
+      continue;
+    }
     text(110,y+6,c->version!=PRIMARY || t->loss ? PINK : t->won ? TEAL : DIM,1,"%s",
          c->version==BACKUP ? "BACKUP" : c->version==PENDING ? "PENDING" :
          t->loss ? "ENDED" : t->won ? "WON" : "SAVED");
@@ -111,7 +120,7 @@ static void island_library(void) {
     box(x-2,y-2,5,5,WHITE);
     box(x-1,y-1,3,3,PINK);
     text(175,176,GOLD,1,"DAY %d   SEALS %d/4",min(99999,t->days)+1,t->seals);
-    text(175,189,WHITE,1,"%s  %06u",t->far.layout ? "WIDE" : "SEED",t->seed);
+    text(175,189,WHITE,1,"%s %06u",modes[t->mode],t->seed);
     text(175,202,TEAL,1,"%s   X%d Z%d",saved_area(t),fl(q.x),fl(q.z));
   } else {
     bool bad=c->version<0;

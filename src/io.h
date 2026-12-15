@@ -9,11 +9,13 @@
 #define COAST_MAGIC 0x384e574cU
 #define CHARM_MAGIC 0x394e574cU
 #define HUNT_MAGIC 0x414e574cU
-#define MAGIC 0x424e574cU
+#define FIELD_MAGIC 0x424e574cU
+#define MAGIC 0x434e574cU
+_Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 30
+#define WIRE_REV 31
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
@@ -67,8 +69,9 @@ static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
   bool extended=memcmp(&state->journey,&empty,sizeof empty)!=0;
   bool hunt=state->hunt.entered!=0;
   bool fieldwork=studied(&state->book)>0;
-  D magic=fieldwork ? MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
-  int bytes=fieldwork ? sizeof *state : hunt ? offsetof(State,book) : extended ? offsetof(State,hunt) :
+  bool recent=state->name[0]!=0;
+  D magic=recent ? MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  int bytes=recent ? sizeof *state : fieldwork ? offsetof(State,name) : hunt ? offsetof(State,book) : extended ? offsetof(State,hunt) :
             state->far.layout ? offsetof(State,journey) : offsetof(State,far);
   memcpy(out+16,state,bytes);
   int n=bytes+pack(out+16+bytes,blocks,volume_of(state));
@@ -85,6 +88,7 @@ static bool finiteV(V p,int width) {
   return p.x >= 0 && p.x < width && p.z >= 0 && p.z < width && p.y >= 0 && p.y < H;
 }
 static bool valid(State *t) {
+  if (!name_ok(t->name)) return false;
   for(int i=0;i<STUDIES;i++) if (t->book.best[i]>100) return false;
   const Voyage *f=&t->far;
   unsigned side=side_of(t), volume=volume_of(t);
@@ -197,7 +201,8 @@ static bool decode(U *a, int n, State *preview, D magic) {
             magic==SKY_MAGIC ? offsetof(State,far) :
             magic==COAST_MAGIC ? offsetof(State,journey) :
             magic==CHARM_MAGIC ? offsetof(State,hunt) :
-            magic==HUNT_MAGIC ? offsetof(State,book) : sizeof t;
+            magic==HUNT_MAGIC ? offsetof(State,book) :
+            magic==FIELD_MAGIC ? offsetof(State,name) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -290,7 +295,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -401,7 +406,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
     Head h;
     memcpy(&h,packet,sizeof h);
     committedHeader=h;
-    if (h.magic!=MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
+    if (h.magic!=MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -435,9 +440,9 @@ static int openworld(const char *base, int slot, int mode, D seed) {
 // extended feature, even after a plain autosave earlier in this session.
 static bool archive_upgrade(const char *path,D target) {
   Head h=committedHeader;
-  if (h.magic!=SKY_MAGIC && h.magic!=COAST_MAGIC &&
-      !(h.magic==CHARM_MAGIC && (target==HUNT_MAGIC || target==MAGIC)) &&
-      !(h.magic==HUNT_MAGIC && target==MAGIC)) return true;
+  // File tags increase from ASCII 7 through 9, A, B and C. Earlier
+  // islands use the pre-1.8 archive retained by open_snapshot.
+  if (h.magic<SKY_MAGIC || h.magic>=target) return true;
   FILE *f=fopen(path,"rb");
   if (!f) return false;
   Archive a={.bytes=(int)(sizeof h+h.len)};
@@ -446,7 +451,7 @@ static bool archive_upgrade(const char *path,D target) {
           fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
           digest(a.data+sizeof h,h.len)==h.sum;
   fclose(f);
-  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target==MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
+  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target==MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
   ok=ok && keep_original(a);
   free(a.data);
   return ok;
@@ -455,7 +460,7 @@ static bool archive_upgrade(const char *path,D target) {
 static int write_checkpoint(const U *data,int n,bool protectBackup) {
   Head writing;
   memcpy(&writing,data,sizeof writing);
-  if (!keep_original(original) || ((writing.magic==MAGIC || writing.magic==HUNT_MAGIC || writing.magic==CHARM_MAGIC) &&
+  if (!keep_original(original) || ((writing.magic==MAGIC || writing.magic==FIELD_MAGIC || writing.magic==HUNT_MAGIC || writing.magic==CHARM_MAGIC) &&
       !archive_upgrade(protectBackup ? prev : savefile,writing.magic))) return 0;
   char tmp[652];
   snprintf(tmp, sizeof tmp, "%s.new", savefile);

@@ -45,46 +45,53 @@ static void duel_frame(double hz) {
   if (freeze || now-wait<125) return;
   switch (stage) {
     case 0: assert(page==TITLE); tap(0); break;
-    case 1: assert(page==CREATE && !occupied); tap(2); break;
+    case 1:
+      assert(page==CREATE && !occupied);
+      tap(4); tap(0); tap(14); tap(0); // AB
+      tap(10); tap(2); tap(13); tap(11); tap(6); // 000001
+      break;
     case 2:
+      assert(page==CREATE && !strcmp(newName,"AB") && seed==1);
+      tap(2); break;
+    case 3:
       assert(page==MAP_SETUP && !cur);
       chosenLayout=draftLayout%GEOLOGIES+1;
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,27000); break;
-    case 3:
+    case 4:
       assert(draftLayout==chosenLayout);
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,0);
       test_axis(SDL_CONTROLLER_AXIS_LEFTY,27000); break;
-    case 4:
+    case 5:
       assert(cur==1); test_axis(SDL_CONTROLLER_AXIS_LEFTY,0);
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,27000); break;
-    case 5:
+    case 6:
       if (now-wait<620) return;
       assert(cur==1 && draftRules==FAIR_SKIES);
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,0); tap(2); break;
-    case 6: assert(page==CREATE && !cur && newLayout==chosenLayout); tap(11); tap(0); break;
-    case 7:
+    case 7: assert(page==CREATE && !cur && newLayout==chosenLayout); tap(11); tap(0); break;
+    case 8:
       assert(page==PLAY && s.far.layout==chosenLayout && s.far.rules==FAIR_SKIES);
       test_axis(SDL_CONTROLLER_AXIS_LEFTY,-24000); break;
-    case 8: tap(6); break;
-    case 9:
+    case 9: tap(6); break;
+    case 10:
       if (now-wait<550) return;
       assert(page==PAUSED && !cur); test_axis(SDL_CONTROLLER_AXIS_LEFTY,0); break;
-    case 10: tap(10); tap(3); break;
-    case 11: assert(page==CREW && copyTo==2); test_axis(SDL_CONTROLLER_AXIS_LEFTX,27500); break;
-    case 12: assert(copyTo==3); test_axis(SDL_CONTROLLER_AXIS_LEFTX,0); tap(0); break;
-    case 13: assert(!copyTo && strstr(notice,"READY")); tap(1); tap(1); break;
-    case 14: assert(page==PLAY); tap(4); tap(7); break;
-    case 15:
+    case 11: tap(10); tap(3); break;
+    case 12: assert(page==CREW && copyTo==2); test_axis(SDL_CONTROLLER_AXIS_LEFTX,27500); break;
+    case 13: assert(copyTo==3); test_axis(SDL_CONTROLLER_AXIS_LEFTX,0); tap(0); break;
+    case 14: assert(!copyTo && strstr(notice,"READY")); tap(1); tap(1); break;
+    case 15: assert(page==PLAY); tap(4); tap(7); break;
+    case 16:
       assert(page==CROSSINGS && ticket==1);
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,28000); break;
-    case 16:
+    case 17:
       assert(ticket==2);
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,0);
       test_axis(SDL_CONTROLLER_AXIS_LEFTY,28000); break;
-    case 17:
+    case 18:
       assert(cur==PRISMS);
       test_axis(SDL_CONTROLLER_AXIS_LEFTY,0); tap(2); break;
-    case 18: {
+    case 19: {
       assert(page==PLAY && coast_at(self()->pos)==1);
       assert(tracking==TRACK_PLACE+task_route(1,PRISMS));
       SDL_Event quit={.type=SDL_QUIT};
@@ -101,11 +108,11 @@ int main(int argc,char **argv) {
   curve_tests();
   test_pad_init();
   char *args[]={"game","--play",argv[1],NULL};
-  assert(!lumenwild_entry(3,args) && stage==19);
+  assert(!lumenwild_entry(3,args) && stage==20);
   assert(openworld(argv[1],1,0,0)==1 && coast_at(self()->pos)==1);
   closeworld();
   assert(openworld(argv[1],3,0,0)==1 && s.far.layout==chosenLayout && near_port(self()->pos));
-  assert(coast_at(self()->pos)==-1 && s.far.rules==FAIR_SKIES);
+  assert(coast_at(self()->pos)==-1 && s.far.rules==FAIR_SKIES && !strcmp(s.name,"AB") && s.seed==1);
   closeworld();
   puts("PASS stick setup, one toggle on hold, opening pause while walking, crew copy, ferry tab, saved positions");
 }
