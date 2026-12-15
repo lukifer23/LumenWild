@@ -283,7 +283,11 @@ static void edit_effect(int k, int old, int material) {
     return;
   }
   if (oven(old) && oven(material)) {
-    if (material==READY) cue(FXChink,.6f,1.12f,0);
+    if (material==READY) {
+      float gain=.65f*limit(1-dist(center,self()->pos)/15,0,1);
+      chime(CHIME_OVEN,gain,1,0);
+      if (pie_yield(k)==3) chime(CHIME_OVEN,gain*.74f,1.5f,157);
+    }
     if (material==BAKING) cue(FXLatch,.6f,.8f,0);
     if (material==OVEN) cue(FXPack,.62f,1,0);
     return;

@@ -88,6 +88,7 @@ static void rain(Player *cam) {
 #include "portview.h"
 #include "portaudio.h"
 #include "railaudio.h"
+#include "townfx.h"
 #include "outtrail.h"
 #include "grazerbook.h"
 #include "pastureview.h"
@@ -938,7 +939,8 @@ static int game(int argc, char **argv) {
   int lastAir=0;
   D lastStrike = 0;
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
-  int lastPage = TITLE, priorTrust[2]={-1,-1};
+  int lastPage = TITLE;
+  TownEvents townEvents={0};
   int priorFern=-1;
   int priorSeals=-1, priorWon=-1;
   int priorGlow=-1;
@@ -1236,6 +1238,7 @@ static int game(int argc, char **argv) {
 
       if ((c.bits & USE) && !(c.bits & PERSONAL_PLAN))
         c.bits |= plan_bits(pattern,buildTurns);
+      if (client || listenfd>=0) quote_use(p,&c);
       if (client)
         transmit(c);
       else {
@@ -1298,27 +1301,7 @@ static int game(int argc, char **argv) {
       if (stage==FOUND_ORE) cue(FXChink,.34f,1.92f,320);
     }
     priorFern=page==PLAY ? stage : -1;
-    // React to authoritative progress only, including jobs done by a guest.
-    for (int town=0;town<2;town++) {
-      int rank=s.trust[town];
-      if (page==PLAY && priorTrust[town]>=0 && rank>priorTrust[town]) {
-        const Project *job=&projects[rank-1];
-        V pos=s.crit[6+2*town+(job->role==BAKER)].pos;
-        cue(FXForge,.32f,.8f,0);
-        cue(FXChink,.5f,1.f,90);
-        if (rank>=FRIENDS) cue(FXChink,.56f,1.44f,230);
-        if (rank==LEN(projects)) {
-          cue(FXSetGlass,.49f,1.62f,350);
-          cue(FXChink,.44f,1.92f,530);
-        }
-        for (int i=0;i<24;i++) {
-          float a=i*2.4f;
-          V velocity=v(.063f*cosf(a),.08f+.009f*(i%9),.063f*sinf(a));
-          motes[emitted++%LEN(motes)]=(Mote){add(pos,v(0,1.9f,0)),velocity,s.tick,i%2 ? GOLD : TEAL,true};
-        }
-      }
-      priorTrust[town]=page==PLAY ? rank : -1;
-    }
+    town_feedback(&townEvents);
     if (finish_write(false)<0) msg(self(),"SAVE FAILED - CHECK FREE SPACE");
     if (savefile[0] && !client && dirty && !writer.thread &&
         (milestone || now - autosave >= 35000)) {

@@ -53,7 +53,7 @@ static void tend_night(D delta) {
     if (a!=BAKING && a!=BROWNING && a!=CANE && a!=BUD && a!=SPROUT && a!=BLOOM) continue;
     bool crop=a==SPROUT || a==BLOOM;
     int end=crop ? FRUIT : a==CANE || a==BUD ? RIPE : READY;
-    D period=end==READY ? 180 : crop ? 360 : 540;
+    D period=end==READY || (crop && fast_crop(k)) ? 180 : crop ? 360 : 540;
     D offset=k/band;
     D first=(offset+period-1-s.tick%period)%period+1;
     int stage=a;

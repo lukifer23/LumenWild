@@ -5,7 +5,8 @@ enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT,
        CHIME_SPRAY, CHIME_BARK, CHIME_ARMOR, CHIME_SHUTTER, CHIME_JAY, CHIME_BEE, CHIME_GLINT, CHIME_ENTRY,
        CHIME_SAIL, CHIME_GLASS, CHIME_RINK, CHIME_DIVE, CHIME_STEAM, CHIME_LIGHT,
        CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR,
-       CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE, CHIME_COUNT };
+       CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE,
+       CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -69,7 +70,16 @@ static void tune_samples(void) {
         crisp*(.22f*sinf(1548*u)+.17f*sinf(2381*u)+.18f*grain),
       steam*(.53f*sinf(pipe)+.31f*sinf(pipe*1.335f)+.13f*sinf(pipe*2.007f)+.087f*grain),
       tin*(.22f*sinf((532+531*t)*u+1.1f*sinf(67*u))+.42f*grain+
-           .25f*sinf((239+332*t)*u))
+           .25f*sinf((239+332*t)*u)),
+      // A wooden hub, a rising bubble, oven brass and a spoon on
+      // earthenware. Short envelopes leave room for the village score.
+      steam*(.36f*grain+.4f*sinf((168+21*t)*u+1.63f*sinf(7*u)))+
+        rail*(.31f*sinf(273*u)+.37f*sinf(99*u)),
+      a*expf(-23*t)*(.77f*sinf((544+2068*t)*u)+.26f*sinf((1091+3392*t)*u)),
+      a*expf(-6*t)*(.54f*sinf(659.25f*u)+.32f*sinf(1323*u)+.14f*sinf(1933*u))+
+        rail*(.19f*grain+.18f*sinf(2345*u)),
+      tin*(.61f*sinf(329.63f*u)+.12f*sinf(668*u))+
+        crisp*(.36f*sinf(1118*u)+.16f*sinf(1581*u)+.24f*grain)
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

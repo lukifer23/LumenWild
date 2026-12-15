@@ -158,6 +158,48 @@ static void grazer_samples(void) {
   sound=6;
   puts("PASS grazer bond, rejected order, whistle, digging and loot audio, paused frames, reload and mute");
 }
+static void project_samples(void) {
+  generate(1701,1);
+  openpage(PLAY);
+  TownEvents events={0};
+  town_feedback(&events);
+  for(int town=0;town<2;town++) for(int i=0;i<LEN(projects);i++) {
+    memset(voices,0,sizeof voices);
+    int id=6+2*town+(projects[i].role==BAKER);
+    self()->pos=add(s.crit[id].pos,v(0,0,2.1f));
+    openpage(TALK);speaker=id;
+    town_feedback(&events);
+    unsigned start=voiceIndex,initial=emitted;
+    s.trust[town]++;
+    town_feedback(&events);
+    assert(voiceIndex>=start+3 && emitted==initial && events.pending[town]==i+1);
+    unsigned end=voiceIndex;
+    town_feedback(&events);
+    assert(end==voiceIndex && initial==emitted);
+    int16_t pcm[22050];
+    mix_audio(NULL,(Uint8 *)pcm,sizeof pcm);
+    int peak=0,active=0;
+    for(int j=0;j<LEN(pcm);j++) {
+      peak=max(peak,abs(pcm[j]));
+      active+=abs(pcm[j])>100;
+    }
+    assert(peak>=1000 && peak<31000 && active>=500);
+    openpage(PLAY);town_feedback(&events);town_feedback(&events);
+    assert(end==voiceIndex && emitted==initial+24 && !events.pending[town]);
+  }
+  openpage(TITLE);town_feedback(&events);
+  unsigned start=voiceIndex,initial=emitted;
+  self()->pos=v(39.5f,18,65.5f);
+  s.tick=539;openpage(PLAY);town_feedback(&events);
+  assert(voiceIndex==start && emitted==initial);
+  s.tick++; town_feedback(&events);town_feedback(&events);
+  assert(voiceIndex==start+1);
+  sound=0; s.tick=629; town_feedback(&events);
+  s.tick++; town_feedback(&events);
+  assert(voiceIndex==start+1 && emitted==initial);
+  sound=6;
+  puts("PASS 8 project flourishes under TALK, one burst each in PLAY, mill, mute and no replay");
+}
 static void combat_samples(void) {
   generate(1701,0);
   s.tick=7600;
@@ -246,6 +288,7 @@ int main(int argc,char **argv) {
   puts("PASS three seal chords and seven-note dawn fanfare");
   combat_samples();
   charm_samples();
+  project_samples();
   court_samples();
   harbor_samples();
   grazer_samples();

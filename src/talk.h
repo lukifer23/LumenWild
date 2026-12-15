@@ -112,7 +112,7 @@ static void conversation(D beat) {
       const Project *up=projects+stage;
       int id=6+2*town+(up->role==BAKER);
       text(-1,144,TEAL,1,"NEXT   %s NEEDS %d %s",resident(id),up->deal.cost,names[up->deal.pay]);
-      text(-1,157,WHITE,1,"UNLOCKS %s",((const char *[]){"GARDEN","BAKEHOUSE","LODGE AND OVEN MOSAIC","NIGHT MARKET"})[stage]);
+      text(-1,157,WHITE,1,"UNLOCKS %s",((const char *[]){"GARDEN   DOUBLE GROWTH","BAKEHOUSE   THREE PIES","LODGE AND OVEN MOSAIC","NIGHT MARKET"})[stage]);
     } else {
       text(-1,144,TEAL,1,"NIGHT MARKET   %s",night_market(town) ? "OPEN" : "WAIT FOR A DRY NIGHT");
       text(-1,157,WHITE,1,"SWAP MOSAIC FOR FLEECE OR GLASS FOR LIGHTS");

@@ -44,7 +44,7 @@ run_batch() {
   batch=
   size=0
 }
-for name in renderwalk polishtest minetest notetest worktest buildertest designtest planpad anglertest anglerpad herdtest herdpad outingtest outingpad railtest railpad contacttest palmtest resttest hunttest relictest hudtest fieldtest fieldpad navpad nametest charttest porttest cloudtest portpad cachetest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest interactiontest flighttest flightpad dueltest ringtest guardpad standbytest; do
+for name in renderwalk polishtest minetest notetest worktest buildertest designtest planpad anglertest anglerpad herdtest herdpad outingtest outingpad railtest railpad contacttest palmtest resttest hunttest relictest hudtest fieldtest fieldpad navpad nametest charttest porttest cloudtest portpad cachetest gatetest charmtest crewtest linktest shoretest voyagetest skifftest villagetest interactiontest milltest flighttest flightpad dueltest ringtest guardpad standbytest; do
   "${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) "$name.c" \
     $(pkg-config --libs sdl2) -lm -o "build/$name" &
   pending="$pending $!"

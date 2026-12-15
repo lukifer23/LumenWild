@@ -100,12 +100,13 @@ static void exchange(Player *p,Mob *m,int item) {
     if (job && item==job->deal.pay) {
       int town=town_id(m);
       int rank=++s.trust[town];
+      milestone=true;
       char news[44];
       snprintf(news,sizeof news,"%s  %s  %d/%d",town ? "EAST" : "WEST",
                rank==FRIENDS ? "FRIENDS" : job->name,rank,LEN(projects));
       allmsg(news);
-      msg(p,rank==1 ? "GARDEN PLAN - PAUSE THEN L1" :
-            rank==2 ? "BAKEHOUSE PLAN - PAUSE THEN L1" :
+      msg(p,rank==1 ? "GARDEN   2X GROWTH   START THEN L1" :
+            rank==2 ? "BAKEHOUSE   3 PIES   START THEN L1" :
             rank==FRIENDS ? "FRIENDS - LODGE AND OVEN MOSAIC" :
             "NIGHT MARKET - RETURN AFTER DARK");
       return;
@@ -131,20 +132,21 @@ static void barter(Player *p,int code) {
   if (p->inv[pay]<t.cost) { msg(p,"NOT ENOUGH IN YOUR PACK"); return; }
   exchange(p,m,pay);
 }
+#include "townwork.h"
 static void bake(Player *p,int k) {
   if (nc==LEN(changes)) return;
   if (world[k]==READY) {
-    if (p->inv[FOOD]>997) { msg(p,"NEED ROOM FOR TWO PIES"); return; }
-    change(k,OVEN);
-    give(p,FOOD,2);
-    msg(p,"BAKED TWO TRAIL PIES");
+    int count=pie_yield(k);
+    if (!room_for_pies(p,count) || !change(k,OVEN)) return;
+    give(p,FOOD,count);
+    msg(p,count==3 ? "GLAZED OVEN   THREE TRAIL PIES" : "BAKED TWO TRAIL PIES");
   } else if (world[k]!=OVEN) msg(p,"PIES STILL BAKING");
   else if (s.mode!=2 && (!p->inv[BOARD] || !p->inv[FRUIT]))
     msg(p,"NEED 1 SUNFRUIT AND 1 PLANK");
   else {
+    if (!change(k,BAKING)) return;
     if (s.mode!=2) { p->inv[BOARD]--; p->inv[FRUIT]--; }
-    change(k,BAKING);
-    msg(p,"BAKING - RETURN WHEN GOLD");
+    msg(p,pie_yield(k)==3 ? "GLAZED OVEN   BAKING THREE PIES" : "BAKING - RETURN WHEN GOLD");
   }
 }
 static bool watered(int k) {
@@ -173,14 +175,14 @@ static void grow(int k) {
   } else if (world[k]==SPROUT) change(k,BLOOM);
 }
 // Slice the world into 180 bands. Oven stages last one sweep. Crops are
-// checked every other sweep, with each phase encoded in the world save.
+// checked every other sweep, or every sweep in a pumped garden.
 static void tend_world(void) {
   int band=(SZ+179)/180, start=(s.tick%180)*band;
   for(int k=start;k<min(SZ,start+band) && nc<LEN(changes);k++) {
     int a=world[k];
     if (a==BAKING || a==BROWNING) change(k,a+1);
     if ((a==CANE || a==BUD) && (s.tick/180)%3==0) change(k,a+1);
-    if ((a==SPROUT || a==BLOOM) && (s.tick/180)%2==0 &&
+    if ((a==SPROUT || a==BLOOM) && ((s.tick/180)%2==0 || fast_crop(k)) &&
         (watered(k) || (showers() && outdoors(k)) || rnd()%3==0))
       grow(k);
   }

@@ -23,9 +23,9 @@ _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 37
-enum { BASIC_CMD=offsetof(Cmd,surface) };
-_Static_assert(BASIC_CMD==32 && sizeof(Cmd)==160,"control message sizes");
+#define WIRE_REV 38
+enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design) };
+_Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
@@ -900,10 +900,8 @@ static void merge(Cmd *d, Cmd c) {
     edges|=d->bits&CONTACT_MASK;
   if (!(c.bits & USE)) {
     c.bits = (c.bits & ~BUILD_MASK) | (d->bits & BUILD_MASK);
-    if(d->bits&PERSONAL_PLAN) {
-      c.surface=d->surface;
-      c.design=d->design;
-    }
+    if(d->bits&(PERSONAL_PLAN|QUOTED_USE)) c.surface=d->surface;
+    if(d->bits&PERSONAL_PLAN) c.design=d->design;
   }
   if (c.slot == -1)
     c.slot = d->slot;
@@ -980,14 +978,16 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       dirty=milestone=true;
       return true;
     }
-    if (kind!=2 || (n!=BASIC_CMD && n!=sizeof(Cmd))) return false;
+    if (kind!=2 || (n!=BASIC_CMD && n!=QUOTED_CMD && n!=sizeof(Cmd))) return false;
     Cmd c={0};
     memcpy(&c,a,n);
-    if (c.bits&PERSONAL_PLAN) {
+    if (c.bits&QUOTED_USE) {
+      if (n!=QUOTED_CMD || !(c.bits&USE) || (c.bits&PERSONAL_PLAN)) return false;
+    } else if (c.bits&PERSONAL_PLAN) {
       if (n!=sizeof(Cmd) || !(c.bits&USE)) return false;
       Blueprint recipe;
       if (!design_recipe(&c.design,&recipe)) return false;
-    }
+    } else if (n==QUOTED_CMD) return false;
     if (!(fabsf(c.dx) <= 1.01f && fabsf(c.dz) <= 1.01f && fabsf(c.yaw) <= 4 &&
           fabsf(c.pit) <= 4))
       return false;
@@ -1137,7 +1137,7 @@ static void pump(void) {
 static void transmit(Cmd c) {
   if (!joined)
     return;
-  int bytes=c.bits&PERSONAL_PLAN ? (int)sizeof c : BASIC_CMD;
+  int bytes=c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
   memcpy(packet+16,&c,bytes);
   enqueue(peers,wrap(2,bytes));
 }

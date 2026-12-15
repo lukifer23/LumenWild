@@ -93,15 +93,16 @@ static bool fish_action(Player *p,Hit h) {
   }
   if (p->belt[p->slot]!=BEAN) return false;
   if (h.k>=0 && world[h.k]==OVEN && a->fish) {
-    if (p->inv[FOOD]>997) msg(p,"MAKE ROOM FOR TWO PIES");
-    else if (!p->inv[BOARD] && s.mode!=2) msg(p,"NEED A PLANK FOR FUEL");
+    int count=pie_yield(h.k);
+    if (!room_for_pies(p,count)) return true;
+    if (!p->inv[BOARD] && s.mode!=2) msg(p,"NEED A PLANK FOR FUEL");
     else {
       if (s.mode!=2) p->inv[BOARD]--;
       int kind=supper(id);
       keep_fish(id,kind,-1);
-      give(p,FOOD,2);
+      give(p,FOOD,count);
       char note[44];
-      snprintf(note,sizeof note,"%s SUPPER - TWO TRAIL PIES",shoal[kind].name);
+      snprintf(note,sizeof note,"%s SUPPER - %s TRAIL PIES",shoal[kind].name,count==3 ? "THREE" : "TWO");
       msg(p,note);
       milestone=true;
     }

@@ -34,6 +34,7 @@ enum {
   WINDSTEP = 1 << 19,
   SKATE_KEYS = 15 << 20,
   PERSONAL_PLAN = 1 << 24, FLIP_PLAN = 1 << 25,
+  QUOTED_USE = 1 << 28,
   TAP_SHIFT = 26, // 8..13 are the building shape
   TAP_MASK = (JUMP | DIG) << TAP_SHIFT,
   // A held attack must not turn into an instruction to excavate the
@@ -54,8 +55,8 @@ _Static_assert(sizeof(Design)==124 && (int)MATERIALS<128,"design record");
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
-  // Sent only with a personal placement. The host recomputes the hit
-  // and footprint and rejects any stale anchor or unknown material.
+  // A bound action keeps its quoted target. Personal plans add a complete
+  // design. The host checks the target again for either kind of request.
   D surface;
   Design design;
 } Cmd;
@@ -372,6 +373,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 }
 #include "harvest.h"
 #include "fishing.h"
+#include "quickuse.h"
 #include "foraging.h"
 #include "companions.h"
 static void open_parcel(Player *p,int k) {
@@ -968,7 +970,10 @@ static void player(Player *p, Cmd c) {
   if (!s.far.layout || !drive_skiff(p,&c)) walk_or_swim(p,c);
   if (!p->hp) return;
   if (s.far.layout) discover_shore(p);
-  if (line_tick(p,(c.bits&USE)!=0)) c.bits&=~USE;
+  // A duplicate cast while a live line is already out cannot reel
+  // the catch or freeze the bite timer.
+  bool reel=(c.bits&USE) && (!(c.bits&QUOTED_USE) || (c.surface>>28)==REEL_TAP);
+  if (line_tick(p,reel)) c.bits&=~USE;
   Hit h = aim(p);
 #ifndef HEADLESS
   if (builder.on && p==s.p && !training) {
@@ -988,7 +993,8 @@ static void player(Player *p, Cmd c) {
     p->mine = 0;
   if (c.bits & USE) {
     if (c.bits & PERSONAL_PLAN) place_design(p,h,&c);
-    else build_or_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT);
+    else if (check_use(p,h,c))
+      build_or_use(p,h,(c.bits&SHAPE_MASK)>>SHAPE_SHIFT,(c.bits&TURN_MASK)>>TURN_SHIFT);
   }
   if (c.bits & ACT) {
     int a = p->inv[FOOD] ? FOOD : p->inv[FRUIT] ? FRUIT : BUSH;

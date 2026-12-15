@@ -189,7 +189,7 @@ static void tide_tips(void) {
   text(15,158,TEAL,1,"AQUARIUM   PUT GLASS ON A LANTERN");
   text(15,171,WHITE,1,"Y AT GLASS   A DISPLAY OR SWAP   X TAKE");
   text(15,184,WHITE,1,"HOLD UP TO 16 FISH IN SEPARATE TANKS");
-  text(15,199,DIM,1,"SEEDS AT OVEN   L2 FISH AND PLANK FOR 2 PIES");
+  text(15,199,DIM,1,"SEEDS AT OVEN   L2 FISH AND PLANK FOR PIES");
   text(-1,222,GOLD,1,"B OR Y   BACK TO YOUR CATCHES");
 }
 static void tide_panel(float beat) {

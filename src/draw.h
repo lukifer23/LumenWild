@@ -654,6 +654,7 @@ static void stop_worker(void) {
 #include "models.h"
 #include "dockmodel.h"
 #include "pollinators.h"
+#include "millview.h"
 static void draw_rows(Player *p) {
   prepare_landscape();
   check_view(p);
@@ -680,6 +681,7 @@ static void view(Player *p) {
            cosf(p->yaw) * sinf(p->pitch));
   waterside(p);
   garden_visitors(p);
+  town_scene(p);
   fair_lanterns(p);
   dock_people(p);
   bell_lights(p);

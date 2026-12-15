@@ -875,15 +875,18 @@ static void hud(Player *cam,bool external) {
       if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
       if (a==LAMP && tank_block(h.k)) label="Y AT GLASS   REMOVE THE FISH FIRST";
       if (a==OVEN) {
-        label="L2 BAKE  1 FRUIT + 1 PLANK";
+        int count=pie_yield(h.k);
+        label=count==3 ? "L2 BAKE 3 PIES   1 FRUIT + 1 PLANK" : "L2 BAKE  1 FRUIT + 1 PLANK";
         if (s.anglers[me].fish && p->belt[p->slot]==BEAN) {
-          snprintf(action,sizeof action,"L2 COOK  1 %s%s",shoal[supper(me)].name,s.mode==2 ? "" : " + 1 PLANK");
+          snprintf(action,sizeof action,"L2 COOK %d PIES   1 %s%s",count,shoal[supper(me)].name,
+                   s.mode==2 ? "" : " + 1 PLANK");
           label=action;
         }
       }
-      if (a==READY) label="L2 TAKE TWO PIES";
+      if (a==READY) label=pie_yield(h.k)==3 ? "GLAZED OVEN   L2 TAKE THREE PIES" : "L2 TAKE TWO PIES";
       if (a==SPROUT || a==BLOOM)
-        label=watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
+        label=fast_crop(h.k) ? (a==BLOOM ? "PUMPED BLOOM   2X GROWTH" : "PUMPED SEED   2X GROWTH") :
+              watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
     }
     char timer[36];
     if (fern(target)) label=fern_prompt();

@@ -197,6 +197,7 @@ static void host_process(const char *out) {
 #include "pasturelink.h"
 #include "outinglink.h"
 #include "raillink.h"
+#include "milllink.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<550 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
@@ -211,4 +212,5 @@ int main(int argc,char **argv) {
   outing_link(argv[1]);
   stalled_driver();
   rail_link(argv[1]);
+  kitchen_link(argv[1]);
 }
