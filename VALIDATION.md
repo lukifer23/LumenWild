@@ -2174,3 +2174,29 @@ manifests. The regular play entry opened 3.5 with KMSDRM, ALSA, two
 terrain threads and the GA36-MB gamepad, then exited with code 0 and
 returned to the launcher. All 15 profile files matched their pre-update
 hashes. The temporary device test folders were removed.
+
+## My Plans 3.6
+
+Source `0f64c2c` produced the Tekko ZIP with SHA-256
+`9caac764be8e4b9fc69e8f0c8866a6e628ea99197956feb80c05b2edb9ab1c33`.
+The ARM executable hash is
+`86f2841e7d993d5b833a1b31dc3eea41b3aeb7276b388c4361714d9c25f83969`.
+The desktop regression run logged 307 passes across the main script and
+its 36 separately run programs. This includes the 90-slot stress run
+with 2,238 checkpoints. All 21 reference images matched between desktop
+and QEMU ARM, including the comparison of one and two render threads.
+The design fixtures also matched across both architectures. These are
+software checks. The 3.5 panel timings above apply to that version.
+
+[The desktop controller run](measurements/my-plans-3.6.mp4) starts in
+a furnished Haven fixture with materials. It records a 60-block cabin,
+names it, walks to another site, turns and mirrors the preview, widens
+the view and holds L2. The test checks a single build, an exact refund
+and redo, walks through the door, uses the vault and reloads the save.
+
+The library tests cover both corner orders, all eight orientations,
+hollow rooms with occupants, materials, bad files, stale selections,
+writer contention and recovery from the other generation. A loopback
+guest tried a stale aim and then built from a local plan with its own
+materials. The saved structure persisted and the host library stayed
+unchanged. This does not exercise a physical two-console connection.
