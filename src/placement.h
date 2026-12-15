@@ -7,11 +7,14 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, GRAZER_DEN,
        TRAIL_TENT, GLASS_SPIRE, RAIL_TIE, RAIL_RUN, RAIL_BOOST, RAIL_HALT,
        BEAM_LAMP, TURN_GLASS, LIGHT_CATCH, SUN_ARCH,
-       MOSS_MILL, PIE_SHOP, REEF_GALLERY, MOON_STAGE, PLAN_COUNT };
-// These last four plans are gifts. The same index identifies a recipe,
+       MOSS_MILL, PIE_SHOP, REEF_GALLERY, MOON_STAGE,
+       TIDE_WELL, SUN_ORGAN, SONGBIRD, HERB_RANGE, PLAN_COUNT };
+// These four plans are gifts. The same index identifies a recipe,
 // the neighbor who likes it and their plan in the builder.
-_Static_assert(MOSS_MILL+DISHES==PLAN_COUNT,"one plan per recipe");
-static bool gift_plan(int shape) { return shape>=MOSS_MILL && shape<PLAN_COUNT; }
+_Static_assert(MOSS_MILL+DISHES==TIDE_WELL,"one plan per recipe");
+static bool gift_plan(int shape) { return shape>=MOSS_MILL && shape<TIDE_WELL; }
+_Static_assert(TIDE_WELL+LODGERS==PLAN_COUNT,"one plan per visitor");
+static bool lodge_plan(int shape) { return shape>=TIDE_WELL && shape<PLAN_COUNT; }
 static bool shared(int d) { return (unsigned)d<DISHES && (s.favors&(1u<<d))!=0; }
 static bool gift_known(int d) { return s.mode==2 || shared(d); }
 static bool neighbor_on(const State *t,int d) {
@@ -66,6 +69,9 @@ static bool intersects_player(V pos, int x, int y, int z) {
   return in_cell(pos,person,x,y,z);
 }
 static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
+  for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
+      in_volume(perch(s.guests[i].desk),perchBody,x,y,z,xmax,ymax,zmax))
+    return "LODGE GUEST IN THE WAY";
   for (int j=0;j<N;j++)
     if (present_player(j) && in_volume(s.p[j].pos,traveler(j),x,y,z,xmax,ymax,zmax))
       return "PLAYER IN THE WAY";
@@ -122,7 +128,60 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==MOSS_MILL) {
+  if(shape==TIDE_WELL) {
+    // Two deep, with a step up to cast over either lip. The lanterns
+    // under the rear windows also accept real fish from the Tide Log.
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      if(!x && z==1) {
+        component(&b,x,0,z,SEA);
+        component(&b,x,1,z,SEA);
+      } else {
+        bool tank=x && z==2;
+        component(&b,x,0,z,tank ? LAMP : BOARD);
+        if(x || z) component(&b,x,1,z,GLASS);
+      }
+    }
+    component(&b,0,2,2,LAMP);
+  } else if(shape==SUN_ORGAN) {
+    // A complete optical circuit, with a window onto the beam and a
+    // score on a glass foundation. Turn the lamp to release the box.
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,0,z,z==2 ? GLASS : BOARD);
+      if(x && z==2) {
+        component(&b,x,1,z,BOARD);
+        component(&b,x,2,z,GLASS);
+        component(&b,x,3,z,LAMP);
+      }
+    }
+    component(&b,0,1,0,BOARD);
+    component(&b,0,2,0,SUN_N);
+    component(&b,0,1,2,MUSIC_BOX);
+    component(&b,0,2,2,SENSOR);
+  } else if(shape==SONGBIRD) {
+    // Guest-ready with a clear passage through both sides.
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,3,z,x && z==1 ? LAMP : x ? WOOL : BOARD);
+      if(x && z!=1) for(int y=0;y<3;y++) component(&b,x,y,z,y==1 ? WOOL : BOARD);
+    }
+    component(&b,-1,0,1,BED);
+    component(&b,1,0,1,SHELF);
+  } else if(shape==HERB_RANGE) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      if(z==1 && !x) component(&b,x,0,z,SEA);
+      else if(!x || z==1) {
+        component(&b,x,0,z,DIRT);
+        component(&b,x,1,z,SPROUT);
+      } else {
+        component(&b,x,0,z,BOARD);
+        if(!z) component(&b,x,1,z,OVEN);
+        else {
+          component(&b,x,1,z,TRELLIS);
+          component(&b,x,2,z,BOARD);
+        }
+      }
+    }
+    component(&b,0,2,2,CLOCK_BLOCK);
+  } else if (shape==MOSS_MILL) {
     for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
       int soil=x && z!=1 ? BLOCK : x || z!=1 ? DIRT : SEA;
       component(&b,x,0,z,soil);
@@ -442,6 +501,7 @@ static bool dive_well(int x,int z) {
 static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static int stamp_cost(int shape) { return shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 6 : 0; }
 static bool unlocked(int shape) {
+  if (lodge_plan(shape)) return s.mode==2 || s.guests[shape-TIDE_WELL].orders>=HOME_ORDERS;
   if (gift_plan(shape)) return gift_known(shape-MOSS_MILL);
   if (stamp_cost(shape)) return s.mode==2 || stamp_count()>=stamp_cost(shape);
   if (shape==GRAZER_DEN || rail_plan(shape) || light_plan(shape) || shape==SUN_ARCH) return true;
@@ -450,7 +510,7 @@ static bool unlocked(int shape) {
 }
 static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   Plan plan={.item=required_material(shape),.shape=shape};
-  if (!unlocked(shape)) { plan.error=gift_plan(shape) ? "SHARE A FAVORITE DISH FIRST" : stamp_cost(shape) ? "START RIGHT   EARN OUTING STAMPS" : shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
+  if (!unlocked(shape)) { plan.error=lodge_plan(shape) ? "Y AT A COT   FINISH GUEST WISHES" : gift_plan(shape) ? "SHARE A FAVORITE DISH FIRST" : stamp_cost(shape) ? "START RIGHT   EARN OUTING STAMPS" : shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
   if (p->belt[p->slot]!=plan.item) {
     plan.error=plan.item==DIRT ? "SELECT EARTH" : "SELECT PLANKS";
     return plan;
@@ -469,7 +529,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   turn_plan(&dx,&dz,turns);
   int high=light_plan(shape) ? 0 : shape==SUN_ARCH ? 3 : shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 8 : shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
            (shape==GRAZER_DEN || shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO ||
-            shape==MOSS_MILL || shape==REEF_GALLERY || shape==MOON_STAGE) ? 3 : 2;
+            shape==MOSS_MILL || shape==REEF_GALLERY || shape==MOON_STAGE || shape==SUN_ORGAN || shape==SONGBIRD) ? 3 : 2;
   int half=shape==TRAIL_POST || track || light_plan(shape) ? 0 : shape==SUN_ARCH ? 2 : 1;
   int length=light_plan(shape) ? 1 : track ? (shape==RAIL_RUN ? 5 : 1) : (shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
              shape==TRAIL_TENT || shape==GLASS_SPIRE ? 4 : 3;

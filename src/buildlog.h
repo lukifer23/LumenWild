@@ -93,6 +93,7 @@ static const char *check_history(Player *p,Stamp *r,bool redo) {
     int k=r->cells[i],x=k%W,y=k/(W*W),z=k/W%W;
     if (redo ? world[k]!=r->before[i] :
         resting_material(world[k])!=resting_material(r->after[i])) return "SITE CHANGED";
+    if (!redo && desk_owner(k)>=0) return "Y AT COT   SEE GUEST OFF FIRST";
     if (!redo && solid(r->after[i])) {
       // Removing a plank under someone's feet can open a deep drop.
       for (int j=0;j<M;j++) {

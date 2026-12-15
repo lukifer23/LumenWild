@@ -18,6 +18,11 @@ static void switch_owner(State *t,int id) {
     if (*leader==1) *leader=id+1;
     else if (*leader==id+1) *leader=1;
   }
+  for(int j=0;j<LODGERS;j++) {
+    D *seat=&t->guests[j].recipient;
+    if(*seat==1) *seat=id+1;
+    else if(*seat==(D)id+1) *seat=1;
+  }
   TRADE_SEATS(fitted);
   TRADE_SEATS(brace);
   TRADE_SEATS(impact);

@@ -97,6 +97,47 @@ static void light_strip(Lens l,V base,V axis,float length,float clock,D color,bo
   else stroke_strip(false,left,right,p0,q0,q1,iz,end,fabsf(p1-p0),span,lo,hi,clock,color,dense,startX,stopX);
 }
 #include "vaultglow.h"
+// Each travelling spark has two concentric discs. They share a center
+// and depth. Project once and keep both blends in a single pixel visit.
+// Radius and squared distance are integers, so the weights are exact.
+static struct { U halo; uint16_t heart; } sparkWeight[12][122];
+static void prepare_sparks(void) {
+  if(sparkWeight[1][0].halo) return;
+  for(int r=1;r<=11;r++) {
+    int n=r*r+1;
+    for(int d=0;d<n;d++) {
+      sparkWeight[r][d].halo=118*(n-d)/n;
+      sparkWeight[r][d].heart=min(256,318*(n-d)/n);
+    }
+  }
+}
+static void moving_spark(Lens l,V pos,D col,int left,int right) {
+  if(referenceBeams) {
+    clipped_glint(l,pos,.096f,col,118,left,right);
+    clipped_glint(l,pos,.038f,WHITE,318,left,right);
+    return;
+  }
+  V delta=add(pos,mul(l.eye,-1));
+  float z=dot(l.forward,delta);
+  if(z<.52f || z>farclip) return;
+  float dx=focal*dot(l.right,delta),dy=focal*dot(l.up,delta);
+  if(dx<(left-173)*z || dx>(right-147)*z || fabsf(dy)>134*z) return;
+  int x=(int)(160.5f+dx/z),y=(int)(120.5f-dy/z);
+  int outer=(int)limit(.096f*focal/z+.5f,1,11);
+  if(x<left-outer || x>=right+outer || y< -outer || y>=SH+outer) return;
+  int inner=(int)limit(.038f*focal/z+.5f,1,11);
+  int first=max(left,x-outer),last=min(right-1,x+outer);
+  for(int v=max(0,y-outer);v<=min(SH-1,y+outer);v++) {
+    int a=(v-y)*(v-y);
+    for(int u=first;u<=last;u++) {
+      int d=a+(u-x)*(u-x);
+      if(d>outer*outer || z>depth[v][u]+.006f) continue;
+      D pixel=mix(pixels[v][u],col,sparkWeight[outer][d].halo);
+      if(d<=inner*inner) pixel=mix(pixel,WHITE,sparkWeight[inner][d].heart);
+      pixels[v][u]=pixel;
+    }
+  }
+}
 // When several shafts cross, alpha blends must stay in block order.
 // Give the worker a disjoint set of columns, including the glints on
 // the seam. The camera and traced lights remain fixed until the join.
@@ -130,8 +171,7 @@ static void light_columns(Lens l,float t,bool dense,int left,int right) {
       if(len>1 && z<14 && z>-len && fabsf(diff.y)<9) {
         for(float run=fmodf(t,2);run<len;run+=2) {
           V pulse=add(start,mul(axis,run));
-          clipped_glint(l,pulse,.096f,col,118,left,right);
-          clipped_glint(l,pulse,.038f,WHITE,318,left,right);
+          moving_spark(l,pulse,col,left,right);
         }
       }
       if(lightGrid.distance[i]<2*LIGHT_SPAN) {
@@ -170,6 +210,7 @@ static void right_lights(void) {
 static void light_scene(Lens l,float fraction) {
   vault_lights(l,fraction);
   if(!lightGrid.count) return;
+  prepare_sparks();
   trace_lights();
   float t=(s.tick%72+fraction)/12.f;
   int nearbyBeams=0;

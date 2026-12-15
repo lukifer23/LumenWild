@@ -164,7 +164,7 @@ int main(int argc,char **argv) {
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==50);
   write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==SONG_MAGIC);
   assert(world[boxCell]==MUSIC_ON && !memcmp(s.songs,&duet,sizeof duet) && self()->inv[BOARD]==15);
   RecordBook book;
   assert(read_records(&book) && !strcmp(book.file.item[0].name,"PIP") && !book.file.item[0].tune.revision);

@@ -237,6 +237,9 @@ static const char *restore_trails(State *t,U *data,D add,TrailSurvey *report) {
     int floor=island_cell(k,w)-w*w;
     if(!solid(data[floor]) || data[floor+w*w]!=AIR || data[floor+2*w*w]!=AIR)
       keep_land(&r,arrival[j],k,"PATH");
+    for(int i=0;i<LODGERS;i++) if(t->guests[i].desk &&
+        overlaps(q,body(m),perch(t->guests[i].desk),perchBody))
+      keep_land(&r,arrival[j],k,"LODGE GUEST");
     for(int i=0;i<N;i++) if(overlaps(q,body(m),t->p[i].pos,crew_body(t,i)))
       keep_land(&r,arrival[j],k,"CREW");
     for(int i=0;i<M;i++) if(i!=j && overlaps(q,body(m),t->crit[i].pos,body(t->crit+i))) {
@@ -246,6 +249,7 @@ static const char *restore_trails(State *t,U *data,D add,TrailSurvey *report) {
   }
   for(int j=0;j<M;j++) if(move[j] && (!wildlife_perch(t,data,j) || !can_perch(t,j,sleeping)))
     keep_land(&r,move[j],-1,"WILDLIFE NEEDS ROOM");
+  if(!valid_rooms(t,(BlockRead){.blocks=data})) keep_land(&r,add,-1,"OCCUPIED LODGE");
   t->trails|=add;
   if(report) *report=r;
   return r.blocked ? "TRAILS BLOCKED   SELECT TO REVIEW" : NULL;

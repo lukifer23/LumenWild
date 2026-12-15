@@ -53,6 +53,10 @@ static int material_recipe(int item) {
   return first;
 }
 static void plan_lock(bool track) {
+  if(lodge_plan(cur)) {
+    snprintf(notice,sizeof notice,"Y AT A COT   3 WISHES FOR %s",lodgerName[cur-TIDE_WELL]);
+    return;
+  }
   if (!gift_plan(cur)) {
     warn(stamp_cost(cur) ? "START RIGHT   EARN OUTING STAMPS" :
          cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE");
@@ -155,7 +159,7 @@ static void plans_panel(void) {
     "ONE BLOCK", "3 WIDE", "3 WIDE  2 HIGH", "3X3 FLOOR", "3 STEPS",
     "5X5 PITCHED ROOF", "L2 OPEN OR CLOSE", "L2 READ TIPS", "L2 BAKE PIES",
     "5 WIDE  4 HIGH", "5 LONG WITH RAILS", "L2 FORECAST", "L2 PLAY   Y EDIT A SONG",
-    "3X3   DOUBLE GROWTH", "3X3   THREE PIE OVEN", "3X3 COT AND VAULT", "3X3 COVER",
+    "3X3   DOUBLE GROWTH", "3X3   THREE PIE OVEN", "3X3 Y AT COT   GUESTS", "3X3 COVER",
     "3X3 GLASS GARDEN", "3X3 RENEWING BERRIES", "1X1 PATH LIGHT", "3X3 HOLD A TO CLIMB",
     "3X5 AIM AT WATER", "3 WIDE   L2 ON SUNSTONE",
     "3X3 FOUR WATERED CROPS", "3X3 OVEN VAULT AND CLOCK",
@@ -167,7 +171,9 @@ static void plans_panel(void) {
     "L2 TURN   24 BLOCK LIGHT", "L2 TURN BEAM BY 90 DEG",
     "ATOP DOOR OR MUSIC BOX", "5X3 TURN THE LEFT PRISM",
     "3X3 L2 HARVEST AND SOW", "3X3 TWIN OVENS AND VAULT",
-    "3X3 Y AT GLASS   5 TANKS", "3X3 L2 FESTIVAL MUSIC"
+    "3X3 Y AT GLASS   5 TANKS", "3X3 L2 FESTIVAL MUSIC",
+    "3X3 FISH AND 2 TANKS", "3X3 L2 TURN   Y WRITE",
+    "3X3 Y AT COT FOR GUESTS", "3X3 WATERED   L2 BAKE"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
@@ -184,7 +190,8 @@ static void plans_panel(void) {
       box(14,y-4,3,15,TEAL);
     }
     text(22,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
-    if (!unlocked(i) && gift_plan(i)) text(100,y,dishes[i-MOSS_MILL].color,1,"+");
+    if (!unlocked(i) && lodge_plan(i)) text(100,y,lodgeHue[i-TIDE_WELL],1,"+");
+    else if (!unlocked(i) && gift_plan(i)) text(100,y,dishes[i-MOSS_MILL].color,1,"+");
     else if (!unlocked(i)) text(100,y,PINK,1,"%d",stamp_cost(i) ? stamp_cost(i) : i>=JAY_ROOST ? research_cost(i) : i-GARDEN+1);
     else if (i==pattern) text(100,y,TEAL,1,"*");
   }
@@ -211,6 +218,9 @@ static void plans_panel(void) {
     int d=cur-MOSS_MILL;
     if (neighbor_on(&s,d)) text(136,188,dishes[d].color,1,"%s LIKES %s",resident(6+d),dishes[d].name);
     else text(136,188,PINK,1,"NO VILLAGES ON ISLAND");
+  } else if(!unlocked(cur) && lodge_plan(cur)) {
+    int j=cur-TIDE_WELL;
+    text(136,188,lodgeHue[j],1,"%s %d/3   Y ON A COT",lodgerName[j],(int)s.guests[j].orders);
   } else if (!unlocked(cur) && stamp_cost(cur))
     text(136,188,PINK,1,"OUTINGS %d/%d   START RIGHT",stamp_count(),stamp_cost(cur));
   else if (!unlocked(cur) && cur>=JAY_ROOST)

@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -60,7 +60,7 @@ typedef struct {
   D surface;
   // These requests are mutually exclusive. Ordinary movement stays
   // at 32 bytes and a full personal plan still takes 160 bytes.
-  union { Design design; U layout[8]; Song song; };
+  union { Design design; U layout[8]; Song song; struct { D revision,desk; } meeting; };
 } Cmd;
 static Cmd in[N];
 static bool dirty;
@@ -131,6 +131,7 @@ static bool edit_cell(int k,int m,bool automatic) {
   if(light_part(m)) s.lightworks|=HAS_LIGHTWORKS;
   if (rail(m) && !s.railway.kind) s.railway.kind=CUSTOM_RAIL;
   world[k] = m;
+  if(!automatic) room_edit(k);
   refresh_column(k);
   changes[nc++] = k;
   dirty = true;
@@ -237,7 +238,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==INNKEEPER ? "FINISH THREE WISHES FOR EACH GUEST" : a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -418,6 +419,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "quickuse.h"
 #include "cook.h"
 #include "tunebox.h"
+#include "lodge.h"
 #include "foraging.h"
 #include "companions.h"
 static void open_parcel(Player *p,int k) {
@@ -449,6 +451,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=aimed_mob(p,h);
   if (s.anglers[p-s.p].timer) { fish_action(p,h); return; }
+  if (guest_in_view(p,h)>=0) { msg(p,"Y TALK   LODGE GUEST"); return; }
   if (guide_aim(p)>=0) { msg(p,"Y TALK   CLOUD HARBOR"); return; }
   if (target<0 && fish_action(p,h)) return;
   if (fern(target)) { feed_fern(p,a); return; }
@@ -664,7 +667,7 @@ static void use(Player *p, Hit h) {
 }
 static int victim(Player *p, float limitD) {
   V o = eyes(p), f = dir(p);
-  limitD=clip_dock(o,f,limitD,NULL);
+  limitD=clip_perch(o,f,clip_dock(o,f,limitD,NULL),NULL);
   int best = -1;
   for (int j = 0; j < M; j++) {
     Mob *m = s.crit + j;
@@ -721,6 +724,7 @@ static const char *dig_limit(Player *p,int k) {
 #include "charms.h"
 #include "sunbrace.h"
 static void dig_action(Player *p, Hit h, int intent) {
+  if (guest_in_view(p,h)>=0) { p->mine=0;msg(p,"Y TALK   LODGE GUEST");return; }
   if (guide_aim(p)>=0) { p->mine=0; msg(p,"Y TALK   CLOUD HARBOR"); return; }
   int j=attack_target(p,h);
   if (challenging(p-s.p) && !(intent&DOWN)) intent|=WISP_ONLY;
@@ -1018,8 +1022,11 @@ static void player(Player *p, Cmd c) {
   p->cool = max(0, p->cool - 1);
   p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
-  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG ? 0 : c.bits);
-  if(c.op==WRITE_SONG) {
+  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG || c.op==HOST_VISIT ? 0 : c.bits);
+  if(c.op==HOST_VISIT) {
+    host_visit(p,c);
+    c=(Cmd){.slot=-1};
+  } else if(c.op==WRITE_SONG) {
     inscribe(p,c);
     c=(Cmd){.slot=-1};
   } else if (c.op==WEAR_BELT) {

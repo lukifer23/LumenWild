@@ -20,6 +20,22 @@ static inline BeamF beam_unit(BeamF a) {
   BeamF zero={0},one=zero+1.f;
   return beam_choose(a<zero,zero,beam_choose(a>one,one,a));
 }
+#if defined(__ARM_NEON) && !defined(__ARM_BIG_ENDIAN)
+#include <arm_neon.h>
+static inline BeamD beam_mix(BeamD a,BeamD b,BeamD k) {
+  // Every live weight is at most 227. Expand it once to all four
+  // channels, then blend eight independent bytes per multiply.
+  uint8x16_t before=vreinterpretq_u8_u32(a),after=vreinterpretq_u8_u32(b);
+  uint8x16_t alpha=vreinterpretq_u8_u32(k*0x01010101u);
+  uint16x8_t low=vshll_n_u8(vget_low_u8(before),8);
+  uint16x8_t high=vshll_n_u8(vget_high_u8(before),8);
+  low=vmlsl_u8(low,vget_low_u8(before),vget_low_u8(alpha));
+  high=vmlsl_u8(high,vget_high_u8(before),vget_high_u8(alpha));
+  low=vmlal_u8(low,vget_low_u8(after),vget_low_u8(alpha));
+  high=vmlal_u8(high,vget_high_u8(after),vget_high_u8(alpha));
+  return vreinterpretq_u32_u8(vcombine_u8(vshrn_n_u16(low,8),vshrn_n_u16(high,8)))&0xffffff;
+}
+#else
 static inline BeamD beam_mix(BeamD a,BeamD b,BeamD k) {
   // x * (256-k) + y * k = (x << 8) + (y-x) * k, modulo 2^32.
   BeamD rb=a&0xff00ff,g=a&0xff00;
@@ -27,6 +43,7 @@ static inline BeamD beam_mix(BeamD a,BeamD b,BeamD k) {
   BeamD mixg=(g<<8)+((b&0xff00)-g)*k;
   return ((mixrb>>8)&0xff00ff)|((mixg>>8)&0xff00);
 }
+#endif
 static inline BeamF beam_depth(int y,int x) {
   BeamF z; memcpy(&z,&depth[y][x],sizeof z);
   return z+.012f;

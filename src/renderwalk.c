@@ -8,17 +8,18 @@ static int render_entry(int,char **) __attribute__((unused));
 #include "framesetup.h"
 #include "railstress.h"
 #include "cookstress.h"
+#include "lodgestress.h"
 
 enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RIDGE_VIEW,
        TANKS, TANK_NIGHT, TANK_NEAR, TANK_FAR, BUILDER, FACADE, DEN_VIEW, PIER_VIEW,
        CLOUD_VIEW, MAIL_DRIVER, MAIL_CHASE, MAIL_PAIR, MAIL_SURFACE, MAIL_SKY_PAIR,
        YARD_FIRST, TRAIL_ROAD=YARD_FIRST+YARD_GAME, TRAIL_BELL, TRAIL_SEARCH, LIGHT_DOOR, LIGHT_LIMIT_VIEW,
-       HALL_SURFACE, HALL_AMBER, HALL_TIDE, HALL_LOOM, VIEW_COUNT, FRAMES=64 };
+       HALL_SURFACE, HALL_AMBER, HALL_TIDE, HALL_LOOM, LODGE_CAST, LODGE_COAT, VIEW_COUNT, FRAMES=64 };
 static const char *cases[]={
   "camp","market","descent","ascent","dusk","reef","storm","flight",
   "glass","night","near","far","wide","plan","den","pier","harbor","driver","chase","pair","viaduct","sky-pair",
   "plain","pump","rain","festival","tray","bank","mills","stages","face","lights","notes","detour","sun-arch","192-lamps",
-  "vault-surface","amber","twin-tide","star-loom"};
+  "vault-surface","amber","twin-tide","star-loom","lodge","innkeeper"};
 _Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
 
 static void enter_scene(int i) {
@@ -29,7 +30,8 @@ static void enter_scene(int i) {
   set_projection(195);
   third=i==MARKET || i==STORM_VIEW || i==RIDGE_VIEW;
   pattern=SINGLE;tracking=0;walkRoute.state=WALK_IDLE;
-  if(i>=HALL_SURFACE) {
+  if(i>=LODGE_CAST) veranda_setup(i==LODGE_COAT);
+  else if(i>=HALL_SURFACE) {
     generate_world(1701,1,true);
     memset(gateFlash,0,sizeof gateFlash);
     if(i==HALL_SURFACE) return;
@@ -86,6 +88,11 @@ static void enter_scene(int i) {
   }
 }
 static void move_camera(int scene,int frame) {
+  if(scene>=LODGE_CAST) {
+    s.tick=4651+frame*30/55;
+    veranda_turn(2*PI*frame/FRAMES);
+    return;
+  }
   if(scene>=HALL_SURFACE) {
     Player *p=self();
     float a=2*PI*frame/FRAMES;
@@ -286,5 +293,5 @@ int main(int argc,char **argv) {
   if(check)closeups();
   stop_worker();
   SDL_Quit();
-  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights and prism vaults\n",VIEW_COUNT*FRAMES);
+  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights, prism vaults and all four Lodge guests\n",VIEW_COUNT*FRAMES);
 }

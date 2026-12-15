@@ -124,6 +124,7 @@ static Hit clear_site(void) {
   s.trust[0]=4;
   s.cook[0]=(Cook){.served=4,.best={1,1,1,1}};
   s.favors=(1u<<DISHES)-1;
+  for(int i=0;i<LODGERS;i++) s.guests[i]=(Lodger){.orders=3,.revision=5};
   s.deeds[0]=goals[0]; s.deeds[4]=1;
   s.tides.best[0]=shoal[0].small; s.tides.landed[0]=1;
   s.herd[0].finds=1;
@@ -184,8 +185,17 @@ static void plans(void) {
     merge(in,(Cmd){.slot=-1});
     assert(in->bits==(USE|plan_bits(i,t)));
     step();
-    assert(nc==a.n && !(in->bits&BUILD_MASK));
-    for (int j=0;j<a.n;j++) assert(world[a.cells[j]]==a.blocks[j]);
+    // The organ starts its own light circuit in the placement tick.
+    assert(nc==a.n+2*(i==SUN_ORGAN) && !(in->bits&BUILD_MASK));
+    for (int j=0;j<a.n;j++) {
+      int expect=a.blocks[j];
+      if(i==SUN_ORGAN && expect==SENSOR) expect=SENSOR_ON;
+      if(i==SUN_ORGAN && expect==MUSIC_BOX) {
+        expect=MUSIC_ON;
+        assert(box_song(a.cells[j])==GLASS_SONG && light_control(a.cells[j]));
+      }
+      assert(world[a.cells[j]]==expect);
+    }
     for (int j=1;j<ITEMS;j++) assert(!p->inv[j]);
   }
   printf("PASS %d plans at four rotations, every shortage, player and NPC exclusion, merged input and exact costs\n",PLAN_COUNT);

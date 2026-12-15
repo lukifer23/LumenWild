@@ -108,7 +108,8 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   if (line || layout || projects) {
     error="COPY VALIDATION FAILED";
     if (!valid(&preview) || !valid_line_blocks(&preview,work) || !valid_hall_blocks(&preview,work) ||
-        !valid_tanks(&preview,work) || !checkpoint_bytes(packet,&preview,work)) goto end;
+        !valid_tanks(&preview,work) || !valid_rooms(&preview,(BlockRead){.blocks=work}) ||
+        !checkpoint_bytes(packet,&preview,work)) goto end;
     memcpy(&h,packet,sizeof h);
   }
   error=publish_copy(base,to,h);

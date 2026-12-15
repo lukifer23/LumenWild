@@ -69,6 +69,7 @@ static Hit site(int shape,int turns) {
   s.trust[0]=4;
   s.cook[0]=(Cook){.served=4,.best={1,1,1,1}};
   s.favors=(1u<<DISHES)-1;
+  for(int i=0;i<LODGERS;i++) s.guests[i]=(Lodger){.orders=3,.revision=5};
   s.deeds[0]=goals[0]; s.deeds[4]=1;
   s.tides.best[0]=shoal[0].small; s.tides.landed[0]=1;
   s.herd[0].finds=1;

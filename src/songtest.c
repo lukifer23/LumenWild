@@ -69,7 +69,7 @@ static void editor_checks(void) {
   assert(page==PLAY && dirty && milestone && p->inv[BOARD]==15 && has_songs(&s));
   prev.revision++;
   assert(!memcmp(&prev,&s.songs[0],sizeof prev));
-  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==MAGIC);
+  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==SONG_MAGIC);
   char archive[720];snprintf(archive,sizeof archive,"%s.pre46-%08x",savefile,prior.sum);
   State older;
   assert(loadfile(archive,&older)==1 && !memcmp(packet,&prior,sizeof prior) && !has_songs(&older));
@@ -139,7 +139,7 @@ static void performance_checks(void) {
       assert(change(k+W*W,AIR));
     }
   }
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==SONG_MAGIC);
   State saved=s;
   assert(openworld(basepath,2,0,0)==1 && !memcmp(s.songs,saved.songs,sizeof s.songs));
   soundtrack();
@@ -425,7 +425,7 @@ static void score_wire(void) {
     if(i==3) a->revision=0;
     int n=checkpoint_bytes(packet,&damaged,world);
     Head head;memcpy(&head,packet,sizeof head);
-    assert(head.magic==MAGIC && !decode(packet+16,n-16,&decoded,MAGIC));
+    assert(head.magic==SONG_MAGIC && !decode(packet+16,n-16,&decoded,SONG_MAGIC));
   }
   closeworld();
   puts("PASS compact song wire, 16384 note bytes, command guards, coalescing, wall and player state, checksummed damage and tick rollback");

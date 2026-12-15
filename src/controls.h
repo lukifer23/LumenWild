@@ -194,7 +194,7 @@ static double display_hz(SDL_Window *win) {
 // after an idle scan. Include both painting and presenting in the budget.
 static bool moving_finder(void);
 // Taps at the stove need the same presentation cadence as walking.
-static bool live_scene(void) { return page==PLAY || page==PAD || page==STUDIO || page==COOKBOOK || moving_finder(); }
+static bool live_scene(void) { return page==PLAY || page==PAD || page==STUDIO || page==GUESTBOOK || page==COOKBOOK || moving_finder(); }
 static bool frame_due(Cadence *c,Uint64 now,Uint64 freq,double hz,bool synced) {
   int mode=live_scene() ? 1+frameRate : 0;
   if (mode!=c->mode) *c=(Cadence){.mode=mode};

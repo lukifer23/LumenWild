@@ -5,8 +5,9 @@
 #include "main.c"
 #undef main
 #include "drmread.h"
+#include "lodgestress.h"
 
-enum { CAMP_BOX, MELODY_GRID, RECORDS, BEAMS, ROOM_SAMPLES=240 };
+enum { CAMP_BOX, MELODY_GRID, RECORDS, BEAMS, VERANDA, COAT_VIEW, ROOM_SAMPLES=240 };
 typedef struct {
   Uint64 start,painted,end;
   struct drm_crtc_get_sequence scan;
@@ -40,6 +41,8 @@ static void prepare_room(int scene) {
     }
     studio.mode=PIANO_CASE;
     studio_play(true);
+  } else if(scene>=VERANDA) {
+    veranda_setup(scene==COAT_VIEW);
   } else {
     openpage(PLAY);closeworld();
     generate(1702,1);
@@ -66,7 +69,8 @@ static void room_turn(int scene,int i) {
     if(!(i%60)) music_button(10);
   } else if(scene==RECORDS) {
     if(!(i%30)) { music_button(12);music_button(2); }
-  } else {
+  } else if(scene>=VERANDA) veranda_turn(a);
+  else {
     p->pos=v(64.5f+8.f*sinf(a),30+.91f*(1+cosf(a)),89.f+.65f*cosf(a));
     p->yaw=.23f*sinf(a);p->pitch=.14f*cosf(a);
     assert(!blocked(p->pos));
@@ -100,7 +104,7 @@ int main(int argc,char **argv) {
   char path[650];snprintf(path,sizeof path,"%s/frames.csv",argv[1]);
   FILE *out=fopen(path,"w");assert(out);
   fputs("scene,rate,frame,interval_ms,paint_ms,flip_ms,scans,scan_ms,tick_delta,phase_ms\n",out);
-  const char *labels[]={"music-box","editor","record-case","projectors"};
+  const char *labels[]={"music-box","editor","record-case","projectors","lodge","innkeeper"};
   for(int scene=0;scene<LEN(labels);scene++) {
     prepare_room(scene);
     D tick=s.tick;
@@ -118,6 +122,7 @@ int main(int argc,char **argv) {
         if(i==35) assert(begin_autosave());
         assert(finish_write(false)>=0);
       } else if(scene==BEAMS) s.tick=desired;
+      else if(scene>=VERANDA) while(s.tick<desired) step();
       poseFraction=(float)fmod((before-start)*30./freq,1.);
       room_turn(scene,i);
       soundtrack();paint();

@@ -283,7 +283,7 @@ static void light_seams(void) {
     put(offset,y,75,SUN_N);
     put(70,y,offset,n%2 ? GLASS : ROCK);
   }
-  refresh_sky();trace_lights();
+  refresh_sky();trace_lights();prepare_sparks();
   assert(lightGrid.count==LIGHT_LIMIT);
   assert(!SDL_Init(SDL_INIT_TIMER));
   start_worker();assert(worker);
@@ -368,6 +368,58 @@ static void beam_samples(void) {
   set_projection(195);
   printf("PASS %d beam samples at five zooms, exact scalar color, unchanged depth\n",samples);
 }
+// Blend the halo and the core in one pass. Compare with two legacy discs,
+// including half-pixel ties, clipping on both sides of the worker seam,
+// both depth thresholds and points outside the near and far planes.
+static void spark_samples(void) {
+  static D initial[SH][SW],reference[SH][SW];
+  D key=0x987651;
+  int batches=getenv("LW_BEAM_STRESS") ? 480 : 20;
+  int seen=0,count=0,visible=0;
+  Lens l={.eye={0},.right={1,0,0},.up={0,1,0},.forward={0,0,1}};
+  prepare_sparks();
+  for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) {
+    key=hash(key+1);
+    initial[y][x]=key&0xffffff;
+    depth[y][x]=(float[]){0,.514f,.994f,.99399f,2.4f,6,14,48}[key%8];
+  }
+  D before=digest((const U*)depth,sizeof depth);
+  for(int batch=0;batch<batches;batch++) {
+    D seed=key;
+    set_projection((float[]){97,131,195,293,585}[batch%5]);
+    for(int pass=0;pass<2;pass++) {
+      memcpy(pixels,initial,sizeof initial);
+      referenceBeams=!pass;
+      key=seed;
+      for(int i=0;i<384;i++) {
+        D a=key=hash(key+1),b=key=hash(key+1),c=key=hash(key+1);
+        int left=i%4==0 ? 160 : i%4==1 ? (int)(a%310) : 0;
+        int right=i%4==2 ? 160 : i%4==1 ? left+1+b%(SW-left) : SW;
+        float z=i%3 ? .096f*focal/(.51f+(c%1220)*.01f) :
+          (float[]){-.5f,.5199f,.52f,1,2.406f,7,farclip,farclip+.01f}[(c/37)%8];
+        float x=(i%2 ? left : right)+((int)(a%121)-60)*.25f;
+        float y=((int)(b%2128)-104)*.125f;
+        if(i%5==2) x=(left+right)/2+(i%7)*.25f;
+        if(i%7==1) y=(a&1 ? SH : 0)+((int)(b%123)-61)*.25f;
+        V q=v((x-160)*z/focal,(120-y)*z/focal,z);
+        moving_spark(l,q,c&0xffffff,left,right);
+        if(pass) {
+          count++;
+          if(z>=.52f && z<=farclip) seen|=1<<(int)limit(.096f*focal/z+.5f,1,11);
+        }
+      }
+      if(!pass) memcpy(reference,pixels,sizeof reference);
+      else {
+        assert(!memcmp(reference,pixels,sizeof reference));
+        visible+=memcmp(initial,reference,sizeof reference)!=0;
+      }
+    }
+  }
+  assert(visible==batches && seen==4094 && !referenceBeams);
+  assert(digest((const U*)depth,sizeof depth)==before);
+  set_projection(195);
+  printf("PASS %d concentric sparks, all 11 radii, paired glints, depth and clipped edges\n",count);
+}
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<sizeof basepath);
   strcpy(basepath,argv[1]);
@@ -380,5 +432,6 @@ int main(int argc,char **argv) {
   resume_light();
   light_seams();
   beam_samples();
+  spark_samples();
   return 0;
 }

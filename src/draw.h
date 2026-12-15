@@ -740,6 +740,7 @@ static void view(Player *p) {
   waterside(p);
   garden_visitors(p);
   town_scene(p);
+  lodge_scene(p);
   fair_lanterns(p);
   dock_people(p);
   bell_lights(p);

@@ -23,7 +23,8 @@ static void crossing_open(void) {
     return;
   }
   int i=coast_at(self()->pos);
-  if (selectedPlace>=HERD_ROUTE) i=coast_at(s.crit[selectedPlace-HERD_ROUTE].pos);
+  if (selectedPlace>=GUEST_ROUTE && selectedPlace<PLACES) i=coast_at(perch(s.guests[selectedPlace-GUEST_ROUTE].cot));
+  else if (selectedPlace>=HERD_ROUTE && selectedPlace<GUEST_ROUTE) i=coast_at(s.crit[selectedPlace-HERD_ROUTE].pos);
   else if (selectedPlace>=FISH_ROUTE) i=catch_shore(selectedPlace-FISH_ROUTE);
   else if (selectedPlace>=LANDMARK_ROUTE) i=(selectedPlace-LANDMARK_ROUTE)/TASKS;
   else if (selectedPlace>=OUTLAND) i=selectedPlace-OUTLAND;

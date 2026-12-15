@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=27 };
+enum { GUIDE_PAGES=29 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -29,7 +29,8 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN", "TRAIL TENT", "GLASS SPIRE",
   "CEDAR RAIL", "RAIL RUN", "SUN RAIL", "BELL STOP",
   "SUN LAMP", "TURN PRISM", "RECEIVER", "SUN ARCH",
-  "MOSS MILL", "PIE SHOP", "REEF GALLERY", "MOON STAGE"};
+  "MOSS MILL", "PIE SHOP", "REEF GALLERY", "MOON STAGE",
+  "TIDE WELL", "SUN ORGAN", "SONGBIRD NEST", "HERB RANGE"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot;
@@ -854,7 +855,20 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     }
   }
   int pilot=use.action==Y_PILOT ? use.target : -1;
-  if (pilot>=0) {
+  if (use.action==Y_ROOM) {
+    int i=cot_owner(use.target);
+    char line[48];
+    if(h.k==use.target && guest_in_view(p,h)<0) {
+      const char *rest=!own_cot(p,h.k) ? "L2 SET RESPAWN" :
+         sleep_hour() ? "L2 REST" : "COT SET";
+      snprintf(line,sizeof line,"%s   Y %s",rest,i<0 ? "LODGE" : lodgerName[i]);
+    } else if(i>=0 && desk_owner(h.k)==i && guest_in_view(p,h)<0) {
+      snprintf(line,sizeof line,"L2 %s   Y TALK TO %s",world[h.k]==CHEST ? "VAULT" : "READ",lodgerName[i]);
+    } else {
+      snprintf(line,sizeof line,"Y TALK TO %s",i<0 ? "GUEST" : lodgerName[i]);
+    }
+    caption(external ? actionY : 163,i<0 ? GOLD : lodgeHue[i],line);
+  } else if (pilot>=0) {
     char line[42];
     snprintf(line,sizeof line,"%s   Y TALK   %s",ports[port_kind(pilot)].guide,ports[port_kind(pilot)].name);
     caption(speaker_row(cam,s.cloud.guide[pilot].pos,closeY),GOLD,line);
@@ -1255,7 +1269,19 @@ static void guide(void) {
        "RELEASE B BETWEEN CATCHES", "TURN TOWARD THE NEXT WISP",
        "X X GEAR   TWO COPPER AND ONE GLASS", "CATCH ON FOOT   LANTERNS KEEP YOU SAFE",
        "NIGHT WISPS   EXPEDITION OR DUSK RUSH", "SIX ISLAND CATCHES EARN DAYBREAK",
-       "CATCHES DO NOT STOP COURT ATTACKS"}};
+       "CATCHES DO NOT STOP COURT ATTACKS"},
+      {"MUSIC ROOM   START L1   BUILD PLANS", "MUSIC BOX   ONE PLANK   L2 TO PLACE",
+       "L2 PLAY OR STOP   Y WRITE A SONG", "D PAD MOVE   A ADD OR REMOVE NOTE",
+       "L1 R1 PART   SELECT SWITCH PAGE", "X LISTEN   L2 UNDO   R2 REDO",
+       "Y TOOLS   SPEED KEY FEEL AND STARTERS", "RECORD CASE   8 SONGS ON THIS DEVICE",
+       "START SAVES TO THIS ISLAND   B BACK", "PLANK GLASS BRICK EACH GET A TUNE",
+       "OTHER FLOORS SHARE THE HOME SONG"},
+      {"LANTERN LODGE   Y AT A COT", "PLACE A VAULT OR SHELF 1 TO 3 STEPS AWAY",
+       "LEVEL FLOOR   LEAVE A CLEAR WALK", "LOW ROOF AND A LANTERN BY THE WALK",
+       "THE LODGE PLAN MAKES A READY ROOM", "A INVITE   L2 STILL USES YOUR FURNITURE",
+       "Y TALK   A GIVE   X SAY GOODBYE", "DO 3 WISHES TO EARN A BUILD PLAN",
+       "FRIEND ALL FOUR FOR THE INNKEEPER COAT","SELECT RIGHT RIGHT Y   LODGE REGISTER",
+       "WISHES STAY DONE EVEN WHEN GUESTS MOVE"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1264,7 +1290,7 @@ static void guide(void) {
 static void atlas(void) {
   if (cur==3) { beacon_journal(); return; }
   if (cur==2) {
-    text(-1,44,GOLD,1,"VILLAGE REQUESTS");
+    text(-1,44,GOLD,1,"%s",s.loss ? "VILLAGE REQUESTS" : "VILLAGE REQUESTS    Y LODGES");
     if (s.crit[6].kind!=FARMER) {
       text(-1,92,DIM,1,"NO VILLAGES ON THIS ISLAND");
       text(-1,110,WHITE,1,"START A NEW SLOT FOR VILLAGES");

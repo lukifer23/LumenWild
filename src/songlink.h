@@ -47,7 +47,7 @@ static void guest_duet(const char *folder,int port,int pass) {
   crew_request();SPIN(awaiting && stamp.ack[1]==awaiting);
   assert(!crew_copy(1+pass));
   netreset();
-  assert(openworld(basepath,1+pass,1,0)==1 && !me && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1+pass,1,0)==1 && !me && committedHeader.magic==SONG_MAGIC);
   check_duet();closeworld();
 }
 static void duet_link(const char *folder) {

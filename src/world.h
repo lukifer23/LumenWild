@@ -436,6 +436,11 @@ static bool song_contents(const Song *a) {
     if(pitch_at(a,j,i)>(i>=16*a->pages ? 0 : 8)) return false;
   return music_written(a);
 }
+// Packed room anchors use the same width-independent X,Z,Y+1 as rail ties.
+// Orders follow a traveler between rooms. A revision binds each acceptance
+// to one invitation, handoff or good-bye, even with simultaneous visitors.
+enum { LODGERS=4, HOME_ORDERS=3 };
+typedef struct { D cot,desk,orders,revision,recipient; } Lodger;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -469,7 +474,20 @@ typedef struct {
   D lightworks; // New materials require a reader that understands the circuits.
   Sunbrace brace[N];
   Song songs[SONGS];
+  Lodger guests[LODGERS];
 } State;
+static bool lodge_started(const State *t) {
+  for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
+  return false;
+}
+static int friends_home(const State *t) {
+  int n=0;
+  for(int j=0;j<LODGERS;j++) n+=t->guests[j].orders>=HOME_ORDERS;
+  return n;
+}
+static V perch(D desk) {
+  return v((desk&255)+.5f,(int)(desk>>16),((desk>>8)&255)+.5f);
+}
 static int sunrise_count(const State *t) {
   int catches=0;
   for(int i=0;i<N;i++) catches+=t->brace[i].catches;
@@ -927,4 +945,5 @@ static bool blocked(V a) {
 #include "tides.h"
 #include "herd.h"
 #include "railway.h"
+#include "rooms.h"
 #include "linegen.h"

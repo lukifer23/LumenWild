@@ -5,6 +5,7 @@ typedef struct { float radius,low,high; } Body;
 static const Body person={.28f,0,1.74f},boardBody={.47f,-.13f,1.77f};
 static const Body cartBody={.375f,0,1.84f};
 static const Body guardianBody={.46f,.01f,1.73f};
+static const Body perchBody={.39f,0,.96f};
 static Body traveler(int id) { return riding(id) ? cartBody : s.far.sailing[id] ? boardBody : person; }
 static Body body(const Mob *m) {
   if (m->kind==MOTH) return (Body){.29f,.76f,1.24f};
@@ -48,6 +49,8 @@ static bool terrain_overlap(V a,Body b) {
   return false;
 }
 static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
+  for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
+      overlaps(q,b,perch(s.guests[i].desk),perchBody)) return true;
   if (harbors() && q.y<18 && q.y>13) {
     int i=shore_id(fl(q.x),fl(q.z));
     if (i>=0) {
@@ -73,6 +76,8 @@ static bool approaching_body(V from,V q,V other,Body b) {
          (q.y-from.y)*(from.y+.5f*person.high-other.y-.5f*(b.low+b.high))<0;
 }
 static bool player_contact(Player *p,V q) {
+  for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
+      approaching_body(p->pos,q,perch(s.guests[i].desk),perchBody)) return true;
   if (harbors() && q.y<18 && q.y>13) {
     int i=shore_id(fl(q.x),fl(q.z));
     if(i>=0) {
@@ -150,8 +155,20 @@ static float clip_dock(V o,V d,float extent,int *guide) {
   }
   return extent;
 }
+static float clip_perch(V o,V d,float extent,int *who) {
+  for(int i=0;i<LODGERS;i++) if(s.guests[i].desk) {
+    // Feet are narrower than the face. Leave a usable lip to target
+    // the furniture beneath a guest, even at arm's length in a lodge.
+    V q=perch(s.guests[i].desk);
+    float t=body_range(o,d,q,(Body){.25f,0,.245f},extent);
+    if(t>=0) { extent=t;if(who) *who=i; }
+    t=body_range(o,d,q,(Body){.39f,.245f,perchBody.high},extent);
+    if(t>=0) { extent=t;if(who) *who=i; }
+  }
+  return extent;
+}
 static float clip_friends(int owner,V o,V d,float extent) {
-  return clip_dock(o,d,clip_players(owner,o,d,extent),NULL);
+  return clip_perch(o,d,clip_dock(o,d,clip_players(owner,o,d,extent),NULL),NULL);
 }
 static bool landing(Player *p,int x,int y,int z,V *out) {
   for (int r=0;r<=4;r++) for(int a=-r;a<=r;a++) for(int b=-r;b<=r;b++) {

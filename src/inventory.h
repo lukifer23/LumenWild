@@ -260,15 +260,17 @@ static void style_panel(void) {
     int y=35+row*gap,i=style_id(row);
     box(176,y,131,gap-1,style==i ? 0x28465f : INK);
     if (style==i) box(176,y,3,gap-1,GOLD);
-    box(184,y+3,12,11,jacket(i,me));
-    box(184,y+11,12,3,outfits[i].scarf);
-    text(202,y+5,style==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
-    if (s.outfit[me]==i) text(282,y+5,TEAL,1,"ON");
-    else if (!outfit_ready(i)) icon(284,y+4,RELIC,1);
+    int ht=min(11,gap-3),sy=y+(gap-ht)/2,ty=y+(gap-7)/2;
+    box(184,sy,12,ht,jacket(i,me));
+    box(184,sy+ht-3,12,3,outfits[i].scarf);
+    text(202,ty,style==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
+    if (s.outfit[me]==i) text(282,ty,TEAL,1,"ON");
+    else if (!outfit_ready(i)) icon(284,y+(gap-8)/2,RELIC,1);
   }
   if(style==LAMPLIGHTER) text(-1,198,GOLD,1,"LIGHTS YOUR WAY   %d/3 VAULT CACHES",claimed_rooms(&s));
   else if (style==PASTRY_CHEF && !outfit_ready(style)) text(-1,198,GOLD,1,"SERVE ALL FOUR DISHES   %d/4",dishes_served(&s));
   else if (style==CONDUCTOR && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
+  else if (style==INNKEEPER && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH 3 WISHES EACH   %d / 4 FRIENDS",friends_home(&s));
   else if (style==DAYBREAK && !outfit_ready(style)) text(-1,198,GOLD,1,"CATCH %d MORE WISPS   B ON FLASH",SUN_GOAL-sunrise_count(&s));
   else if (style==MARINER && !outfit_ready(style)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
   else if (!outfit_ready(style)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[style-4]);

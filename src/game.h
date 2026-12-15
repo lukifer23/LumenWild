@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.6"
+#define LUMENWILD_VERSION "4.7"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -7,6 +7,7 @@ static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,
 #include "preview.h"
 #include "songactions.h"
 #include "songview.h"
+#include "guestbook.h"
 #ifdef LW_PAD_TEST
 #include "record.h"
 static SDL_atomic_t input_ready;
@@ -96,6 +97,7 @@ static void rain(Player *cam) {
 #include "portaudio.h"
 #include "railaudio.h"
 #include "townfx.h"
+#include "lodgefx.h"
 #include "outtrail.h"
 #include "grazerbook.h"
 #include "pastureview.h"
@@ -109,6 +111,7 @@ static void rain(Player *cam) {
 #include "cookview.h"
 static void paint(void) {
   houseBeat.live=false;
+  if(page==GUESTBOOK) { room_panel(liveEffects ? millis() : s.tick*33u);return; }
   if(page==STUDIO) { music_panel(millis());return; }
   if(page==BELTS) { belt_panel();return; }
   if (page==COOKBOOK) {
@@ -501,6 +504,7 @@ static void interact(void) {
     greeting(i);
     break;
   case Y_GRAZER: grazer_open(i,false); break;
+  case Y_ROOM: room_open(i);break;
   case Y_MUSIC: studio_open(i);break;
   case Y_COOK: start_cooking(i); break;
   case Y_TANK: tide_open(-1,i); break;
@@ -514,6 +518,7 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if(page==GUESTBOOK) { room_button(b);return; }
   if(page==STUDIO) { music_button(b);return; }
   if(page==BELTS) { belt_button(b);return; }
   if(page==MAP && !cur && vaultPage) {
@@ -539,6 +544,11 @@ static void button(int b) {
   if (page==PAUSED && b==7) { open_lens(); return; }
   if (trial_button(b)) return;
   if (page==CROSSINGS) { crossing_button(b); return; }
+  if(page==MAP && b==3 && !s.loss &&
+      (cur==2 || (!cur && !marking && !mineMap && selectedPlace>=GUEST_ROUTE && selectedPlace<PLACES))) {
+    guest_list(cur==2 ? -1 : selectedPlace-GUEST_ROUTE);
+    return;
+  }
   if (page==MAP && cur==1 && b==3 && !s.loss) {
     hunt_open(-1);
     cue(FXTurn,.45f,1,0);
@@ -837,7 +847,7 @@ static void key(SDL_Scancode k) {
     if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
     break;
   case SDL_SCANCODE_TAB:
-    if (page==TITLE || page==STUDIO) button(6);
+    if (page==TITLE || page==STUDIO || page==GUESTBOOK) button(6);
     else if (page==MAP || page==CROSSINGS) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
@@ -1021,6 +1031,7 @@ static int game(int argc, char **argv) {
   bool digging = false, digHeld = false, strafeLeft = false, strafeRight = false;
   int lastPage = TITLE;
   TownEvents townEvents={0};
+  GuestEvents guestEvents={0};
   int priorFern=-1;
   int priorSeals=-1, priorWon=-1;
   int priorGlow=-1;
@@ -1161,6 +1172,7 @@ static int game(int argc, char **argv) {
       center_read(millis(),pad!=NULL,(int)(axis(2*padEdit.which)*32768),(int)(axis(2*padEdit.which+1)*32768));
     if (page==PLAY || (page==PAD && (!tuning || padEdit.sampling)) || sleeping || freeze) screen=0;
     else if (page==BELTS) screen+=100*rack.page;
+    else if (page==GUESTBOOK) screen+=100*stay.mode;
     else if (page==STUDIO) screen+=100*studio.mode;
     else if (page==FIELD_LENS) screen=film.screen==COMPOSE ? 0 : screen+100*film.screen;
     else if (page==MAP && marking) screen+=100;
@@ -1250,6 +1262,8 @@ static int game(int argc, char **argv) {
       if(!practice_input(&c)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
       cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
+      if(c.op==HOST_VISIT)
+        c=(Cmd){.op=HOST_VISIT,.item=c.item,.slot=-1,.surface=c.surface,.meeting=c.meeting};
       if(c.op==WRITE_SONG)
         c=(Cmd){.op=WRITE_SONG,.item=c.item,.slot=-1,.surface=c.surface,.song=c.song};
       if(c.op==WEAR_BELT) {
@@ -1259,6 +1273,7 @@ static int game(int argc, char **argv) {
       if (c.bits&USE) c.bits&=~DIG;
       bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0;
       Hit target=hit ? aim(p) : (Hit){.k=-1};
+      if(hit && guest_in_view(p,target)>=0) hit=false;
       int creature=hit ? attack_target(p,target) : -1;
       bool farWisp=hit && creature<0 && distant_wisp(p,target);
       if (!aloft(me)) guide_strike(p,&c,creature,farWisp,trigger[1] || digHeld || btn(14));
@@ -1284,10 +1299,15 @@ static int game(int argc, char **argv) {
       // An active reel owns the tap even when the camera is now
       // pointing at an NPC, an oven, a vault or a gate.
       if (usePressed && !s.anglers[me].timer) {
-        Hit focus=build_hit(p,aim(p),pattern);
+        Hit ray=aim(p),focus=build_hit(p,ray,pattern);
         int npc=aimed_mob(p,focus);
         int guide=guide_aim(p);
-        if (guide>=0 && !builder.on) {
+        // An animal in front of the reticle shields whatever is behind it
+        // from local menus as well as from the host's normal use action.
+        if (guest_in_view(p,ray)>=0) {
+          c.bits&=~USE;
+          msg(p,"Y TALK   LODGE GUEST");
+        } else if (guide>=0 && !builder.on) {
           c.bits&=~USE;
           port_open(guide,false);
         } else if (rest_use(p,focus,&c,npc)) {
@@ -1364,6 +1384,7 @@ static int game(int argc, char **argv) {
     gate_feedback(page==PLAY || client || listenfd>=0);
     combat_feedback(page==PLAY || client || listenfd>=0);
     if(page==STUDIO) studio_reply(now);
+    if(page==GUESTBOOK) room_reply(now);
     soundtrack();
     if (page==PLAY && priorSeals>=0 && (s.seals>priorSeals || s.won>priorWon))
       seal_chord(s.seals,s.won>priorWon);
@@ -1396,6 +1417,7 @@ static int game(int argc, char **argv) {
     }
     priorFern=page==PLAY ? stage : -1;
     town_feedback(&townEvents);
+    lodge_feedback(&guestEvents);
     if (finish_write(false)<0) msg(self(),"SAVE FAILED - CHECK FREE SPACE");
     if (savefile[0] && !client && dirty && !writer.thread &&
         (milestone || now - autosave >= 35000)) {

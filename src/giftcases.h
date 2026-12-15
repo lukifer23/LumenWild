@@ -117,7 +117,7 @@ static void gift_site(int shape,int turns) {
   assert(valid(&s));
 }
 static void gift_plans(void) {
-  for(int i=MOSS_MILL;i<PLAN_COUNT;i++) for(int t=0;t<4;t++) gift_site(i,t);
+  for(int i=MOSS_MILL;gift_plan(i);i++) for(int t=0;t<4;t++) gift_site(i,t);
   puts("PASS all rotations, 16 mill replants, stale harvest, 8 glazed ovens, 20 waterfront tanks and festival rebuild");
 }
 // Compare poses between ticks without ever touching the simulation

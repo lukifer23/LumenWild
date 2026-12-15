@@ -40,7 +40,7 @@ static int guide_in_view(Player *p,int seat) {
   V o=eyes(p),d=dir(p);
   int i=-1;
   float t=clip_dock(o,d,4.6f,&i);
-  if (i<0 || trace(o,d,t,BODY_RAY).k>=0 || clip_players(seat,o,d,t)<t ||
+  if (i<0 || clip_perch(o,d,t,NULL)<t || trace(o,d,t,BODY_RAY).k>=0 || clip_players(seat,o,d,t)<t ||
       victim(p,t)>=0) return -1;
   return i;
 }
