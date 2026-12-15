@@ -2085,3 +2085,92 @@ two terrain threads and native 55.13 Hz sync. The process exited with
 code 0 and the launcher resumed. All fifteen profile hashes matched
 the pre-installation set. The package SHA-256 is
 `51f77eca7c94f6bb3616c42079b550207e92c0479314be73bd0d74ffd880c1eb`.
+
+## Cloud Harbors 3.5
+
+### Play and saves
+
+The [short controller recording](measurements/cloud-harbors-3.5.mp4)
+shows the desktop SDL loop on two shores with in-game music and effects.
+It uses scripted controller input, captured at 15 FPS. Run `portpad`
+with `LW_CAPTURE=1` in a fresh profile for the original frames and mix.
+The [course gallery](measurements/cloud-harbors-3.5.png) uses six images
+from `porttest` at the console's internal resolution.
+
+- `porttest` finished all six courses through ordinary Expedition
+  movement with starting gear. The 24 BMPs and both island saves and
+  their backups matched between x86-64 and QEMU ARM.
+- `charttest` checks the ice routes from each available start. The
+  expanded run with `LW_HARBOR_CHARTS=648` covered 1,944 courses and
+  docks, including 324 full maze searches.
+- `cloudtest` checks occupied airspace, pilot collisions, the return
+  pad, rescued divers, two simultaneous skaters, copied guest progress
+  and all three rewards. Cached ice and a fresh draw had identical
+  color and depth across eight layouts, day and night, both detail
+  settings, headlamps and a guest.
+- All five village portraits, all seven chart choices at the initial
+  camp, glass and crew obstruction, delayed trades and snack input
+  passed. The combat input test landed three hits, took two, went
+  through defeat, manual respawn and return, used a vault and saved.
+- In private copies of the nine current islands and two backups, the
+  new reader, background save, reopen, expansion into a free slot and
+  rename passed. The home blocks, player positions, packs, vault and
+  aimed block coordinates survived. The original profile stayed on
+  the console. A separate stress run filled 90 slots and completed
+  2,238 durable checkpoints. The serial bridge check used desktop
+  pseudo-terminals. A pair of physical consoles remains untested.
+
+### Tekko One GA36-MB, A23 Panel 2
+
+[Display intervals](measurements/display-3.5.csv) came from `pacertest`
+using KMSDRM, two terrain threads, native sync at 55.13 Hz, standard
+detail and distance 36. Each row records the display sequence change
+after a present. The four scripted runs had 4,678 one-scan intervals
+and two two-scan intervals. The compact and expanded reference routes
+had the score disabled. Harbor routes ran the full mixer with its
+output silenced. Saves were in private RAM folders, so these timings
+do not measure a slow SD card.
+
+| Run | One scan | Two scans | Scenes |
+|---|---:|---:|---|
+| Harbors | 1,440 | 0 | Pilot, six courses, flyover |
+| Harbors repeat | 1,439 | 1 | Same route, one late interval near the pilot |
+| Compact | 900 | 0 | Camp, storm, ridge, flight and pass |
+| Expanded | 899 | 1 | Two avatars, fen, glacier, channel and pass |
+
+The [release verifier](measurements/tekko-3.5.csv) measured 16 combinations
+of camera, lighting and distance, 60 frames each. At distance 36 the
+95th percentile interval ranged from 18.32 to 19.02 ms. The longest
+interval was 36.44 ms at camp. A separate 180-present sweep measured
+median / p95 of 18 / 19 ms at standard detail and 31 / 36 ms at high
+detail. All 21 release captures matched the desktop single-thread and
+two-thread renders and QEMU ARM. `skytest` checked 8,110,080 rays
+against the direct grid walk, plus map borders, glass, ladders, sector
+ties and staged edits.
+
+`cachetest` compared the writer against the contiguous encoder for
+compact and expanded islands. Its 17-sample Tekko medians for the
+expanded island were 28.06 ms for a full encoding, 2.72 ms for a
+repeat and 2.71 ms for a one-page edit. Preparing the retained pages
+from an opened snapshot took 5.13 ms. These numbers exclude disk I/O.
+The saved bytes matched across runs spanning many pages and even the
+worst-case uncompressible grid. A failed write kept the previous
+checkpoint, retained the uncommitted changes and permitted a retry.
+
+The on-device controller run used the actual GA36-MB input device and
+scripted SDL events. It exercised L2 hold, restart, ice stick and D-pad,
+return to dock, midair Windstep and reopen. The ice run took 11 seconds.
+None of its 607 intervals exceeded 1.5 scans. ALSA mixed music and FX.
+
+### Installation and recovery
+
+The release sources are at `4ebc390`. The 3.5 ZIP SHA-256 is
+`7d28c5e4b2d1c309d749a1bf4cbb0a34374b1077d0d4ac1c10baf6a24a242f2a`.
+A rehearsal recovered after an interrupted file swap and rejected a
+damaged upload, an unexpected version and an active application. The
+Tekko installation retained the existing Game Library and an exact
+pre-3.5 rollback. All seven files in both folders verified against their
+manifests. The regular play entry opened 3.5 with KMSDRM, ALSA, two
+terrain threads and the GA36-MB gamepad, then exited with code 0 and
+returned to the launcher. All 15 profile files matched their pre-update
+hashes. The temporary device test folders were removed.

@@ -11,9 +11,15 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Console measurements](VALIDATION.md#court-guardians-33)
+[Console measurements](VALIDATION.md#cloud-harbors-35)
 
 ## Cloud Harbors · 3.5
+
+![Turning a mirror, lily jumps, sliding on ice, hedge passages, timing a vent and meeting the diver](measurements/cloud-harbors-3.5.png)
+
+[Watch a controller run with game audio](measurements/cloud-harbors-3.5.mp4)
+recorded on desktop. At a new camp, **Y** talks to Pip across the altar.
+Aim away to eat a snack. **R2** mines or attacks and **L2** uses or places.
 
 Six pilots have moored their sky islands above the Far Shores. Each
 four-island world includes three courses. Pick **Dawntide** and **Wild
@@ -502,7 +508,12 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads save formats 4–11. A recorded subject upgrades the world to format 11 and preserves its last format 7–10 file as a `.pre34-<checksum>` archive. Unmodified compact maps use format
+The game reads formats 4–13. Cloud Harbors uses 13. Naming an island
+uses 12 or newer. The first in-place upgrade from 7–11 to these formats
+preserves the previous save in a `.pre35-<checksum>` archive.
+A recorded subject in an earlier world uses format 11 and preserves
+the last format 7–10 file as a `.pre34-<checksum>` archive.
+Unmodified compact maps use format
 7 and expanded maps use format 8. Charms use format 9. The first
 guardian challenge upgrades the slot to format 10 and preserves the last
 format 7, 8 or 9 save as an exact `.pre33-<checksum>` archive. A first write to a pre-7 slot keeps
