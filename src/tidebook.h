@@ -103,16 +103,6 @@ static bool tide_button(int b) {
     tide_open(selectedPlace==PIER ? SUNFIN : selectedPlace-FISH_ROUTE,-1);
     return true;
   }
-  if (page!=PLAY || b!=3 || builder.on || draftMode || s.anglers[me].timer ||
-      s.far.time[me] || talk_target()>=0) return false;
-  Player *p=self();
-  Hit h=aim(p);
-  if (can_tend(p,h)) { tide_open(-1,h.k); return true; }
-  int k=cast_cell(p,h);
-  if (k>=0 && aimed_mob(p,h)<0 && altar_focus(h)<0 && guide_aim(p)<0) {
-    tide_open(water_kind(k%W,k/W%W,sun()<.36f),-1);
-    return true;
-  }
   return false;
 }
 // The portrait moves against an underwater window. Clip model depth to

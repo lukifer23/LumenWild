@@ -46,7 +46,7 @@ static void charm_meter(void) {
   box(x+3,y+24,18,3,PURPLE);
   box(x+3,y+24,18*(total-min(wait,total))/total,3,wait ? DIM : hue);
 }
-static void combat_hud(int target) {
+static void combat_hud(int target,AimPixel cursor) {
   Impact h=s.impact[me];
   D age=s.tick-h.hurtTick;
   // A charging wisp can be outside the narrow handheld field of view.
@@ -78,7 +78,7 @@ static void combat_hud(int target) {
   bool hit=h.target && s.tick-h.hitTick<10;
   if (hit) {
     for(int i=6;i<=9;i++) for(int a=-1;a<=1;a+=2) for(int b=-1;b<=1;b+=2)
-      box(160+a*i,120+b*i,2,2,GOLD);
+      box(cursor.x+a*i,cursor.y+b*i,2,2,GOLD);
     target=h.target-1;
   }
   if (!hit && (!fight_target(target) || (grazer_id(target) && !p->cool && !stroke.following))) return;

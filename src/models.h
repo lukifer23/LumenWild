@@ -228,6 +228,23 @@ static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
   }
 }
 #include "carriage.h"
+// Ease shoulders back a little when the other hat is at arm's
+// length. Feet, aim and both collision bodies keep their true positions.
+static float personal_space(Joint root,V other) {
+  V d=add(other,mul(root.pos,-1));
+  if (fabsf(d.y)>.5f) return 0;
+  float r2=dot(d,d);
+  if (r2>=1.15f || r2<.01f) return 0;
+  float r=sqrtf(r2);
+  float facing=limit(1.8f*dot(d,root.forward)/r,0,1);
+  return facing*smooth(limit((1.07f-r)*2.28f,0,1));
+}
+static Joint step_back(Joint j,float amount) {
+  if (!amount || solid(get(local_point(j,0,1.5f,-.56f)))) return j;
+  j=pivot(j,0,.42f,0,.155f*amount);
+  j.pos=local_point(j,0,-.42f,0);
+  return j;
+}
 static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   Lens l = lens(cam);
   bool portrait=sample>=0;
@@ -257,6 +274,13 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   D coat=jacket(outfit,id),scarfColor=outfits[outfit].scarf;
   float twist=action*.24f+(mine ? -.14f*windup : 0);
   Joint root = upright(add(p->pos,v(0,bob,0)),p->yaw+twist);
+  if (!portrait && !tram && !boating && !diving && !m.wing) {
+    float lean=0;
+    for (int i=6;i<=10;i++)
+      if (s.crit[i].kind>=TRADER && s.crit[i].hp>0)
+        lean=fmaxf(lean,personal_space(root,s.crit[i].pos));
+    root=step_back(root,lean*(1-action));
+  }
   RailPose ride={0};
   if(tram) {
     ride=moving ? m.chassis : chassis_pose(s.railway.cart+id);
@@ -521,6 +545,12 @@ static void fair_lanterns(Player *cam) {
 static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
   Lens l=lens(cam);
   Joint root=upright(m.pos,m.a);
+  if (!portrait) {
+    float lean=0;
+    for (int i=0;i<N;i++) if (present_player(i))
+      lean=fmaxf(lean,personal_space(root,s.p[i].pos));
+    root=step_back(root,lean);
+  }
   bool pip=m.kind==TRADER, farmer=m.kind==FARMER, baker=m.kind==BAKER;
   bool ivy=farmer && id>=8,kio=baker && id>=8;
   D cloth=ivy ? 0x497483 : kio ? 0xb34935 : farmer ? 0x238e61 : baker ? 0x6550a4 : 0xa84643;

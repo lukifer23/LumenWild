@@ -710,10 +710,11 @@ static void trail(Player *p) {
   route_line(p->inv[t.pay]>=t.cost ? TEAL : GOLD,"%s %s %d   %s %d/%d",
        resident(id+(job->role==BAKER)),turn,distance,names[t.pay],p->inv[t.pay],t.cost);
 }
+#include "interaction.h"
 #include "feedback.h"
 #include "instruments.h"
 #include "belt.h"
-static void hud(bool external) {
+static void hud(Player *cam,bool external) {
   Player *p = self();
   if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
   if (down(me) && !s.loss) { respawn_card(p); return; }
@@ -724,6 +725,8 @@ static void hud(bool external) {
   int target=attack_target(p,h);
   int water=target<0 ? cast_cell(p,h) : -1;
   bool cast=water>=0;
+  Interaction use=interaction(p,h,target,water);
+  int hello=use.action==Y_TRADE ? use.target : -1;
   bool focused=outing_route(tracking) && outing_focus(p,h,target,water);
   if (builder.on && !s.loss) builder_hud(p);
   else if (!training && !challenging(me) && !focused) trail(p);
@@ -758,10 +761,8 @@ static void hud(bool external) {
   } else if (p->food<=2 && !s.loss && (s.mode==0 || s.mode==3)) {
     box(77,33,166,13,0x501f3c);
     text(-1,36,WHITE,1,"%s",p->inv[BUSH] || p->inv[FOOD] || p->inv[FRUIT] ?
-         "LOW FOOD   Y EAT" : "LOW FOOD   GATHER BERRIES");
+         use.action==Y_SNACK ? "LOW FOOD   Y EAT" : "LOW FOOD   X PACK" : "LOW FOOD   GATHER BERRIES");
   }
-  int hello=!training && !builder.on && target<0 && h.t>4 && !a.timer ?
-            resident_contact(p,h) : -1;
   bool busy=hud_busy(p,max(target,hello));
   if (busy) vitals(p);
   if (challenging(me) && !s.loss) hunt_hud(p);
@@ -769,7 +770,10 @@ static void hud(bool external) {
   if (busy || needle.active) compass(p);
   side_readout();
   if (!training && busy) draw_belt(p);
-  reticle(p,h,max(target,hello),cast);
+  int focus=max(target,hello);
+  Mob *subject=use.action==Y_PILOT && guide_aim(p)==use.target ? s.cloud.guide+use.target : focus>=0 ? s.crit+focus : NULL;
+  AimPixel cursor=aim_pixel(external ? cam : NULL,p,h,subject,cast);
+  reticle(p,h,focus,cast,cursor);
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
   // advertise mining the wall that the defeated wisp just revealed.
@@ -785,29 +789,33 @@ static void hud(bool external) {
       text(-1,actionY+2,DIM,1,"%s",distant_wisp(p,h) ? "MOVE CLOSER TO STRIKE" : "R2 STRIKE   B AND R2 MINE");
     }
   }
-  int pilot=builder.on || a.timer ? -1 : pilot_talk(p);
+  int pilot=use.action==Y_PILOT ? use.target : -1;
   if (pilot>=0) {
     char line[42];
     snprintf(line,sizeof line,"%s   Y TALK   %s",ports[port_kind(pilot)].guide,ports[port_kind(pilot)].name);
-    caption(actionY,GOLD,line);
+    caption(speaker_row(cam,s.cloud.guide[pilot].pos,closeY),GOLD,line);
   } else if (hello>=0) {
-    char line[40];
-    snprintf(line,sizeof line,"%s   Y TALK AND TRADE",resident(hello));
-    caption(actionY,TEAL,line);
+    char line[52];
+    Trade deal=offer(s.crit+hello,p->belt[p->slot]);
+    if (target==hello && deal.pay && deal.pay==p->belt[p->slot])
+      snprintf(line,sizeof line,"%s  Y TALK   L2 %d %s FOR %d %s",resident(hello),
+               deal.cost,names[deal.pay],deal.count,names[deal.product]);
+    else snprintf(line,sizeof line,"%s   Y TALK AND TRADE",resident(hello));
+    caption(speaker_row(cam,s.crit[hello].pos,closeY),TEAL,line);
   } else if (showAction && target<0 && distant_wisp(p,h)) {
     box(67,actionY,186,12,INK);
     text(-1,actionY+2,GOLD,1,"%s",challenging(me) ? "MOVE CLOSER TO STRIKE" : "WISP   MOVE CLOSER TO STRIKE");
   } else if (!a.timer && !challenging(me) && stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
     box(71,actionY,178,12,INK);
     text(-1,actionY+2,TEAL,1,"RELEASE R2 THEN HOLD TO MINE");
-  } else if (showAction && cast) {
+  } else if (showAction && cast && use.action!=Y_TANK) {
     int kind=water_kind(water%W,water/W%W,sun()<.36f);
     char line[44];
     snprintf(line,sizeof line,"%s   %s%s",shoal[kind].name,
              s.mode==2 || lure() ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST 1 SEED" : "NEED BAIT",
-             builder.on || training || sky.active ? "" : "   Y LOG");
+             use.action==Y_LOG ? "   Y LOG" : "");
     caption(actionY,TEAL,line);
-  } else if (showAction && target<0 && !builder.on && can_tend(p,h)) {
+  } else if (showAction && use.action==Y_TANK) {
     char line[44]; int occupant=tank_fish(h.k);
     snprintf(line,sizeof line,"%s   Y AQUARIUM",occupant<0 ? "EMPTY" : shoal[occupant].name);
     caption(closeY,occupant<0 ? WHITE : TEAL,line);
@@ -817,7 +825,7 @@ static void hud(bool external) {
   } else if (showAction && (target >= 0 || h.k >= 0)) {
     const char *label = target < 0 ? names[world[h.k]]
         : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
-        : s.crit[target].kind >= TRADER ? "Y TALK AND TRADE"
+        : s.crit[target].kind >= TRADER ? resident(target)
         : s.crit[target].kind == 2 ? (wisp_flare(target) ? "DODGE - R2 ATTACK" : target%2 ? "VIOLET WISP - R2 ATTACK" : "EMBER WISP - R2 ATTACK")
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
@@ -828,14 +836,6 @@ static void hud(bool external) {
       Charm f=s.journey.charm[me];
       snprintf(action,sizeof action,"%s  %s  %dM",wisp_flare(target) ? "DODGE" : "R2",
                focusBook[f.equipped].name,(int)ceilf(dist(s.crit[target].pos,p->pos)));
-      label=action;
-    }
-    if (target>=0 && s.crit[target].kind>=TRADER && s.crit[target].kind!=MOTH) {
-      Trade deal=offer(s.crit+target,p->belt[p->slot]);
-      if (deal.pay && deal.pay==p->belt[p->slot])
-        snprintf(action,sizeof action,"%s  Y TALK   L2 %d %s FOR %d %s",resident(target),
-          deal.cost,names[deal.pay],deal.count,names[deal.product]);
-      else snprintf(action,sizeof action,"%s   Y TALK AND TRADE",resident(target));
       label=action;
     }
     if (target<0 && h.k>=0 && !dig_limit(p,h.k)) {
@@ -850,7 +850,7 @@ static void hud(bool external) {
     if (target<0 && h.k>=0) {
       int a=world[h.k];
       if (training && a!=BOARD) label="L2 PLACE PLANK";
-      if (a==LAMP && !challenging(me) && altar_focus(h)>=0) label="Y GUARDIANS   R2 MINE LANTERN";
+      if (use.action==Y_ALTAR) label="Y GUARDIANS   R2 MINE LANTERN";
       if (a==RELIC) label=locked_court(court_at(h.k%W,h.k/W%W)) ? "LOCKED - RING THE PINK BELL" : "L2 TAKE SKY SEAL";
       if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
           a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
@@ -887,7 +887,7 @@ static void hud(bool external) {
     }
     char timer[36];
     if (fern(target)) label=fern_prompt();
-    else if (grazer_id(target) && !builder.on && !training && !aloft(me) && !s.far.sailing[me]) {
+    else if (use.action==Y_GRAZER) {
       const Bond *b=s.herd+target;
       const char *verb=!b->order ? (p->belt[p->slot]==BUSH && !s.crit[target].wait ?
           "Y BEFRIEND   L2 TRADE" : "Y BEFRIEND   R2 SHEAR") :
@@ -925,16 +925,16 @@ static void hud(bool external) {
     note="UP LAUNCH SKIFF   B DIVE";
   if (guardian_id(target) && challenging(me) && !p->ttl)
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
-  if (!builder.on && track_under(p) && !p->ttl && !a.timer)
+  if (use.action==Y_BOARD && !p->ttl)
     note=at_depot(track_under(p)) ? "Y BOARD CART   SELECT GUIDE" : "Y RIDE CART   SELECT RAILS";
   if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   // Keep a close-up clear for the face and collar. The selected
   // item still has a label, aligned with the left end of the belt.
-  if (busy && !external && grazer_id(target) && note==names[p->belt[p->slot]]) {
+  if (busy && !external && (grazer_id(target) || hello>=0 || pilot>=0) && note==names[p->belt[p->slot]]) {
     plate(40,185,14+6*(int)strlen(note),13,0x445a70);
     text(47,188,WHITE,1,"%s",note);
-  } else if (busy || track_under(p) || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
+  } else if (busy || use.action==Y_BOARD || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
     caption(185,p->ttl ? TEAL : WHITE,note);
   if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
     box(94,168,132,13,INK);
@@ -942,7 +942,7 @@ static void hud(bool external) {
   }
   if (!s.loss) {
     if (busy) charm_meter();
-    combat_hud(target);
+    combat_hud(target,cursor);
   }
   if (training) { ring_hud(); return; }
   if (s.won && s.victoryTicks > 0) {

@@ -107,21 +107,32 @@ static void draw_belt(Player *p) {
   }
   guardian_badges(p);
 }
-static void reticle(Player *p,Hit h,int target,bool cast) {
+static void reticle(Player *p,Hit h,int target,bool cast,AimPixel at) {
+  // Four small corners keep an NPC's face clear at conversation range.
+  if (target>=0 && s.crit[target].kind>=TRADER && s.crit[target].kind!=MOTH) {
+    for(int i=-1;i<=1;i+=2) for(int j=-1;j<=1;j+=2) {
+      int x=at.x+10*i,y=at.y+10*j;
+      box(x-1-(i>0?3:0),y-1,6,3,INK);
+      box(x-1,y-1-(j>0?3:0),3,6,INK);
+      box(x-(i>0?3:0),y,4,1,TEAL);
+      box(x,y-(j>0?3:0),1,4,TEAL);
+    }
+    return;
+  }
   bool hot=target>=0 && s.crit[target].kind==2;
   int gap=hot && p->cool ? 3+min(3,p->cool/3) : 2;
   D c=hot ? p->cool ? PINK : GOLD : target>=0 || cast ? TEAL : WHITE;
   for(int side=-1;side<=1;side+=2) {
     int o=side<0 ? -gap-2 : gap;
-    box(159,119+o,3,5,INK);
-    box(159+o,119,5,3,INK);
-    box(160,120+o,1,3,c);
-    box(160+o,120,3,1,c);
+    box(at.x-1,at.y-1+o,3,5,INK);
+    box(at.x-1+o,at.y-1,5,3,INK);
+    box(at.x,at.y+o,1,3,c);
+    box(at.x+o,at.y,3,1,c);
   }
-  if (h.k>=0 || target>=0) box(160,120,1,1,c);
+  if (h.k>=0 || target>=0) box(at.x,at.y,1,1,c);
   if (p->mine && h.k>=0) {
     int length=min(32,p->mine*32/max(1,cost(p,world[h.k])));
-    box(143,129,34,4,INK);
-    box(144,130,length,2,length>=28 ? TEAL : GOLD);
+    box(at.x-17,at.y+9,34,4,INK);
+    box(at.x-16,at.y+10,length,2,length>=28 ? TEAL : GOLD);
   }
 }

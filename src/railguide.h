@@ -280,5 +280,5 @@ static void rail_hud(void) {
   else if (!c->speed) caption(55,GOLD,home ?
       "A START MAIL RUN   B OFF   SELECT GUIDE" : "A GO   X REVERSE   B OFF   SELECT GUIDE");
   else if (p->food<=2 && (s.mode==0 || s.mode==3)) caption(57,PINK,"LOW FOOD   B STEP OFF TO EAT");
-  combat_hud(-1);
+  combat_hud(-1,centerPixel);
 }

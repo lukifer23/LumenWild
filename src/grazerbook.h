@@ -92,11 +92,7 @@ static bool grazer_button(int key) {
       grazer_open(selectedPlace-HERD_ROUTE,true);
       return true;
     }
-    if (page!=PLAY || builder.on || draftMode || s.far.time[me] || talk_target()>=0) return false;
-    int i=paw_focus(self());
-    if (i<0) return false;
-    grazer_open(i,false);
-    return true;
+    return false;
   }
   int i=pasture.id;
   if (s.loss || down(me) || key==6 || key==4) { grazer_close(true); return true; }

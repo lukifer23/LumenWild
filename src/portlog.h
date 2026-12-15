@@ -75,10 +75,6 @@ static bool port_button(int b) {
     else return b!=0 && b!=1 && b!=7;
     return true;
   }
-  if (b==3 && !builder.on) {
-    int i=pilot_talk(self());
-    if (i>=0) { port_open(i,false); return true; }
-  }
   return false;
 }
 static void port_clock(int x,int y,D color,D ticks) {

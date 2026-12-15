@@ -41,13 +41,7 @@ static bool tram_button(int b) {
     warn("B STEP OFF THE CART IN PLAY FIRST");
     return true;
   }
-  if (page!=PLAY || builder.on) return false;
-  if (!riding(me)) {
-    if(b!=3 || !track_under(self())) return false;
-    next=(Cmd){.slot=-1,.op=BOARD_CART};
-    sprintOn=false;
-    return true;
-  }
+  if (page!=PLAY || builder.on || !riding(me)) return false;
   switch(b) {
   case 0: cart_key(CART_GO);break;
   case 1: cart_key(CART_OFF);freeze=1;break;

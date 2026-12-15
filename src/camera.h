@@ -1,4 +1,30 @@
 #pragma once
+// Converge continuously as a subject comes into view. Otherwise the
+// camera abruptly pivots toward the background on the last pixel of
+// each shoulder. A broad turn keeps the orbit following the right stick.
+typedef struct { float side,depth; } Framing;
+static Framing shoulder_frame(V eye,V forward,float range) {
+  Framing frame={0,range};
+  int end=M+(harbors() ? SHORES : 0);
+  for (int i=0;i<end;i++) {
+    Mob *m=i<M ? s.crit+i : s.cloud.guide+(i-M);
+    V d=add(m->pos,mul(eye,-1));
+    if (fabsf(d.x)>=5.8f || fabsf(d.z)>=5.8f || (i<M && !visible_mob(m))) continue;
+    Body b=body(m);
+    d.y+=limit(-d.y,b.low+.17f,b.high-.14f);
+    float r2=dot(d,d);
+    if (r2>33.64f || r2<.01f) continue;
+    float r=sqrtf(r2);
+    float face=limit((dot(d,forward)/r+.92f)/1.83f,0,1);
+    if (!face || trace(eye,d,1,BODY_RAY).k>=0) continue;
+    float approach=smooth(limit((3.6f-r)/2.6f,0,1));
+    float near=smooth(limit((5.8f-r)/1.3f,0,1));
+    frame.side=fmaxf(frame.side,face*approach);
+    // Interpolate inverse distances to keep the turn monotonic at close range.
+    if (r<range) frame.depth=fminf(frame.depth,range*r/(r+(range-r)*near*face));
+  }
+  return frame;
+}
 // The player always aims from eye level. Only the rendering camera moves.
 static bool shoulder_view(Player *camera, const Player *player) {
   *camera = *player;
@@ -18,6 +44,14 @@ static bool shoulder_view(Player *camera, const Player *player) {
   bool fishing=cast>=0 || s.anglers[me].timer;
   V offset = driving ? add(mul(heading,-2.96f),v(0,.98f,0)) : add(mul(forward, fishing ? -2.87f : -3.3f),
                  add(mul(right, 1.42f), v(0,fishing ? 1.56f : .69f,0)));
+  float range=cast>=0 ? trace(origin,forward,6,false).t : aimAt.t;
+  V contact=driving ? origin : aim_spot(&p,aimAt,id>=0 ? s.crit+id : NULL,cast>=0);
+  if (!driving && !fishing && !draftMode && !builder.on) {
+    Framing frame=shoulder_frame(origin,forward,range);
+    offset=add(offset,add(mul(forward,frame.side*2.96f),
+                          add(mul(right,frame.side*.90f),v(0,.36f*frame.side,0))));
+    range=fmaxf(frame.depth,fminf(range,1.08f));
+  }
   float length = sqrtf(dot(offset, offset));
   V ray = mul(offset, 1 / length);
   float reach = length;
@@ -30,17 +64,7 @@ static bool shoulder_view(Player *camera, const Player *player) {
     if (obstacle.k >= 0)
       reach = fminf(reach, obstacle.t - .22f);
   }
-  float range=cast>=0 ? trace(origin,forward,6,false).t : aimAt.t;
   V target = add(origin, mul(forward,range));
-  // Use the foreground actor, rather than letting the offset shoulder
-  // camera converge on a distant wall behind the actual target.
-  if (id>=0) {
-    Mob *m=s.crit+id;
-    Body b=body(m);
-    V center=add(m->pos,v(0,(b.low+b.high)*.5f,0));
-    float range=target_range(origin,forward,m,4);
-    target=range<0 ? center : add(origin,mul(forward,range));
-  }
   if (driving) {
     target=add(origin,add(mul(heading,1.5f),v(0,-.32f+limit(p.pitch-DRIVER_PITCH,-.8f,.36f),0)));
   }
@@ -50,6 +74,11 @@ static bool shoulder_view(Player *camera, const Player *player) {
         (driving && terrain_overlap(eye,(Body){.125f,-.125f,.125f})))
       continue;
     V to = add(target, mul(eye,-1));
+    if (!driving && (id>=0 || aimAt.k>=0)) {
+      V sight=add(contact,mul(eye,-1));
+      // Stop just short of the contact, which can lie on a solid face.
+      if (trace(eye,sight,.997f,BODY_RAY).k>=0) continue;
+    }
     float distance = sqrtf(dot(to,to));
     Hit sight = trace(eye, mul(to,1/distance), distance, BODY_RAY);
     if (sight.k >= 0 && sight.t < distance - .04f)

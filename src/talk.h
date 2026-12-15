@@ -1,8 +1,5 @@
 #pragma once
 static int speaker;
-static int talk_target(void) {
-  return resident_contact(self(),aim(self()));
-}
 static int deals[ITEMS],dealCount;
 static void list_deals(void) {
   Mob *m=s.crit+speaker;

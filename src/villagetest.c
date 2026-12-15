@@ -5,7 +5,7 @@
 static void shot(const char *file) { paint(); grab(basepath,file); assert(!done); }
 static void start_trade(int j) {
   look_at(add(s.crit[j].pos,v(0,1,0)));
-  assert(talk_target()==j);
+  assert(resident_contact(self(),aim(self()))==j);
   button(3);
   assert(page==TALK && !talkTips && speaker==j && dealCount);
 }
@@ -136,7 +136,7 @@ static void first_conversation(void) {
     if (layout) assert(expand_world(layout,0));
     openpage(PLAY);
     Player *p=self();
-    assert(talk_target()==10 && aimed_mob(p,aim(p))<0 && attack_target(p,aim(p))<0);
+    assert(resident_contact(self(),aim(self()))==10 && aimed_mob(p,aim(p))<0 && attack_target(p,aim(p))<0);
     if (!layout) shot("arrival");
     p->food=6;
     button(3);
@@ -145,21 +145,21 @@ static void first_conversation(void) {
     while(cur<dealCount-1 && deals[cur]!=id) button(12);
     assert(deals[cur]==id);
     put(64,19,63,GLASS);
-    assert(talk_target()==-1);
+    assert(resident_contact(self(),aim(self()))==-1);
     button(0);
     assert(p->inv[SAND]==0 && p->inv[BUSH]==4);
     put(64,19,63,AIR);
     s.p[1].active=true; s.p[1].pos=v(64.5f,18,63.5f);
-    assert(talk_target()==-1);
+    assert(resident_contact(self(),aim(self()))==-1);
     command(p,BARTER,id);
     assert(p->inv[SAND]==0 && p->inv[BUSH]==4);
     s.p[1].active=false;
-    assert(talk_target()==10);
+    assert(resident_contact(self(),aim(self()))==10);
     button(0);
     assert(p->inv[SAND]==3 && p->inv[BUSH]==2 && p->food==6);
     button(1);
     p->pos.z+=1;
-    assert(talk_target()==-1);
+    assert(resident_contact(self(),aim(self()))==-1);
     p->yaw=PI;
     button(3);
     assert(page==PLAY && (next.bits&ACT));

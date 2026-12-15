@@ -219,14 +219,12 @@ static void paint(void) {
         }
         handStep=0;
       }
+      if (sky.active) flight_hud();
+      else hud(&cam,external);
+      return;
     }
   }
-  if (page == PLAY) {
-    if (sky.active) flight_hud();
-    else hud(external);
-  }
-  else
-    menuart();
+  menuart();
 }
 static void display(SDL_Renderer *r, SDL_Texture *t) {
   SDL_UpdateTexture(t, NULL, pixels, 320 * 4);
@@ -427,6 +425,33 @@ static void trigger_edge(int t) {
   if (page!=PLAY) return;
   if(riding(me)) { cart_key(t ? CART_GO|CART_FAST : CART_BRAKE); return; }
   if (t) start_dig(); else next.bits|=USE;
+}
+static void interact(void) {
+  Player *p=self();
+  Hit h=aim(p);
+  int target=attack_target(p,h);
+  Interaction focus=interaction(p,h,target,target<0 ? cast_cell(p,h) : -1);
+  int i=focus.target;
+  switch (focus.action) {
+  case Y_PILOT: port_open(i,false); break;
+  case Y_TRADE:
+    speaker=i;
+    openpage(TALK);
+    talkTips=false;
+    p->ttl=0;
+    list_deals();
+    greeting(i);
+    break;
+  case Y_GRAZER: grazer_open(i,false); break;
+  case Y_TANK: tide_open(-1,i); break;
+  case Y_ALTAR: hunt_open(i); break;
+  case Y_BOARD:
+    next=(Cmd){.slot=-1,.op=BOARD_CART};
+    sprintOn=false;
+    break;
+  case Y_LOG: tide_open(water_kind(i%W,i/W%W,sun()<.36f),-1); break;
+  case Y_SNACK: next.bits|=ACT; break;
+  }
 }
 static void button(int b) {
   if (tram_button(b)) return;
@@ -669,18 +694,7 @@ static void button(int b) {
     inventory_move(0);
     break;
   case 3:
-    speaker=talk_target();
-    if (speaker>=0) {
-      openpage(TALK);
-      talkTips=false;
-      self()->ttl=0;
-      list_deals();
-      greeting(speaker);
-    } else {
-      int i=altar_focus(aim(self()));
-      if (i>=0 && !challenging(me) && aimed_mob(self(),aim(self()))<0) hunt_open(i);
-      else next.bits |= ACT;
-    }
+    interact();
     break;
   case 7:
     if (s.cloud.won && !aloft(me) && !self()->ground && !self()->fly && get(self()->pos)==AIR) {

@@ -166,7 +166,7 @@ static void drafting_hud(Player *p) {
   bool wide=desk.widen>.6f;
   if (!wide || p->hurt || p->hp<6 || p->food<=2) vitals(p);
   if (!wide) { compass(p); sundial(p); side_readout(); }
-  reticle(p,aim(p),-1,false);
+  reticle(p,aim(p),-1,false,centerPixel);
   if (diskFault || writer.thread) {
     plate(5,32,68,13,0x678bab);
     text(9,35,diskFault ? PINK : GOLD,1,"%s",diskFault ? "SAVE ERROR" : "SAVING...");
