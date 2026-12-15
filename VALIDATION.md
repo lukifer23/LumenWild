@@ -3356,3 +3356,104 @@ supervisor, read-only storage, damaged files, a backup collision
 and interruption at every replacement. The pre-update archive matched
 all 507 installed files. The scratch runs left all 15 profile files
 unchanged.
+
+## Build Lists 4.9
+
+[Watch the first Bell Yard build](measurements/build-lists-4.9.mp4) ·
+[See the Tekko captures](measurements/build-lists-4.9.png) ·
+[Find the controls](README.md#build-lists--49)
+
+Two builds of `Lumenwild-4.9-Tekko.zip` with different time zones and
+file creation masks produced SHA-256
+`97c82b67a8540ea01a4b0a22ae40b7c545c7753f07d6d0101f0a2c01c0b831de`.
+The desktop suite printed 501 lines beginning with `PASS`. All 68
+test programs passed strict syntax checks. Eighteen programs completed
+122 checks under AddressSanitizer and UndefinedBehaviorSanitizer. QEMU
+ran 15 Cortex-A7 test programs and 24 checks from the packaged build.
+
+### From a list to a finished build
+
+* The 51-stage SDL run started with Haven seed 1701 and ordinary starter
+  stock. It chose Bell Yard in the index, pinned the missing stone,
+  mined and backfilled three holes, cancelled the review, confirmed
+  the next one and built the course. The checkpoint retained the filled
+  ground, one plank, one cut stone, two lanterns and a three-bell time.
+* The comparison with individual crafting covered 25,776 lists including
+  2,907 oven cases and 11,410 withdrawals. Every item delta, leftover
+  and score matched. The 358 equipment checks covered all 58 plans and
+  their valid material choices across Haven and Creative.
+* A 60-cell drawing ordered nine times took 1,080 fleece from two stores.
+  Another drawing with twelve parts retained its mirror, turn and pin
+  across a rename. A replacement invalidated the old geometry. Foreign,
+  truncated and damaged pins were ignored. A newer list file survived
+  an attempt to write a pin. None of these conditions blocked the world
+  checkpoint.
+* In two processes over loopback TCP, the host removed a stone in the
+  tick of a guest's confirmation. The order left both inventories intact
+  until the guest reviewed the replenished stock. After rejoining, the
+  guest copied three ladder blocks from the world, prepared two copies
+  with two planks and retrieved all six ladders on the third connection.
+  The private drawing never entered the host's library. This exercises
+  the game protocol. Direct USB play between two handhelds remains
+  unverified.
+* On **private copies**, the 4.8 and 4.9 Cortex-A7 readers loaded nine
+  primary islands and two fallback files in formats 4 through 7. Both
+  versions rewrote all eleven byte for byte identically to each other
+  and reopened the same world and player state without moving a player.
+  List pins need no change to the world format. Peers use wire revision 46.
+* Every index row, all 32 guide articles and 52 font glyphs at three
+  sizes passed checks including clipping, cursor return and centred totals.
+
+### Build Lists on Tekko
+
+The GA36-MB ran SDL KMSDRM, OpenGL ES 2 and ALSA. Controller events
+were scripted. The list route finished the lap in 88 ticks (2.93 s).
+The desktop film records another run at 15 fps with the original audio.
+Nine menu and list captures matched the film frames exactly. The other
+eight captures came from moving scenes. The contact sheet uses the
+handheld's captures. Sky Crown (411 ticks), all four Lodge guests and
+Music Room with a held trigger through save and exit also passed on
+hardware. The packaged binary matched **21 of 21** desktop verification
+images.
+
+[Display timing](measurements/display-4.9.csv) used ten scenes of 240
+presents at native sync with mixing enabled. A typical scan occupied
+18.139 ms (55.13 Hz). **2,395 of 2,400** frames reached the next scan.
+Music Box, 192 projectors, Innkeeper, Skyrunner and gathering each took
+one extra scan once. These short runs do not guarantee every future frame.
+
+| Scene | Median paint (ms) | 95th percentile (ms) | Next scan |
+| --- | ---: | ---: | ---: |
+| Gathering for a 60-block drawing | 9.250 | 10.780 | 239/240 |
+| Scrolling a 276-batch review | 1.309 | 1.487 | 240/240 |
+| 192 projectors | 13.356 | 16.198 | 239/240 |
+| Bell Run | 8.571 | 10.372 | 240/240 |
+| Skyrunner | 9.321 | 10.884 | 239/240 |
+
+[Moving camera test](measurements/paint-4.9.csv) matched color and
+depth with one and two render threads in 2,944 views on each platform.
+All 44 earlier scenes kept the same depth hashes as 4.8 on their
+respective platforms. Only the two race scenes changed color. The
+blocked build preview now clears during a race. The [packaged route](measurements/tekko-4.9.csv) reported 27,792 KiB peak RSS and a worst
+95th-percentile paint time of 15.089 ms in the village at range 36.
+
+* [Lighting comparison](measurements/lighting-4.9.csv) replayed the
+  same 192-projector layers in alternating order. Computing the falloff
+  once per column reduced median two-thread lighting time from 6.073
+  to 5.360 ms. The 95th percentile fell from 7.109 to 6.178 ms. Six
+  pixels out of 30,720,000 differed by one channel level across the
+  warm-up and measured draws. The new scalar and vector paths matched
+  exactly over 451,428 samples and 144 full beam renders.
+* [Text comparison](measurements/text-4.9.csv) used ten draws per
+  batch, alternating implementations. All 480 pairs matched pixel for
+  pixel. Indexing the ink in the font reduced median guide drawing from
+  0.654 to 0.386 ms, workbench from 0.801 to 0.524 ms and the isolated
+  HUD from 0.568 to 0.454 ms.
+
+Fifteen local installation rehearsals covered a busy console, damaged
+staging, an intervening launch and restoration after each of three file
+replacements. On the idle Tekko the updater changed the game, play test
+and checksum manifest. It verified all seven entries in both the live
+folder and the 4.8 rollback in `pre-4.9`. The installed title opened
+and returned to the launcher. All 15 existing profile files kept
+their original hashes.

@@ -11,8 +11,70 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#bell-run-48) ·
-[Console measurements](VALIDATION.md#bell-run-on-tekko)
+[Release checks](VALIDATION.md#build-lists-49) ·
+[Console measurements](VALIDATION.md#build-lists-on-tekko)
+
+## Build Lists · 4.9
+
+![Plan Index, pinned materials, gathering, workbench, cost review and a finished Bell Yard](measurements/build-lists-4.9.png)
+
+[Watch the build and lap with game audio](measurements/build-lists-4.9.mp4) ·
+[See the Tekko tests](VALIDATION.md#build-lists-on-tekko)
+
+**Build your first racetrack on Haven.** Start with **Start → L1**.
+Press **Start** again for the Plan Index. From Basics, press Left
+for Bell Run and go down three rows to Bell Yard. **A** shows the
+finished shape. **L3** opens its build list from either view.
+
+1. You need 15 planks, a lantern and three cut stone. Haven gives
+   you the wood and lantern. Press **A** to see the shortfall. One
+   batch turns three ordinary stone into four cut stone.
+2. Press **Y** to pin this list and **Start** to resume. Aim at a
+   stone you can mine. Gold brackets and a counter show what it adds.
+   Hold **R2** to gather. Listen for the chime after the third stone.
+3. Press **Down → L3**. **A** opens the review. Read the ingredients
+   under **Use**, the batch output under **Make** and what will remain
+   in the Pack under **End**. **B** cancels. **A** confirms the order.
+4. **A** equips the plan. Stand a few steps back from level ground
+   with a clear 3 × 5 patch. Press **L2** to build. You'll have one
+   extra cut stone for the next project. Aim at the cyan clock and
+   press **L2**, step onto it, touch all three gold tiles and return.
+   **Y** at the clock shows the best lap.
+
+### Plan a bigger job
+
+The index checks one copy against your Pack. **Ready** means you
+already have the pieces. **Craft** means you can make them. **Gather**
+means some ingredients are missing. Preview a locked plan to see its
+unlock hint. In Creative all materials are free.
+
+- **L1/R1** sets one to nine copies. **L2/R2** changes material on
+  flexible plans, including blocks you haven't collected yet.
+- **Up/Down** inspects each part. A gold edge marks finished pieces
+  and blue marks ingredients. Pink amounts are still missing. **A**
+  cycles through shortages. For glass, brick and mosaic, **Left/Right**
+  switches between hand and oven recipes. Oven batches need an idle
+  oven nearby. The mosaic oven recipe needs village trust 3.
+- **X** lets the list draw on the shared vault. Check **Take** to see
+  exactly what will leave it. Stand near a vault to withdraw. A change
+  in the order before confirmation means you must review it again.
+- **Y** pins one list in place of a pinned recipe. Gathering and
+  preparing supplies leave them in your ordinary Pack. Each **L2**
+  placement spends only the parts for that build.
+- For a personal design, press **R3** in Build Plans, select a saved
+  drawing, turn or mirror it, then press **L3**. Renaming the drawing
+  keeps the pin. Replacing its geometry clears the old pin.
+
+**X in the Field Guide** opens the index. Use Left/Right to change
+tabs, Up/Down to choose a topic and A to read it. B returns to the
+page you left. The Build tab covers plans, supplies, railways, light
+and music.
+
+On the host, `journeys` and `list-N.lwb` remember your pin for each
+island. Back up the whole profile, including the personal plan library.
+The list stores a reference to the drawing and contains no stock.
+The island itself still uses formats 4–23. A guest keeps a private
+drawing library and the host saves the guest's supplies with the world.
 
 ## Bell Run · 4.8
 
@@ -762,7 +824,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.8. The host saves the building with the world. Names and the rest of
+4.9. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -1023,7 +1085,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.8 with wire revision 45. Use only a
+and waypoint. Keep all peers on 4.9 with wire revision 46. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1989,7 +2051,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.8-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.9-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -2029,7 +2091,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.8 ZIP and the existing three-game launcher, follow the
+For the 4.9 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -2091,6 +2153,13 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Match a block in solo play | Right stick click | Middle mouse |
 | Crew rally | Right stick click | P or middle mouse |
 | Open plans | Start, then L1 | Escape, then left bracket |
+| Plan Index, browse a set, preview | Start in plans, Left/Right, A | Tab in plans, Left/Right, Enter |
+| Build list on a plan or saved drawing | L3 | F |
+| List copies, material on flexible plans | L1 / R1, L2 / R2 | [ / ], R / T |
+| Include vault, pin list, resume | X, Y, Start | E, Q, Tab |
+| Reopen pinned list | Down → L3 | C → F |
+| Review, confirm, equip, place | A, A, A, L2 | Enter three times, R |
+| Browse topics in Field Guide | X | E |
 | Previous or next plan set | L2 / R2 in plans | R / T |
 | Rotate, find supplies | X, Y in plans | E, Q |
 | Toggle unlocked flight | D-pad up | F |

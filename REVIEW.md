@@ -24,7 +24,32 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#bell-run-48)
+[Validation record](VALIDATION.md#build-lists-49)
+
+## What to try in 4.9
+
+[Watch the first build](measurements/build-lists-4.9.mp4) ·
+[See the controller route](measurements/build-lists-4.9.png) ·
+[Read the controls](README.md#build-lists--49)
+
+1. In a new Haven on seed **1701**, open **Start → L1 → Start**.
+   Move left to Bell Run. Highlight Bell Yard and press **L3**.
+   Its three missing cut stone should lead to a request for three
+   stone. Pin with **Y** and press **Start**.
+2. Stand beside the grass at X 60, Z 66 to 68. Dig through the dirt
+   and collect one stone from each hole. Refill the holes and press
+   **Down → L3 → A**. Back out. You should still have all three
+   stone and no cut stone. Review again and confirm.
+3. Equip with **A**, place the clock at X 65, Z 67 facing south and
+   run the course. Check for one cut stone, a plank and two lanterns
+   after the build. Save and reopen to challenge your lap.
+4. On an island with a workshop, try preparing three copies of a
+   mirrored drawing. Compare pack costs with **X** off and on. Take
+   a needed stack out of the vault while a guest reviews. The old
+   order should be refused without taking a single item.
+5. Open the Field Guide, press **X** and switch to Build. Choose
+   My Plans, read the page and press **X** again. The same row
+   should be selected.
 
 ## What to try in 4.8
 

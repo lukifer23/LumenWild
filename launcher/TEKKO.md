@@ -1,4 +1,4 @@
-# Lumenwild 4.8 for Tekko One
+# Lumenwild 4.9 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,57 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Build Lists
+
+**Build your first racetrack on Haven.** Start with **Start → L1**.
+Press **Start** again for the Plan Index. From Basics, press Left
+for Bell Run and go down three rows to Bell Yard. **A** shows the
+finished shape. **L3** opens its build list from either view.
+
+1. You need 15 planks, a lantern and three cut stone. Haven gives
+   you the wood and lantern. Press **A** to see the shortfall. One
+   batch turns three ordinary stone into four cut stone.
+2. Press **Y** to pin this list and **Start** to resume. Aim at a
+   stone you can mine. Gold brackets and a counter show what it adds.
+   Hold **R2** to gather. Listen for the chime after the third stone.
+3. Press **Down → L3**. **A** opens the review. Read the ingredients
+   under **Use**, the batch output under **Make** and what will remain
+   in the Pack under **End**. **B** cancels. **A** confirms the order.
+4. **A** equips the plan. Stand a few steps back from level ground
+   with a clear 3 × 5 patch. Press **L2** to build. You'll have one
+   extra cut stone for the next project. Aim at the cyan clock and
+   press **L2**, step onto it, touch all three gold tiles and return.
+   **Y** at the clock shows the best lap.
+
+### Plan a bigger job
+
+The index checks one copy against your Pack. **Ready** means you
+already have the pieces. **Craft** means you can make them. **Gather**
+means some ingredients are missing. Preview a locked plan to see its
+unlock hint. In Creative all materials are free.
+
+- **L1/R1** sets one to nine copies. **L2/R2** changes material on
+  flexible plans, including blocks you haven't collected yet.
+- **Up/Down** inspects each part. A gold edge marks finished pieces
+  and blue marks ingredients. Pink amounts are still missing. **A**
+  cycles through shortages. For glass, brick and mosaic, **Left/Right**
+  switches between hand and oven recipes. Oven batches need an idle
+  oven nearby. The mosaic oven recipe needs village trust 3.
+- **X** lets the list draw on the shared vault. Check **Take** to see
+  exactly what will leave it. Stand near a vault to withdraw. A change
+  in the order before confirmation means you must review it again.
+- **Y** pins one list in place of a pinned recipe. Gathering and
+  preparing supplies leave them in your ordinary Pack. Each **L2**
+  placement spends only the parts for that build.
+- For a personal design, press **R3** in Build Plans, select a saved
+  drawing, turn or mirror it, then press **L3**. Renaming the drawing
+  keeps the pin. Replacing its geometry clears the old pin.
+
+**X in the Field Guide** opens the index. Use Left/Right to change
+tabs, Up/Down to choose a topic and A to read it. B returns to the
+page you left. The Build tab covers plans, supplies, railways, light
+and music.
 
 ## Bell Run
 
@@ -553,13 +604,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.8. The host saves the building with the world. Names and the rest of
+4.9. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.8**.
+* Start **Games → Lumenwild**. The title should show **4.9**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -647,8 +698,8 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.8 on the host and every guest. Shared checkpoints use wire revision
-45. The game reads formats 4–23. Placing a race part or Tidal Deck
+Use 4.9 on the host and every guest. Shared checkpoints use wire revision
+46. The game reads formats 4–23. Placing a race part or Tidal Deck
 uses format 23. An upgrade in place from 7–22 to 23 keeps the last
 save as `isleN.lw.pre48-<checksum>`. Keep this with the whole profile.
 Removing a course keeps its records. On islands without race parts
@@ -694,14 +745,15 @@ with your profile. Each album holds twelve photos, about 2.64 MiB.
 Photos stay on the original device when you copy an island.
 The update keeps the original terrain and altars on existing islands. For
 bell trials and lost parcels use New Trails on a copy or start fresh.
-Keep `journeys` and `sky-trails` in the profile backup. They store the
+Keep `journeys`, `list-N.lwb` for each pinned build list, the personal
+plan library and `sky-trails` in the profile backup. They store the
 last slot, guide preferences, flight times and replays separately from
 island saves. A missing record leaves the islands playable.
 
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.8 profile
+save. To roll back, close the game, archive the current 4.9 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.8.
+the backup. Keep the new profile for later use with 4.9.
