@@ -47,9 +47,10 @@ static void integrity(void) {
     if (design_recipe(&test,&b)) {
       int n=0;
       for(int i=1;i<ITEMS;i++) n+=b.cost[i];
-      int extra=m==BELL_STOP ? LAMP : m==SUN_RAIL ? STAR : 0;
+      int extra=m==BELL_STOP || m==SENSOR ? LAMP : projector(m) || m==SUN_RAIL ? STAR :
+                prism(m) ? GLASS : 0;
       assert(n==1+!!extra);
-      if(rail(m)) assert(b.cost[BOARD]==1 && (!extra || b.cost[extra]==1));
+      if(rail(m) || light_part(m)) assert(b.cost[BOARD]==1 && (!extra || b.cost[extra]==1));
     }
   }
   clear_box();

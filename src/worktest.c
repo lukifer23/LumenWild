@@ -155,7 +155,10 @@ static void plans(void) {
     Plan a=facing_plan(p,h,i,t);
     assert(a.n==b.n && !a.error);
     for (int j=0;j<a.n;j++) {
-      assert(a.blocks[j]==b.parts[j].block && !world[a.cells[j]]);
+      int expected=b.parts[j].block;
+      if(expected==SUN_N || expected==BEND_N) expected+=t;
+      else if(expected==SUN_S) expected=SUN_N+(t+2)%4;
+      assert(a.blocks[j]==expected && !world[a.cells[j]]);
       for(int k=0;k<j;k++) assert(a.cells[j]!=a.cells[k]);
     }
     D before=digest(world,SZ);

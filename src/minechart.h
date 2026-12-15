@@ -12,7 +12,8 @@ static void mine_chart(void) {
   bool guide=exit || outing || tracking==3 || tracking==LINE_ROUTE;
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"GLOWDEEP");
-  text(147,14,DIM,1,"WEST AND EAST ROOSTS");
+  if(has_halls(&s)) text(147,14,GOLD,1,"R2 PRISM VAULTS");
+  else text(147,14,DIM,1,"WEST AND EAST ROOSTS");
   text(278,14,TEAL,1,"Y 7");
   panel(10,34,198,150);
   for (int i=0;i<MINE_N;i++) {

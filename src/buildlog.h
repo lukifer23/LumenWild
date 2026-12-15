@@ -30,8 +30,8 @@ static void end_stroke(void) {
 static void close_builder(void) {
   if (builder.on || builder.used) builder=(Builder){0};
 }
-// Any subsequent change to part of a recorded plan invalidates that
-// transaction, including crop growth, cooking and a swinging door.
+// Crop growth, cooking and manual changes invalidate a recorded plan.
+// A power pulse changes only a switch state, never the underlying part.
 static void build_changed(int k) {
   if (builder.restoring) return;
   for(int i=builder.used-1;i>=0;i--) {
@@ -91,7 +91,8 @@ static const char *check_history(Player *p,Stamp *r,bool redo) {
   }
   for (int i=0;i<r->n;i++) {
     int k=r->cells[i],x=k%W,y=k/(W*W),z=k/W%W;
-    if (world[k]!=(redo ? r->before[i] : r->after[i])) return "SITE CHANGED";
+    if (redo ? world[k]!=r->before[i] :
+        resting_material(world[k])!=resting_material(r->after[i])) return "SITE CHANGED";
     if (!redo && solid(r->after[i])) {
       // Removing a plank under someone's feet can open a deep drop.
       for (int j=0;j<M;j++) {
@@ -107,7 +108,7 @@ static const char *check_history(Player *p,Stamp *r,bool redo) {
     }
   }
   if (redo) {
-    if (world[r->hit.k]!=r->face) return "RESTORE THE ORIGINAL SURFACE";
+    if (resting_material(world[r->hit.k])!=resting_material(r->face)) return "RESTORE THE ORIGINAL SURFACE";
     Player view=*p;
     view.yaw=r->yaw;
     view.belt[view.slot]=r->item;

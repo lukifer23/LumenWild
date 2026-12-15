@@ -228,6 +228,33 @@ static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
   }
 }
 #include "carriage.h"
+// The brass beacon follows the head. A fitted headlamp remains visible
+// beneath it. The narrow mantles move with the shoulders and elbows.
+static void lamplighter(Lens l,Joint head,Joint root,D coat,bool close) {
+  D jade=0x27b29e,brass=0xdf852f,gleam=lit(TEAL,251+fl(37*sinf(s.tick*.16f)));
+  cube(l,head,0,.205f,0,.664f,.151f,.64f,coat);
+  cube(l,head,0,.274f,0,.67f,.043f,.65f,brass);
+  cube(l,head,0,.303f,0,.572f,.06f,.53f,jade);
+  Joint crest=bank(pivot(head,0,.302f,.338f,0),PI*.25f);
+  cube(l,crest,0,0,0,.184f,.184f,.055f,GOLD);
+  cube(l,crest,0,0,.035f,.111f,.111f,.033f,gleam);
+  for(int side=-1;side<=1;side+=2) {
+    Joint wing=bank(pivot(head,.196f*side,.301f,.329f,0),side*.36f);
+    cube(l,wing,0,0,0,.204f,.043f,.039f,GOLD);
+    Joint lapel=bank(pivot(root,.112f*side,1.032f,.206f,0),side*.629f);
+    cube(l,lapel,0,0,0,.121f,.434f,.062f,jade);
+    cube(l,lapel,side*.065f,0,.006f,.031f,.438f,.064f,GOLD);
+    if(!close) continue;
+    cube(l,wing,.049f*side,.058f,0,.111f,.064f,.027f,TEAL);
+    cube(l,head,.332f*side,.065f,.146f,.042f,.252f,.127f,brass);
+    cube(l,head,.334f*side,.059f,.164f,.058f,.147f,.116f,gleam);
+    cube(l,root,.186f*side,.77f,.203f,.108f,.114f,.086f,brass);
+  }
+  Joint clasp=bank(pivot(root,0,.909f,.245f,0),PI*.25f);
+  cube(l,clasp,0,0,0,.147f,.147f,.048f,GOLD);
+  cube(l,clasp,0,0,.029f,.086f,.086f,.028f,gleam);
+  if(close) cube(l,crest,0,0,.055f,.044f,.044f,.024f,WHITE);
+}
 // A double-breasted apron and a pleated toque. The berry pin sits
 // above the lamp, leaving both its lens and the player's face visible.
 static void pastry_chef(Lens l,Joint head,Joint root,int id,D coat,bool close) {
@@ -406,6 +433,10 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,arm,0,-.33f,0,.186f,.18f,.225f,outfit==PASTRY_CHEF ? WHITE : coat);
     cube(l,arm,0,-.37f,0,.2f,.09f,.25f,relic_on(id,ECHO) ? keepers[ECHO].trim : GOLD);
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
+    if(outfit==LAMPLIGHTER && z<9) {
+      cube(l,arm,0,-.291f,0,.199f,.056f,.244f,TEAL);
+      cube(l,arm,0,-.369f,.131f,.089f,.075f,.021f,TEAL);
+    }
     int item = p->belt[p->slot];
     if (tram || (mine && racing)) continue;
     Charm *charm=s.journey.charm+id;
@@ -510,7 +541,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if (outfit==PASTRY_CHEF) pastry_chef(l,head,root,id,coat,z<9);
+  if(outfit==LAMPLIGHTER) lamplighter(l,head,root,coat,z<9);
+  else if (outfit==PASTRY_CHEF) pastry_chef(l,head,root,id,coat,z<9);
   else if (outfit==CONDUCTOR) conductor(l,head,root,id,coat);
   else if (outfit==MARINER) {
     // A white sailor's crown, a double stripe and a compass brooch.

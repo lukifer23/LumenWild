@@ -6,6 +6,7 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL,
        JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, GRAZER_DEN,
        TRAIL_TENT, GLASS_SPIRE, RAIL_TIE, RAIL_RUN, RAIL_BOOST, RAIL_HALT,
+       BEAM_LAMP, TURN_GLASS, LIGHT_CATCH, SUN_ARCH,
        MOSS_MILL, PIE_SHOP, REEF_GALLERY, MOON_STAGE, PLAN_COUNT };
 // These last four plans are gifts. The same index identifies a recipe,
 // the neighbor who likes it and their plan in the builder.
@@ -44,6 +45,12 @@ static void plan_problem(const Plan *plan,char *out,size_t size) {
     else snprintf(out,size,"%.26s   X%d Y%d Z%d",plan->error,x,y,z);
   } else snprintf(out,size,"%s",plan->error);
 }
+static bool light_plan(int shape) { return shape>=BEAM_LAMP && shape<=LIGHT_CATCH; }
+static bool mounts_sensor(Hit h,int shape) {
+  if(shape!=LIGHT_CATCH || h.k<0 || h.prev!=h.k+W*W) return false;
+  int a=world[h.k];
+  return a==DOOR_TOP || a==OPEN_TOP || a==MUSIC_BOX || a==MUSIC_ON;
+}
 static bool rail_plan(int shape) { return shape>=RAIL_TIE && shape<=RAIL_HALT; }
 static bool construction(int item) {
   switch (item) {
@@ -76,6 +83,7 @@ static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
   return NULL;
 }
 static const char *reserved_site(int x,int y,int z) {
+  if(in_halls(x,y,z)) return "PRISM VAULTS   KEEP CLEAR";
   if (port_of(&s,x,y,z)>=0) return "SKY PORT - KEEP CLEAR";
   if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
   return line_reservation(x,y,z);
@@ -98,6 +106,11 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
   b->parts[i].y=y;
   b->parts[i].z=z;
   b->parts[i].block=block;
+  if (light_part(block)) {
+    b->cost[BOARD]++;
+    b->cost[light_core(block)]++;
+    return;
+  }
   if (rail(block)) {
     b->cost[BOARD]++;
     if (block!=RAIL) b->cost[block==BELL_STOP ? LAMP : STAR]++;
@@ -150,6 +163,30 @@ static Blueprint blueprint(int shape) {
     component(&b,0,2,2,MUSIC_BOX);
     component(&b,0,3,2,TILES);
     for(int i=-1;i<=1;i+=2) component(&b,i,3,1,GLASS);
+  } else if (light_plan(shape)) {
+    component(&b,0,0,0,shape==BEAM_LAMP ? SUN_N : shape==TURN_GLASS ? BEND_N : SENSOR);
+  } else if (shape==SUN_ARCH) {
+    // Looking through the passage, the switch on the near end of
+    // the left beam is one clockwise turn away from the receiver.
+    for(int x=-2;x<=2;x++) {
+      component(&b,x,3,0,x ? BOARD : GLASS);
+      if(!x) continue;
+      component(&b,x,0,0,BOARD);
+      component(&b,x,1,0,abs(x)==1 ? GLASS : BOARD);
+    }
+    for(int x=-2;x<=2;x+=4) {
+      component(&b,x,0,2,BOARD);
+      component(&b,x,1,2,BOARD);
+      component(&b,x,3,2,BOARD);
+      component(&b,x,3,1,BOARD);
+    }
+    component(&b,-2,2,2,SUN_S);
+    component(&b, 2,2,2,LAMP);
+    component(&b,-2,2,0,BEND_N);
+    component(&b, 2,2,0,BOARD);
+    component(&b, 0,0,0,DOOR);
+    component(&b, 0,1,0,DOOR_TOP);
+    component(&b, 0,2,0,SENSOR);
   } else if (rail_plan(shape)) {
     int a=shape==RAIL_BOOST ? SUN_RAIL : shape==RAIL_HALT ? BELL_STOP : RAIL;
     for(int i=0;i<(shape==RAIL_RUN ? 5 : 1);i++) component(&b,0,0,i,a);
@@ -370,7 +407,29 @@ static void turn_plan(int *dx,int *dz,int turns) {
 // The pier sits above the surface, preserving the water below the deck.
 // Other shapes still let a diver select blocks on the seabed.
 static bool floats(int shape) { return shape==WHARF || shape==TIDE_HUT || shape==REEF_GALLERY || rail_plan(shape); }
+// The whole post is a handle. Use the crystal for both the prompt and
+// the network receipt, keeping the distance of the actual visible face.
+static int prism_handle(int k) {
+  if(vault_at(k)<0 || k/(W*W)<HALL_Y || k/(W*W)>=HALL_BEAM) return k;
+  int top=k%(W*W)+HALL_BEAM*W*W;
+  return prism(world[top]) || projector(world[top]) ? top : k;
+}
+static Hit vault_hit(Player *p,Hit h) {
+  int j=vault_at(h.k);
+  if(j<0) return h;
+  if(room_clear(&s,j) && (open_door(world[h.k]) || world[h.k]==GLASS)) {
+    // An open gate has no latch. Finished glass posts need no more
+    // turns. Only a visible face of the reward is a valid target.
+    // Frame edges are opaque even if the body could fit through.
+    Hit through=trace(eyes(p),dir(p),6,VISUAL_RAY);
+    if(through.k==vault_prize(j,W)) return through;
+  }
+  h.k=prism_handle(h.k);
+  return h;
+}
 static Hit build_hit(Player *p,Hit h,int shape) {
+  h=vault_hit(p,h);
+  if(vault_at(h.k)>=0) return h;
   if (floats(shape) && construction(p->belt[p->slot]) && get(eyes(p))!=SEA) {
     Hit surface=trace(eyes(p),dir(p),6,false);
     if (surface.k>=0 && surface.t<h.t && surface.side==1 && world[surface.k]==SEA) return surface;
@@ -385,7 +444,7 @@ static int stamp_cost(int shape) { return shape==TRAIL_TENT ? 3 : shape==GLASS_S
 static bool unlocked(int shape) {
   if (gift_plan(shape)) return gift_known(shape-MOSS_MILL);
   if (stamp_cost(shape)) return s.mode==2 || stamp_count()>=stamp_cost(shape);
-  if (shape==GRAZER_DEN || rail_plan(shape)) return true;
+  if (shape==GRAZER_DEN || rail_plan(shape) || light_plan(shape) || shape==SUN_ARCH) return true;
   if (shape>=JAY_ROOST) return shape<PLAN_COUNT && (s.mode==2 || studied(&s.book)>=research_cost(shape));
   return shape<GARDEN || shape>INN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
 }
@@ -408,11 +467,11 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
     dz=cz-h.k/W%W;
   }
   turn_plan(&dx,&dz,turns);
-  int high=shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 8 : shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
+  int high=light_plan(shape) ? 0 : shape==SUN_ARCH ? 3 : shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 8 : shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
            (shape==GRAZER_DEN || shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO ||
             shape==MOSS_MILL || shape==REEF_GALLERY || shape==MOON_STAGE) ? 3 : 2;
-  int half=shape==TRAIL_POST || track ? 0 : 1;
-  int length=track ? (shape==RAIL_RUN ? 5 : 1) : (shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
+  int half=shape==TRAIL_POST || track || light_plan(shape) ? 0 : shape==SUN_ARCH ? 2 : 1;
+  int length=light_plan(shape) ? 1 : track ? (shape==RAIL_RUN ? 5 : 1) : (shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
              shape==TRAIL_TENT || shape==GLASS_SPIRE ? 4 : 3;
   // A quarter-turn never skews a rectangular site. Test each actor
   // against that whole box once, including the ladder and deck clearance.
@@ -425,11 +484,11 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   }
   plan.error=site_occupant(x0,cy,z0,x1,cy+high,z1);
   int obstacle=0;
-  bool shore=x1>=HOME_SIDE || z1>=HOME_SIDE;
+  bool shore=x1>=HOME_SIDE || z1>=HOME_SIDE || has_halls(&s);
   for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {
     int x=cx+j*dx-i*dz,z=cz+j*dz+i*dx;
     int floor=at(x,cy-1,z);
-    if (!obstacle && !(track && (j || extend)) && ((!solid(floor) && !(floats(shape) && floor==SEA)) || door(floor)))
+    if (!obstacle && !mounts_sensor(h,shape) && !(track && (j || extend)) && ((!solid(floor) && !(floats(shape) && floor==SEA)) || door(floor)))
       obstacle=-1-idx(x,cy-1,z);
     if (floats(shape) && floor==SEA && dive_well(x,z)) plan.error="RING THE DIVE BELL FIRST";
     for (int y=cy;y<=cy+high;y++) {
@@ -445,9 +504,10 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   for (int i=0;i<b.n;i++) {
     int across=b.parts[i].x,forward=b.parts[i].z;
     plan.cells[i]=idx(cx+forward*dx-across*dz,cy+b.parts[i].y,cz+forward*dz+across*dx);
-    plan.blocks[i]=b.parts[i].block;
+    plan.blocks[i]=face_light(b.parts[i].block,facing_axis(dx,dz));
   }
   plan.n=b.n;
+  if(!plan.error && !light_space(plan.blocks,plan.n)) plan.error="LIGHTWORKS FULL   REMOVE A PART";
   if (s.mode!=2 && !plan.error)
     for (int i=1;i<ITEMS;i++)
       if (p->inv[i]<b.cost[i]) {
@@ -459,7 +519,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   return plan;
 }
 static bool build_surface(int face) {
-  return !((landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
+  return !(face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
 }
 static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
   int a = p->belt[p->slot];
@@ -468,7 +528,7 @@ static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
   if (h.prev < 0 || h.k < 0 || a == BUSH || !(placeable(a) || a == BEAN))
     return plan;
   int face = world[h.k];
-  if (!build_surface(face))
+  if (!build_surface(face) && !(a==BOARD && mounts_sensor(h,pattern)))
     return plan;
   int cx = h.prev % W, cy = h.prev / (W*W), cz = h.prev / W % W;
   // On a vertical surface, follow the wall. On a floor, span across the view.
@@ -506,7 +566,7 @@ static Plan facing_plan(Player *p, Hit h, int pattern,int turns) {
     if (solid(b.parts[i].block)) {
       const char *reason=occupied_by(x,y,z);
       if (reason) plan.error=reason;
-    } else if (!plan.error) plan.error=line_reservation(x,y,z);
+    } else if (!plan.error) plan.error=in_halls(x,y,z) ? "PRISM VAULTS   KEEP CLEAR" : line_reservation(x,y,z);
   }
   if (a == BEAN && ((face != GRASS && face != DIRT) || h.prev != h.k + W * W))
     plan.error = "PLANT ON EARTH OR MEADOW";

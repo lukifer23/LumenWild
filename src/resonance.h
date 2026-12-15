@@ -6,7 +6,8 @@ enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT,
        CHIME_SAIL, CHIME_GLASS, CHIME_RINK, CHIME_DIVE, CHIME_STEAM, CHIME_LIGHT,
        CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR,
        CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE,
-       CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_TRAIL, CHIME_COUNT };
+       CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_TRAIL,
+       CHIME_TURN, CHIME_LINK, CHIME_FADE, CHIME_RISE, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -84,7 +85,19 @@ static void tune_samples(void) {
       // A hollow D, then a lighter answering A with a soft breath.
       a*expf(-10*t)*(.66f*sinf(587.33f*u)+.18f*sinf(1188*u))+
         limit(answer*93,0,1)*expf(-8*answer)*(.52f*sinf(880*u)+
-          .19f*sinf((1767-28*answer)*u)+.046f*grain)
+          .19f*sinf((1767-28*answer)*u)+.046f*grain),
+      // A ceramic ratchet, a pair of crystal tines when light arrives
+      // and a muted falling note when the circuit goes dark.
+      rail*(.49f*grain+.64f*sinf(257*u))+crisp*(.52f*sinf(784*u)+.33f*sinf(1631*u)),
+      a*expf(-7*t)*(.57f*sinf(783.99f*u)+.27f*sinf(1579*u))+
+        limit(answer*96,0,1)*expf(-6*answer)*(.55f*sinf(1174.66f*u)+.14f*sinf(2360*u)),
+      tin*(.64f*sinf((493.88f-307*t)*u)+.31f*sinf((998-615*t)*u))+.11f*grain*rail,
+      // A low gear engages and gives way to three ringing bars. Each
+      // chamber transposes the same interval as its gate rises.
+      steam*(.27f*sinf((122+53*t)*u+.62f*sinf(19*u))+.065f*grain)+
+        tin*(.55f*sinf(293.66f*u)+.15f*sinf(599*u))+
+        limit(answer*71,0,1)*expf(-6*answer)*(.37f*sinf(440*u)+.13f*sinf(887*u))+
+        limit((t-.216f)*69,0,1)*expf(-7*fmaxf(0,t-.216f))*(.39f*sinf(587.33f*u)+.10f*sinf(1185*u))
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

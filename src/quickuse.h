@@ -42,6 +42,14 @@ static D use_quote(Player *p,Hit h) {
     return 0;
   }
   if (a==FRUIT) return 0xd0000000u | (D)h.k | (D)self_sown(h.k)<<22;
+  if(prism(a) && vault_at(h.k)==2) {
+    VaultMap m=vault_map(s.seed,2);
+    int i=vault_mirror(m,h.k);
+    if(gold_turn(2,i)) {
+      int mate=crystal_cell(m.mirror[i+1],W);
+      return design_surface(h) | (D)optic_face(world[mate])<<22;
+    }
+  }
   if (!oven(a)) return design_surface(h);
   // The oven's exact phase, glazing and species fit above its 22-bit
   // cell. Bit 30 separates oven receipts from other surface materials.

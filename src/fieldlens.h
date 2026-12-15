@@ -108,6 +108,7 @@ static void develop_photo(void) {
   rain(&cam);
   beacon_light(&cam);
   rail_scene(&cam);
+  light_scene(lens(&cam),1);
   if (s.far.layout) voyage_scene(&cam);
   gate_scene(&cam,1);
   if (s.hunt.entered) hunt_scene(&cam,1);

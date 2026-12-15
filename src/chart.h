@@ -3,7 +3,7 @@
 // is sent to the host. Keep map controls independent of the journal tabs.
 enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, PLACES=HERD_ROUTE+HERD };
 typedef struct { int x,z; D color; const char *name; } Place;
-_Static_assert(TRACK_PLACE+PLACES<=VISIT_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
+_Static_assert(TRACK_PLACE+PLACES<=VAULT_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
 static bool marking, mineMap, chartZoom;
 static int chartX,chartZ,chartScale=1;
@@ -14,6 +14,7 @@ static bool chart_visible(int x,int z) {
 static int chart_x(int x) { return (x-chartX)/chartScale; }
 static int chart_z(int z) { return (z-chartZ)/chartScale; }
 #include "minechart.h"
+#include "vaultchart.h"
 static int next_parcel(void) {
   float best=1e6f;
   int id=-1;
@@ -183,7 +184,7 @@ static WalkGoal boarding_goal(V q) {
 }
 static int chart_destination(void) {
   if(visit_route(tracking)) return (tracking-VISIT_ROUTE)/2 ? EAST_TOWN : WEST_TOWN;
-  if(tracking==LINE_ROUTE) return CAVES;
+  if(tracking==LINE_ROUTE || vault_route(tracking)) return CAVES;
   if(outing_route(tracking)) return trip_place(tracked_trip());
   if(tracking==1 || tracking==2) return tracking==1 ? WEST_TOWN : EAST_TOWN;
   return tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
@@ -251,10 +252,12 @@ static void change_place(int dir) {
 static void open_chart(void) {
   marking=chartZoom=false;
   mineMap=mine_here(self())>=0;
+  vaultPage=false;
   selectedPlace=chart_destination();
+  if(below_roost(self())) vault_page();
   // Offer the return trip once. Leave the current route untouched until X.
   if (s.lastFall[me].cause && lastShownDeath!=self()->deaths) {
-    mineMap=false;
+    mineMap=vaultPage=false;
     selectedPlace=LAST_FALL;
     lastShownDeath=self()->deaths;
   }
@@ -345,6 +348,7 @@ static void atlas_relief(int x,int z,bool zoom) {
   for(int j=0;j<HOME_SIDE;j++) memcpy(&pixels[38+j][17],relief[j],sizeof relief[j]);
 }
 static void chart(void) {
+  if (vaultPage && has_halls(&s)) { vault_chart();return; }
   if (mineMap && glowdeep()) { mine_chart(); return; }
   Player *p=self();
   if (!place(selectedPlace).name) selectedPlace=CAMP;

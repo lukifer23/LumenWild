@@ -3,7 +3,7 @@
 // cooking, switch state, stock and player identity stay in the world.
 enum { DESIGN_VOLUME=DESIGN_SIDE*DESIGN_SIDE*DESIGN_SIDE };
 static bool building_part(int a) {
-  return rail(a) || (placeable(a) && a!=BUSH) || a==SPROUT || a==DOOR || a==DOOR_TOP ||
+  return projector(a) || prism(a) || a==SENSOR || rail(a) || (placeable(a) && a!=BUSH) || a==SPROUT || a==DOOR || a==DOOR_TOP ||
          a==SHELF || a==OVEN || a==CLOCK_BLOCK || a==MUSIC_BOX || a==CANE || a==TRELLIS;
 }
 static int tile_offset(int x,int y,int z) { return x+8*z+64*y; }
@@ -35,6 +35,7 @@ static bool design_recipe(const Design *d,Blueprint *b) {
 }
 #ifndef HEADLESS
 static int building_material(int a) {
+  if (receiver(a)) return SENSOR;
   if (oven(a)) return OVEN;
   if (a==BLOOM || a==FRUIT) return SPROUT;
   if (bramble(a)) return CANE;
@@ -119,10 +120,11 @@ static Plan design_site(Player *p,Hit h,const Design *d,int facing,Blueprint *b)
       if (a!=DOOR && floor!=GRASS && floor!=DIRT) r.error="PLANT ON EARTH OR MEADOW";
     }
     r.cells[r.n]=k;
-    r.blocks[r.n++]=a;
+    r.blocks[r.n++]=face_light(a,facing);
   }
   // Keep people and creatures out of the whole box, even a hollow
   // room whose walls do not actually touch their bodies.
+  if(!r.error && !light_space(r.blocks,r.n)) r.error="LIGHTWORKS FULL   REMOVE A PART";
   if (!r.error) r.error=site_occupant(x0,cy,z0,x1,y1,z1);
   if (!r.error && obstacle) { r.error="SPACE OCCUPIED"; r.obstacle=obstacle; }
   if (s.mode!=2 && !r.error) for (int i=1;i<ITEMS;i++) if(p->inv[i]<b->cost[i]) {

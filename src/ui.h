@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=22 };
+enum { GUIDE_PAGES=24 };
 enum {
   TITLE,
   CREATE,
@@ -27,6 +27,7 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
   "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN", "TRAIL TENT", "GLASS SPIRE",
   "CEDAR RAIL", "RAIL RUN", "SUN RAIL", "BELL STOP",
+  "SUN LAMP", "TURN PRISM", "RECEIVER", "SUN ARCH",
   "MOSS MILL", "PIE SHOP", "REEF GALLERY", "MOON STAGE"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
@@ -36,7 +37,8 @@ static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 // Reserve the top half of a local route byte for the moving targets.
 // The beacon keeps its original code so its Atlas toggle is shared.
-enum { LINE_ROUTE=127, TRIP_ROUTE=128, VISIT_ROUTE=LINE_ROUTE-DISHES };
+enum { LINE_ROUTE=127, TRIP_ROUTE=128, VISIT_ROUTE=LINE_ROUTE-DISHES, VAULT_ROUTE=VISIT_ROUTE-HALLS };
+static bool vault_route(int n) { return (unsigned)(n-VAULT_ROUTE)<HALLS; }
 static int trip_route(int i) { return i==TRIP_DAWN ? 3 : TRIP_ROUTE+i; }
 static bool outing_route(int n) { return (unsigned)(n-TRIP_ROUTE)<TRIP_DAWN; }
 static int tracked_trip(void) {
@@ -57,7 +59,7 @@ static struct {
 static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1,giftReturn=-1;
 static int paletteBack,paletteReturn=-1;
 static bool palettePlans;
-static int pinnedRecipe=-1,lastIsland;
+static int pinnedRecipe=-1,lastIsland,vaultReturn=-1;
 static bool remember_route(void);
 static bool keeper_available(void);
 static void reset_flight(void);
@@ -78,6 +80,7 @@ static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
 static D copyTrails;
+static bool copyHalls;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -103,6 +106,7 @@ static const char *slot_state(void) {
 #include "hudstyle.h"
 #include "footpath.h"
 #include "trailglow.h"
+#include "lightview.h"
 #include "mineguide.h"
 static void open_chart(void);
 static void openpage(int i) {
@@ -115,7 +119,7 @@ static void openpage(int i) {
     builder.on=false;
   }
   if (i!=BOOK) paletteReturn=-1;
-  if (i!=PLANS && i!=BOOK) { palettePlans=false; journal.planFrom=0; giftReturn=-1; }
+  if (i!=PLANS && i!=BOOK) { palettePlans=false; journal.planFrom=0; giftReturn=vaultReturn=-1; }
   if (i==PLAY) ribbon=(HudMemory){0};
   if (i==MAP) open_chart();
   if (i!=BOOK) planReturn=tradeReturn=-1;
@@ -370,6 +374,11 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       }
       return;
     }
+    if(back && vaultReturn>=0) {
+      int room=vaultReturn;
+      openpage(MAP);vault_page();vaultRoom=room;
+      return;
+    }
     if (back && journal.planFrom) {
       int row=journal.planFrom-1;
       openpage(OUTINGS);
@@ -510,8 +519,9 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      const char *error = copyTrails ?
-        copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,copyTrails) : copyLine ?
+      D add=copyTrails|(copyHalls ? ADD_HALLS : 0);
+      const char *error = add ?
+        copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,add) : copyLine ?
         copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
         copy_slot_as(basepath,slot,destination,occupied,preview_sum,copyLayout) :
         copy_slot(basepath,slot,destination,occupied,preview_sum);
@@ -529,7 +539,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -672,8 +682,10 @@ static void row(int i, int y, const char *label, const char *value) {
   text(266 - 6 * strlen(value), y, cur == i ? TEAL : DIM, 1, "%s", value);
 }
 #include "courtguide.h"
+#include "vaultguide.h"
 static void trail(Player *p) {
   if (s.far.layout && (ferry_bearing(p) || coast_bearing(p))) return;
+  if(vault_bearing(p)) return;
   int i=court_at(fl(p->pos.x),fl(p->pos.z));
   if(court_guide(p,i)) return;
   if ((tracking==LINE_ROUTE || line_way_out()) && by_line(p)) {
@@ -869,7 +881,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
         : s.crit[target].kind == 2 ? (wisp_flare(target) ? "DODGE - R2 ATTACK" : target%2 ? "VIOLET WISP - R2 ATTACK" : "EMBER WISP - R2 ATTACK")
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
-    char action[44];
+    char action[44],lightAction[44];
     if (guardian_id(target)) {
       label="SELECT  RIGHT  Y  JOIN CHALLENGE";
     } else if (target>=0 && s.crit[target].kind==2 && s.journey.charm[me].equipped) {
@@ -927,6 +939,40 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
         label=stage ? a==MUSIC_BOX ? "L2 PLAY MOON STAGE" : "L2 STOP MOON STAGE" :
               a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
       }
+      if(light_part(a)) {
+        bool lit=lit_part(h.k);
+        if(receiver(a)) label=a==SENSOR_WAIT ? "CLEAR THE DOORWAY" :
+           lit ? "RECEIVER ON   R2 MINE" : "RECEIVER   AIM LIGHT HERE";
+        else {
+          snprintf(lightAction,sizeof lightAction,"%s   %s   L2 TURN %s",lit ? names[a] : "DARK PRISM",
+                   bearing_name[optic_face(a)],bearing_name[(optic_face(a)+1)&3]);
+          label=lightAction;
+        }
+      }
+      if(p->belt[p->slot]==BOARD && mounts_sensor(h,pattern)) label="L2 MOUNT RECEIVER";
+      else if((door(a) || a==MUSIC_BOX || a==MUSIC_ON) && light_control(h.k))
+        label=door(a) ? "DOOR OPEN   WALK THROUGH" : "POWERED   TURN THE LIGHT AWAY";
+      int vj=vault_at(h.k);
+      if(vj>=0) {
+        int k=vault_hit(p,h).k,part=world[k];
+        if(part==LIGHT_CACHE) label=room_clear(&s,vj) ? "L2 OPEN LIGHT CACHE" : "POWER THE GATE FIRST";
+        else if(part==EMPTY_CACHE) label="CACHE CLAIMED";
+        else if(door(part)) label=open_door(part) ? "VAULT OPEN" :
+            vj==1 ? "LOCKED   LIGHT BOTH RECEIVERS" : "LOCKED   LIGHT THE RECEIVER";
+        else if(projector(part)) label="SUN LAMP   FOLLOW THE BEAM";
+        else if(receiver(part)) label=part==SENSOR_ON ? "RECEIVER LIT" : "RECEIVER   AIM A BEAM HERE";
+        else if(prism(part)) {
+          VaultMap map=vault_map(s.seed,vj);
+          int d=optic_face(part);
+          if(room_clear(&s,vj)) label=generic;
+          else {
+            snprintf(lightAction,sizeof lightAction,"%s %s   L2 TURN %s",
+                     gold_turn(vj,vault_mirror(map,k)) ? "PAIR" : lit_part(k) ? "PRISM" : "DARK",
+                     bearing_name[d],bearing_name[(d+1)&3]);
+            label=lightAction;
+          }
+        }
+      }
       if (a==LAMP && tank_block(h.k)) label="Y AT GLASS   REMOVE THE FISH FIRST";
       if (a==OVEN) {
         int count=pie_yield(h.k);
@@ -970,7 +1016,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     bool hurt=s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
     int y=grazer_id(target) && !hurt && !external ? closeY :
           fern(target) && !hurt && !external ? 164 : actionY;
-    if ((busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
+    bool wall=target<0 && label==generic && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W);
+    if (!wall && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
       caption(y,fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
@@ -997,8 +1044,10 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   if (busy && !external && (grazer_id(target) || hello>=0 || pilot>=0) && note==names[p->belt[p->slot]]) {
     plate(40,185,14+6*(int)strlen(note),13,0x445a70);
     text(47,188,WHITE,1,"%s",note);
-  } else if (busy || use.action==Y_BOARD || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
-    caption(185,p->ttl ? TEAL : WHITE,note);
+  } else if (busy || use.action==Y_BOARD || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly)) {
+    if(!below_roost(p) || (p->ttl && strcmp(note,needle.line)) || a.timer || builder.on || s.far.sailing[me])
+      caption(185,p->ttl ? TEAL : WHITE,note);
+  }
   if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
     box(94,168,132,13,INK);
     text(-1,171,TEAL,1,"HEARTH WARDS WISPS");
@@ -1156,7 +1205,19 @@ static void guide(void) {
        "IVY    REEF POT     FIVE FISH TANKS","KIO    MOON TART    FESTIVAL STAGE",
        "AT THE PLATE   A EAT OR X EAT AND TRACK","VISIT WHILE THE EFFECT IS ACTIVE",
        "Y TALK   R1 SHARE   KEEP YOUR BONUS","R1 AGAIN TO VIEW THEIR PLAN",
-       "OR START THEN L1   UP FOR GIFT PLANS","Y ON A LOCKED GIFT TO TRACK IT"}};
+       "OR START THEN L1   UP FOR GIFT PLANS","Y ON A LOCKED GIFT TO TRACK IT"},
+      {"PRISM VAULTS   WEST OF GLOWDEEP","SELECT   PICK GLOWDEEP   Y THEN R2",
+       "L1 R1 ROOM   A TRACK THE ROOM","IN THE ROOMS   SELECT OPENS THE CHART",
+       "FOLLOW LIGHT FROM THE FIXED LAMP","L2 TURN A PRISM OR ITS STAND",
+       "AMBER TURN   AIM FOR THE PINK DIAMOND","TWIN TIDE   LIGHT BOTH AT ONCE",
+       "STAR LOOM   GOLD TURNS TWO PRISMS","Y ON THE CHART FOR ONE HINT AT A TIME",
+       "L2 AT THE CACHE   ALL THREE EARN A COAT"},
+      {"LIGHTWORKS   START THEN L1 FOR PLANS","L2 R2 SWITCH SETS   FIND LIGHTS",
+       "EACH PART USES ONE PLANK AND ONE CORE","SUN LAMP   ADD ONE SUNSTONE",
+       "TURN PRISM   ADD GLASS","RECEIVER   ADD A LANTERN",
+       "BEAMS TRAVEL 24 BLOCKS THROUGH GLASS","L2 TURN A LAMP OR PRISM A QUARTER TURN",
+       "MOUNT A RECEIVER ON A DOOR OR MUSIC BOX","TURN THE LIGHT AWAY TO SWITCH IT OFF",
+       "TRY THE SUN ARCH   L2 AT ITS LEFT PRISM"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)

@@ -14,6 +14,9 @@ static int trail_total(D projects) {
 static bool line_choice(void) {
   return !has_line(&info) && (info.crit[WEST_MOTH].kind==MOTH || (copyTrails&ADD_ROOSTS));
 }
+static bool hall_choice(void) {
+  return !has_halls(&info) && (info.crit[WEST_MOTH].kind==MOTH || (copyTrails&ADD_ROOSTS));
+}
 static void examine_island(void) {
   char path[680];
   State t;
@@ -39,6 +42,7 @@ static void trails_button(int b) {
   if(b==6 || (!b && cur==TRAIL_COUNT)) {
     copyTrails=renewal.shown;
     if(!line_choice()) copyLine=false;
+    if(!hall_choice()) copyHalls=false;
     openpage(COPY_SLOT);
     cue(FXPack,.45f,1.1f,0);
     return;
@@ -168,6 +172,9 @@ static void copy_panel(void) {
     text(156,160,WHITE,1,"LANTERN LINE");
     text(156,175,DIM,1,"ADD GLOWDEEP FIRST");
   }
+  if(hall_choice()) {
+    harbor_button(153,187,"R2",copyHalls ? "PRISM VAULTS  ON" : "PRISM VAULTS  OFF",copyHalls ? TEAL : GOLD);
+  } else if(has_halls(&info)) text(156,191,TEAL,1,"PRISM VAULTS INCLUDED");
   box(0,205,SW,35,0x112941);
   if(notice[0]) text(-1,211,PINK,1,"%s",notice);
   else text(-1,211,free ? GOLD : PINK,1,"%s",free ?

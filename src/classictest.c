@@ -44,7 +44,7 @@ static void prove_routes(int runs) {
     assert(!restore_line(&t,work) && valid_line_blocks(&t,work));
     int n=checkpoint_bytes(packet,&t,work);
     Head h;memcpy(&h,packet,sizeof h);
-    assert(h.magic==MAGIC && decode(packet+16,n-16,NULL,h.magic));
+    assert(h.magic==TRAIL_MAGIC && decode(packet+16,n-16,NULL,h.magic));
     assert(terrain_style(&s)==VALE && valid(&s));
     for(int i=0;i<4;i++) {
       if(i) act_tick((Cmd){.slot=0,.op=RECALL});
@@ -195,7 +195,7 @@ static void progress(void) {
   assert(t.crit[FERN].hp==FOUND_ORE && t.crit[EAST_MOTH].hp==4);
   assert(!memcmp(&t.far,&s.far,sizeof s.far) && t.seals==2 && pin_column(&t,2)==W*W);
   int n=checkpoint_bytes(packet,&t,work);
-  assert(decode(packet+16,n-16,NULL,MAGIC));
+  assert(decode(packet+16,n-16,NULL,TRAIL_MAGIC));
   assert(bells_lit(ECHO)==3 && bells_lit(PEARL)==1 && boon(ECHO) && boon(PEARL));
   assert(locked_court(FROST) && locked_court(WEIR));
   assert(world[court_cell(ECHO,0,0,0)]==LAMP && world[court_cell(PEARL,0,0,0)]==GLASS);
@@ -210,19 +210,20 @@ static void classic_photo(const char *name) {
 }
 static void saved_generations(void) {
   static const int expected[]={2008,2016,2084,2196,2260,2388,2488,2500,2516,2704,
-                               2848,3088,3220,3272,3276};
+                               2848,3088,3220,3272,3276,3280};
   _Static_assert(LEN(expected)==LEN(save_formats),"check every saved prefix");
-  const char *tags="456789ABCDEFGHI";
+  const char *tags="456789ABCDEFGHIJ";
   for(int i=0;i<LEN(expected);i++) {
     D magic=((D)tags[i]<<24)|0x004e574cU;
     assert(magic==save_formats[i].magic && state_size(magic)==expected[i]);
     fixture_world(4600+i,i<2 ? 0 : 7,false,false);
-    if(magic==MAGIC) {
+    if(magic==TRAIL_MAGIC || magic==MAGIC) {
       State t=s;
       memcpy(work,world,SZ);
       assert(!restore_trails(&t,work,ADD_COURTS,NULL));
       s=t;memcpy(world,work,SZ);refresh_sky();
     }
+    if(magic==MAGIC) { s.lightworks=HAS_LIGHTWORKS;put(73,20,69,BEND_S); }
     s.p[1].inv[ICE]=31;
     s.vault[WOOL]=55;
     D sum=fixture_file(i+30,PRIMARY,magic),before=digest(world,SZ);
@@ -238,7 +239,7 @@ static void saved_generations(void) {
     assert(!decode(packet+16,header.len-1,&preview,magic));
   }
   assert(!save_format(0x3a4e574cU) && !save_format(MAGIC+0x01000000u));
-  puts("PASS saved formats 4 through 18, exact field lengths, missing terrain, broken pairs and unknown tags");
+  puts("PASS saved formats 4 through 19, exact field lengths, missing terrain, broken pairs and unknown tags");
 }
 static void controller_copy(void) {
   fixture_world(1702,0,false,false);
@@ -286,7 +287,7 @@ static void controller_copy(void) {
   assert(sky==skyRevision && revision==terrainRevision);
   classic_photo("independent-copy");
   button(0);
-  assert(page==PLAY && W==256 && committedHeader.magic==MAGIC && !movedOnLoad);
+  assert(page==PLAY && W==256 && committedHeader.magic==TRAIL_MAGIC && !movedOnLoad);
   assert(s.trails==(ALL_TRAILS^ADD_LAGOON) && !s.lagoon && at(64,18,71)==GLASS);
   assert(s.p[1].inv[STAR]==20 && s.vault[ROSE]==43 && s.court[3] && has_line(&s));
   assert(terrain_style(&s)==VALE && valid_tanks(&s,world) && valid_line_blocks(&s,world));

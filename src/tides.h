@@ -63,7 +63,8 @@ static void cut_line(int id) {
 // structure belongs to terrain and the single occupant belongs to the
 // world. Zero is the sole representation of an unused register.
 static bool tank_glass(int k) {
-  return k>=W*W && k<SZ && world[k]==GLASS && world[k-W*W]==LAMP;
+  return k>=W*W && k<SZ && world[k]==GLASS && world[k-W*W]==LAMP &&
+         !in_halls(k%W,k/(W*W),k/W%W);
 }
 static int tank_index(int k) {
   if (k<W*W || k>=SZ) return -1;
@@ -118,6 +119,8 @@ static bool valid_tanks(const State *t,const U *blocks) {
   for(int i=0;i<TANK_LIMIT;i++) if (t->tides.tank[i]) {
     int k=t->tides.tank[i]&TANK_CELL;
     if(k<area || k>=area*H || blocks[k]!=GLASS || blocks[k-area]!=LAMP) return false;
+    int w=side_of(t);
+    if(has_halls(t) && hall_site(k%w,k/area,k/w%w)) return false;
   }
   return true;
 }

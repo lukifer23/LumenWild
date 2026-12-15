@@ -81,7 +81,7 @@ static V trail_point(int k) {
 static void trail_focus(Lens l,int k,float fraction) {
   V pt=trail_point(k),delta=add(pt,mul(l.eye,-1));
   if(dot(l.forward,delta)<.35f || dot(delta,delta)>144) return;
-  Hit h=trace(l.eye,delta,1.01f,USE_RAY);
+  Hit h=trace(l.eye,delta,1.01f,world[k]==LIGHT_CACHE ? VISUAL_RAY : USE_RAY);
   if(h.k!=k) return;
   float a=((s.tick%42)+fraction)*(2*PI/42);
   V face=add(l.eye,mul(delta,h.t));

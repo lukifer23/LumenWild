@@ -105,7 +105,8 @@ static bool match_block(void) {
   if (s.anglers[me].timer) { msg(p,"REEL IN YOUR LINE FIRST"); return false; }
   if (h.k<0 || in_sight(p,h,6)>=0) { msg(p,"AIM AT A BUILDING BLOCK"); return false; }
   int block=world[h.k],shape=SINGLE,item=block;
-  if (rail(block)) shape=block==BELL_STOP ? RAIL_HALT : block==SUN_RAIL ? RAIL_BOOST : RAIL_TIE;
+  if (light_part(block)) shape=projector(block) ? BEAM_LAMP : prism(block) ? TURN_GLASS : LIGHT_CATCH;
+  else if (rail(block)) shape=block==BELL_STOP ? RAIL_HALT : block==SUN_RAIL ? RAIL_BOOST : RAIL_TIE;
   else if (door(block)) shape=ENTRY;
   else if (oven(block)) shape=KILN;
   else if (block==SHELF) shape=LIBRARY;
@@ -135,6 +136,20 @@ static bool match_block(void) {
   return true;
 }
 #include "miniature.h"
+static const struct { int start;const char *label; } planSets[]={
+  {SINGLE,"BASICS"},{ENTRY,"FITTINGS"},{GARDEN,"VILLAGE"},{TRAIL_POST,"TRAVEL"},
+  {NURSERY,"HOME"},{JAY_ROOST,"FIELD"},{RAIL_TIE,"RAIL"},{BEAM_LAMP,"LIGHTS"},{MOSS_MILL,"GIFTS"}
+};
+static int set_of_plan(int shape) {
+  int n=LEN(planSets)-1;
+  while(n && planSets[n].start>shape) n--;
+  return n;
+}
+static void switch_plans(int step) {
+  int id=(set_of_plan(cur)+LEN(planSets)+step)%LEN(planSets);
+  cur=planSets[id].start;
+  notice[0]=0;
+}
 static void plans_panel(void) {
   static const char *tips[]={
     "ONE BLOCK", "3 WIDE", "3 WIDE  2 HIGH", "3X3 FLOOR", "3 STEPS",
@@ -149,13 +164,15 @@ static void plans_panel(void) {
     "3X3 CLIMB ABOVE THE CHIMES", "3X3 STAND ON MAT   Y CARE",
     "3X4  L2 ON COT TO REST", "3X4  HOLD A TO CLIMB",
     "ON RAIL   Y RIDE", "5 AHEAD   JOIN AT ENDS", "RIDE OVER FOR A BOOST", "AUTO STOP   A DEPART",
+    "L2 TURN   24 BLOCK LIGHT", "L2 TURN BEAM BY 90 DEG",
+    "ATOP DOOR OR MUSIC BOX", "5X3 TURN THE LEFT PRISM",
     "3X3 L2 HARVEST AND SOW", "3X3 TWIN OVENS AND VAULT",
     "3X3 Y AT GLASS   5 TANKS", "3X3 L2 FESTIVAL MUSIC"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"BUILD PLANS");
-  text(157,14,TEAL,1,"%02d/%02d",cur+1,PLAN_COUNT);
+  text(156,14,TEAL,1,"%s",planSets[set_of_plan(cur)].label);
   plate(216,9,94,17,TEAL);
   text(230,14,GOLD,1,"R3 MY PLANS");
   panel(9,34,111,168);
@@ -200,7 +217,9 @@ static void plans_panel(void) {
     text(136,188,PINK,1,"PHOTO SUBJECTS %d/%d",studied(&s.book),research_cost(cur));
   else if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
   else text(136,188,TEAL,1,"%s",tips[cur]);
-  text(-1,210,notice[0] ? PINK : DIM,1,"%s",notice[0] ? notice : !client && listenfd<0 ? "UP DOWN PLAN   SELECT FOR BUILD MODE" : "UP DOWN PLAN    LEFT RIGHT SKIP 4");
+  if(notice[0]) text(-1,210,PINK,1,"%s",notice);
+  else text(-1,210,DIM,1,"UP DOWN %02d/%02d   L2 R2 SET   %s",cur+1,PLAN_COUNT,
+            !client && listenfd<0 ? "SELECT BUILD MODE" : "LEFT RIGHT SKIP 4");
   if(gift) text(-1,225,WHITE,1,"Y %s   A HINT   X TURN   B BACK",tracking==VISIT_ROUTE+cur-MOSS_MILL ? "UNTRACK" : "TRACK GIFT");
   else text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");
 }

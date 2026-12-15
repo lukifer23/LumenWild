@@ -5,24 +5,39 @@ enum { HEADLAMP=1, FINS=2 };
 // Each explorer can choose a different outfit. Outfits 4 through 7 need
 // the corresponding crew seal. Clothing never replaces functional gear.
 typedef struct { const char *name; D coat,scarf; } Outfit;
-enum { MARINER=8, CONDUCTOR, PASTRY_CHEF };
+enum { MARINER=8, CONDUCTOR, PASTRY_CHEF, LAMPLIGHTER };
 static const Outfit outfits[]={
   {"VOYAGER",0x27b6a8,0xf46240},{"SUNSET",0xdb5242,0xffbe4a},
   {"TIDELINE",0x3264bb,0x77eae3},{"MARIGOLD",0xf69d32,0x533188},
   {"FROST",0x62aeef,0xfff7d0},{"ECHO",0x8053bc,0xf7b15c},
   {"PEARL",0xef7195,0x94f8dc},{"CEDAR",0x46925e,0xe2b852},
   {"MARINER",0x275076,0x51e2db},{"CONDUCTOR",0x345274,0xe04739},
-  {"PASTRY CHEF",0xb44549,0xffcc61}
+  {"PASTRY CHEF",0xb44549,0xffcc61},{"LAMPLIGHTER",0x1e5867,0xffb940}
 };
 static bool line_complete(const State *t) {
   for(int i=0;i<N;i++) if(t->railway.log[i].trips) return true;
   return false;
 }
 // The original islands without a railway have no conductor row.
-static int style_count(void) { return CONDUCTOR+has_line(&s)+(dishes_served(&s)>0); }
-static int style_id(int row) { return row==CONDUCTOR && !has_line(&s) ? PASTRY_CHEF : row; }
-static int style_row(int id) { return id==PASTRY_CHEF && !has_line(&s) ? CONDUCTOR : id; }
+static bool style_visible(int id) {
+  if(id==CONDUCTOR) return has_line(&s);
+  if(id==PASTRY_CHEF) return dishes_served(&s)>0;
+  if(id==LAMPLIGHTER) return claimed_rooms(&s)>0;
+  return true;
+}
+static int style_row(int id) {
+  int row=id;
+  for(int i=CONDUCTOR;i<id;i++) row-=!style_visible(i);
+  return row;
+}
+static int style_count(void) { return style_row(LEN(outfits)); }
+static int style_id(int row) {
+  if(row<0) return -1;
+  for(int i=0;i<LEN(outfits);i++) if(style_visible(i) && row--==0) return i;
+  return -1;
+}
 static bool outfit_ready(int index) {
+  if (index==LAMPLIGHTER) return claimed_rooms(&s)==HALLS;
   if (index==PASTRY_CHEF) return dishes_served(&s)==DISHES;
   if (index==CONDUCTOR) return line_complete(&s);
   if (index==MARINER) return tide_count(&s)>=4;

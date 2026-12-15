@@ -12,12 +12,13 @@ static int render_entry(int,char **) __attribute__((unused));
 enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RIDGE_VIEW,
        TANKS, TANK_NIGHT, TANK_NEAR, TANK_FAR, BUILDER, FACADE, DEN_VIEW, PIER_VIEW,
        CLOUD_VIEW, MAIL_DRIVER, MAIL_CHASE, MAIL_PAIR, MAIL_SURFACE, MAIL_SKY_PAIR,
-       YARD_FIRST, TRAIL_ROAD=YARD_FIRST+YARD_GAME, TRAIL_BELL, TRAIL_SEARCH,
-       VIEW_COUNT, FRAMES=64 };
+       YARD_FIRST, TRAIL_ROAD=YARD_FIRST+YARD_GAME, TRAIL_BELL, TRAIL_SEARCH, LIGHT_DOOR, LIGHT_LIMIT_VIEW,
+       HALL_SURFACE, HALL_AMBER, HALL_TIDE, HALL_LOOM, VIEW_COUNT, FRAMES=64 };
 static const char *cases[]={
   "camp","market","descent","ascent","dusk","reef","storm","flight",
   "glass","night","near","far","wide","plan","den","pier","harbor","driver","chase","pair","viaduct","sky-pair",
-  "plain","pump","rain","festival","tray","bank","mills","stages","face","lights","notes","detour"};
+  "plain","pump","rain","festival","tray","bank","mills","stages","face","lights","notes","detour","sun-arch","192-lamps",
+  "vault-surface","amber","twin-tide","star-loom"};
 _Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
 
 static void enter_scene(int i) {
@@ -28,7 +29,38 @@ static void enter_scene(int i) {
   set_projection(195);
   third=i==MARKET || i==STORM_VIEW || i==RIDGE_VIEW;
   pattern=SINGLE;tracking=0;walkRoute.state=WALK_IDLE;
-  if(i>=TRAIL_ROAD) {
+  if(i>=HALL_SURFACE) {
+    generate_world(1701,1,true);
+    memset(gateFlash,0,sizeof gateFlash);
+    if(i==HALL_SURFACE) return;
+    int j=i-HALL_AMBER;
+    VaultMap m=vault_map(s.seed,j);
+    nc=0;
+    for(int r=0;r<m.count;r++) {
+      Crystal c=m.mirror[r];
+      assert(change(crystal_cell(c,W),BEND_N+((c.aim+3*(r+1==m.count))&3)));
+    }
+    drive_receivers();
+    assert(!room_clear(&s,j));
+  } else if(i>=LIGHT_DOOR) {
+    generate(1702,1);
+    for(int x=48;x<82;x++) for(int z=48;z<97;z++) {
+      put(x,29,z,(x+z)%3 ? ROCK : TILES);
+      for(int y=30;y<H;y++) put(x,y,z,AIR);
+    }
+    refresh_sky();nc=0;
+    Player *p=self();
+    p->pos=v(64.5f,30,69.5f);p->ground=1;p->slot=0;p->belt[0]=BOARD;
+    p->yaw=0;p->pitch=-atan2f(1.57f,5.f);
+    if(i==LIGHT_DOOR) {
+      for(int k=1;k<ITEMS;k++) p->inv[k]=60;
+      use_pattern(p,aim(p),SUN_ARCH);
+      assert(lightGrid.count==3 && at(62,32,64)==BEND_N);
+    } else {
+      for(int j=0;j<LIGHT_LIMIT;j++) assert(change(idx(52,30+j%6,56+j/6),SUN_E));
+      assert(lightGrid.count==LIGHT_LIMIT);
+    }
+  } else if(i>=TRAIL_ROAD) {
     generate(1701,1);
     assert(expand_world(1,0));
     tracking=TRACK_PLACE+(i==TRAIL_ROAD ? FROST : i==TRAIL_BELL ? ECHO : RALLY);
@@ -54,6 +86,46 @@ static void enter_scene(int i) {
   }
 }
 static void move_camera(int scene,int frame) {
+  if(scene>=HALL_SURFACE) {
+    Player *p=self();
+    float a=2*PI*frame/FRAMES;
+    s.tick=4651+frame*30/55;
+    if(scene==HALL_SURFACE) {
+      p->pos=v(64.5f,18,66.5f);p->yaw=a;p->pitch=.35f*sinf(2*a)-.17f;
+      return;
+    }
+    int j=scene-HALL_AMBER;
+    p->pos=v(46.64f+.15f*cosf(a),HALL_Y,room_z(j)+.5f+1.09f*sinf(a));
+    p->yaw=-PI*.5f+.45f*sinf(a);p->pitch=.04f+.22f*cosf(a);
+    p->ground=1;
+    if(frame==12) {
+      VaultMap m=vault_map(s.seed,j);
+      use_light(p,crystal_cell(m.mirror[m.count-1],W));
+      drive_receivers();
+      assert(room_clear(&s,j));
+      gateFlash[j].tick=s.tick;gateFlash[j].seed=s.seed;gateFlash[j].w=W;
+    }
+    assert(!blocked(p->pos));
+    return;
+  }
+  if(scene>=LIGHT_DOOR) {
+    Player *p=self();
+    float a=2*PI*frame/FRAMES;
+    s.tick=DAY*3/4+frame*30/55;
+    nc=0;
+    if(scene==LIGHT_DOOR) {
+      assert(change(idx(62,32,64),BEND_N+frame/16));
+      drive_receivers();
+      assert((at(64,30,64)==OPEN_DOOR)==(frame/16==1));
+      p->pos=v(64.5f+2.5f*sinf(a),30,67.9f+1.5f*cosf(a));
+      p->yaw=-.54f*sinf(a);p->pitch=.086f+.15f*cosf(a);
+    } else {
+      p->pos=v(64.5f+8.f*sinf(a),30+.91f*(1+cosf(a)),89.f+.65f*cosf(a));
+      p->yaw=.23f*sinf(a);p->pitch=.14f*cosf(a);
+    }
+    assert(!blocked(p->pos));
+    return;
+  }
   if(scene>=TRAIL_ROAD) {
     Player *p=self();
     float f=frame/(float)FRAMES,a=2*PI*f;
@@ -214,5 +286,5 @@ int main(int argc,char **argv) {
   if(check)closeups();
   stop_worker();
   SDL_Quit();
-  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights\n",VIEW_COUNT*FRAMES);
+  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights and prism vaults\n",VIEW_COUNT*FRAMES);
 }

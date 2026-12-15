@@ -166,6 +166,16 @@ static void draw_hand(Player *p) {
   cube(l,arm,0,.062f,.019f,.045f,.009f,.116f,lit(fabric,326));
   cube(l,arm,-.062f,.008f,.025f,.007f,.036f,.114f,lit(fabric,161));
   cube(l,arm,0,0,.052f,.132f,.132f,.014f,outfits[s.outfit[me]].scarf);
+  if(s.outfit[me]==LAMPLIGHTER) {
+    D fogglass=lit(TEAL,244+fl(36*sinf(s.tick*.16f)));
+    cube(l,arm,0,0,.022f,.132f,.134f,.033f,0x20a08b);
+    for(int side=-1;side<=1;side+=2) {
+      cube(l,arm,.053f*side,.066f,.017f,.017f,.01f,.098f,GOLD);
+      cube(l,arm,0,.07f,.021f*side,.091f,.008f,.011f,fogglass);
+    }
+    cube(l,arm,-.068f,.003f,.018f,.01f,.062f,.052f,GOLD);
+    cube(l,arm,-.074f,.003f,.018f,.007f,.035f,.028f,fogglass);
+  }
   if (s.outfit[me]==PASTRY_CHEF) {
     cube(l,arm,0,0,.022f,.13f,.138f,.043f,WHITE);
     for(int i=0;i<4;i++) for(int j=0;j<2;j++)

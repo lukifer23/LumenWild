@@ -52,6 +52,42 @@ static void arrival_sample(void) {
   assert(voiceIndex==first+1);
   puts("PASS one audible arrival response across repeated frames, toggle and menu return");
 }
+static void relay_samples(void) {
+  generate(819,1);
+  int oldPage=page;
+  bool before=liveEffects;
+  page=PLAY;liveEffects=true;
+  self()->pos=v(60.5f,31,65.5f);
+  int start=idx(60,32,64);
+  unsigned sounds=voiceIndex,glints=emitted;
+  int kinds[][3]={{BEND_W,BEND_N,CHIME_TURN},{SENSOR,SENSOR_ON,CHIME_LINK},
+                  {SENSOR_ON,SENSOR_WAIT,CHIME_FADE}};
+  for(int i=0;i<LEN(kinds);i++) {
+    memset(voices,0,sizeof voices);
+    edit_effect(start,kinds[i][0],kinds[i][1]);
+    assert(voiceIndex==sounds+i+1 && voices[(sounds+i)%LEN(voices)].pcm==chimes[kinds[i][2]]);
+    unsigned base=audibleSamples;
+    render(NULL,600);
+    assert(audibleSamples>base+1100);
+  }
+  assert(emitted==glints+22);
+  edit_effect(start,SENSOR_WAIT,SENSOR);
+  edit_effect(start+24,SENSOR,SENSOR_ON);
+  assert(voiceIndex==sounds+3 && emitted==glints+22);
+  sound=0;edit_effect(start,SUN_N,SUN_E);assert(voiceIndex==sounds+3);
+  sound=6;
+  generate_world(819,1,true);
+  int gate=vault_door(1,W);
+  self()->pos=v(42.5f,4,room_z(1)+.5f);
+  edit_effect(gate,DOOR,OPEN_DOOR);
+  edit_effect(gate+W*W,DOOR_TOP,OPEN_TOP);
+  assert(voiceIndex==sounds+4 && voices[(sounds+3)%LEN(voices)].pcm==chimes[CHIME_RISE]);
+  assert(gateFlash[1].seed==s.seed && gateFlash[1].tick==s.tick);
+  edit_effect(vault_prize(1,W),LIGHT_CACHE,EMPTY_CACHE);
+  assert(voiceIndex==sounds+10 && emitted==glints+59);
+  liveEffects=before;page=oldPage;
+  puts("PASS turn, power, release, one rising gate sound for the pair, reward glints, distance and silent waiting");
+}
 static void court_samples(void) {
   generate(71,1);
   court_feedback(false);
@@ -376,6 +412,7 @@ int main(int argc,char **argv) {
   combat_samples();
   charm_samples();
   arrival_sample();
+  relay_samples();
   project_samples();
   host_thanks();
   supper_samples();

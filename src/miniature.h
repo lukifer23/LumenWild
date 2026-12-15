@@ -87,7 +87,7 @@ static void miniature(const Blueprint *b,int face,bool personal,int cx,int cy,in
     }
     for(int j=0;j<b->n;j++) {
       int i=order[j];
-      miniature_block(x[i],z[i],k,b->parts[i].block,shade[i],joins[i] ? joins[i] : face&1 ? 10 : 5);
+      miniature_block(x[i],z[i],k,face_light(b->parts[i].block,face),shade[i],joins[i] ? joins[i] : face&1 ? 10 : 5);
     }
     return;
   }

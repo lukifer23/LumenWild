@@ -33,6 +33,7 @@ static void preview(Player *cam) {
   if (p->mine || s.loss || p->cool || stroke.intent)
     return;
   Hit h = build_hit(p,aim(p),pattern);
+  if(!builder.on && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W)) return;
   if (!builder.on && h.k>=0 && line_reservation(h.k%W,h.k/(W*W),h.k/W%W)) return;
   if (cast_cell(p,h)>=0 || attack_target(p,h)>=0 || (mining && punch)) return;
   if (gate_aim(p,h)>=0) return;
@@ -80,6 +81,9 @@ static void preview(Player *cam) {
   if (plan.error || plan.shape) {
     char label[44];
     if (plan.error) plan_problem(&plan,label,sizeof label);
+    else if(plan.shape==TURN_GLASS || plan.shape==BEAM_LAMP)
+      snprintf(label,sizeof label,"L2 %s   %s",shapes[plan.shape],bearing_name[optic_face(plan.blocks[0])]);
+    else if(plan.shape==LIGHT_CATCH) snprintf(label,sizeof label,"L2 MOUNT RECEIVER");
     else if (plan.shape>=GARDEN)
       snprintf(label,sizeof label,"L2 %s  %d BLOCKS",shapes[plan.shape],plan.n);
     else

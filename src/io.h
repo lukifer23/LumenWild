@@ -16,9 +16,10 @@
 #define HERD_MAGIC 0x464e574cU
 #define RAIL_MAGIC 0x474e574cU
 #define COOK_MAGIC 0x484e574cU
-#define MAGIC 0x494e574cU
+#define TRAIL_MAGIC 0x494e574cU
+#define MAGIC 0x4a4e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
-_Static_assert(offsetof(State,trails)==3272 && sizeof(State)==3276,"preserve v17 body");
+_Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
 _Static_assert(offsetof(State,herd)==2848,"preserve v14 body");
 _Static_assert(offsetof(State,tides)==2704,"preserve v13 body");
@@ -27,7 +28,8 @@ _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 39
+_Static_assert(offsetof(State,lightworks)==3276 && sizeof(State)==3280,"preserve v18 body");
+#define WIRE_REV 40
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && sizeof(Cmd)==160,"control message sizes");
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
@@ -95,7 +97,8 @@ static const SaveFormat save_formats[]={
   {HERD_MAGIC,    offsetof(State,railway),"38"},
   {RAIL_MAGIC,    offsetof(State,cook),"40"},
   {COOK_MAGIC,    offsetof(State,trails),"41"},
-  {MAGIC,         sizeof(State),"42"}
+  {TRAIL_MAGIC,   offsetof(State,lightworks),"42"},
+  {MAGIC,         sizeof(State),"43"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -120,7 +123,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->trails ? MAGIC : dishes_served(state) ? COOK_MAGIC :
+  D magic=state->lightworks ? MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
           fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC :
@@ -188,7 +191,7 @@ static bool valid_ports(const State *t) {
   return true;
 }
 static bool valid(State *t) {
-  if (!valid_ports(t)) return false;
+  if (!valid_ports(t) || !valid_halls(t)) return false;
   if (!name_ok(t->name)) return false;
   for(int i=0;i<STUDIES;i++) if (t->book.best[i]>100) return false;
   const Voyage *f=&t->far;
@@ -235,6 +238,7 @@ static bool valid(State *t) {
     if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
   for (int i=0;i<N;i++)
     if (t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
+        (t->outfit[i]==LAMPLIGHTER && claimed_rooms(t)!=HALLS) ||
         (t->outfit[i]==PASTRY_CHEF && dishes_served(t)!=DISHES) ||
         (t->outfit[i]==MARINER && tide_count(t)<4) || (t->outfit[i]==CONDUCTOR && !line_complete(t)) ||
         t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
@@ -303,10 +307,14 @@ static bool decode(U *a, int n, State *preview, D magic) {
     return false;
   memcpy(&t, a, bytes);
   int cells=volume_of(&t);
-  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work))
+  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work) || !valid_hall_blocks(&t,work))
     return false;
+  int devices=0;
   for (int i = 0; i < cells; i++)
-    if (!valid_block(work[i]) || (rail(work[i]) && !t.railway.kind))
+    if ((work[i]>=LIGHT_CACHE && (!has_halls(&t) || (i!=vault_prize(0,side_of(&t)) &&
+          i!=vault_prize(1,side_of(&t)) && i!=vault_prize(2,side_of(&t))))) ||
+        (light_part(work[i]) && (!(t.lightworks&HAS_LIGHTWORKS) || ++devices>LIGHT_LIMIT)) ||
+        !valid_block(work[i]) || (rail(work[i]) && !t.railway.kind))
       return false;
   if (preview) {
     *preview = t;
@@ -1068,19 +1076,51 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       t.far.rules!=s.far.rules || has_line(&t)!=has_line(&s) || t.railway.kind<s.railway.kind || !t.p[me].active) return false;
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
+  if((s.lightworks&~t.lightworks)!=0 || has_halls(&s)!=has_halls(&t)) return false;
+  bool hallEdits=false;
+  int devices=lightGrid.count;
+  bool checkLights=false;
   D indexes[WIRE_EDITS];
   for (int i=0;i<count;i++) {
     memcpy(indexes+i,a+5*i,4);
     if (indexes[i]>=(D)SZ || !valid_block(a[5*i+4]) || (rail(a[5*i+4]) && !t.railway.kind)) return false;
     int k=indexes[i];
+    int after=a[5*i+4],before=world[k];
+    if(!hall_change(k,before,after)) return false;
+    if(vault_at(k)>=0) hallEdits=true;
+    if(light_part(after) && !(t.lightworks&HAS_LIGHTWORKS)) return false;
+    // A relay and the door it powers can both change twice in a tick.
+    // Check intermediate counts too, before touching the live world.
+    if(light_part(after) || light_part(before) || checkLights) {
+      checkLights=true;
+      for(int j=i-1;j>=0;j--) if(indexes[j]==indexes[i]) { before=a[5*j+4];break; }
+      devices+=light_part(after)-light_part(before);
+      if(devices>LIGHT_LIMIT) return false;
+    }
     if (line_reservation(k%W,k/(W*W),k/W%W) && world[k]!=a[5*i+4]) return false;
   }
   // Supports, occupants and edits may all arrive in the same tick.
   BlockRead pending={world,indexes,a,count};
+  if(has_halls(&t) && (hallEdits || s.lightworks!=t.lightworks)) {
+    // Validate the final pair, state and reward before mutating either.
+    for(int j=0;j<HALLS;j++) {
+      int k=vault_door(j,W),base=room_clear(&t,j) ? OPEN_DOOR : DOOR;
+      if(final_block(pending,k)!=base || final_block(pending,k+W*W)!=base+1 ||
+         final_block(pending,vault_prize(j,W))!=(room_taken(&t,j) ? EMPTY_CACHE : LIGHT_CACHE)) return false;
+      if(room_clear(&t,j) && !room_clear(&s,j)) {
+        VaultMap m=vault_map(t.seed,j);
+        for(int i=0;i<m.lanes;i++)
+          if(final_block(pending,crystal_cell(m.goal[i],W))!=SENSOR_ON) return false;
+        for(int i=0;i<m.count;i++)
+          if(final_block(pending,crystal_cell(m.mirror[i],W))!=BEND_N+m.mirror[i].aim) return false;
+      }
+    }
+  }
   if(!valid_carriages(&t,pending)) return false;
   for (int j=0;j<TANK_LIMIT;j++) if (t.tides.tank[j]) {
     int k=t.tides.tank[j]&TANK_CELL;
-    if (final_block(pending,k)!=GLASS || final_block(pending,k-W*W)!=LAMP) return false;
+    if (in_halls(k%W,k/(W*W),k/W%W) ||
+        final_block(pending,k)!=GLASS || final_block(pending,k-W*W)!=LAMP) return false;
   }
   effect_group(count);
   for (int i=0;i<count;i++) {
@@ -1176,9 +1216,7 @@ static void transmit(Cmd c) {
   memcpy(packet+16,&c,bytes);
   enqueue(peers,wrap(2,bytes));
 }
-static void broadcast(void) {
-  if (listenfd < 0)
-    return;
+static int encode_tick(void) {
   U *a=packet+16;
   *a++=nc;
   for (int j=0;j<nc;j++) {
@@ -1189,7 +1227,12 @@ static void broadcast(void) {
   memcpy(a,&stamp,sizeof stamp);
   a+=sizeof stamp;
   int n=pack(a,(U *)&s,sizeof s);
-  n=wrap(3,n+1+5*nc+sizeof stamp);
+  return wrap(3,n+1+5*nc+sizeof stamp);
+}
+static void broadcast(void) {
+  if (listenfd < 0)
+    return;
+  int n=encode_tick();
   for (int i=1;i<N;i++)
     if (peers[i].id) enqueue(peers+i,n);
 }

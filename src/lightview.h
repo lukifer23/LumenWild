@@ -1,0 +1,153 @@
+#pragma once
+// Clip once, then draw a narrow strip in screen space. Interpolate 1/z
+// and distance/z so the bright flecks travel at the same world speed
+// even on a grazing view. No voxel or character under the beam is edited.
+// In a dense build, a distant shaft is already narrower than a terrain
+// sample. Blend its two nearest pixels and keep the travelling bright
+// spots. Multiplying by inverse depth avoids a division per sample.
+static void fine_strip(bool swap,int left,int right,float p0,float q0,float q1,
+                       float iz,float end,float span,D color) {
+  int h=swap ? SW : SH;
+  D core=mix(color,WHITE,89);
+  float df=(end-iz)*span,dv=(q1-q0)*span;
+  for(int i=left;i<=right;i++) {
+    float v=q0+(i-p0)*dv,f=iz+(i-p0)*df;
+    int u=fl(v+.5f);
+    if((unsigned)u>=(unsigned)h) continue;
+    int x=swap ? u : i,y=swap ? i : u;
+    if((depth[y][x]+.012f)*f>=1) pixels[y][x]=core;
+    int k=u+(u<v ? 1 : -1);
+    if((unsigned)k>=(unsigned)h) continue;
+    x=swap ? k : i; y=swap ? i : k;
+    if((depth[y][x]+.012f)*f>=1)
+      pixels[y][x]=mix(pixels[y][x],color,64+(int)(292*fabsf(v-u)));
+  }
+}
+static void light_strip(Lens l,V base,V axis,float length,float clock,D color,bool dense) {
+  if(length<.03f) return;
+  V a=add(base,mul(l.eye,-1));
+  float z=dot(l.forward,a),dz=dot(l.forward,axis);
+  float lo=0,hi=length;
+  const float near=.24f;
+  if(dz>.00001f) {
+    lo=fmaxf(lo,(near-z)/dz);
+    hi=fminf(hi,(farclip-z)/dz);
+  } else if(dz<-.00001f) {
+    lo=fmaxf(lo,(farclip-z)/dz);
+    hi=fminf(hi,(near-z)/dz);
+  } else if(z<near || z>farclip) return;
+  if(hi<=lo) return;
+  V one=add(a,mul(axis,lo)),two=add(a,mul(axis,hi));
+  float iz=1/(z+dz*lo),end=1/(z+dz*hi);
+  float x0=160+focal*dot(l.right,one)*iz,y0=120-focal*dot(l.up,one)*iz;
+  float x1=160+focal*dot(l.right,two)*end,y1=120-focal*dot(l.up,two)*end;
+  if((x0< -9 && x1< -9) || (x0>SW+9 && x1>SW+9) ||
+     (y0< -9 && y1< -9) || (y0>SH+9 && y1>SH+9)) return;
+  bool swap=fabsf(y1-y0)>fabsf(x1-x0);
+  float p0=swap ? y0 : x0,p1=swap ? y1 : x1;
+  float q0=swap ? x0 : y0,q1=swap ? x1 : y1;
+  int width=swap ? SH : SW,height=swap ? SW : SH;
+  int left=max(0,fl(fminf(p0,p1)+.5f)),right=min(width-1,fl(fmaxf(p0,p1)+.5f));
+  float span=fabsf(p1-p0)>.0001f ? 1/(p1-p0) : 0;
+  if(dense && iz<.17f && end<.17f && fabsf(p1-p0)>1) {
+    fine_strip(swap,left,right,p0,q0,q1,iz,end,span,color);
+    return;
+  }
+  for(int i=left;i<=right;i++) {
+    float t=limit((i-p0)*span,0,1);
+    float f=iz+t*(end-iz),d=1/f;
+    float v=q0+t*(q1-q0);
+    int center=fl(v+.5f);
+    if(center< -8 || center>height+8) continue;
+    float u=(lo*iz+t*(hi*end-lo*iz))*d;
+    float wave=(u-clock)*.5f;
+    wave-=fl(wave);
+    float pulse=limit(1-fminf(wave,1-wave)*10,0,1);
+    float radius=limit(.023f*focal*f,.85f,3.2f)+pulse*.87f;
+    int outer=min(8,(int)(radius*2+2));
+    for(int k=max(0,center-outer);k<=min(height-1,center+outer);k++) {
+      int x=swap ? k : i,y=swap ? i : k;
+      if(d>depth[y][x]+.012f) continue;
+      float r=fabsf(k-v);
+      D ink=r<radius*(.4f+.47f*pulse) ? WHITE : color;
+      int strength=r<=radius ? 227 : (int)(93*(outer+.5f-r)/(outer+.5f-radius));
+      pixels[y][x]=mix(pixels[y][x],ink,strength);
+    }
+  }
+}
+#include "vaultglow.h"
+static void light_scene(Lens l,float fraction) {
+  vault_lights(l,fraction);
+  if(!lightGrid.count) return;
+  trace_lights();
+  float t=(s.tick%72+fraction)/12.f;
+  int nearbyBeams=0;
+  if(lightGrid.count>24) for(int i=0;i<lightGrid.count;i++) {
+    if(lightGrid.distance[i]<=1) continue;
+    int k=lightGrid.cells[i];
+    if(fabsf(k/(W*W)+.5f-l.eye.y)>14) continue;
+    float area=farclip+lightGrid.distance[i]*.5f;
+    if(fabsf(k%W+.5f-l.eye.x)<area && fabsf(k/W%W+.5f-l.eye.z)<area) nearbyBeams++;
+  }
+  bool dense=nearbyBeams>24;
+  for(int i=0;i<lightGrid.count;i++) {
+    int k=lightGrid.cells[i],a=world[k];
+    V q=v(k%W+.5f,k/(W*W)+.5f,k/W%W+.5f);
+    V diff=add(q,mul(l.eye,-1));
+    if(fabsf(diff.y)>farclip) continue;
+    float z=dot(l.forward,diff);
+    bool active=lightGrid.lit[i];
+    bool close=z>.3f && z<14 && fabsf(dot(l.right,diff))<view_span(z)+1;
+    if(receiver(a)) {
+      if(close && active) {
+        float phase=t*PI;
+        for(int j=0;j<4;j++) {
+          float angle=phase+PI*.5f*j;
+          V corner=v(cosf(angle)*.59f,.51f+.11f*sinf(angle*2),sinf(angle)*.59f);
+          trail_glint(l,add(q,corner),.058f,j&1 ? TEAL : WHITE,382);
+        }
+      }
+      continue;
+    }
+    int dir=optic_face(a);
+    V axis=v(glowX[dir],0,glowZ[dir]);
+    D col=projector(a) ? 0xffaf2e : active ? 0x50faff : 0x79a3da;
+    if(active && lightGrid.distance[i]>1) {
+      V start=add(q,mul(axis,.51f));
+      float len=.5f*lightGrid.distance[i]-.52f;
+      light_strip(l,start,axis,len,t,col,dense);
+      if(len>1 && z<14 && z>-len && fabsf(diff.y)<9) {
+        for(float run=fmodf(t,2);run<len;run+=2) {
+          V pulse=add(start,mul(axis,run));
+          trail_glint(l,pulse,.096f,col,118);
+          trail_glint(l,pulse,.038f,WHITE,318);
+        }
+      }
+      if(lightGrid.distance[i]<2*LIGHT_SPAN) {
+        V hit=add(start,mul(axis,len));
+        trail_glint(l,hit,.16f,col,113);
+        trail_glint(l,hit,.061f,WHITE,396);
+      }
+    }
+    if(!close || z>9 || k+W*W>=SZ || solid(world[k+W*W])) continue;
+    // A floating arrow shows the new bearing after each turn. Mounts
+    // with a cap still have the direction inlaid on their side faces.
+    V above=add(q,v(0,.70f+.035f*sinf(t*PI),0));
+    V cross=v(-axis.z,0,axis.x);
+    if(prism(a) && vault_at(k)==2 && world[k-W*W]==LAMP) {
+      // Twin brass marks have the same meaning as on the vault chart.
+      col=GOLD;
+      for(int side=-1;side<=1;side+=2) {
+        V fleck=add(above,mul(cross,.34f*side));
+        trail_glint(l,fleck,.078f,GOLD,323);
+        trail_glint(l,fleck,.038f,WHITE,370);
+      }
+    }
+    for(int j=-3;j<=3;j++)
+      trail_glint(l,add(above,mul(axis,j*.084f)),.072f,j==3 ? WHITE : col,408);
+    for(int j=0;j<=1;j++) for(int sign=-1;sign<=1;sign+=2) {
+      V wing=add(mul(axis,.165f-j*.084f),mul(cross,sign*(.09f+j*.084f)));
+      trail_glint(l,add(above,wing),.070f,col,412);
+    }
+  }
+}

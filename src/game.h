@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.2"
+#define LUMENWILD_VERSION "4.3"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -171,7 +171,10 @@ static void paint(void) {
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
-    if(page==PLAY && !sky.active && !training) rail_scene(&cam);
+    if(page==PLAY && !sky.active && !training) {
+      rail_scene(&cam);
+      light_scene(lens(&cam),poseFraction);
+    }
     if(page==PLAY && riding(me) && !s.loss && !down(me)) {
       draw_motes(&cam);
       if(!external) {
@@ -439,8 +442,23 @@ static void sleep_controls(bool sleeping) {
 #include "railinput.h"
 static void trigger_edge(int t) {
   if (freeze) return;
+  if(page==PLANS) {
+    switch_plans(t ? 1 : -1);
+    cue(FXTurn,.46f,t ? 1.15f : .9f,0);
+    return;
+  }
+  if(page==COPY_SLOT && t && hall_choice()) {
+    copyHalls=!copyHalls;
+    notice[0]=0;
+    cue(FXPack,.42f,copyHalls ? 1.18f : .84f,0);
+    return;
+  }
   if (page==MAP) {
-    if (!t) atlas_herd();
+    if(!cur && mineMap && has_halls(&s) && t) {
+      if(vaultPage) vaultPage=false; else vault_page();
+      freeze=1;
+      chime(CHIME_TURN,.43f,vaultPage ? 1.19f : .86f,0);
+    } else if (!t) atlas_herd();
     else if (!cur && !mineMap) {
       hideLights=!hideLights;
       chime(hideLights ? CHIME_DROP : CHIME_TRAIL,.38f,hideLights ? .83f : 1.13f,0);
@@ -482,6 +500,11 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if(page==MAP && !cur && vaultPage) {
+    vault_button(b);
+    cue(b==1 ? FXBack : FXTurn,.42f,1,0);
+    return;
+  }
   if (page==COOKBOOK) { cook_button(b,millis()); return; }
   if (tram_button(b)) return;
   if (page==NAME_ENTRY) { inscription_button(b); return; }
@@ -849,6 +872,7 @@ static void key(SDL_Scancode k) {
       next.bits |= FLY;
     break;
   case SDL_SCANCODE_R:
+    if (page==PLANS) trigger_edge(0);
     if (page==MAP) atlas_herd();
     if (page == PLAY)
       next.bits |= USE;

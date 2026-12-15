@@ -79,6 +79,7 @@ static void restore_route(bool fresh) {
     tracking=visit_open(b.route-VISIT_ROUTE) ? b.route : 0;
     return;
   }
+  if (vault_route(b.route) && has_halls(&s)) { tracking=b.route; return; }
   if (b.route==LINE_ROUTE && has_line(&s)) { tracking=b.route; return; }
   if (outing_route(b.route)) {
     tracking=trip_done(b.route-TRIP_ROUTE) ? 0 : b.route;

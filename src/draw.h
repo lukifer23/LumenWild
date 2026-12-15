@@ -177,6 +177,58 @@ static void textures(void) {
                 (i==RUNE || i==AWAKENED) ? mix(INK,tint[i],118) : INK;
             break;
           }
+          case LIGHT_CACHE: case EMPTY_CACHE: {
+            bool empty=i==EMPTY_CACHE;
+            int u=min(x,7-x),v=min(y,7-y);
+            D bronze=empty ? 0x467981 : 0xb5542d;
+            D rim=empty ? 0x87a6a8 : GOLD;
+            col=0x163250;
+            if(side==1) {
+              if(!u || !v) col=u+v==1 ? rim : bronze;
+              else if(!empty && u+v>=4) col=u+v==6 ? WHITE : u+v==5 ? TEAL : GOLD;
+              else col=empty ? 0x0e1b2d : INK;
+            } else {
+              if(!u) col=!v || y==2 ? rim : bronze;
+              else if(!v) col=bronze;
+              else if(y==1 || y==6) col=rim;
+              else if(y==3) col=INK;
+              if(u+v>=5) col=empty ? INK : u+v==6 ? WHITE : TEAL;
+              else if(u+v==4) col=rim;
+              else if(u==1 && v==2) col=empty ? bronze : 0xed9940;
+            }
+            b=240+r%31;
+            break;
+          }
+          case SUN_N: case SUN_E: case SUN_S: case SUN_W:
+          case BEND_N: case BEND_E: case BEND_S: case BEND_W:
+          case SENSOR: case SENSOR_ON: case SENSOR_WAIT: {
+            int u=min(x,7-x),v=min(y,7-y);
+            bool start=projector(i),end=receiver(i);
+            int dir=optic_face(i);
+            D rim=start ? 0xbc6236 : end ? 0x8e5090 : 0x25859d;
+            D edge=start ? 0xfab94c : end ? 0xffadbd : 0x69eadf;
+            D glow=start ? 0xffed7d : end ? i==SENSOR_ON ? TEAL : PINK : 0x9eeaff;
+            // Copper frame, two rows of studs and a faceted crystal.
+            col=INK;
+            if(!u || !v) col=u+v==1 ? GOLD : u+v==2 || u+v==3 ? rim : 0x522e48;
+            else if(!end && (side==1 || (side==2)==(dir%2==1))) {
+              // In the side textures, x increases towards +Z or +X.
+              // Arrowheads keep the real world direction on either face.
+              int a=side==1 ? (dir%2 ? x : y) : x;
+              int across=side==1 && !(dir%2) ? u : v;
+              if(!dir || dir==3) a=7-a;
+              if(across==3 || (across==2 && (a==4 || a==5)) || (across==1 && a==4))
+                col=a==6 ? WHITE : glow;
+              else if(a==1 || a==2) col=rim;
+            } else if(end) {
+              col=u+v>=6 ? (i==SENSOR_ON ? WHITE : rim) :
+                  u+v==5 ? glow : u+v==4 ? 0x51204a : u+v==2 ? edge : INK;
+            } else if(u==3 && v==3) col=WHITE;
+            else if(u+v>=4) col=u+v==5 ? glow : rim;
+            else if(u==1 && v==1) col=edge;
+            b=249+(r%20);
+            break;
+          }
           case LAMP:
           case BEAM:
           case RELIC:
@@ -420,7 +472,7 @@ static inline int local_light(int light,V pt,int count) {
 static void collect_lights(Player *p) {
   V o=eyes(p);
   int count = 0;
-  if ((p->pos.y<13 && glow_rank()) || (s.fitted[me]&HEADLAMP) || nourished(me,MOON_TART))
+  if ((p->pos.y<13 && glow_rank()) || (s.fitted[me]&HEADLAMP) || s.outfit[me]==LAMPLIGHTER || nourished(me,MOON_TART))
     lights[count++]=eyes(self());
   for(int i=0;i<N;i++) if (i!=me && nourished(i,MOON_TART) && present_player(i) &&
       dist(o,s.p[i].pos)<10) lights[count++]=eyes(s.p+i);

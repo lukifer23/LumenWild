@@ -74,7 +74,10 @@ enum {
   // World-only states. Keep player and vault layouts compatible with 0.2.
   DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, RUNE, CHORD1, CHORD2, CHORD3, AWAKENED, PARCEL,
   QUAY, LENS, SOCKET, PRISM, GLEAM, LIGHTHOUSE, SUNLIT, VEIN, SKY_PAD, MIRROR, SUN_CUP, VENT,
-  RAIL, SUN_RAIL, BELL_STOP, MATERIALS
+  RAIL, SUN_RAIL, BELL_STOP,
+  SUN_N, SUN_E, SUN_S, SUN_W, BEND_N, BEND_E, BEND_S, BEND_W,
+  SENSOR, SENSOR_ON, SENSOR_WAIT,
+  LIGHT_CACHE, EMPTY_CACHE, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -86,7 +89,9 @@ static const char *names[] = {
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
     "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS", "STAR BELL", "ONE", "TWO", "THREE", "LIT BELL", "PARCEL",
     "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST","SKY MARK","SUN MIRROR","SUN CUP","FIRE VENT",
-    "CEDAR RAIL","SUN RAIL","BELL STOP"};
+    "CEDAR RAIL","SUN RAIL","BELL STOP",
+    "SUN LAMP","SUN LAMP","SUN LAMP","SUN LAMP","PRISM","PRISM","PRISM","PRISM",
+    "RECEIVER","LIT RECEIVER","RECEIVER","LIGHT CACHE","OPEN CACHE"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
@@ -94,7 +99,9 @@ static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
                    0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5,0xffb13f,0x70fcff,0xffdc72,0xd85338,
-    0xc28b58,0x46cfd1,0xf2b442};
+    0xc28b58,0x46cfd1,0xf2b442,
+    0xffbd47,0xffbd47,0xffbd47,0xffbd47,0x85e8f7,0x85e8f7,0x85e8f7,0x85e8f7,
+    0x9559a2,0x68fff5,0xb888a9,0xf8ae43,0x467981};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
 static bool rail(int m) { return m>=RAIL && m<=BELL_STOP; }
 static bool landmark(int m) { return m>=QUAY && m<=SUNLIT; }
@@ -131,6 +138,7 @@ static int idx(int x, int y, int z) { return x + z * W + y * W * W; }
 static U world[MAX_CELLS];
 static bool valid_cell(int k) { return (unsigned)k<(unsigned)SZ; }
 #include "archway.h"
+#include "lightindex.h"
 // The game thread alone maintains this map of unsnapshotted edits. A
 // writer holds a private, immutable image until its join, including when
 // another user is walking, building or disconnecting in the meantime.
@@ -149,6 +157,7 @@ static D terrainRevision;
 static void refresh_column(int k) {
   unstaged[k/SAVE_PAGE]=redraw[k/SAVE_PAGE]=1;
   gate_edit(k);
+  light_edit(k);
   terrainRevision++;
   int c=k%(W*W), h=H;
   while (h && !world[c+(h-1)*W*W]) h--;
@@ -163,11 +172,13 @@ static void refresh_sky(void) {
   // 16 KiB on every read, thrashing the handheld's cache.
   memset(skyline,0,sizeof skyline);
   gateCount=0; gateRevision++;
+  lightGrid.count=0; lightGrid.current=false;
   for (int y=0;y<H;y++)
     for (int c=0;c<W*W;c++) {
       int k=c+y*W*W;
       if (world[k]) skyline[c]=y+1;
       if (world[k]==STAR) gate_update(k);
+      if(light_part(world[k]) && lightGrid.count<LIGHT_LIMIT) lightGrid.cells[lightGrid.count++]=k;
     }
   skyRevision++;
 }
@@ -413,6 +424,7 @@ typedef struct {
   Cook cook[N];
   D favors; // One shared recipe plan per neighbor, earned by any seat.
   D trails; // Landmarks added to an independent copy of a classic island.
+  D lightworks; // New materials require a reader that understands the circuits.
 } State;
 enum { ADD_TOWNS=1, ADD_ROOSTS=2, ADD_LAGOON=4, ADD_GROVE=8, ADD_COURTS=16,
        ALL_TRAILS=31 };
@@ -577,6 +589,7 @@ static void first(Player *p) {
 #include "courts.h"
 #include "parcels.h"
 #include "landforms.h"
+#include "sunhalls.h"
 // The copy screen can reconstruct the untouched rock without replacing
 // a running world, changing the active stride or advancing its RNG.
 // The caller supplies a zero-filled home-sized volume.
@@ -680,7 +693,7 @@ static void generate_world(D seed,int mode,bool line) {
     int x=c%W,z=c/W;
     cedar(style,x,ground[c],z,sapling[c],noise(x,z,seed+19));
   }
-  if (line) new_line();
+  if(line) { new_line();install_halls(&s,world); }
   refresh_sky();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);
@@ -741,6 +754,11 @@ static inline RayRow ray_row(V o,float dy) {
 // crossing a glass pane, open door, ladder or plant.
 enum { CUTOUT=1, FULLBRIGHT=2, LIGHT_SOURCE=4 };
 static const U optics[MATERIALS]={
+  [SUN_N]=FULLBRIGHT|LIGHT_SOURCE,[SUN_E]=FULLBRIGHT|LIGHT_SOURCE,
+  [SUN_S]=FULLBRIGHT|LIGHT_SOURCE,[SUN_W]=FULLBRIGHT|LIGHT_SOURCE,
+  [BEND_N]=FULLBRIGHT,[BEND_E]=FULLBRIGHT,[BEND_S]=FULLBRIGHT,[BEND_W]=FULLBRIGHT,
+  [LIGHT_CACHE]=FULLBRIGHT|LIGHT_SOURCE,[EMPTY_CACHE]=FULLBRIGHT,
+  [SENSOR]=FULLBRIGHT,[SENSOR_ON]=FULLBRIGHT|LIGHT_SOURCE,[SENSOR_WAIT]=FULLBRIGHT,
   [GLASS]=CUTOUT,[STEPS]=CUTOUT,[SPROUT]=CUTOUT,[BLOOM]=CUTOUT,
   [OPEN_DOOR]=CUTOUT,[OPEN_TOP]=CUTOUT,
   [LENS]=FULLBRIGHT|LIGHT_SOURCE,[GLEAM]=FULLBRIGHT|LIGHT_SOURCE,

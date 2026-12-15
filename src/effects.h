@@ -253,6 +253,41 @@ static void edit_effect(int k, int old, int material) {
   V center = v(k % W + .5f, k / (W * W) + .5f, k / W % W + .5f);
   if (dist(center, self()->pos) > 12)
     return;
+  if((old==DOOR || old==DOOR_TOP) && open_door(material) && vault_at(k)>=0) {
+    if(old==DOOR_TOP) return;
+    int j=vault_at(k);
+    gateFlash[j].tick=s.tick;gateFlash[j].seed=s.seed;gateFlash[j].w=W;
+    chime(CHIME_RISE,.83f,(float[]){.88f,1,1.13f}[j],0);
+    return;
+  }
+  if(old==LIGHT_CACHE && material==EMPTY_CACHE) {
+    cue(FXLatch,.56f,.93f,0);
+    for(int n=0;n<5;n++)
+      cue(FXChink,.46f,(float[]){.76f,.95f,1.14f,1.52f,1.9f}[n],72+84*n);
+    for(int n=0;n<32;n++) {
+      float a=2.4f*n;
+      V d=v(cosf(a),0,sinf(a));
+      V start=add(center,add(mul(d,.19f+.09f*(n%4)),v(0,.53f,0)));
+      V vel=add(mul(d,.023f+.011f*(n%4)),v(0,.11f+.014f*(n%7),0));
+      motes[emitted++%LEN(motes)]=(Mote){start,vel,s.tick,n%4 ? n%3 ? GOLD : TEAL : WHITE,true};
+    }
+    return;
+  }
+  if(light_part(old) && light_part(material)) {
+    bool target=receiver(old),lit=material==SENSOR_ON;
+    if(old==SENSOR_WAIT && material==SENSOR) return;
+    float strength=limit(1.11f-.065f*dist(center,self()->pos),.14f,1);
+    if(target) chime(lit ? CHIME_LINK : CHIME_FADE,.56f*strength,1,0);
+    else chime(CHIME_TURN,.61f*strength,.89f+.075f*optic_face(material),0);
+    for(int j=0;j<(target && lit ? 12 : 5);j++) {
+      float a=target ? 2.4f*j : PI*.5f*optic_face(material)+.19f*(j-2);
+      V d=v(sinf(a),0,-cosf(a));
+      V start=add(center,mul(d,target ? .66f : .55f));
+      V velocity=add(mul(d,.034f+.016f*(j%3)),v(0,.036f+.014f*(j%5),0));
+      motes[emitted++%LEN(motes)]=(Mote){start,velocity,s.tick,j%3 ? tint[material] : WHITE,true};
+    }
+    return;
+  }
   if (old==PRISM || old==GLEAM || old==LENS || old==LIGHTHOUSE) {
     bool lamp=old==LIGHTHOUSE,torch=old==LENS || lamp;
     float pitch=material==PRISM ? .69f : 1.16f;

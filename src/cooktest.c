@@ -141,8 +141,10 @@ static void timing_round(int stars,bool slow,D time,bool cancel) {
 }
 static void check_progression(bool wide) {
   int file=wide ? 2 : 1;
-  assert(!open_snapshot(basepath,file,1,1701,0,0,wide));
-  if (wide) assert(expand_world(1,0));
+  // Exercise the old pre-cookbook formats even after new islands
+  // started arriving with the Prism Vaults already installed.
+  assert(!open_snapshot(basepath,file,1,1701,0,0,false));
+  if (wide) { new_line();refresh_sky();assert(expand_world(1,0)); }
   cook_setup(1);
   check_controls();
   assert(!dishes_served(&s) && !outfit_ready(PASTRY_CHEF));

@@ -99,9 +99,20 @@ static int editSpan;
 #define edit_effect(k, old, material) ((void)0)
 #define effect_group(n) ((void)0)
 #endif
-static bool change(int k, int m) {
+// A relay may change the visible state of a switch in a recorded
+// structure. Keep the history entry only for that automatic transition.
+// Turning a prism, mining and manual door changes are ordinary edits.
+static int resting_material(int a) {
+  if(receiver(a)) return SENSOR;
+  if(open_door(a)) return a-2;
+  return a==MUSIC_ON ? MUSIC_BOX : a;
+}
+static bool edit_cell(int k,int m,bool automatic) {
   if (!valid_cell(k) || nc == LEN(changes))
     return false;
+  if(automatic && resting_material(m)!=resting_material(world[k])) return false;
+  if(!hall_change(k,world[k],m)) return false;
+  if(light_part(m) && !light_part(world[k]) && lightGrid.count>=LIGHT_LIMIT) return false;
   if (m!=world[k] && s.railway.kind) {
     int x=k%W,y=k/(W*W),z=k/W%W;
     if(line_reservation(x,y,z)) return false;
@@ -112,9 +123,10 @@ static bool change(int k, int m) {
         ((solid(m) || m==SEA) && in_cell(s.p[id].pos,cartBody,x,y,z)))) stow_cart(id);
   }
 #ifndef HEADLESS
-  if (m!=world[k]) build_changed(k);
+  if (!automatic && m!=world[k]) build_changed(k);
 #endif
   edit_effect(k, world[k], m);
+  if(light_part(m)) s.lightworks|=HAS_LIGHTWORKS;
   if (rail(m) && !s.railway.kind) s.railway.kind=CUSTOM_RAIL;
   world[k] = m;
   refresh_column(k);
@@ -122,6 +134,7 @@ static bool change(int k, int m) {
   dirty = true;
   return true;
 }
+static bool change(int k,int m) { return edit_cell(k,m,false); }
 static void apply_blocks(const int *cells,const U *blocks,int count) {
   effect_group(count);
   for(int j=0;j<count;j++) change(cells[j],blocks[j]);
@@ -171,6 +184,7 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "tram.h"
 #include "placement.h"
 #include "design.h"
+#include "lightworks.h"
 #include "bells.h"
 #include "gear.h"
 #include "hunt.h"
@@ -198,7 +212,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -450,8 +464,16 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   if (landmark(m) && m!=QUAY) { use_landmark(p,k); return; }
   if (rune(m)) { ring_bell(p,k); return; }
   if (m==PARCEL) { open_parcel(p,k); return; }
+  int vault=vault_at(k);
+  if(vault>=0 && (door(m) || m==LIGHT_CACHE || m==EMPTY_CACHE)) { use_vault(p,k,vault);return; }
+  if (light_part(m)) { use_light(p,k);return; }
+  bool mount=a==BOARD && mounts_sensor(h,pattern);
+  if(!mount && (door(m) || m==MUSIC_BOX || m==MUSIC_ON) && light_control(k)) {
+    msg(p,"POWERED   TURN THE LIGHT AWAY");
+    return;
+  }
   if (oven(m)) { bake(p,k); return; }
-  if (door(m)) {
+  if (!mount && door(m)) {
     int base=k-((m-DOOR)&1)*W*W;
     if (base<0 || base+W*W>=SZ || world[base]!=(open_door(m)?OPEN_DOOR:DOOR) ||
         world[base+W*W]!=world[base]+1 || nc+2>LEN(changes)) return;
@@ -466,7 +488,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     change(base+W*W,next+1);
     return;
   }
-  if (m==MUSIC_BOX || m==MUSIC_ON) {
+  if (!mount && (m==MUSIC_BOX || m==MUSIC_ON)) {
     if (nc==LEN(changes)) return;
     change(k,m==MUSIC_ON ? MUSIC_BOX : MUSIC_ON);
     bool festival=stage_facing(k%W,k/(W*W),k/W%W)>=0;
@@ -598,6 +620,10 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
 #endif
     if (rail_plan(plan.shape))
       msg(p,record ? "SELECT END BUILD   THEN Y ON TRACK" : "STAND ON TRACK   Y RIDE   B LEAVE");
+    if (plan.shape==SUN_ARCH) msg(p,"L2 TURN THE PRISM ON THE LEFT");
+    if (light_plan(plan.shape)) msg(p,plan.shape==LIGHT_CATCH ?
+      "AIM A LIGHT AT THE RECEIVER" : plan.shape==BEAM_LAMP ?
+      "SUN LAMP   AIM WITH L2" : "TURN WITH L2   FOLLOW THE BEAM");
     if (plan.shape==GRAZER_DEN) msg(p,"STAND ON FLEECE   Y AT GRAZER   SET MAT");
     return;
   }
@@ -638,6 +664,7 @@ static int victim(Player *p, float limitD) {
 // protected foundations, occupied stands and tool requirements.
 static const char *dig_limit(Player *p,int k) {
   int a=world[k];
+  if(in_halls(k%W,k/(W*W),k/W%W)) return "PRISM VAULTS   L2 TURN THE CRYSTALS";
   if (training && a!=BOARD) return "RING FLOOR - L2 PLACE PLANKS";
   if (port_of(&s,k%W,k/(W*W),k/W%W)>=0) return "SKY PORT - PROTECTED";
   if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
@@ -716,6 +743,7 @@ static void dig_action(Player *p, Hit h, int intent) {
     return;
   }
   if (nc==LEN(changes)) return;
+  if(light_part(a)) { remove_light(p,h.k);return; }
   if (rail(a)) {
     int other=a==BELL_STOP ? LAMP : a==SUN_RAIL ? STAR : 0;
     if (s.mode!=2 && (p->inv[BOARD]>=999 || (other && p->inv[other]>=999))) {
@@ -1253,5 +1281,6 @@ static void step(void) {
   if (s.hunt.area) hunt_tick();
   mobs();
   tend_world();
+  drive_receivers();
   dirty = true;
 }
