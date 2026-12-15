@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=14 };
+enum { GUIDE_PAGES=15 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -714,7 +714,12 @@ static void hud(bool external) {
       text(-1,actionY+2,DIM,1,"%s",distant_wisp(p,h) ? "MOVE CLOSER TO STRIKE" : "R2 STRIKE   B AND R2 MINE");
     }
   }
-  if (showAction && target<0 && distant_wisp(p,h)) {
+  int pilot=builder.on ? -1 : pilot_talk(p);
+  if (pilot>=0) {
+    char line[42];
+    snprintf(line,sizeof line,"%s   Y TALK   %s",ports[port_kind(pilot)].guide,ports[port_kind(pilot)].name);
+    caption(actionY,GOLD,line);
+  } else if (showAction && target<0 && distant_wisp(p,h)) {
     box(67,actionY,186,12,INK);
     text(-1,actionY+2,GOLD,1,"%s",challenging(me) ? "MOVE CLOSER TO STRIKE" : "WISP   MOVE CLOSER TO STRIKE");
   } else if (!challenging(me) && stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
@@ -807,6 +812,8 @@ static void hud(bool external) {
   if (builder.on && !p->ttl && !a.timer) note=pattern ?
     "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   R3 PICK   SELECT END";
   if (!builder.on && intro) note="R2 ATTACK / MINE    L2 USE / PLACE";
+  if (!p->ttl && s.cloud.won && !p->ground && !p->fly && get(p->pos)==AIR && !s.far.sailing[me] && !builder.on)
+    note=s.cloud.gust[me] ? "WINDSTEP" : s.cloud.spent[me] ? "WINDSTEP RECHARGING" : "L3 WINDSTEP";
   if (!p->ttl && s.far.layout && s.far.sailing[me])
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
   else if (!p->ttl && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
@@ -926,7 +933,13 @@ static void guide(void) {
        "LEFT RIGHT TINT   UP DOWN LIGHT","SELECT CLEAN VIEW   A SAVE   X ALBUM",
        "Y JOURNAL   D PAD FOR HABITAT HINTS","FIND 2 4 6 8 SUBJECTS FOR BUILD PLANS",
        "SCORES REWARD SIZE AND CENTERING","KEEP ALL OF THE SUBJECT IN THE FRAME",
-       "B BACK TO CAMP MENU   START RESUME"}};
+       "B BACK TO CAMP MENU   START RESUME"},
+      {"CLOUD HARBORS   256 WORLDS","THREE COURSES PER CHART   SIX IN ALL",
+       "SELECT THEN L3   PICK AN OUTER ISLAND","R3 PREVIEW   X TAKE FERRY TO THE PIER",
+       "FACE THE GUIDE   Y TALK   A BOARD","GOLD LIGHTS ARE GOALS   TEAL IS DONE",
+       "SELECT DURING PLAY FOR RETRY OR RETURN","RUNNING A COURSE COSTS NO FOOD OR LIFE",
+       "ONE WIN   L3 IN MIDAIR TO DASH","TWO   LAND ANY FALL WITHOUT DAMAGE",
+       "THREE   CALL A FERRY ON OPEN DRY LAND"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1023,7 +1036,9 @@ static void menuart(void) {
     row(0, 104, "COPY TO SLOT", a);
     int free_slot = empty_slot(basepath, destination);
     text(-1, 137, free_slot ? TEAL : PINK, 1, "%s", free_slot ? "EMPTY SLOT" : "PROTECTED - CHOOSE AN EMPTY SLOT");
-    if (info.far.layout) text(-1,157,TEAL,1,"256 X 256   %s",isles[info.far.layout-1]);
+    if (info.far.layout && !info.cloud.site[0])
+      text(-1,157,TEAL,1,"%s",copyLayout ? "ADD SKY PORTS TO COPY   X UNDO" : "X ADD SKY PORTS TO THIS COPY");
+    else if (info.far.layout) text(-1,157,TEAL,1,"256 X 256   %s",isles[info.far.layout-1]);
     else text(-1,157,GOLD,1,copyLayout ? "EXPAND TO 256   %s   X EDIT" : "128 X 128   X EXPAND THIS COPY",
               copyLayout ? isles[copyLayout-1] : "");
     text(-1, 171, DIM, 1, "INCLUDES CREW PACKS AND VAULT");
@@ -1031,12 +1046,16 @@ static void menuart(void) {
   }
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
-      row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" : pausemenu[i],
-          !i && !client && listenfd<0 ? "L3 FIELD LENS" : "");
-    if (!client && listenfd<0)
+      row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" :
+          i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
+          !i && !aloft(me) && !client && listenfd<0 ? "L3 FIELD LENS" : "");
+    if (aloft(me))
+      text(-1,184,TEAL,1,"IN COURSE   SELECT TO RETRY OR RETURN");
+    else if (!client && listenfd<0)
       text(-1,184,TEAL,1,"R3 %s   Y %s   R1 CREW",builder.on ? "EXIT" : "BUILD",shapes[pattern]);
     else text(-1,184,TEAL,1,"Y CYCLE  < %s >    R1 CREW",shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
+         aloft(me) ? "SAVE TO KEEP YOUR TIME AND PROGRESS" :
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
          pattern==BRIDGE ? "3X5 WITH RAILS   25 BLOCKS" :
          pattern>=GARDEN ? "AIM AT NEAR EDGE OF LEVEL 3X3" :
@@ -1098,6 +1117,7 @@ static void menuart(void) {
   text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
        : page == COPY_SLOT ? "LEFT RIGHT SLOT   A COPY   B CANCEL"
+       : page==PAUSED && aloft(me) ? "X CAMERA   B RESUME"
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"

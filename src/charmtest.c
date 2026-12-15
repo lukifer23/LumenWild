@@ -44,7 +44,7 @@ static void through_menu(void) {
   assert(!old.journey.charm[0].equipped && old.p[0].inv[GLASS]==2 && file_head(name).sum==h.sum);
   assert(openworld(basepath,1,0,0)==1 && s.journey.charm[0].equipped==STAR_ROD);
   closeworld();
-  assert(openworld(basepath,2,0,8001)==0 && expand_world(5,0) && savegame());
+  assert(openworld(basepath,2,0,8001)==0 && expand_world_kind(5,0,false) && savegame());
   h=file_head(savefile);
   assert(h.magic==COAST_MAGIC);
   assert(openworld(basepath,2,0,0)==1 && s.far.layout==5);

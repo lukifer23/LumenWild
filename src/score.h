@@ -4,7 +4,7 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
-enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, REGIONS };
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, REGIONS=HARBOR_SONG+THEMES };
 static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
@@ -25,6 +25,7 @@ static Part band[12];
 static void note(int voice, int key, int length, int attack, int gain, int timbre) {
   band[voice] = (Part){0,tuning[key],length,length,attack,gain,timbre};
 }
+#include "harborscore.h"
 static void play_beat(int step) {
   static const int chords[][4] = {
     {50,62,66,69}, {45,61,64,69}, {47,59,62,66}, {43,59,62,67},
@@ -55,6 +56,7 @@ static void play_beat(int step) {
   // letting sustained notes from the last bar decay through the same room.
   static int scene;
   if (!beat) scene=region;
+  if (scene>=HARBOR_SONG) { wind_charts(scene-HARBOR_SONG,step); return; }
   // Circle of Bells. A broken fifth under a three-against-two drum
   // accent. Keep the island tempo so a return to the road is in time.
   if (scene==COURT_SONG) {

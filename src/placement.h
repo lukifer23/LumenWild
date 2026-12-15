@@ -30,6 +30,11 @@ static bool intersects_player(V pos, int x, int y, int z) {
   return in_cell(pos,person,x,y,z);
 }
 static const char *occupied_by(int x,int y,int z) {
+  if (port_of(&s,x,y,z)>=0) return "SKY PORT - KEEP CLEAR";
+  if (harbors() && (y==16 || y==17)) {
+    int i=shore_id(x,z);
+    if(i>=0 && in_cell(s.cloud.guide[i].pos,body(s.cloud.guide+i),x,y,z)) return "PILOT IN THE WAY";
+  }
   if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
   for (int j=0;j<N;j++)
     if (present_player(j) && in_cell(s.p[j].pos,traveler(j),x,y,z))

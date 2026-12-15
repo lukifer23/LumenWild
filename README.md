@@ -13,6 +13,50 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#court-guardians-33)
 
+## Cloud Harbors · 3.5
+
+Six pilots have moored their sky islands above the Far Shores. Each
+four-island world includes three courses. Pick **Dawntide** and **Wild
+Bloom** in separate slots to try all six.
+
+1. Press **R1** at the title and **X** on the empty slot to pick a chart.
+   Apply with **X**. **Select** opens the name and seed editor. Choose
+   letters with the D-pad, **A** to type, **Y** for space and **X** to
+   erase. **R1** switches to a six-digit seed. **Start** applies the draft,
+   **B** discards it. Choose **Play World** to save.
+2. At camp press **Select → L3**, choose an outer shore and press **R3**
+   to meet its pilot on the chart. **X** takes the ferry. At the pier,
+   face the pilot and press **Y → A** to board. No special gear is needed.
+3. Light all three marks. **Select** opens the course card with **B**
+   to resume, **X** to retry or **A** to leave. A save keeps your progress
+   mid-course. Watch the clock if playing Dusk Rush. Its timer still runs.
+4. Beat three different courses in one world to unlock shared travel
+   abilities. The first grants **Windstep**. Tap **L3** in midair to
+   dash. The second grants **Featherfall** for safe landings. The third
+   grants **Pocket Ferry** for boarding outdoors on dry ground.
+
+| Chart | Shore | Course | First move |
+|---|---|---|---|
+| Dawntide | Saffron Rim | Sun Loom | Follow the light and turn mirrors with **L2** to reach the cup. |
+| Dawntide | Lumen Fen | Lily Steps | Jump from pad to pad. Swim to a stem and hold **A** to climb out. |
+| Dawntide | Glacier Bay | Frost Run | Flick the stick or tap the D-pad. Use walls to stop over the lights. |
+| Wild Bloom | Rose Reef | Coral Deep | Hold **B** to dive through a low arch. Hold **A** to surface for air. |
+| Wild Bloom | Jade Rise | Jade Maze | Look for gold above the hedges. The seed changes the passages. |
+| Wild Bloom | Ember Gorge | Ember Mill | Stand on cool marks. Step away when they turn gold to avoid the jets. |
+
+On desktop use **]**, **E** and **M** for the draft, type the name and
+press **Tab** for seed entry. **Enter** applies. At camp use **M → F**,
+select a shore and press **Tab** for its pilot. Take the ferry with
+**E** and board with **Q → Enter**. Use **R** at mirrors, **Space**
+to jump or surface, **Left Ctrl** to dive and **Left Shift** for Windstep.
+
+To rename a live world, the owner can press **Start → R1 → Select**
+and apply the name with **Start**. To bring harbors to an existing
+four-island save, press **X** on it in World Select, pick a free slot,
+toggle **Add Sky Ports** with **X**, then confirm with **A**. This checks
+for empty sky above each shore before placing anything on the copy.
+[Expanding a compact island](#start-with-four-islands) also adds harbors.
+
 ## Field Lens · 3.4
 
 Pause a local world and press **L3** (desktop **Esc → F**). Aim with
@@ -215,7 +259,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.4 with wire revision 30. Use only a
+and waypoint. Keep all peers on 3.5 with wire revision 32. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1141,7 +1185,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.4-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.5-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1163,7 +1207,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.4 ZIP and the existing three-game launcher, follow the
+For the 3.5 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

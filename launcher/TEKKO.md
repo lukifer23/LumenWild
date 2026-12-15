@@ -1,4 +1,4 @@
-# Lumenwild 3.4 for Tekko One
+# Lumenwild 3.5 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -55,6 +55,33 @@ and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
 
+## Name a world and visit Cloud Harbors
+
+Press **R1** at the title. At an empty slot press **Select** to name
+your island. Use the D-pad and **A** to type, **X** to erase and **Y**
+for a space. **L1/R1** switch to the seed. **Left/Right** select a digit,
+**Up/Down** change it. **Start** applies and **B** cancels. Choose
+**Play World** to begin. To rename an island later, its owner can press
+**Start → R1 → Select** in the world.
+
+From camp press **Select → L3**, choose an outer shore, then **R3** for
+its pilot and **X** for the ferry. At the pier use **Y → A** to board.
+Dawntide has a mirror puzzle, lily pad jumps and an ice maze. Wild Bloom
+has diving, a hedge maze and timed vents. Four other charts mix them.
+
+Find three lights per course. **Select** opens the course card. **B**
+resumes, **X** restarts and **A** returns to the pier. **Start** lets
+you save in the middle of a run. The Dusk Rush clock keeps ticking
+during courses. For a relaxed first visit try Haven or Expedition.
+
+The first clear unlocks an air dash. Jump then tap **L3**. Clear a
+second course to land safely from any height. Clear all three to use
+the ferry outdoors on dry land.
+
+To add harbors to an older four-island world, use **X** on its slot,
+choose an empty destination and press **X** to add Sky Ports to the
+copy. Confirm with **A**. Keep the original slot for rollback.
+
 ## Explore with the Field Lens
 
 In a local world, press **Start → L3**. Aim with the right stick and
@@ -98,7 +125,7 @@ the map. **A** travels and **X** marks the destination for later.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.4**.
+* Start **Games → Lumenwild**. The title should show **3.5**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -178,7 +205,7 @@ press **X** again to pick the extra islands, apply with **X** and
 confirm with **A**. This leaves the original slot unchanged.
 
 Press **Select → L3** for the ferry and shared trials. **R3** zooms the
-atlas. At camp, an outer dock or a tower, choose your destination and
+home atlas or previews an outer shore's pilot. At camp, an outer dock or a tower, choose your destination and
 press **X** to take the ferry. Use **A** to track on foot. Restore all
 three towers for flight. At the water surface press **Up** to sail,
 **A** to dash and **B** to hop off. Choose **Home → Y** on the ferry
@@ -186,16 +213,18 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.4 on the host and every guest. Shared checkpoints use wire revision
-30. The game reads formats 4–11. Islands without journal entries,
+Use 3.5 on the host and every guest. Shared checkpoints use wire revision
+32. The game reads formats 4–13. Islands without journal entries,
 charms or guardian progress can still use compact format 7 or expanded format 8. Charms
 use format 9. Starting a guardian challenge upgrades a slot to format
 10. Recording a subject uses format 11. The first journal upgrade keeps
 the previous version 7–10 save in a pre34 archive. Keep pre31, pre33
-and pre34 archives. Use 3.4 or newer for format 11. Back up field-*.bmp
+and pre34 archives. Naming an island uses format 12. Worlds with cloud
+harbors use format 13. Keep pre35 archives alongside earlier backups.
+Formats 12 and 13 need 3.5 or newer. Back up field-*.bmp
 with your profile. Each album holds twelve photos, about 2.64 MiB.
 Photos stay on the original device when you copy an island.
-It keeps the original terrain and altars on existing islands. New
+The update keeps the original terrain and altars on existing islands. New
 home terrain, bell trials and lost parcels need a fresh slot.
 Keep `journeys` and `sky-trails` in the profile backup. They store the
 last slot, guide preferences, flight times and replays separately from
@@ -204,7 +233,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.4 profile
+save. To roll back, close the game, archive the current 3.5 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.4.
+the backup. Keep the new profile for later use with 3.5.

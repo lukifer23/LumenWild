@@ -28,7 +28,7 @@ static void charm_samples(void) {
   chime(CHIME_FIT,1,1,0);
   assert(before==voiceIndex);
   sound=6;
-  printf("PASS %d distinct rendered charm, court and wildlife sounds, peaks and mute\n",CHIME_COUNT);
+  printf("PASS %d distinct rendered charm, court, wildlife and harbor sounds, peaks and mute\n",CHIME_COUNT);
 }
 static void court_samples(void) {
   generate(71,1);
@@ -61,6 +61,54 @@ static void court_samples(void) {
   }
   assert(audioPeak<32767);
   puts("PASS distinct fight, warning, last beat, release, opening and victory sounds without frame repeats");
+}
+static void port_cues(int count) {
+  unsigned base=voiceIndex;
+  port_feedback(true);
+  assert(voiceIndex-base==(unsigned)count);
+  for(int j=0;j<4;j++) port_feedback(true);
+  assert(voiceIndex-base==(unsigned)count);
+  render(NULL,820);
+}
+static void harbor_samples(void) {
+  for(int l=1;l<=2;l++) {
+    generate(7201+l,0);
+    assert(expand_world(l,0));
+    port_feedback(false);
+    for(int i=0;i<3;i++) {
+      Player *p=self();
+      command(p,FERRY,i+1);
+      command(p,SKY_TRIP,i+1);
+      port_cues(3);
+      CloudRun *r=s.cloud.run;
+      r->time+=7;
+      switch(port_kind(i)) {
+        case SAFFRON:
+          r->dial[0]=(r->dial[0]+1)%4; port_cues(2); break;
+        case GLACIER:
+          r->slide=1; port_cues(1);
+          r->slide=0; port_cues(1); break;
+        case CINDER_RIFT:
+          p->pos=deck_point(cloud_center(i),ports[CINDER_RIFT].mark[0],36);
+          r->time=70; port_cues(0);
+          r->time=79; port_cues(2);
+          r->time=113; port_cues(1);
+          r->strikes=1; port_cues(1); break;
+        case REEF:
+          r->breath=18; port_cues(1);
+          r->breath=129; port_cues(2);
+          r->breath=0; r->strikes=1; port_cues(2); break;
+        default: break;
+      }
+      r->marks=1; port_cues(2);
+      r->marks=3; port_cues(2);
+      r->marks=7; cloud_win(p,r); port_cues(7);
+      command(p,SKY_TRIP,0); port_cues(2);
+      s.cloud.spent[0]=65; s.cloud.gust[0]=8; port_cues(2);
+      s.cloud.gust[0]=s.cloud.spent[0]=0; port_cues(0);
+    }
+  }
+  puts("PASS six boarding, spin, ice, steam, breath, pickup, award and windstep cues, skipped ticks and repeated frames");
 }
 static void combat_samples(void) {
   generate(1701,0);
@@ -151,6 +199,7 @@ int main(int argc,char **argv) {
   combat_samples();
   charm_samples();
   court_samples();
+  harbor_samples();
   assert(audioPeak>8000 && audioPeak<32767);
   // Compare the settled dive filter with dry playback at the same input.
   submerged=1;

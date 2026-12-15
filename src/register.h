@@ -163,7 +163,7 @@ static void world_select(void) {
   } else if (fresh) {
     shoreline_preview(21,53,key,group);
     text(14,169,TEAL,1,"%s",*name ? island_name(key) : "4 STAR COURTS");
-    text(14,182,DIM,1,"%s",group ? "9 LIGHT TRIALS" : "2 VILLAGES");
+    text(14,182,DIM,1,"%s",group ? "9 TRIALS   3 SKY PORTS" : "2 VILLAGES");
   } else {
     panel(9,49,134,134);
     icon(55,84,CHEST,5);
@@ -180,7 +180,11 @@ static void world_select(void) {
          info.loss ? "ENDED" : info.won ? "RESTORED" : slot_state() : slot_state(),min(info.days,99999)+1);
     text(152,158,WHITE,1,"%s   HP %d",saved_area(&info),info.p[0].hp);
     text(152,172,TEAL,1,"SEALS %d/4  SCORE %d",info.seals,info.p[0].score);
-    text(152,186,DIM,1,"FISH %d   PLANKS %d",info.anglers[0].fish,info.p[0].inv[BOARD]);
+    if(info.cloud.run[0].isle) {
+      int kind=coast_kind(info.far.layout,info.cloud.run[0].isle-1);
+      text(152,186,GOLD,1,"%s   %d/3 LIGHTS",ports[kind].name,three_count(info.cloud.run[0].marks));
+    } else if(info.cloud.site[0]) text(152,186,DIM,1,"TOWERS %d/3    PORTS %d/3",three_count(info.far.lights),three_count(info.cloud.won));
+    else text(152,186,DIM,1,"FISH %d   PLANKS %d",info.anglers[0].fish,info.p[0].inv[BOARD]);
   } else if (fresh) {
     const char *aim[]={"RESTORE THE DAWN","EXPLORE AT YOUR PACE","BUILD WITHOUT LIMITS","RESTORE THE DAWN"};
     const char *rule[]={"HUNGER AND NIGHT WISPS","NO HUNGER OR WISPS","FLIGHT AND FULL PACK","TIME LIMIT   3 DAYS"};

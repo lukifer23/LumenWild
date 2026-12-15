@@ -31,6 +31,8 @@ enum {
   FLY = 32,
   SPRINT = 64,
   PING = 128,
+  WINDSTEP = 1 << 19,
+  SKATE_KEYS = 15 << 20,
   TAP_SHIFT = 13, // 8..12 are the building shape
   TAP_MASK = (JUMP | DIG) << TAP_SHIFT,
   // A held attack must not turn into an instruction to excavate the
@@ -38,7 +40,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP };
 typedef struct {
   float dx, dz, yaw, pit;
   int bits, slot, op, item;
@@ -139,7 +141,14 @@ static int craft_batches(Player *p,int i,bool kiln) {
 #include "hunt.h"
 static void barter(Player *p,int code);
 static void way_trip(Player *p,int dest);
+static int victim(Player *p,float range);
+#include "windship.h"
 static void command(Player *p, int op, int a) {
+  if (op==SKY_TRIP) { sail_sky(p,a); return; }
+  if (aloft(p-s.p)) {
+    if(op==RECALL) sail_sky(p,0);
+    return;
+  }
   if (op==CHALLENGE) { hunt_command(p,a); return; }
   if (op==EQUIP_RELIC) { toggle_relic(p,a); return; }
   if (op==WAY_TRIP) { way_trip(p,a); return; }
@@ -255,7 +264,6 @@ static void command(Player *p, int op, int a) {
   }
 }
 
-static int victim(Player *p, float limitD);
 // Leave doors and ladders targetable. A creature behind a closed door
 // or glass is protected, one in an open doorway is within reach.
 static int in_sight(Player *p,Hit h,float range) {
@@ -309,6 +317,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   h=build_hit(p,h,pattern);
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=aimed_mob(p,h);
+  if (guide_aim(p)>=0) { msg(p,"Y TALK   CLOUD HARBOR"); return; }
   if ((target<0 || s.anglers[p-s.p].timer) && fish_action(p,h)) return;
   if (fern(target)) { feed_fern(p,a); return; }
   if (target<0 && bramble(m)) { pick_berries(p,k); return; }
@@ -495,6 +504,7 @@ static void use(Player *p, Hit h) {
 }
 static int victim(Player *p, float limitD) {
   V o = eyes(p), f = dir(p);
+  limitD=clip_dock(o,f,limitD,NULL);
   int best = -1;
   for (int j = 0; j < M; j++) {
     Mob *m = s.crit + j;
@@ -521,6 +531,7 @@ static int victim(Player *p, float limitD) {
 static const char *dig_limit(Player *p,int k) {
   int a=world[k];
   if (training && a!=BOARD) return "RING FLOOR - L2 PLACE PLANKS";
+  if (port_of(&s,k%W,k/(W*W),k/W%W)>=0) return "SKY PORT - PROTECTED";
   if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
   if (rune(a)) return "L2 RING THE BELL";
   if (a==PARCEL) return "L2 OPEN LOST PARCEL";
@@ -538,6 +549,7 @@ static const char *dig_limit(Player *p,int k) {
 }
 #include "charms.h"
 static void dig_action(Player *p, Hit h, int intent) {
+  if (guide_aim(p)>=0) { p->mine=0; msg(p,"Y TALK   CLOUD HARBOR"); return; }
   int j=attack_target(p,h);
   if (challenging(p-s.p) && !(intent&DOWN)) intent|=WISP_ONLY;
   if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
@@ -605,7 +617,7 @@ static void dig_action(Player *p, Hit h, int intent) {
 }
 static void mine(Player *p,Hit h) { dig_action(p,h,0); }
 static void damage(Player *p, int n,int cause) {
-  if (s.mode == 2 || s.mode == 1 || p->hurt || !p->hp) return;
+  if (s.mode == 2 || s.mode == 1 || p->hurt || !p->hp || aloft(p-s.p)) return;
   if ((cause==WISP || cause==GUARDIAN_HIT) && repel(p)) return;
   Impact *hit=&s.impact[p-s.p];
   hit->cause=cause;
@@ -676,6 +688,15 @@ static void walk_or_swim(Player *p,Cmd c) {
   int water = get(p->pos) == SEA, stair = get(p->pos) == STEPS;
   bool fins=water && (s.fitted[p-s.p]&FINS) && !p->fly && !stair;
   if (fins) { dx*=1.4f; dz*=1.4f; }
+  int seat=p-s.p;
+  if (s.cloud.won && !aloft(seat)) {
+    if (p->ground || p->fly || water || stair) s.cloud.gust[seat]=0;
+    else if ((c.bits&WINDSTEP) && !s.cloud.spent[seat]) {
+      s.cloud.gust[seat]=9;
+      s.cloud.spent[seat]=65;
+      p->vy=fmaxf(.07f,p->vy);
+    }
+  }
   // Four 30 Hz ticks including the current one. A short tap just before
   // landing or after leaving a ledge still jumps. Consume the grace period
   // on takeoff so holding A cannot add a second jump in mid-air.
@@ -711,6 +732,12 @@ static void walk_or_swim(Player *p,Cmd c) {
       dz *= 1.4f;
     }
   }
+  if (s.cloud.gust[seat]) {
+    // Stay within the normal one-face-per-axis collision budget.
+    dx+=sinf(p->yaw)*.29f;
+    dz-=cosf(p->yaw)*.29f;
+    s.cloud.gust[seat]--;
+  }
   bool stepped=false;
   for (int i=0;i<2;i++) {
     if (!(i ? dz : dx)) continue;
@@ -745,7 +772,7 @@ static void walk_or_swim(Player *p,Cmd c) {
     p->pos=q;
   else {
     if (p->vy<0) {
-      if (p->vy<-.55f && !water && !p->inv[BOOTS] && !boon(FROST))
+      if (p->vy<-.55f && !water && !p->inv[BOOTS] && !boon(FROST) && ports_won()<2)
         damage(p,2,FALL);
       p->ground=1;
     }
@@ -772,6 +799,13 @@ static void player(Player *p, Cmd c) {
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
   if ((unsigned)c.slot < 8)
     p->slot = c.slot;
+  if (s.cloud.spent[p-s.p]) s.cloud.spent[p-s.p]--;
+  if (c.op==SKY_TRIP) { sail_sky(p,c.item); return; }
+  if (aloft(p-s.p)) {
+    if (c.op==RECALL) sail_sky(p,0);
+    else sky_trial_tick(p,c);
+    return;
+  }
   command(p, c.op, c.item);
   if (c.bits & PING) {
     s.pinX = fl(p->pos.x);
@@ -849,6 +883,7 @@ static bool hearth_shelter(V pos) {
 #include "wildlife.h"
 static void mobs(void) {
   bool night = sun() < .36f;
+  if (harbors()) dock_routine();
   for (int i = 0; i < M; i++) {
     Mob *m = &s.crit[i];
     if (m->kind==MOTH) {
@@ -1003,7 +1038,7 @@ static void step(void) {
       Cmd c=in[j];
       c.bits |= (c.bits & TAP_MASK) >> TAP_SHIFT;
       player(s.p + j, c);
-      in[j].bits &= ~(USE | ACT | FLY | PING | BUILD_MASK | TAP_MASK);
+      in[j].bits &= ~(USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS | BUILD_MASK | TAP_MASK);
       if (!(in[j].bits&DIG)) in[j].bits&=~CONTACT_MASK;
       in[j].op = 0;
       in[j].yaw = in[j].pit = 0;

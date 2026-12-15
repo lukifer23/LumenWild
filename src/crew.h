@@ -22,6 +22,9 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(far.time);
   TRADE_SEATS(journey.charm);
   TRADE_SEATS(hunt.relic);
+  TRADE_SEATS(cloud.run);
+  TRADE_SEATS(cloud.gust);
+  TRADE_SEATS(cloud.spent);
   TRADE_SEATS(hunt.points);
   TRADE_SEATS(hunt.vitality);
   if (((t->hunt.roster>>id)^t->hunt.roster)&1) t->hunt.roster^=(1<<id)|1;

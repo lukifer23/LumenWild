@@ -47,7 +47,10 @@ static void crossing_button(int b) {
     return;
   }
   if (b==3 && cur==PRISMS) { hintPrism=!hintPrism; return; }
-  if (b==2 && !near_port(self()->pos)) { warn("BOARD AT CAMP, A DOCK OR A LIGHTHOUSE"); return; }
+  if (b==2 && !can_call_ferry(self())) {
+    warn(s.cloud.won==7 ? "STAND ON DRY GROUND UNDER OPEN SKY" : "BOARD AT CAMP, A DOCK OR A LIGHTHOUSE");
+    return;
+  }
   if (b==0 || b==2) {
     int goal=ticket ? task_route(ticket-1,cur) : CAMP;
     openpage(PLAY);
@@ -58,7 +61,7 @@ static void crossing_button(int b) {
 }
 static void crossing_panel(void) {
   int i=ticket-1,n=three_count(s.far.lights);
-  bool port=near_port(self()->pos);
+  bool port=can_call_ferry(self());
   box(0,0,SW,SH,0x091423);
   text(12,10,GOLD,2,"FAR SHORES");
   text(187,14,TEAL,1,"CREW LIGHTS  %d/3",n);
@@ -122,7 +125,8 @@ static void crossing_panel(void) {
   box(0,205,SW,35,0x172b41);
   text(-1,211,port ? WHITE : GOLD,1,"%s",notice[0] ? notice :
     port ? "X TAKE FERRY   A TRACK ON FOOT   B ATLAS" : "A TRACK   FERRIES AT CAMP, DOCKS AND TOWERS");
-  text(-1,226,DIM,1,"LEFT RIGHT ISLAND   UP DOWN TRIAL");
+  text(-1,226,DIM,1,"%s",ticket && harbors() ?
+       "LEFT RIGHT ISLAND    UP DOWN TRIAL    R3 PORTS" : "LEFT RIGHT ISLAND   UP DOWN TRIAL");
 }
 static bool coast_bearing(Player *p) {
   int id=coast_at(p->pos);

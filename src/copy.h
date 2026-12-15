@@ -60,6 +60,7 @@ static const char *publish_copy(const char *base,int to,Head h) {
   }
   return error;
 }
+enum { COPY_PORTS=-1 };
 static const char *copy_slot_as(const char *base, int from, int to, int version, D sum, int layout) {
   if (from == to || from < 1 || from > SLOTS || to < 1 || to > SLOTS ||
       (version < PRIMARY || version > PENDING) || !*base || strlen(base) > 590)
@@ -86,7 +87,9 @@ static const char *copy_slot_as(const char *base, int from, int to, int version,
     goto end;
   if (layout) {
     error="CANNOT EXPAND THIS WORLD";
-    if (!expand_terrain(&preview,work,layout,0) || !valid(&preview)) goto end;
+    if (layout!=COPY_PORTS && !expand_terrain(&preview,work,layout,0)) goto end;
+    error="PORT NEEDS OPEN SKY AND A CLEAR PIER";
+    if (!raise_ports(&preview,work) || !valid(&preview)) goto end;
     if (!checkpoint_bytes(packet,&preview,work)) goto end;
     memcpy(&h,packet,sizeof h);
   }

@@ -28,9 +28,18 @@ static void disembark(int id) {
   f->sailing[id]=f->boosts[id]=f->wake[id]=0;
   f->time[id]=f->gate[id]=0;
 }
+static bool can_call_ferry(Player *p) {
+  if (aloft(p-s.p)) return false;
+  if (near_port(p->pos)) return true;
+  if (s.cloud.won!=7 || !p->ground || p->fly || challenging(p-s.p) ||
+      get(p->pos)==SEA || !solid(get(add(p->pos,v(0,-.1f,0))))) return false;
+  return outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)));
+}
 static void ferry(Player *p,int ticket) {
   if ((unsigned)ticket>SHORES || !s.far.layout || down(p-s.p)) return;
-  if (!near_port(p->pos)) { msg(p,"BOARD AT CAMP, A DOCK OR A LIGHTHOUSE"); return; }
+  if (!can_call_ferry(p)) {
+    msg(p,s.cloud.won==7 ? "STAND ON DRY GROUND UNDER OPEN SKY" : "BOARD AT CAMP, A DOCK OR A LIGHTHOUSE"); return;
+  }
   int i=ticket-1,id=p-s.p,x=64,y=18,z=66;
   if (i>=0) { x=shore_x(i,64,12); z=shore_z(i,64,12); y=SEA_LINE+1; }
   V q;
@@ -51,7 +60,10 @@ static void ferry(Player *p,int ticket) {
   if (i>=0) {
     s.far.visits|=1<<i;
     char a[44];
-    snprintf(a,sizeof a,"%s   FOLLOW THE ROAD",coasts[coast_kind(s.far.layout,i)].name);
+    int kind=coast_kind(s.far.layout,i);
+    if (harbors()) {
+      snprintf(a,sizeof a,"%s   ROAD TO LIGHTHOUSE",coasts[kind].name);
+    } else snprintf(a,sizeof a,"%s   FOLLOW THE ROAD",coasts[kind].name);
     msg(p,a);
   } else msg(p,"CAMP FERRY   WELCOME HOME");
   milestone=dirty=true;

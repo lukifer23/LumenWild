@@ -12,6 +12,42 @@ typedef struct {
   D tick;
 } Sample;
 static Sample samples[900];
+static void quiet_mixer(void *user,Uint8 *dest,int n) {
+  mix_audio(user,dest,n);
+  memset(dest,0,n);
+}
+// 0 is a close conversation, 1..6 are the six courses, then a high
+// crossing. All saves stay in the private test folder on tmpfs.
+static void visit_port(int scene) {
+  generate(1701,0);
+  assert(expand_world(scene>3 && scene<=6 ? 2 : 1,0));
+  Player *p=self();
+  int i=scene ? (scene-1)%3 : 0;
+  command(p,FERRY,i+1);
+  third=false;
+  if(!scene) {
+    V q=s.cloud.guide[i].pos;
+    p->pos=add(q,v(0,0,-1.16f)); p->pitch=-.21f;
+    return;
+  }
+  command(p,SKY_TRIP,i+1);
+  assert(aloft(me));
+  Tile c=cloud_center(i);
+  switch(port_kind(i)) {
+    case SAFFRON: {
+      CloudRun *r=s.cloud.run;
+      r->dial[0]=0; r->dial[1]=1; r->dial[2]=3; r->marks=3;
+      p->pos=deck_point(c,(Tile){-6,4},36);
+      break;
+    }
+    case GLACIER: in[0]=(Cmd){.slot=-1,.dx=1}; break;
+    case FEN: third=true; break;
+    case REEF: p->pos=deck_point(c,(Tile){-2,4},33); p->pitch=0; break;
+    case JADE_HILLS: third=true; break;
+    case CINDER_RIFT: p->pos=deck_point(c,(Tile){-8,7},36); break;
+  }
+  assert(!blocked(p->pos));
+}
 int main(int argc,char **argv) {
   setvbuf(stdout,NULL,_IONBF,0);
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
@@ -26,15 +62,17 @@ int main(int argc,char **argv) {
   SDL_ShowCursor(0);
   SDL_Texture *t=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB888,SDL_TEXTUREACCESS_STREAMING,SW,SH);
   assert(t);
-  // Keep the test quiet while exercising the audio device and mixer.
-  music=0; sound=0;
+  // All tests stay quiet. Harbor routes also execute the full score.
+  bool ports=getenv("LW_PORT_TEST")!=NULL;
+  music=ports ? 7 : 0; sound=ports ? 6 : 0;
+  if(ports) tune_samples();
   tune();
   assert(!SDL_InitSubSystem(SDL_INIT_AUDIO));
-  SDL_AudioSpec spec={.freq=22050,.format=AUDIO_S16SYS,.channels=1,.samples=512,.callback=mix_audio};
+  SDL_AudioSpec spec={.freq=22050,.format=AUDIO_S16SYS,.channels=1,.samples=512,.callback=quiet_mixer};
   audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
   assert(audio);
   SDL_PauseAudioDevice(audio,0);
-  bool large=getenv("LW_FAR_TEST")!=NULL;
+  bool large=ports || getenv("LW_FAR_TEST")!=NULL;
   if (large) {
     D start=millis();
     assert(openworld(argv[1],1,0,1701)==0 && expand_world(1,0));
@@ -64,35 +102,48 @@ int main(int argc,char **argv) {
     test[0]=pair ? "pair" : "crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
     liveEffects=true;
   }
+  const char *decks[]={"pilot","loom","lilies","ice","maze","mill","pool","pass"};
   const char *target[]={"native","half"};
   int nframes=90;
-  for(int scene=0;scene<LEN(test);scene++) {
+  for(int scene=0;scene<(ports ? LEN(decks) : LEN(test));scene++) {
+    const char *place=ports ? decks[scene] : test[scene];
+    int route=ports ? 4 : scene;
     Player *p=self();
-    p->pos=(V[]){{64.5f,18.05f,66.5f},{85.5f,18.05f,70.5f},{92.5f,35.05f,18.5f},
-                 {64.5f,37.05f,80.5f},{84.5f,37.05f,64.5f}}[scene];
-    p->pitch=scene==2 ? -.45f : scene>=3 ? -.21f : -.14f;
-    p->fly=scene>=3;
-    third=scene==1 || scene>=3;
-    if (large) {
-      disembark(me);
-      p->pos=(V[]){{187.5f,20.05f,64.5f},{192.5f,20.05f,186.5f},{66.5f,37.05f,184.5f},
-                   {132.5f,15.02f,82.5f},{212.5f,37.05f,192.5f}}[scene];
-      p->fly=scene==2 || scene==4;
-      if (scene==3) { embark(p,p->pos); s.far.time[0]=100; }
-      for (int i=1;i<N;i++) {
-        Player *friend=s.p+i;
-        friend->active=scene==0 && (!pair || i==1);
-        friend->pos=v(189.5f,20.05f,pair ? 64.5f : 62.5f+i);
-        friend->yaw=-PI*.5f;
-      }
-      assert(!blocked(p->pos));
+    if(ports) {
+      for (int j=0;j<N;j++) in[j]=(Cmd){.slot=-1};
+      if(scene==7) { generate(1701,0); assert(expand_world(1,0)); }
+      else visit_port(scene);
     }
+    if(!ports || scene==7) {
+      p->pos=(V[]){{64.5f,18.05f,66.5f},{85.5f,18.05f,70.5f},{92.5f,35.05f,18.5f},
+                   {64.5f,37.05f,80.5f},{84.5f,37.05f,64.5f}}[route];
+      p->pitch=route==2 ? -.45f : route>=3 ? -.21f : -.14f;
+      p->fly=route>=3;
+      third=route==1 || route>=3;
+      if (large) {
+        disembark(me);
+        p->pos=(V[]){{187.5f,20.05f,64.5f},{192.5f,20.05f,186.5f},{66.5f,37.05f,184.5f},
+                     {132.5f,15.02f,82.5f},{212.5f,37.05f,192.5f}}[route];
+        p->fly=route==2 || route==4;
+        if (route==3) { embark(p,p->pos); s.far.time[0]=100; }
+        for (int i=1;i<N;i++) {
+          Player *friend=s.p+i;
+          friend->active=route==0 && (!pair || i==1);
+          friend->pos=v(189.5f,20.05f,pair ? 64.5f : 62.5f+i);
+          friend->yaw=-PI*.5f;
+        }
+        assert(!blocked(p->pos));
+      }
+    }
+    // A real new world is staged at its first save, an existing one at
+    // load. Keep a separate stress mode for a completely dirty 3 MiB map.
+    if(ports && !getenv("LW_COLD_CHECKPOINT")) stage_world();
     for(frameRate=0;frameRate<FPS_COUNT;frameRate++) {
       if (getenv("LW_NATIVE_ONLY") && frameRate!=FPS_NATIVE) continue;
       Cadence c={0};
       int n=0;
       Uint64 start=SDL_GetPerformanceCounter();
-      D epoch=scene==1 ? rain_start()+350 : 1800;
+      D epoch=route==1 ? rain_start()+350 : 1800;
       if (large) s.tick=epoch;
       for(;;) {
         SDL_Event e;
@@ -104,8 +155,8 @@ int main(int argc,char **argv) {
         int warm=8;
         int total=frameRate==FPS_NATIVE ? nframes*2 : nframes;
         double turn=(n-warm)*(2*PI/total);
-        p->yaw=(float)turn;
-        if (scene==4) {
+        p->yaw=ports && scene==0 ? PI+.53f*sinf(turn) : (float)turn;
+        if (route==4 && (!ports || scene==7)) {
           float center=large ? 192.5f : 64.5f;
           p->pos=v(center+20*cosf(turn),37.05f+1.5f*sinf(turn*2),center+20*sinf(turn));
           p->yaw+=PI;
@@ -113,13 +164,20 @@ int main(int argc,char **argv) {
         D targetTick=epoch+(D)((now-start)*30/freq);
         if (large) {
           while (s.tick<targetTick) step();
-          if (scene==3) {
+          if (route==3) {
             p->pos.z=82.5f+6*sinf(turn);
             s.far.wake[0]=SKIFF_RAMP;
           }
-          if (n==warm+24) assert(begin_autosave());
+          if (n==warm+24) {
+            assert(begin_autosave());
+            if(ports) printf("%s staged %d bytes\n",place,writer.stagedBytes);
+          }
           assert(finish_write(false)>=0);
         } else s.tick=targetTick;
+        if(ports) {
+          port_feedback(true);
+          renderFraction=fmod((now-start)*30./freq,1.);
+        }
         soundtrack();
         paint();
         Uint64 painted=SDL_GetPerformanceCounter();
@@ -136,12 +194,12 @@ int main(int argc,char **argv) {
         gaps[min(gap,4)]++;
         double ms=elapsed_ms(prev.end,f.end);
         sum+=ms;
-        fprintf(out,"%s,%s,%d,%.3f,%.3f,%.3f,%u,%.3f,%d,%.3f\n",test[scene],target[frameRate],
+        fprintf(out,"%s,%s,%d,%.3f,%.3f,%.3f,%u,%.3f,%d,%.3f\n",place,target[frameRate],
                 j-9,ms,elapsed_ms(f.start,f.painted),elapsed_ms(f.painted,f.end),gap,
                 (f.seq.sequence_ns-prev.seq.sequence_ns)*1.e-6,(int)(f.tick-prev.tick),
                 f.end*(1000./freq)-f.seq.sequence_ns*1.e-6);
       }
-      printf("%s %s %.2f fps, scans 0/1/2/3/4+ %d %d %d %d %d\n",test[scene],target[frameRate],
+      printf("%s %s %.2f fps, scans 0/1/2/3/4+ %d %d %d %d %d\n",place,target[frameRate],
         (n-9)*1000/sum,gaps[0],gaps[1],gaps[2],gaps[3],gaps[4]);
       fflush(out);
     }

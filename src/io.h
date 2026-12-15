@@ -10,12 +10,14 @@
 #define CHARM_MAGIC 0x394e574cU
 #define HUNT_MAGIC 0x414e574cU
 #define FIELD_MAGIC 0x424e574cU
-#define MAGIC 0x434e574cU
+#define NAME_MAGIC 0x434e574cU
+#define MAGIC 0x444e574cU
+_Static_assert(offsetof(State,cloud)==2516,"preserve v12 body");
 _Static_assert(offsetof(State,name)==2500,"preserve v11 body");
 _Static_assert(offsetof(State,book)==2488,"preserve v10 body");
 _Static_assert(offsetof(State,far)==2196,"preserve v7 body");
 #define PORT 36470
-#define WIRE_REV 31
+#define WIRE_REV 32
 _Static_assert(offsetof(State,hunt)==2388,"preserve v9 body");
 _Static_assert(offsetof(State,journey)==2260,"preserve v8 body");
 // A host sends a tick as one message so a guest who takes a copy can
@@ -70,8 +72,9 @@ static int checkpoint_bytes(U *out,const State *state,const U *blocks) {
   bool hunt=state->hunt.entered!=0;
   bool fieldwork=studied(&state->book)>0;
   bool recent=state->name[0]!=0;
-  D magic=recent ? MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
-  int bytes=recent ? sizeof *state : fieldwork ? offsetof(State,name) : hunt ? offsetof(State,book) : extended ? offsetof(State,hunt) :
+  bool airborne=state->cloud.site[0]!=0;
+  D magic=airborne ? MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  int bytes=airborne ? sizeof *state : recent ? offsetof(State,cloud) : fieldwork ? offsetof(State,name) : hunt ? offsetof(State,book) : extended ? offsetof(State,hunt) :
             state->far.layout ? offsetof(State,journey) : offsetof(State,far);
   memcpy(out+16,state,bytes);
   int n=bytes+pack(out+16+bytes,blocks,volume_of(state));
@@ -87,7 +90,52 @@ static int snapshot(int slot) {
 static bool finiteV(V p,int width) {
   return p.x >= 0 && p.x < width && p.z >= 0 && p.z < width && p.y >= 0 && p.y < H;
 }
+static bool valid_ports(const State *t) {
+  const Harbors *f=&t->cloud;
+  static const Harbors empty;
+  if (!f->site[0]) return !memcmp(f,&empty,sizeof *f);
+  if (!t->far.layout || t->far.layout>GEOLOGIES || f->won>7) return false;
+  for(int i=0;i<SHORES;i++) {
+    const Mob *m=f->guide+i;
+    if (f->site[i]<1 || f->site[i]>4 || f->best[i]>2592000u+60u*255 || !!(f->won&(1<<i))!=!!f->best[i] ||
+        m->kind!=TRADER || m->hp!=3 || !finiteV(m->pos,WIDE_SIDE) || m->pos.y!=16 ||
+        !isfinite(m->a) || (unsigned)m->wait>120) return false;
+    int x=fl(m->pos.x),z=fl(m->pos.z);
+    if (shore_id(x,z)!=i || abs(shore_u(i,x,z)-64)!=2 ||
+        shore_d(i,x,z)<10 || shore_d(i,x,z)>16) return false;
+  }
+  for(int j=0;j<N;j++) {
+    const CloudRun *r=f->run+j;
+    if(r->reward>3 || r->record>1 || r->returning>1 || (r->returning && !r->slide) || (!r->finished && (r->reward || r->record)) ||
+       r->isle>SHORES || r->flying>1 || r->time>2592000u || r->breath>180 || r->wait>45 || r->flash>24 || r->heat>15 || r->marks>7 || r->finished>1 || r->slide>4 ||
+       r->dial[0]>3 || r->dial[1]>3 || r->dial[2]>3 ||
+       ((r->finished!=0)!=(r->marks==7)) || f->gust[j]>9 || f->spent[j]>65 ||
+       ((f->gust[j] || f->spent[j]) && !f->won)) return false;
+    if (!r->isle) {
+      if (memcmp(r,&empty.run[j],sizeof *r)) return false;
+    } else {
+      V q=t->p[j].pos;
+      if (!finiteV(q,WIDE_SIDE) || !t->p[j].hp || t->p[j].fly || t->far.sailing[j] ||
+          (t->hunt.party&(1<<j)) || port_of(t,fl(q.x),fl(q.y),fl(q.z))!=r->isle-1) return false;
+      int i=r->isle-1,kind=coast_kind(t->far.layout,i);
+      if (r->finished && (!f->best[i] || r->slide || r->heat || r->breath || f->best[i]>course_time(r))) return false;
+      if (r->reward>three_count(f->won) || (r->reward && !r->record) ||
+          (kind!=GLACIER && r->slide) || (kind!=CINDER_RIFT && r->heat) ||
+          (kind!=REEF && r->breath) || f->gust[j]) return false;
+      if(kind==GLACIER) {
+        Tile c=port_center(i,f->site[i]);
+        float u=(q.x-c.x-.5f)*4,w=(q.z-c.z-.5f)*4;
+        if(q.y!=SKY_FEET || fabsf(u)>32 || fabsf(w)>32 || fl(u)!=u || fl(w)!=w ||
+           (((int)u%16) && !(r->slide==2 || r->slide==4)) ||
+           (((int)w%16) && !(r->slide==1 || r->slide==3)) ||
+           (!r->slide && rink_stop(ice_layout(t->seed),(int)u/4,(int)w/4))) return false;
+      }
+    }
+  }
+  return true;
+}
 static bool valid(State *t) {
+  if (!valid_ports(t)) return false;
   if (!name_ok(t->name)) return false;
   for(int i=0;i<STUDIES;i++) if (t->book.best[i]>100) return false;
   const Voyage *f=&t->far;
@@ -202,7 +250,8 @@ static bool decode(U *a, int n, State *preview, D magic) {
             magic==COAST_MAGIC ? offsetof(State,journey) :
             magic==CHARM_MAGIC ? offsetof(State,hunt) :
             magic==HUNT_MAGIC ? offsetof(State,book) :
-            magic==FIELD_MAGIC ? offsetof(State,name) : sizeof t;
+            magic==FIELD_MAGIC ? offsetof(State,name) :
+            magic==NAME_MAGIC ? offsetof(State,cloud) : sizeof t;
   if (n <= bytes)
     return false;
   memcpy(&t, a, bytes);
@@ -295,7 +344,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == NAME_MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -351,7 +400,21 @@ static bool clear_arrival(int id) {
   Player *p=s.p+id;
   if (down(id) || !blocked(p->pos)) return false;
   V safe;
-  if (!landing(p,fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),&safe))
+  if(aloft(id)) {
+    CloudRun *r=&s.cloud.run[id];
+    if (berth_at(p,r->isle-1,&safe)) {
+      port_arrival(p,safe);
+      r->slide=r->returning=r->heat=r->breath=0;
+      msg(p,"SPOT BLOCKED - BACK ON LAUNCH PAD");
+      return true;
+    }
+    // A damaged launch pad cannot leave an active clock on the ground.
+    sail_sky(p,0);
+    if(!aloft(id)) return true;
+    p->fly=r->flying;
+    *r=(CloudRun){0};
+    safe=spawn_position(p);
+  } else if (!landing(p,fl(p->pos.x),fl(p->pos.y),fl(p->pos.z),&safe))
     safe=spawn_position(p);
   p->pos=safe;
   p->vy=0;
@@ -406,7 +469,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
     Head h;
     memcpy(&h,packet,sizeof h);
     committedHeader=h;
-    if (h.magic!=MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
+    if (h.magic!=MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -440,7 +503,7 @@ static int openworld(const char *base, int slot, int mode, D seed) {
 // extended feature, even after a plain autosave earlier in this session.
 static bool archive_upgrade(const char *path,D target) {
   Head h=committedHeader;
-  // File tags increase from ASCII 7 through 9, A, B and C. Earlier
+  // File tags increase from ASCII 7 through 9, A through D. Earlier
   // islands use the pre-1.8 archive retained by open_snapshot.
   if (h.magic<SKY_MAGIC || h.magic>=target) return true;
   FILE *f=fopen(path,"rb");
@@ -451,7 +514,7 @@ static bool archive_upgrade(const char *path,D target) {
           fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
           digest(a.data+sizeof h,h.len)==h.sum;
   fclose(f);
-  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target==MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
+  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target>=NAME_MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
   ok=ok && keep_original(a);
   free(a.data);
   return ok;
@@ -460,7 +523,7 @@ static bool archive_upgrade(const char *path,D target) {
 static int write_checkpoint(const U *data,int n,bool protectBackup) {
   Head writing;
   memcpy(&writing,data,sizeof writing);
-  if (!keep_original(original) || ((writing.magic==MAGIC || writing.magic==FIELD_MAGIC || writing.magic==HUNT_MAGIC || writing.magic==CHARM_MAGIC) &&
+  if (!keep_original(original) || ((writing.magic>=CHARM_MAGIC) &&
       !archive_upgrade(protectBackup ? prev : savefile,writing.magic))) return 0;
   char tmp[652];
   snprintf(tmp, sizeof tmp, "%s.new", savefile);
@@ -714,7 +777,7 @@ static bool join(const char *ip, int port, int id) {
   return true;
 }
 static void merge(Cmd *d, Cmd c) {
-  int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING);
+  int edges = (d->bits | c.bits) & (USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS);
   // A press and release can arrive together over the cable. Keep the
   // press for one tick, independently of the most recent held state.
   edges |= d->bits & TAP_MASK;
@@ -739,6 +802,16 @@ static void merge(Cmd *d, Cmd c) {
 static void space_arrival(int id) {
   Player *p=s.p+id;
   if (down(id) || !actor_collision(p->pos,person,p,NULL)) return;
+  if (aloft(id)) {
+    V q;
+    if (berth_at(p,s.cloud.run[id].isle-1,&q)) {
+      p->pos=q; p->vy=0; p->ground=1; s.cloud.run[id].slide=s.cloud.run[id].returning=0;
+      msg(p,"DECK BUSY   REJOINED AT LAUNCH PAD");
+      return;
+    }
+    sail_sky(p,0);
+    return;
+  }
   const int steps[][2]={{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}};
   for(int i=0;i<LEN(steps);i++) {
     V q=add(p->pos,v(steps[i][0],0,steps[i][1]));

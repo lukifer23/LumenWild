@@ -77,7 +77,11 @@ static void rain(Player *cam) {
 #include "fieldpages.h"
 #include "harbor.h"
 #include "register.h"
+#include "portlog.h"
+#include "portview.h"
+#include "portaudio.h"
 static void paint(void) {
+  if (page==PORT_LOG) { port_log(liveEffects ? millis()/33 : s.tick); return; }
   if (page==NAME_ENTRY) { inscription_panel(); return; }
   if (page==CREATE) { world_select(); return; }
   if (page==TITLE) { harbor_menu(liveEffects ? millis() : 0); return; }
@@ -119,17 +123,38 @@ static void paint(void) {
   } else {
     Player pose=page==PLAY && liveEffects ? smooth_view(self(),millis(),renderFraction) : *self();
     Player cam = pose;
-    external = (sky.active || (third && s.far.time[me])) ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
+    bool rink=page==PLAY && skating(me) && !s.loss && !down(me);
+    float normalFocal=focal;
+    if(rink) {
+      Tile c=cloud_center(s.cloud.run[me].isle-1);
+      cam.pos=v(c.x+.5f,46.23f,c.z+.5f);
+      cam.pitch=-PI*.5f; cam.yaw=0;
+      set_projection(101.f);
+      external=true;
+    } else external = (sky.active || (third && s.far.time[me])) ? flight_view(&cam,&pose) : third && shoulder_view(&cam, &pose);
     if (page==PLAY && liveEffects && !external) climb_view(&cam,self(),millis());
     view(&cam);
     if (external)
       explorer(&cam,&pose,me);
+    if (page == PLAY && aloft(me) && !s.loss && !down(me)) {
+      port_scene(&cam);
+      if(!external && !s.cloud.run[me].finished) {
+        handStep=hd ? 1 : 2;
+        draw_hand(self());
+        handStep=0;
+      }
+      if(rink) set_projection(normalFocal);
+      port_hud();
+      return;
+    }
     if (page == PLAY) {
       rain(&cam);
       beacon_light(&cam);
       if (sky.active) flight_scene(&cam);
       else if (!training && !s.loss && !down(me)) {
         if (s.far.layout) voyage_scene(&cam);
+        pilot_marker(&cam);
+        windwake(&cam);
         gate_scene(&cam,liveEffects ? renderFraction : 1);
         if (s.hunt.entered) hunt_scene(&cam,liveEffects ? renderFraction : 1);
         village_marker(&cam);
@@ -138,7 +163,7 @@ static void paint(void) {
       }
       if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
       draw_motes(&cam);
-      if (!sky.active) preview(&cam);
+      if (!sky.active && (builder.on || guide_aim(self())<0)) preview(&cam);
       if (!sky.active && !external && !down(me)) {
         cinder_view(&cam);
         handStep=hd ? 1 : 2;
@@ -349,6 +374,11 @@ static void sleep_controls(bool sleeping) {
 }
 static void button(int b) {
   if (page==NAME_ENTRY) { inscription_button(b); return; }
+  if (port_button(b)) return;
+  if (b==4 && page==CREATE && occupied) {
+    warn(occupied>0 ? "RENAME VIA START   R1 CREW   SELECT" : "PROTECTED SLOT");
+    return;
+  }
   if (b==4 && ((page==CREATE && !occupied) || (page==CREW && !client && !copyTo))) { start_inscription(); return; }
   if (page==FIELD_LENS) { lens_button(b); return; }
   if (page==PAUSED && b==7) { open_lens(); return; }
@@ -370,6 +400,11 @@ static void button(int b) {
     return;
   }
   if (page==MAP_SETUP) { setup_button(b); return; }
+  if (page==COPY_SLOT && b==2 && info.far.layout && !info.cloud.site[0]) {
+    copyLayout=copyLayout ? 0 : COPY_PORTS;
+    notice[0]=0;
+    return;
+  }
   if (b==2 && ((page==CREATE && !occupied) || (page==COPY_SLOT && !info.far.layout))) {
     start_setup();
     return;
@@ -580,6 +615,10 @@ static void button(int b) {
     }
     break;
   case 7:
+    if (s.cloud.won && !aloft(me) && !self()->ground && !self()->fly && get(self()->pos)==AIR) {
+      next.bits|=WINDSTEP;
+      break;
+    }
     if (toggleSprint) { sprintOn=!sprintOn; sprintMoved=false; }
     break;
   case 8:
@@ -610,6 +649,7 @@ static void key(SDL_Scancode k) {
   if (page==NAME_ENTRY) { inscription_key(k); return; }
   if (k==SDL_SCANCODE_ESCAPE && ((sky.active && (sky.paused || sky.over)) ||
       (training && (arena.paused || ring_over())))) { button(1); return; }
+  if (page==PLAY && aloft(me) && (k==SDL_SCANCODE_G || k==SDL_SCANCODE_C || k==SDL_SCANCODE_F)) return;
   if ((training || sky.active) && (k==SDL_SCANCODE_F || k==SDL_SCANCODE_P || k==SDL_SCANCODE_C ||
       k==SDL_SCANCODE_V || (k>=SDL_SCANCODE_1 && k<=SDL_SCANCODE_8))) return;
   if (page==PLAY && down(me) && !s.loss) {
@@ -629,7 +669,7 @@ static void key(SDL_Scancode k) {
     break;
   case SDL_SCANCODE_TAB:
     if (page==TITLE) button(6);
-    else if (page==MAP) button(8);
+    else if (page==MAP || page==CROSSINGS) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
   case SDL_SCANCODE_RIGHTBRACKET:
@@ -659,6 +699,9 @@ static void key(SDL_Scancode k) {
     break;
   case SDL_SCANCODE_ESCAPE:
     button(page == PLAY ? 6 : 1);
+    break;
+  case SDL_SCANCODE_LSHIFT:
+    if (page==PLAY && s.cloud.won && !aloft(me)) next.bits|=WINDSTEP;
     break;
   case SDL_SCANCODE_LCTRL:
     if (page==PLAY) button(1);
@@ -1023,11 +1066,11 @@ static int game(int argc, char **argv) {
       if (idle_pause(now,c)) continue;
       if (training && !arena.ticks && !(c.bits&DIG)) continue;
       if (c.bits&USE) c.bits&=~DIG;
-      bool hit = page == PLAY && (c.bits & DIG);
+      bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0;
       Hit target=hit ? aim(p) : (Hit){.k=-1};
       int creature=hit ? attack_target(p,target) : -1;
       bool farWisp=hit && creature<0 && distant_wisp(p,target);
-      guide_strike(p,&c,creature,farWisp,trigger[1] || digHeld || btn(14));
+      if (!aloft(me)) guide_strike(p,&c,creature,farWisp,trigger[1] || digHeld || btn(14));
       if ((c.bits&WISP_ONLY) && (creature<0 || s.crit[creature].kind!=2)) hit=false;
       if ((c.bits&GRAZER_ONLY) && (creature<0 || s.crit[creature].kind!=1)) hit=false;
       bool attacking=hit && (fight_target(creature) || (creature<0 &&
@@ -1046,10 +1089,14 @@ static int game(int argc, char **argv) {
         struck = lastStrike = now;
       }
       digging = hit;
-      if (page == PLAY && (c.bits & USE)) {
+      if (page == PLAY && !aloft(me) && (c.bits & USE)) {
         Hit focus=build_hit(p,aim(p),pattern);
         int npc=aimed_mob(p,focus);
-        if (rest_use(p,focus,&c,npc)) {
+        int guide=guide_aim(p);
+        if (guide>=0 && !builder.on) {
+          c.bits&=~USE;
+          port_open(guide,false);
+        } else if (rest_use(p,focus,&c,npc)) {
           if (page==REST) cue(FXRustle,.41f,.72f,0);
         } else if (gate_use(p,focus,&c,npc)) {
           if (page==WAYGATES) cue(FXSetGlass,.53f,1.2f,0);
@@ -1117,6 +1164,7 @@ static int game(int argc, char **argv) {
     if (savefile[0] || joined) {
       if ((down(me) || s.loss) && page!=PLAY && page!=FAILSAVE && page!=CONFIRM) openpage(PLAY);
     }
+    port_feedback(page==PLAY || client || listenfd>=0);
     gate_feedback(page==PLAY || client || listenfd>=0);
     combat_feedback(page==PLAY || client || listenfd>=0);
     soundtrack();

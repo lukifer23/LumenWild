@@ -60,7 +60,7 @@ static void title_draft(void) {
   button(2); button(2); assert(newLayout);
   button(11); frame("new");
   button(0); assert(page==PLAY && s.seed==seed && s.far.layout && !strcmp(newName,s.name));
-  assert(committedHeader.magic==MAGIC && valid(&s));
+  assert(committedHeader.magic==MAGIC && harbors() && valid(&s));
   puts("PASS animated title with untouched simulation, cancel, both keyboards, digit wrap, exact seed and named island");
 }
 static void owner(void) {
@@ -118,7 +118,7 @@ static void upgrade(void) {
   // A failed attempt to preserve the older version must block replacement.
   FILE *f=fopen(path,"wb"); assert(f && fputc('!',f)=='!' && !fclose(f));
   assert(!savegame() && committedHeader.sum==sum && diskFault);
-  assert(!unlink(path) && savegame() && committedHeader.magic==MAGIC && !diskFault);
+  assert(!unlink(path) && savegame() && committedHeader.magic==NAME_MAGIC && !diskFault);
   assert(savegame() && savegame());
   State old;
   assert(loadfile(path,&old)==1 && !*old.name && old.book.best[STUDY_JAY]==82);

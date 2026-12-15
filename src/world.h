@@ -73,7 +73,7 @@ enum {
   ITEMS,
   // World-only states. Keep player and vault layouts compatible with 0.2.
   DOOR = ITEMS, DOOR_TOP, OPEN_DOOR, OPEN_TOP, SHELF, BLOOM, OVEN, BAKING, BROWNING, READY, CLOCK_BLOCK, MUSIC_BOX, MUSIC_ON, CANE, BUD, RIPE, MOUND, TRELLIS, RUNE, CHORD1, CHORD2, CHORD3, AWAKENED, PARCEL,
-  QUAY, LENS, SOCKET, PRISM, GLEAM, LIGHTHOUSE, SUNLIT, VEIN, MATERIALS
+  QUAY, LENS, SOCKET, PRISM, GLEAM, LIGHTHOUSE, SUNLIT, VEIN, SKY_PAD, MIRROR, SUN_CUP, VENT, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -84,14 +84,14 @@ static const char *names[] = {
     "FLEECE",  "MOSAIC",    "SEEDS",    "TRAIL PIE", "DRILL",    "BOOTS",
     "CLOAK",   "STAR CORE", "DOOR", "DOOR", "OPEN DOOR", "OPEN DOOR", "BOOKSHELF",
     "BLOSSOM", "OVEN", "BAKING", "BROWNING", "PIES READY", "WEATHER CLOCK", "MUSIC BOX", "MUSIC BOX ON", "CANE", "BUDS", "BRAMBLE", "LOOSE SOIL", "TRELLIS", "STAR BELL", "ONE", "TWO", "THREE", "LIT BELL", "PARCEL",
-    "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST"};
+    "QUAY STONE","SUN LENS","LENS STAND","DARK PRISM","LIT PRISM","LIGHTHOUSE","SUN TOWER","SALT CRUST","SKY MARK","SUN MIRROR","SUN CUP","FIRE VENT"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
                    0x328379, 0x62b152, 0xffb738, 0xb23c49, 0xfdd66c, 0x442e55,
                    0x332a42, 0xefa252, 0xcc4773, 0x965133, 0x48475b, 0x79ffff,
                    0xeee1cd, 0x4c7a9d, 0xa0c051, 0xe8a859, 0x91b7cc, 0xe39e65,
-                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5};
+                   0x8e98cd, 0xfba666, 0xad6034, 0xad6034, 0x683924, 0x683924, 0x8a4732, 0xef81bb, 0x9c4735, 0xdd6122, 0xf88423, 0xffc955, 0xbc7442, 0x774236, 0xaa5328, 0x38704b, 0x609243, 0xd94456, 0xb17a44, 0xa4653c, 0xff8db2, 0xf39375, 0x9bc2ff, 0xce94fa, 0x70ffe2,0xff953a,0x436787,0xffce52,0x508c93,0x684987,0x50ffdd,0xec7337,0xffef8e,0x72b5c5,0xffb13f,0x70fcff,0xffdc72,0xd85338};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
 static bool landmark(int m) { return m>=QUAY && m<=SUNLIT; }
 static bool rune(int m) { return m>=RUNE && m<=AWAKENED; }
@@ -295,6 +295,23 @@ static int studied(const FieldBook *b) {
   for(int i=0;i<STUDIES;i++) n+=b->best[i]!=0;
   return n;
 }
+// Each seat has a run, including while its owner is away. Structures,
+// records, dock guides and travel rewards belong to the whole island.
+typedef struct {
+  D time;
+  U isle,marks,finished,strikes;
+  U dial[3],slide;
+  U wait,flash,heat,breath;
+  U flying,reward,record,returning;
+} CloudRun;
+_Static_assert(sizeof(CloudRun)==20,"fixed course save format");
+typedef struct {
+  U site[SHORES],won;
+  D best[SHORES];
+  Mob guide[SHORES];
+  CloudRun run[N];
+  U gust[N],spent[N];
+} Harbors;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -318,8 +335,11 @@ typedef struct {
   Hunt hunt;
   FieldBook book;
   char name[ISLE_NAME];
+  Harbors cloud;
 } State;
 static State s;
+static bool harbors(void) { return s.cloud.site[0]!=0; }
+static inline bool aloft(int id) { return s.cloud.run[id].isle!=0; }
 static bool guardian_id(int j) { return s.hunt.area && j==GUARDIAN; }
 static bool challenging(int id) { return s.hunt.area && (s.hunt.party&(1<<id)); }
 static bool relic_on(int id,int i) {
@@ -588,6 +608,7 @@ static const U optics[MATERIALS]={
   [GLASS]=CUTOUT,[STEPS]=CUTOUT,[SPROUT]=CUTOUT,[BLOOM]=CUTOUT,
   [OPEN_DOOR]=CUTOUT,[OPEN_TOP]=CUTOUT,
   [LENS]=FULLBRIGHT|LIGHT_SOURCE,[GLEAM]=FULLBRIGHT|LIGHT_SOURCE,
+  [SKY_PAD]=FULLBRIGHT,[MIRROR]=FULLBRIGHT,[SUN_CUP]=FULLBRIGHT|LIGHT_SOURCE,
   [LIGHTHOUSE]=FULLBRIGHT,[SUNLIT]=FULLBRIGHT|LIGHT_SOURCE,
   [RELIC]=FULLBRIGHT,[STAR]=FULLBRIGHT,[RUNE]=FULLBRIGHT,[PARCEL]=FULLBRIGHT,
   [CHORD1]=FULLBRIGHT,[CHORD2]=FULLBRIGHT,[CHORD3]=FULLBRIGHT,

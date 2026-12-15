@@ -127,6 +127,13 @@ static void draw_hand(Player *p) {
     cube(l,left,0,0,.125f,.119f,.082f,.124f,0x985132);
     cube(l,left,.059f,.015f,.125f,.034f,.046f,.068f,0xe39850);
   }
+  if (aloft(me)) {
+    CloudRun *r=s.cloud.run+me;
+    D tint=ports[port_kind(r->isle-1)].trim;
+    for (int i=0;i<3;i++)
+      cube(l,arm,.035f*(i-1),.069f,.156f,.025f,.014f,.033f,(r->marks&(1<<i)) ? TEAL : tint);
+    return;
+  }
   int item = p->belt[p->slot];
   Charm *charm=&s.journey.charm[me];
   int aimed=charm->equipped && !mining && !dive ? attack_target(p,aim(p)) : -1;

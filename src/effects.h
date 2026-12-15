@@ -18,7 +18,7 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
+  bool atCamp = page==PORT_LOG || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
@@ -37,6 +37,13 @@ static void soundtrack(void) {
     volume=(outside || place==CAVERN) ? sound : 0;
     wind=sound*(outside ? (storm() ? 14 : showers() ? 9 : 4) : 1);
     if (sky.active && sky.boost) wind+=sound*8;
+    if (aloft(me)) {
+      int kind=port_kind(s.cloud.run[me].isle-1);
+      track=HARBOR_SONG+kind;
+      place=kind==FEN || kind==REEF ? COAST : RIDGE;
+      volume=sound/2;
+      wind=sound*(kind==GLACIER ? 7 : 4);
+    } else if (s.cloud.gust[me]) wind+=sound*6;
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
   }
   bool dive=playingWorld && get(eyes(self()))==SEA;

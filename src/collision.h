@@ -43,6 +43,13 @@ static bool terrain_overlap(V a,Body b) {
   return false;
 }
 static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
+  if (harbors() && q.y<18 && q.y>13) {
+    int i=shore_id(fl(q.x),fl(q.z));
+    if (i>=0) {
+      Mob *guide=s.cloud.guide+i;
+      if (m!=guide && overlaps(q,b,guide->pos,body(guide))) return true;
+    }
+  }
   for(int j=0;j<N;j++) if (s.p+j!=p && present_player(j) &&
       overlaps(q,b,s.p[j].pos,traveler(j))) return true;
   for(int j=0;j<M;j++) {
@@ -61,6 +68,13 @@ static bool approaching_body(V from,V q,V other,Body b) {
          (q.y-from.y)*(from.y+.5f*person.high-other.y-.5f*(b.low+b.high))<0;
 }
 static bool player_contact(Player *p,V q) {
+  if (harbors() && q.y<18 && q.y>13) {
+    int i=shore_id(fl(q.x),fl(q.z));
+    if(i>=0) {
+      Mob *m=s.cloud.guide+i;
+      if (approaching_body(p->pos,q,m->pos,body(m))) return true;
+    }
+  }
   for(int j=0;j<N;j++) {
     Player *o=&s.p[j];
     if (o!=p && present_player(j) && approaching_body(p->pos,q,o->pos,traveler(j)))
@@ -75,6 +89,7 @@ static bool player_contact(Player *p,V q) {
   return false;
 }
 static bool mob_blocked(Mob *m,V q) {
+  if (port_of(&s,fl(q.x),fl(q.y),fl(q.z))>=0) return true;
   Body b=body(m);
   // Wild grazers milling around the roads should leave active puzzles
   // free. After collection the platform can be used as pasture or a home.
@@ -113,12 +128,25 @@ static float body_range(V eye,V f,V center,Body b,float end) {
 static float target_range(V eye,V f,Mob *m,float end) {
   return body_range(eye,f,m->pos,body(m),end);
 }
-static float clip_friends(int owner,V o,V d,float extent) {
+static float clip_players(int owner,V o,V d,float extent) {
   for(int j=0;j<N;j++) if (j!=owner && present_player(j)) {
     float t=body_range(o,d,s.p[j].pos,traveler(j),extent);
     if(t>=0) extent=t;
   }
   return extent;
+}
+static float clip_dock(V o,V d,float extent,int *guide) {
+  if (!harbors()) return extent;
+  for(int i=0;i<SHORES;i++) {
+    Mob *m=s.cloud.guide+i;
+    if (fabsf(m->pos.x-o.x)>fabsf(d.x*extent)+1 || fabsf(m->pos.z-o.z)>fabsf(d.z*extent)+1) continue;
+    float t=target_range(o,d,m,extent);
+    if (t>=0) { extent=t; if(guide) *guide=i; }
+  }
+  return extent;
+}
+static float clip_friends(int owner,V o,V d,float extent) {
+  return clip_dock(o,d,clip_players(owner,o,d,extent),NULL);
 }
 static bool landing(Player *p,int x,int y,int z,V *out) {
   for (int r=0;r<=4;r++) for(int a=-r;a<=r;a++) for(int b=-r;b<=r;b++) {

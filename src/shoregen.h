@@ -336,6 +336,7 @@ static void draw_shore(State *t,U *data,int i) {
   light_square(&g);
   salt_mine(&g);
 }
+#include "skyports.h"
 static int wide_cell(int k) {
   if ((unsigned)k>=HOME_SIDE*HOME_SIDE*H) return 0;
   return k%128 + WIDE_SIDE*((k/128)%128 + WIDE_SIDE*(k/(128*128)));
@@ -366,9 +367,13 @@ static bool expand_terrain(State *t,U *data,int layout,int rules) {
   for (int j=0;j<SHORES;j++) draw_shore(t,data,j);
   return true;
 }
-static bool expand_world(int layout,int rules) {
+static bool expand_world_kind(int layout,int rules,bool ports) {
   if (!expand_terrain(&s,world,layout,rules)) return false;
   W=side_of(&s);
+  bool ok=!ports || raise_ports(&s,world);
   refresh_sky();
-  return true;
+  return ok;
+}
+static bool expand_world(int layout,int rules) {
+  return expand_world_kind(layout,rules,true);
 }

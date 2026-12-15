@@ -116,6 +116,18 @@ static void textures(void) {
             if (y==6 && x>1 && x<6) col=0x8eb6ba;
             break;
           }
+          case MIRROR: case SKY_PAD: case SUN_CUP: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=!u || !v ? 0x223453 : u+v<4 ? 0x3b4870 :
+                u+v>=6 ? WHITE : tint[i];
+            if (i==MIRROR && u && v) col=x+y==7 ? 0xe5ffff : x+y<7 ? 0x5cd6f9 : 0x2c7ec6;
+            if (!u && !v) col=GOLD;
+            if (i==SUN_CUP && v==1 && u>1) col=0xff9b43;
+            break;
+          }
+          case VENT:
+            col=x%3==0 || !x || x==7 || !y || y==7 ? 0x713242 : y%3 ? 0x251b33 : 0xe46240;
+            break;
           case VEIN:
             col=(x+y*3)%7<2 || abs(x-y)==1 ? 0xdbf8f5 : r<34 ? 0x69b9bf : 0x438198;
             if (x==4 && y==3) col=WHITE;
@@ -380,9 +392,13 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
            cosf(p->yaw) * sinf(p->pitch));
   int day = 256 * sun(), step = hd ? 1 : 2;
   int far = wet ? 10 : farclip;
-  bool haze=mist();
-  bool gale=storm();
-  if (showers()) day=day*(gale ? 2 : 3)/4;
+  // The open courts sit above the storm layer. Hold enough light to
+  // read the path after sunset while retaining the day and night sky.
+  bool highPort=aloft(me) && o.y>KEEL;
+  bool haze=!highPort && mist();
+  bool gale=!highPort && storm();
+  if (highPort) day=max(day,155);
+  if (showers() && !highPort) day=day*(gale ? 2 : 3)/4;
   if (!wet && (haze || gale)) far=min(far,haze ? 21 : 26);
   D high = mix(0x181737, 0x348bd1, day),
     horizon = wet ? 0x156583 : mix(0x4a3764, 0xb5e4f5, day);
@@ -390,8 +406,12 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
   float rise=sinf(orbit);
   bool moon=rise<0;
   V disk=v(moon ? -cosf(orbit) : cosf(orbit),fabsf(rise)*.6f,-fabsf(rise)*.8f);
-  bool sunny=!wet && !showers() && !haze && dot(disk,f)>.36f;
-  if (!wet && (haze || showers())) {
+  bool sunny=!wet && (highPort || !showers()) && !haze && dot(disk,f)>.36f;
+  if (!wet && highPort) {
+    int kind=port_kind(s.cloud.run[me].isle-1);
+    high=mix(high,ports[kind].cloth,73);
+    horizon=mix(horizon,ports[kind].trim,120);
+  } else if (!wet && (haze || showers())) {
     horizon=mix(horizon,haze ? 0xf2ceb9 : 0x8797ac,185);
     high=mix(high,haze ? 0xdbaab4 : 0x495f7c,162);
   }
@@ -524,7 +544,9 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
 static void terrain(Player *p) {
   V eye=eyes(p);
   if (get(eye)==SEA) terrain_pass(p,true,false);
-  else if (worker && eye.y>=26.f) terrain_pass(p,false,true);
+  // The air-skip bound assumes the normal field of view or a zoom.
+  // A wide overhead lens must use full rays, on either worker.
+  else if (worker && focal>=195 && eye.y>=26.f) terrain_pass(p,false,true);
   else terrain_pass(p,false,false);
 }
 static SDL_sem *begin_rows, *rows_done;
@@ -560,14 +582,11 @@ static void stop_worker(void) {
     SDL_DestroySemaphore(rows_done);
 }
 #include "models.h"
+#include "dockmodel.h"
 #include "pollinators.h"
-static void view(Player *p) {
-  // Each renderer owns disjoint scanlines. No mutation of the world until both
-  // have returned.
-  set_projection(focal);
-  if (textureStyle!=terrain_style(&s)) textures();
-  collect_lights(p);
-  if (worker) survey(eyes(p),min(SURVEY_MAX,2+(int)(1.44f*farclip)));
+static void draw_rows(Player *p) {
+  // Each renderer owns disjoint scanlines. No mutation until both return.
+  if (worker && focal>=195) survey(eyes(p),min(SURVEY_MAX,2+(int)(1.44f*farclip)));
   SDL_AtomicSet(&nextRow,0);
   if (worker) {
     camera = p;
@@ -576,12 +595,21 @@ static void view(Player *p) {
     SDL_SemWait(rows_done);
   } else
     terrain(p);
+}
+#include "rinkview.h"
+static void view(Player *p) {
+  set_projection(focal);
+  if (textureStyle!=terrain_style(&s)) textures();
+  collect_lights(p);
+  if(focal==101 && skating(me) && !finder) rink_floor(p);
+  else draw_rows(p);
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
   waterside(p);
   garden_visitors(p);
   fair_lanterns(p);
+  dock_people(p);
   bell_lights(p);
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];

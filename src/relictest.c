@@ -154,7 +154,7 @@ static void resume_tests(void) {
   for(int slot=1;slot<=3;slot++) {
     assert(openworld(basepath,slot,0,577+slot)==0);
     deck(FROST);
-    if (slot==2) assert(expand_world(1,LONG_DAYS));
+    if (slot==2) assert(expand_world_kind(1,LONG_DAYS,false));
     if (slot==3) s.journey.charm[0]=(Charm){.known=4,.equipped=TIDE_WARD};
     assert(savegame());
     assert(committedHeader.magic==(slot==1 ? SKY_MAGIC : slot==2 ? COAST_MAGIC : CHARM_MAGIC));
