@@ -6,6 +6,26 @@ had the 0.1.0 supervisor. It already supplied ARM hard-float SDL2.
 The ZIP contains the game folder and this guide. It does not include
 a system image, saves or an SDK.
 
+## Game Library
+
+Press **X** from home or move down three times and press **A** on
+**Game Library**. The three featured games keep their own rows.
+Use **Up/Down** to browse, **Left/Right** to filter by system, **A** to
+play, **X** to rescan the current filter and **B** to return home.
+
+The menu scans files directly inside the gba, gb, gbc, snes, psp
+and psx folders under `/home/player/roms`. It uses the installed
+RetroArch cores and the player's settings. For PSP, check that
+the configured system directory contains the matching PPSSPP
+support files. The update archive excludes ROMs and emulator assets.
+
+For a host regression check, set `TEKKO_TEST_ROMS` to an absolute
+path to the ROM tree and `TEKKO_EXPECT_GAMES` to the expected
+visible count before running `bash launcher/build.sh`. This checks
+navigation, drawing, filtering and command construction without
+running emulators. On the handheld, run `home --verify` through the
+supervisor while idle and check the detected count in the application log.
+
 ## Before updating
 
 1. Save and leave the current game. Exit to the launcher. Use the normal

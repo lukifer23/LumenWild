@@ -1,0 +1,176 @@
+--- a/home.c
++++ b/home.c
+@@ -1,3 +1,3 @@
+-// One- or two-game goodluckOS home. No shell commands or user-supplied paths.
++#define _POSIX_C_SOURCE 200809L
+ #include <SDL.h>
+ #include <stdbool.h>
+@@ -9,16 +9,21 @@
+ extern int uncompress(unsigned char*, unsigned long*, const unsigned char*, unsigned long);
+ enum { WIDTH=640, HEIGHT=480 };
+-enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES };
+-enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK };
++enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES, SHELF, LIBRARY };
++enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK, BROWSE };
+ enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES };
+ static bool paired, native;
+ static enum Page first(void) { return GAME; }
+ static unsigned char pixels[WIDTH*HEIGHT*3];
++#include "library.h"
+ #define IMAGE(n) {screen##n, sizeof(screen##n)}
+ static const struct { const unsigned char *data; unsigned long size; } art[] = {
+-    IMAGE(17), IMAGE(18), IMAGE(19), IMAGE(20), IMAGE(21), IMAGE(22), IMAGE(23)
++    IMAGE(17), IMAGE(18), IMAGE(19), IMAGE(20), IMAGE(21), IMAGE(22), IMAGE(23), IMAGE(24)
+ };
+ 
+ static enum Result move(enum Page *page, enum Action action) {
++    if (*page == LIBRARY) { libraryMove(page,action); return STAY; }
++    if ((action==BROWSE && *page!=CONFIRM) || (action==ACCEPT && *page==SHELF)) {
++        scan(0); *page=LIBRARY; return STAY;
++    }
+     if (*page == CONFIRM) {
+         if (action == BACK) *page = POWER;
+@@ -26,8 +31,9 @@
+     }
+     if (action == BACK) *page = first();
+-    else if (action == UP) *page = *page == ISLES ? SECOND : (*page>=SETTINGS && *page<=POWER ? ISLES : GAME);
++    else if (action == UP) *page = *page == ISLES ? SECOND : *page==SHELF ? ISLES : (*page>=SETTINGS && *page<=POWER ? SHELF : GAME);
+     else if (action == DOWN && *page == GAME) *page = paired ? SECOND : SETTINGS;
+     else if (action == DOWN && *page == SECOND) *page = ISLES;
+-    else if (action == DOWN && *page == ISLES) *page = SETTINGS;
++    else if (action == DOWN && *page == ISLES) *page = SHELF;
++    else if (action == DOWN && *page == SHELF) *page = SETTINGS;
+     else if (action == LEFT && *page > SETTINGS && *page <= POWER) --*page;
+     else if (action == RIGHT && *page >= SETTINGS && *page < POWER) ++*page;
+@@ -45,5 +51,6 @@
+     const int index = page;
+     unsigned long bytes = sizeof pixels;
+-    if (uncompress(pixels, &bytes, art[index].data, art[index].size) || bytes != sizeof pixels)
++    if (page==LIBRARY) libraryDraw();
++    else if (uncompress(pixels, &bytes, art[index].data, art[index].size) || bytes != sizeof pixels)
+         return false;
+     if (SDL_UpdateTexture(texture, NULL, pixels, WIDTH*3) ||
+@@ -76,4 +83,5 @@
+         case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return LEFT;
+         case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return RIGHT;
++        case SDL_CONTROLLER_BUTTON_X: return BROWSE;
+         case SDL_CONTROLLER_BUTTON_A: return ACCEPT;
+         case SDL_CONTROLLER_BUTTON_B: return BACK;
+@@ -88,4 +96,5 @@
+         case SDLK_LEFT: return LEFT;
+         case SDLK_RIGHT: return RIGHT;
++        case SDLK_x: return BROWSE;
+         case SDLK_RETURN: return ACCEPT;
+         case SDLK_ESCAPE: return BACK;
+@@ -157,5 +166,5 @@
+             enum Page old=page;
+             result=move(&page,action);
+-            dirty=page!=old;
++            dirty=page!=old || page==LIBRARY;
+             if (page==CONFIRM) { armed=false; last=SDL_GetTicks(); }
+         }
+@@ -169,5 +178,9 @@
+     native=paired=true;
+     enum Page p=GAME;
+-    for(int i=0;i<=ISLES;i++) if(!draw(r,t,(enum Page)i,-1)) return 1;
++    for(int i=0;i<=SHELF;i++) if(!draw(r,t,(enum Page)i,-1)) return 1;
++    if(move(&p,decode(SDL_CONTROLLER_BUTTON_X))!=STAY || p!=LIBRARY) return 1;
++    if(!draw(r,t,p,-1)) return 1;
++    if(move(&p,BACK)!=STAY || p!=SHELF) return 1;
++    if(move(&p,BACK)!=STAY || p!=GAME) return 1;
+     if(move(&p,ACCEPT)!=PLAY_NATIVE) return 1;
+     move(&p,DOWN);
+@@ -176,6 +189,13 @@
+     if(move(&p,ACCEPT)!=PLAY_ISLES) return 1;
+     move(&p,DOWN);
++    if(p!=SHELF || move(&p,ACCEPT)!=STAY || p!=LIBRARY) return 1;
++    printf("Library scan %d games\n",total);
++    move(&p,BACK);
++    if(p!=SHELF) return 1;
++    move(&p,DOWN);
+     if(move(&p,ACCEPT)!=CONFIG) return 1;
+     move(&p,UP);
++    if(p!=SHELF) return 1;
++    move(&p,UP);
+     if(p!=ISLES) return 1;
+     move(&p,UP);
+@@ -187,5 +207,5 @@
+     for(int i=0;i<=100;i+=50) if(!draw(r,t,GAME,i)) return 1;
+     if(move(&p,decode(SDL_CONTROLLER_BUTTON_A))!=PLAY_NATIVE) return 1;
+-    for(int i=0;i<3;i++) move(&p,decode(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
++    for(int i=0;i<4;i++) move(&p,decode(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
+     if(move(&p,ACCEPT)!=CONFIG) return 1;
+     move(&p,RIGHT);
+@@ -196,5 +216,5 @@
+     move(&p,ACCEPT);
+     if(move(&p,ACCEPT)!=SHUTDOWN) return 1;
+-    puts("7 640x480 screens, selection, tools and power confirmation passed");
++    puts("8 home screens, library, selection, tools and power passed");
+     return 0;
+ }
+@@ -206,4 +226,5 @@
+     native=argc>=2 && !strcmp(argv[argc-1],"--native");
+     bool verify=argc==2 && !strcmp(argv[1],"--verify");
++    if (verify && getenv("TEKKO_TEST_ROMS")) romRoot=getenv("TEKKO_TEST_ROMS");
+     if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)) return 1;
+     SDL_ShowCursor(SDL_DISABLE);
+@@ -219,4 +240,5 @@
+     if(r) SDL_DestroyRenderer(r);
+     if(w) SDL_DestroyWindow(w);
++    free(games);
+     SDL_Quit();
+     return result;
+--- a/art.py
++++ b/art.py
+@@ -52,14 +52,15 @@
+                 (5, 'SUPER MARIO ADVANCE 2', 'SUPER MARIO WORLD'),
+                 (6, 'LUMENWILD', 'THE LANTERN ISLES')]):
+-            y = 55 + 94*i
++            y = 51 + 74*i
+             focus = active == page
+-            box((22,y,617,y+85),'#17395b' if focus else '#142d4b',
++            box((22,y,617,y+68),'#17395b' if focus else '#142d4b',
+                 gold if focus else '#305174',4,14)
+-            text(133,y+30,title,19,gold if focus else cream,title=True)
+-            text(133,y+60,subtitle,17,mint)
++            text(133,y+23,title,19,gold if focus else cream,title=True)
++            text(133,y+49,subtitle,17,mint)
+             if focus:
+-                d.polygon([(576,y+32),(591,y+42),(576,y+52)],fill=gold)
++                d.polygon([(576,y+24),(591,y+34),(576,y+44)],fill=gold)
+             if i==0:
+-                im.paste(art.resize((68,68),Image.Resampling.LANCZOS),(44,y+9))
++                im.paste(art.resize((54,54),Image.Resampling.LANCZOS),(51,y+7))
++            y-=8
+             if i==1:
+                 box((48,y+18,110,y+66),deep,mint,2,6)
+@@ -76,4 +77,13 @@
+                     d.line((x,y+h-6,x,y+h+6),fill=cream,width=3)
+                     d.line((x-5,y+h,x+5,y+h),fill=cream,width=3)
++        focus=active==7
++        box((22,273,617,333),'#163f4f' if focus else '#103541',
++            gold if focus else '#317675',4,13)
++        for x in (52,71,90):
++            box((x,287,x+13,319),deep,gold if focus else mint,2,3)
++            d.line((x+4,313,x+9,313),fill=cream,width=2)
++        text(133,303,'GAME LIBRARY',19,gold if focus else mint,title=True)
++        text(558,303,'BROWSE',17,cream,'rm')
++        d.polygon([(576,293),(591,303),(576,313)],fill=gold if focus else mint)
+     elif paired:
+         box((22,58,617,223),'#142d4b',gold if active==0 else '#305174',4,16)
+@@ -127,6 +137,6 @@
+             d.line((ix,360,ix,375),fill=color,width=3)
+         text(x+54,375,label,20,color)
+-    text(25,445,'D-PAD  MOVE',17,'#acc5e1')
+-    text(208,445,'A  SELECT',17,mint)
++    text(24,445,'X  GAME LIBRARY',18,gold)
++    text(265,445,'A  SELECT',17,mint)
+     text(614,445,'B  FIRST GAME' if native else 'START + SELECT  EXIT GAME',15,'#acc5e1','rm')
+     if active==4:
+@@ -140,5 +150,5 @@
+ 
+ with (out/'screens.h').open('w') as header:
+-    for i in range(17,24):
++    for i in range(17,25):
+         screen=render(i)
+         screen.save(out/f'home-{i}.png')
