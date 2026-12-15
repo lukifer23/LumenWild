@@ -7,7 +7,8 @@ enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT,
        CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR,
        CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE,
        CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_TRAIL,
-       CHIME_TURN, CHIME_LINK, CHIME_FADE, CHIME_RISE, CHIME_GONG, CHIME_SPRING, CHIME_CATCH, CHIME_COUNT };
+       CHIME_TURN, CHIME_LINK, CHIME_FADE, CHIME_RISE, CHIME_GONG, CHIME_SPRING, CHIME_CATCH,
+       CHIME_HATCH, CHIME_WAVE, CHIME_PEARL, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -105,7 +106,15 @@ static void tune_samples(void) {
       a*expf(-8*t)*(.70f*sinf((146+613*t)*u+1.65f*sinf(16*u)*expf(-7*t))+
         .27f*sinf((292+1225*t)*u))+.38f*rail*sinf(149*u),
       crisp*(.47f*grain+.52f*sinf((174-310*t)*u))+
-        tin*(.53f*sinf(101*u)+.20f*sinf(209*u))
+        tin*(.53f*sinf(101*u)+.20f*sinf(209*u)),
+      // A two-part chirrup, the rush of water over a passing fin and
+      // a hollow struck shell with a soft octave above it.
+      a*expf(-16*fabsf(t-.064f))*.72f*sinf((608+708*t)*u+.34f*sinf(21*u))+
+        limit(answer*94,0,1)*expf(-17*fabsf(answer-.067f))*.69f*sinf((924-246*answer)*u),
+      steam*(.21f*grain+.34f*sinf((157+418*t)*u+.82f*sinf(58*u))+
+        .24f*sinf((116+231*t)*u))+.44f*tin*sinf((330+2630*t)*u),
+      a*expf(-6.7f*t)*(.67f*sinf(523.25f*u)+.18f*sinf(1049.6f*u)+
+        .086f*sinf(1579.1f*u))+crisp*(.3f*sinf(2151*u)+.083f*grain)
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

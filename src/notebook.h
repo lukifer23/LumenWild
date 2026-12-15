@@ -81,6 +81,7 @@ static void restore_route(bool fresh) {
     tracking=visit_open(b.route-VISIT_ROUTE) ? b.route : 0;
     return;
   }
+  if (shell_route(b.route) && cove_exists(&s,family_route(b.route))) { tracking=b.route; return; }
   if (vault_route(b.route) && has_halls(&s)) { tracking=b.route; return; }
   if (b.route==LINE_ROUTE && has_line(&s)) { tracking=b.route; return; }
   if (outing_route(b.route)) {

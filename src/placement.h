@@ -72,6 +72,8 @@ static bool intersects_player(V pos, int x, int y, int z) {
   return in_cell(pos,person,x,y,z);
 }
 static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
+  const char *shell=shell_site(x,y,z,xmax,ymax,zmax);
+  if(shell) return shell;
   for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
       in_volume(perch(s.guests[i].desk),perchBody,x,y,z,xmax,ymax,zmax))
     return "LODGE GUEST IN THE WAY";
@@ -678,7 +680,10 @@ static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock
     if (solid(b.parts[i].block)) {
       const char *reason=occupied_by(x,y,z);
       if (reason) plan.error=reason;
-    } else if (!plan.error) plan.error=in_halls(x,y,z) ? "PRISM VAULTS   KEEP CLEAR" : line_reservation(x,y,z);
+    } else if (!plan.error) {
+      plan.error=in_halls(x,y,z) ? "PRISM VAULTS   KEEP CLEAR" : line_reservation(x,y,z);
+      if(!plan.error) plan.error=shell_site(x,y,z,x,y,z);
+    }
   }
   if (a == BEAN && ((face != GRASS && face != DIRT) || h.prev != h.k + W * W))
     plan.error = "PLANT ON EARTH OR MEADOW";

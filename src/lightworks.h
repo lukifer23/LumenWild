@@ -77,7 +77,7 @@ static void remove_light(Player *p,int k) {
     msg(p,"FREE PACK SPACE FOR BOTH PARTS");
     return;
   }
-  if(!change(k,AIR)) return;
+  if(!change(k,mined_space(k))) return;
   if(s.mode!=2) {
     give(p,BOARD,1);
     give(p,stash,1);

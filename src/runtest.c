@@ -51,7 +51,7 @@ static void round_trip(void) {
     }
     walk_to(63.5f,62.5f);expect_order(1);
     if(!pass) {
-      assert(savegame() && committedHeader.magic==MAGIC);
+      assert(savegame() && committedHeader.magic==RUN_MAGIC);
       RunBook before=s.runs;
       assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && !memcmp(&s.runs,&before,sizeof before));
     }
@@ -103,7 +103,7 @@ static void jump_courses(void) {
     }
     walk_to(64.5f,64.5f);await_ground();
     assert(p->hp==10 && s.runs.run[0].mode==RUN_BEST && s.runs.medals==RUN_RIBBONS && valid(&s));
-    assert(savegame() && committedHeader.magic==MAGIC);
+    assert(savegame() && committedHeader.magic==RUN_MAGIC);
     printf("PASS course %d, height %d, %u bells, time %u ticks, return with full health\n",
            shape,shape==KITE_JUMP ? 3 : 6,s.runs.best[0].count,s.runs.best[0].ticks);
     closeworld();
@@ -231,7 +231,7 @@ static void legacy_and_wide(void) {
   clock_press(self(),idx(64,30,64));act_tick((Cmd){.slot=-1});
   assert(s.runs.run[0].mode==RUN_READY);
   walk_to(65.5f,62.5f);expect_order(1);
-  assert(savegame() && W==128 && committedHeader.magic==MAGIC);
+  assert(savegame() && W==128 && committedHeader.magic==RUN_MAGIC);
   Head home=committedHeader;
   RunBook old=s.runs;
   closeworld();
@@ -380,7 +380,8 @@ static void corrupt_cases(void) {
   walk_to(63.5f,62.5f);expect_order(1);
   int bytes=checkpoint_bytes(packet,&s,world);
   State out;
-  assert(decode(packet+16,bytes-16,&out,MAGIC));
+  Head saved;memcpy(&saved,packet,sizeof saved);
+  assert(saved.magic==RUN_MAGIC && decode(packet+16,bytes-16,&out,saved.magic));
   RunBook *book=&s.runs;
   D origin=book->run[0].lap.origin;
   for(int i=0;i<34;i++) {

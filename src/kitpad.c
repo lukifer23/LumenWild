@@ -160,7 +160,7 @@ int main(int argc,char **argv) {
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==51);
   write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==RUN_MAGIC);
   assert(s.runs.best[0].count==3 && s.runs.best[0].ticks && at(65,18,67)==RUN_CLOCK);
   for(int z=66;z<=68;z++) for(int y=15;y<=17;y++) assert(at(60,y,z)==DIRT);
   assert(self()->inv[BOARD]==1 && self()->inv[BLOCK]==1 && self()->inv[LAMP]==2);

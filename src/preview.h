@@ -36,7 +36,7 @@ static void preview(Player *cam) {
   if(!builder.on && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W)) return;
   if (!builder.on && h.k>=0 && line_reservation(h.k%W,h.k/(W*W),h.k/W%W)) return;
   if (cast_cell(p,h)>=0 || attack_target(p,h)>=0 || (mining && punch)) return;
-  if (gate_aim(p,h)>=0) return;
+  if (gate_aim(p,h)>=0 || (!builder.on && turtle_focus(p)>=0) || clip_shells(eyes(p),dir(p),h.t)<h.t) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = place_against(p,h,pattern,buildTurns,clockModifier);
   // Racing always owns the foreground. During a result banner, leave

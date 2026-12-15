@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT, TURTLE_CALL };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -128,6 +128,7 @@ static bool edit_cell(int k,int m,bool automatic) {
 #ifndef HEADLESS
   if (!automatic && m!=world[k]) build_changed(k);
 #endif
+  if(!automatic && m!=world[k]) keep_cove(k,world[k],m);
   edit_effect(k, world[k], m);
   if(light_part(m)) s.lightworks|=HAS_LIGHTWORKS;
   if (rail(m) && !s.railway.kind) s.railway.kind=CUSTOM_RAIL;
@@ -222,6 +223,7 @@ static void barter(Player *p,int code);
 static void way_trip(Player *p,int dest);
 static int victim(Player *p,float range);
 #include "windship.h"
+static void turtle_call(Player *p,int request);
 static void tend_tank(Player *p,int request);
 static void care_for(Player *p,int request);
 static void share_meal(Player *p,int dish);
@@ -233,6 +235,7 @@ static void command(Player *p, int op, int a) {
     return;
   }
   if (op==SHARE_MEAL) { share_meal(p,a); return; }
+  if (op==TURTLE_CALL) { turtle_call(p,a); return; }
   if (op==CARE) { care_for(p,a); return; }
   if (op==TEND_TANK) { tend_tank(p,a); return; }
   if (op==CHALLENGE) { hunt_command(p,a); return; }
@@ -242,7 +245,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==SKYRUNNER ? "EARN THREE BELL RUN RIBBONS" : a==INNKEEPER ? "FINISH THREE WISHES FOR EACH GUEST" : a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==SHELLBACK ? "BRING A TURTLE FAMILY HOME" : a==SKYRUNNER ? "EARN THREE BELL RUN RIBBONS" : a==INNKEEPER ? "FINISH THREE WISHES FOR EACH GUEST" : a==DAYBREAK ? "CATCH SIX WISPS WITH A SUNBRACE" : a==LAMPLIGHTER ? "OPEN ALL THREE LIGHT CACHES" : a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -427,6 +430,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "runplay.h"
 #include "foraging.h"
 #include "companions.h"
+#include "nursery.h"
 static void open_parcel(Player *p,int k) {
   for(int i=0;i<4;i++) if ((int)s.parcel[i]==k && world[k]==PARCEL) {
     Parcel gift=supplies[i];
@@ -458,6 +462,9 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
   if (s.anglers[p-s.p].timer) { fish_action(p,h); return; }
   if (guest_in_view(p,h)>=0) { msg(p,"Y TALK   LODGE GUEST"); return; }
   if (guide_aim(p)>=0) { msg(p,"Y TALK   CLOUD HARBOR"); return; }
+  if(target<0 && clip_shells(eyes(p),dir(p),h.t)<h.t) {
+    msg(p,"TURTLE   AIM BESIDE IT OR PRESS Y");return;
+  }
   if (target<0 && fish_action(p,h)) return;
   if (fern(target)) { feed_fern(p,a); return; }
   if (target<0 && bramble(m)) { pick_berries(p,k); return; }
@@ -682,6 +689,7 @@ static void use(Player *p, Hit h) {
 }
 static int victim(Player *p, float limitD) {
   V o = eyes(p), f = dir(p);
+  limitD=clip_shells(o,f,limitD);
   limitD=clip_perch(o,f,clip_dock(o,f,limitD,NULL),NULL);
   int best = -1;
   for (int j = 0; j < M; j++) {
@@ -759,6 +767,9 @@ static void dig_action(Player *p, Hit h, int intent) {
   }
   // Keep the rest of a swing from accidentally mining the surface
   // revealed when the target drops or is knocked out of reach.
+  if(clip_shells(eyes(p),dir(p),h.t)<h.t) {
+    p->mine=0;msg(p,"TURTLE   AIM BESIDE IT OR PRESS Y");return;
+  }
   if (p->cool || h.k < 0 || distant_wisp(p,h)) {
     p->mine = 0;
     return;
@@ -782,8 +793,9 @@ static void dig_action(Player *p, Hit h, int intent) {
     if (base<0 || base+W*W>=SZ || world[base]!=(open_door(a)?OPEN_DOOR:DOOR) ||
         world[base+W*W]!=world[base]+1 || nc+2>LEN(changes)) return;
     if (s.mode!=2 && p->inv[BOARD]>997) { msg(p,"NEED ROOM FOR 2 PLANKS"); return; }
-    change(base,AIR);
-    change(base+W*W,AIR);
+    int top=mined_space(base+W*W);
+    change(base,top==SEA ? SEA : mined_space(base));
+    change(base+W*W,top);
     if (s.mode!=2) give(p,BOARD,2);
     p->score++;
     return;
@@ -797,7 +809,7 @@ static void dig_action(Player *p, Hit h, int intent) {
       msg(p,"FREE PACK SPACE FOR TRACK PARTS");
       return;
     }
-    if (!change(h.k,AIR)) return;
+    if (!change(h.k,mined_space(h.k))) return;
     if(s.mode!=2) {
       give(p,BOARD,1);
       if(other) give(p,other,1);
@@ -812,7 +824,7 @@ static void dig_action(Player *p, Hit h, int intent) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
     return;
   }
-  change(h.k, AIR);
+  if(!change(h.k,mined_space(h.k))) return;
   p->score++;
   if (s.mode != 2) {
     give(p, drop, amount);
@@ -949,6 +961,19 @@ static void walk_or_swim(Player *p,Cmd c) {
   if (fins) { dx*=1.4f; dz*=1.4f; }
   int seat=p-s.p;
   if (water && !p->fly && nourished(seat,REEF_POT)) { dx*=1.22f; dz*=1.22f; }
+  if(water && wave_ready(seat)) {
+    if((c.bits&WINDSTEP) && !s.reef.rest[seat]) {
+      s.reef.glide[seat]=BURST_TICKS;
+      s.reef.rest[seat]=wave_delay();
+    }
+    if(s.reef.glide[seat]) {
+      // Follow the stick. A tap at rest sends the diver forward. Keep
+      // even a full fins, stew and sprint stack inside a single step.
+      float d=sqrtf(dx*dx+dz*dz),speed=fminf(.54f,d+.21f+.017f*s.reef.glide[seat]);
+      dx=speed*(d>.025f ? dx/d : sinf(p->yaw));
+      dz=speed*(d>.025f ? dz/d : -cosf(p->yaw));
+    }
+  } else s.reef.glide[seat]=0;
   if (s.cloud.won && !aloft(seat)) {
     if (p->ground || p->fly || water || stair) s.cloud.gust[seat]=0;
     else if ((c.bits&WINDSTEP) && !s.cloud.spent[seat]) {
@@ -1037,7 +1062,7 @@ static void walk_or_swim(Player *p,Cmd c) {
 }
 static void survival(Player *p) {
   Angler *angler=s.anglers+(p-s.p);
-  if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL)) angler->airUsed=0;
+  if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL) || shelter_air(p)) angler->airUsed=0;
   else if (s.mode==0 || s.mode==3) {
     int interval=(boon(PEARL) ? 2 : 1)*(nourished(p-s.p,REEF_POT) ? 2 : 1);
     if (angler->airUsed<AIR_TICKS) {
@@ -1065,6 +1090,9 @@ static void survival(Player *p) {
   }
 }
 static void player(Player *p, Cmd c) {
+  // Keep movement and swimming responsive during a call. A simultaneous
+  // trigger or construction press must not cut into the reef behind it.
+  if(c.op==TURTLE_CALL) c.bits&=~SHELL_HANDS;
   if (down(p-s.p)) {
     if (c.op==RESPAWN) {
       spawn(p);
@@ -1388,6 +1416,7 @@ static void step(void) {
   mobs();
   tend_world();
   drive_receivers();
+  if(s.reef.visited) reef_tick();
   if(s.runs.built) for(int j=0;j<N;j++) if(s.runs.run[j].mode) race_tick(j);
   dirty = true;
 }

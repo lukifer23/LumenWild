@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.9"
+#define LUMENWILD_VERSION "5.0"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -100,9 +100,11 @@ static void rain(Player *cam) {
 #include "townfx.h"
 #include "lodgefx.h"
 #include "runfx.h"
+#include "shellfx.h"
 #include "outtrail.h"
 #include "grazerbook.h"
 #include "pastureview.h"
+#include "covelog.h"
 #include "tidebook.h"
 #include "catchfx.h"
 #include "pasturefx.h"
@@ -115,6 +117,7 @@ static void rain(Player *cam) {
 static void paint(void) {
   houseBeat.live=false;
   if(kitDesk.open) { kit_panel();return; }
+  if(page==COVE_LOG) { covelog_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400);return; }
   if(page==COURSE_CARD) { clock_panel();return; }
   if(page==GUESTBOOK) { room_panel(liveEffects ? millis() : s.tick*33u);return; }
   if(page==STUDIO) { music_panel(millis());return; }
@@ -248,6 +251,7 @@ static void paint(void) {
       else if (!sky.active && !mirror_trial() && (builder.on || guide_aim(self())<0)) preview(&cam);
       if (wide) set_projection(normalFocal);
       if (!sky.active && !external && !down(me) && !wide) {
+        if(page==PLAY && !s.loss) wave_wake();
         cinder_view(&cam);
         handStep=hd ? 1 : 2;
         if (s.far.sailing[me] && !mining && swing<.01f && !s.anglers[me].timer) tiller_view();
@@ -433,7 +437,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -511,6 +515,7 @@ static void interact(void) {
     list_deals();
     greeting(i);
     break;
+  case Y_SHELL: shell_interact(i);break;
   case Y_GRAZER: grazer_open(i,false); break;
   case Y_COURSE: clock_open(i);break;
   case Y_ROOM: room_open(i);break;
@@ -535,6 +540,7 @@ static void button(int b) {
   if(b==7 && (page==PLANS || inventory_page() || (page==MY_PLANS && desk.screen==BROWSE_PLANS))) {
     open_kit();return;
   }
+  if(page==COVE_LOG) { covelog_button(b);return; }
   if(page==COURSE_CARD) { clock_button(b);return; }
   if(page==GUESTBOOK) { room_button(b);return; }
   if(page==STUDIO) { music_button(b);return; }
@@ -803,7 +809,7 @@ static void button(int b) {
     interact();
     break;
   case 7:
-    if (s.cloud.won && !aloft(me) && !self()->ground && !self()->fly && get(self()->pos)==AIR) {
+    if (wave_ready(me) || (s.cloud.won && !aloft(me) && !self()->ground && !self()->fly && get(self()->pos)==AIR)) {
       next.bits|=WINDSTEP;
       break;
     }
@@ -859,14 +865,14 @@ static void key(SDL_Scancode k) {
     if(kitDesk.open) { button(8);break; }
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
-    } else if (page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
+    } else if (page==TIDE_LOG || page==COVE_LOG || page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
     break;
   case SDL_SCANCODE_Z:
   case SDL_SCANCODE_Y:
     if (page==PLAY && builder.on) button(k==SDL_SCANCODE_Z ? 13 : 14);
     break;
   case SDL_SCANCODE_TAB:
-    if (page==TITLE || page==STUDIO || page==GUESTBOOK || page==COURSE_CARD || page==PLANS || kitDesk.open) button(6);
+    if (page==TITLE || page==STUDIO || page==GUESTBOOK || page==COURSE_CARD || page==COVE_LOG || page==PLANS || kitDesk.open) button(6);
     else if (page==MAP || page==CROSSINGS) button(8);
     break;
   case SDL_SCANCODE_LEFTBRACKET:
@@ -899,7 +905,7 @@ static void key(SDL_Scancode k) {
     button(page == PLAY ? 6 : 1);
     break;
   case SDL_SCANCODE_LSHIFT:
-    if (page==PLAY && s.cloud.won && !aloft(me)) next.bits|=WINDSTEP;
+    if (page==PLAY && (s.cloud.won || wave_ready(me)) && !aloft(me)) next.bits|=WINDSTEP;
     break;
   case SDL_SCANCODE_LCTRL:
     if (page==PLAY) button(1);
@@ -1052,6 +1058,7 @@ static int game(int argc, char **argv) {
   TownEvents townEvents={0};
   GuestEvents guestEvents={0};
   RunEvents runEvents={0};
+  ReefEvents reefEvents={0};
   int priorFern=-1;
   int priorSeals=-1, priorWon=-1;
   int priorGlow=-1;
@@ -1292,6 +1299,8 @@ static int game(int argc, char **argv) {
         c=(Cmd){.op=HOST_VISIT,.item=c.item,.slot=-1,.surface=c.surface,.meeting=c.meeting};
       if(c.op==WRITE_SONG)
         c=(Cmd){.op=WRITE_SONG,.item=c.item,.slot=-1,.surface=c.surface,.song=c.song};
+      if(c.op==TURTLE_CALL)
+        c.bits&=~SHELL_HANDS;
       if(c.op==WEAR_BELT) {
         c.bits&=~(USE|ACT|DIG|CONTACT_MASK|BUILD_MASK|TAP_MASK);
         c.slot=-1;
@@ -1301,6 +1310,7 @@ static int game(int argc, char **argv) {
       Hit target=hit ? aim(p) : (Hit){.k=-1};
       if(hit && guest_in_view(p,target)>=0) hit=false;
       int creature=hit ? attack_target(p,target) : -1;
+      if(hit && creature<0 && clip_shells(eyes(p),dir(p),target.t)<target.t) hit=false;
       bool farWisp=hit && creature<0 && distant_wisp(p,target);
       if (!aloft(me)) guide_strike(p,&c,creature,farWisp,trigger[1] || digHeld || btn(14));
       if ((c.bits&WISP_ONLY) && (creature<0 || s.crit[creature].kind!=2)) hit=false;
@@ -1333,6 +1343,9 @@ static int game(int argc, char **argv) {
         if (guest_in_view(p,ray)>=0) {
           c.bits&=~USE;
           msg(p,"Y TALK   LODGE GUEST");
+        } else if(npc<0 && clip_shells(eyes(p),dir(p),ray.t)<ray.t) {
+          c.bits&=~USE;
+          msg(p,"TURTLE   AIM BESIDE IT OR PRESS Y");
         } else if (guide>=0 && !builder.on) {
           c.bits&=~USE;
           port_open(guide,false);
@@ -1446,6 +1459,7 @@ static int game(int argc, char **argv) {
     town_feedback(&townEvents);
     lodge_feedback(&guestEvents);
     race_feedback(&runEvents);
+    reef_feedback(&reefEvents);
     if (finish_write(false)<0) msg(self(),"SAVE FAILED - CHECK FREE SPACE");
     if (savefile[0] && !client && dirty && !writer.thread &&
         (milestone || now - autosave >= 35000)) {

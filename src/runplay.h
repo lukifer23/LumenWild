@@ -160,7 +160,7 @@ static void dismantle_track(Player *p,int k) {
   if(s.mode!=2 && (p->inv[BOARD]>=999 || (extra && p->inv[extra]>=999))) {
     msg(p,"MAKE ROOM FOR BOTH PARTS");return;
   }
-  if(!change(k,AIR)) return;
+  if(!change(k,mined_space(k))) return;
   if(s.mode!=2) {
     give(p,BOARD,1);
     if(extra) give(p,extra,1);

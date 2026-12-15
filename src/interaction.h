@@ -2,7 +2,7 @@
 // A single decision for the Y legend and the actual button. Explicit
 // targets take precedence over the ground beneath the player's feet.
 // The host still validates the action when its command arrives.
-enum { Y_NONE, Y_SNACK, Y_PILOT, Y_TRADE, Y_GRAZER, Y_TANK, Y_ALTAR, Y_BOARD, Y_LOG, Y_COOK, Y_MUSIC, Y_ROOM, Y_COURSE };
+enum { Y_NONE, Y_SNACK, Y_PILOT, Y_TRADE, Y_GRAZER, Y_TANK, Y_ALTAR, Y_BOARD, Y_LOG, Y_COOK, Y_MUSIC, Y_ROOM, Y_COURSE, Y_SHELL };
 typedef struct { int action, target; } Interaction;
 static Interaction interaction(Player *p,Hit h,int target,int water) {
   if (sky.active || builder.on || draftMode || down(me) || s.loss ||
@@ -29,6 +29,8 @@ static Interaction interaction(Player *p,Hit h,int target,int water) {
     if (can_tend(p,h)) return (Interaction){Y_TANK,h.k};
     int i=altar_focus(h);
     if (i>=0 && !challenging(me) && aimed_mob(p,h)<0) return (Interaction){Y_ALTAR,i};
+    int j=turtle_focus(p);
+    if (j>=0) return (Interaction){Y_SHELL,j};
   }
   if (!s.far.sailing[me] && !challenging(me) && track_under(p))
     return (Interaction){Y_BOARD,0};

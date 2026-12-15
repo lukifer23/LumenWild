@@ -21,7 +21,8 @@ static int kit_target(Player *p,const Bill *b,Hit h) {
     case COPPER:case STAR:case CHAR:case ROSE:case WOOL:break;
     default:return 0;
   }
-  if(!b->lack[m] || p->inv[m]>=999 || dig_limit(p,h.k) || guest_in_view(p,h)>=0 || guide_aim(p)>=0)
+  if(!b->lack[m] || p->inv[m]>=999 || dig_limit(p,h.k) || guest_in_view(p,h)>=0 || guide_aim(p)>=0 ||
+     clip_shells(eyes(p),dir(p),h.t)<h.t)
     return 0;
   return m;
 }

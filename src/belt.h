@@ -107,16 +107,19 @@ static void draw_belt(Player *p) {
   }
   guardian_badges(p);
 }
+static void frame_reticle(AimPixel at,int r,D hue) {
+  for(int i=-1;i<=1;i+=2) for(int j=-1;j<=1;j+=2) {
+    int x=at.x+r*i,y=at.y+r*j;
+    box(x-1-(i>0?3:0),y-1,6,3,INK);
+    box(x-1,y-1-(j>0?3:0),3,6,INK);
+    box(x-(i>0?3:0),y,4,1,hue);
+    box(x,y-(j>0?3:0),1,4,hue);
+  }
+}
 static void reticle(Player *p,Hit h,int target,bool cast,AimPixel at) {
   // Four small corners keep an NPC's face clear at conversation range.
   if (target>=0 && s.crit[target].kind>=TRADER && s.crit[target].kind!=MOTH) {
-    for(int i=-1;i<=1;i+=2) for(int j=-1;j<=1;j+=2) {
-      int x=at.x+10*i,y=at.y+10*j;
-      box(x-1-(i>0?3:0),y-1,6,3,INK);
-      box(x-1,y-1-(j>0?3:0),3,6,INK);
-      box(x-(i>0?3:0),y,4,1,TEAL);
-      box(x,y-(j>0?3:0),1,4,TEAL);
-    }
+    frame_reticle(at,10,TEAL);
     return;
   }
   bool hot=target>=0 && s.crit[target].kind==2;

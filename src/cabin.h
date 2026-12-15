@@ -29,13 +29,16 @@ static Hit look_at(V target) {
   }
   return aim(p);
 }
-static void harvest(int x,int y,int z,float offset) {
+static void harvest_to(int x,int y,int z,float offset,int expected) {
   int k=idx(x,y,z);
   Hit h=look_at(v(x+offset,y+.5f,z+.5f));
   if(h.k!=k) printf("Miss %d %d %d hit %d %d %d\n",x,y,z,h.k%W,h.k/(W*W),h.k/W%W);
   assert(h.k==k && world[k]);
-  for(int i=0;i<30 && world[k];i++) act_tick((Cmd){.slot=-1,.bits=DIG});
-  assert(!world[k]);
+  for(int i=0;i<30 && world[k]!=expected;i++) act_tick((Cmd){.slot=-1,.bits=DIG});
+  assert(world[k]==expected);
+}
+static void harvest(int x,int y,int z,float offset) {
+  harvest_to(x,y,z,offset,AIR);
 }
 static void furnish(int x,int y,int z,int item,V support) {
   Player *p=self();
@@ -514,7 +517,7 @@ static void lagoon_route(const char *base) {
   look_at(v(64.5f,14,92));
   cabin_view(base,"reef");
   walk_to(64.5f,92.5f);
-  harvest(64,13,94,.5f);
+  harvest_to(64,13,94,.5f,SEA);
   assert(p->inv[JADE]==1);
   walk_to(64.5f,87.5f);
   for (int i=0;i<45;i++) act_tick((Cmd){.slot=-1,.bits=JUMP});

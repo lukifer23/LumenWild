@@ -20,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -41,7 +41,12 @@ static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 // Reserve the top half of a local route byte for the moving targets.
 // The beacon keeps its original code so its Atlas toggle is shared.
-enum { LINE_ROUTE=127, TRIP_ROUTE=128, VISIT_ROUTE=LINE_ROUTE-DISHES, VAULT_ROUTE=VISIT_ROUTE-HALLS };
+enum { LINE_ROUTE=127, TRIP_ROUTE=128, VISIT_ROUTE=LINE_ROUTE-DISHES, VAULT_ROUTE=VISIT_ROUTE-HALLS,
+       SHELL_ROUTE=VAULT_ROUTE-COVES*(YOUNG+1) };
+static bool shell_route(int n) { return (unsigned)(n-SHELL_ROUTE)<COVES*(YOUNG+1); }
+static int family_route(int n) { return (n-SHELL_ROUTE)/(YOUNG+1); }
+static int tracked_shell(int n) { return (n-SHELL_ROUTE)%(YOUNG+1); }
+static int to_shell(int c,int j) { return SHELL_ROUTE+c*(YOUNG+1)+j; }
 static bool vault_route(int n) { return (unsigned)(n-VAULT_ROUTE)<HALLS; }
 static int trip_route(int i) { return i==TRIP_DAWN ? 3 : TRIP_ROUTE+i; }
 static bool outing_route(int n) { return (unsigned)(n-TRIP_ROUTE)<TRIP_DAWN; }
@@ -170,7 +175,7 @@ static void openpage(int i) {
   // A quick tab change or return to play must not discard a queued co-op action.
   bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==BELTS) &&
                 (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || i==BELTS || (i>=BAG && i<=VAULT));
-  if((client || listenfd>=0) && next.op==PREPARE_KIT && i!=TITLE && i!=LOST_LINK) preserve=true;
+  if((client || listenfd>=0) && (next.op==PREPARE_KIT || next.op==TURTLE_CALL) && i!=TITLE && i!=LOST_LINK) preserve=true;
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
         i==BOOK ? bench_focus(self()) : 0;
@@ -745,8 +750,10 @@ static void row(int i, int y, const char *label, const char *value) {
 }
 #include "courtguide.h"
 #include "vaultguide.h"
+#include "shelltrail.h"
 static void trail(Player *p) {
   if (s.far.layout && (ferry_bearing(p) || coast_bearing(p))) return;
+  if(shell_bearing(p)) return;
   if(vault_bearing(p)) return;
   int i=court_at(fl(p->pos.x),fl(p->pos.z));
   if(court_guide(p,i)) return;
@@ -854,7 +861,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   if (!builder.on && !s.loss && !training && !challenging(me)) {
     if(pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
     else if(kitPin.kit.count && !s.runs.run[me].mode && !kit_interrupted() && target<0 && hello<0 &&
-            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM)
+            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM && use.action!=Y_SHELL)
       collecting=kit_hud(p,h);
   }
   if (diskFault || writer.thread) {
@@ -867,6 +874,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     text(114,36,WHITE,1,"AIR");
     box(136,36,70,6,PURPLE);
     box(136,36,(AIR_TICKS-a.airUsed)*70/AIR_TICKS,6,a.airUsed>270 ? PINK : TEAL);
+  } else if(s.reef.home && !a.timer && get(eyes(p))==SEA && shelter_air(p)) {
+    box(110,33,100,13,INK);
+    text(115,36,TEAL,1,"NEST AIR");
+    for(int i=0;i<3;i++) {
+      int x=177+10*i,y=39+(int)(1.5f*sinf(.15f*(s.tick%3600)+i*1.57f));
+      box(x-2,y-2,5,5,TEAL);box(x-1,y-1,3,3,INK);box(x-1,y-2,2,1,WHITE);
+    }
   } else if (a.timer || p->belt[p->slot]==BEAN) {
     box(78,33,164,13,INK);
     if (a.timer) {
@@ -899,7 +913,21 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   int focus=max(target,hello);
   Mob *subject=use.action==Y_PILOT && guide_aim(p)==use.target ? s.cloud.guide+use.target : focus>=0 ? s.crit+focus : NULL;
   AimPixel cursor=aim_pixel(external ? cam : NULL,p,h,subject,cast);
-  reticle(p,h,focus,cast,cursor);
+  if(use.action==Y_SHELL && !p->mine && !stroke.intent) {
+    V q;
+    int c=cove_number(p->pos);
+    if(turtle_at(c,use.target,poseFraction,&q)) {
+      Lens l=lens(cam);
+      if(!use.target) q.y+=.4f;
+      else if(get(l.eye)!=SEA) q.y=pool_top(c)+1.13f;
+      V d=add(q,mul(l.eye,-1));
+      float z=fmaxf(.23f,dot(l.forward,d));
+      int radius=limit((use.target ? .31f : .68f)*focal/z,10,29);
+      cursor.x=limit(160+dot(l.right,d)*focal/z,radius+2,SW-3-radius);
+      cursor.y=limit(120-dot(l.up,d)*focal/z,radius+2,SH-3-radius);
+      frame_reticle(cursor,radius,scutes(kin_style(c),use.target));
+    }
+  } else reticle(p,h,focus,cast,cursor);
   if(collecting) gather_brackets(cursor);
   // In shoulder view the hat and head are just below the crosshair.
   // Keep the action above them. During a strike's recovery do not
@@ -917,7 +945,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     }
   }
   int pilot=use.action==Y_PILOT ? use.target : -1;
-  if (use.action==Y_ROOM) {
+  if (showAction && use.action==Y_SHELL) shell_prompt(p,use.target,cursor.y>=135 ? closeY : 158);
+  else if (use.action==Y_ROOM) {
     int i=cot_owner(use.target);
     char line[48];
     if(h.k==use.target && guest_in_view(p,h)<0) {
@@ -1137,6 +1166,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
   else if (!p->ttl && !a.timer && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
     note="UP LAUNCH SKIFF   B DIVE";
+  if (!p->ttl && !a.timer && !builder.on && target<0 && !challenging(me) && !s.runs.run[me].mode &&
+      !s.far.sailing[me] && !p->fly && get(p->pos)==SEA && !riding(me)) {
+    bool escort=s.reef.lead[me].child!=0;
+    if(a.airUsed>=AIR_TICKS-90) note="LOW AIR   HOLD A TO SURFACE";
+    else if(wave_ready(me)) note=s.reef.rest[me] ? "WAVE RECHARGING   A UP   B DIVE" : "L3 WAVE DASH   A UP   B DIVE";
+    else if(escort || use.action==Y_SHELL || shell_route(tracking)) note="A SWIM UP   B DIVE   Y AT A TURTLE";
+  }
   if (guardian_id(target) && challenging(me) && !p->ttl)
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
   if (use.action==Y_BOARD && !p->ttl)
@@ -1161,6 +1197,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     text(-1,171,TEAL,1,"HEARTH WARDS WISPS");
   }
   if (!s.loss) {
+    if(s.reef.rest[me] && wave_ready(me)) {
+      int wait=wave_delay(),charge=(wait-min(wait,s.reef.rest[me]))*86/wait;
+      box(116,198,88,3,INK);
+      box(117,199,86,1,0x365872);
+      box(117,199,charge,1,TEAL);
+      box(117+charge,199,1,1,WHITE);
+    }
     if (busy) charm_meter();
     combat_hud(target,cursor);
   }
@@ -1373,7 +1416,31 @@ static void guide(void) {
        "A REVIEW   UP DOWN TO CHECK EACH LINE","TAKE FROM VAULT   USE IN RECIPES",
        "END SHOWS YOUR PACK AFTER CRAFTING","B CANCEL   A CONFIRM ALL BATCHES",
        "EXTRA PARTS STAY IN YOUR PACK","A EQUIP THE PLAN   L2 PLACE ONE COPY",
-       "CREATIVE   EQUIP FREE WITHOUT CRAFTING"}};
+       "CREATIVE   EQUIP FREE WITHOUT CRAFTING"},
+      {"TURTLE COVE   WALK SOUTH FROM CAMP","AT THE END OF THE PIER LOOK TO THE LEFT",
+       "FACE NORI AND PRESS Y FOR THE COVE LOG","OR PRESS START THEN SELECT THEN R3",
+       "PICK A NAME   A TRACK   X VIEW LOCAL MAP","FOLLOW THE COMPASS TO THE BUBBLES",
+       "B DIVE   FACE THE HATCHLING   Y CALL","SWIM TO THE NEST   STAY CLOSE",
+       "LEAVE ROOM FOR THE LITTLE ONE TO SWIM IN","Y AT YOUR HATCHLING TO ASK IT TO WAIT",
+       "SAVE AT ANY TIME TO RETURN LATER"},
+      {"SWIMMING   A TO RISE   B TO DIVE","SURFACE FOR AIR BEFORE THE BLUE BAR EMPTIES",
+       "FIT FINS IN GEAR TO SWIM FASTER","REEF POT SLOWS AIR USE AND ADDS SPEED",
+       "BRING THREE HATCHLINGS TO ONE NEST","THE NEST NOW REFILLS AIR FOR EVERYONE",
+       "LOOK FOR SHELLBACK IN YOUR OUTFITS","TAP L3 FOR A WAVE DASH IN WATER",
+       "STEER THE DASH WITH THE LEFT STICK","L1 R1 AT THE COVE LOG TO CHANGE ISLAND",
+       "OTHER FAMILIES HELP THE DASH REFILL FASTER"},
+      {"AT SEA   EXPAND A COPY FOR MORE ISLANDS","SELECT THEN L3 OPENS CROSSINGS",
+       "CHOOSE AN ISLAND WITH LEFT OR RIGHT","X FERRY FROM CAMP OR A DOCK OR LIGHTHOUSE",
+       "SWIM OUT AND SURFACE IN OPEN WATER","UP LAUNCH SKIFF   A DASH   B STEP OFF",
+       "AT CROSSINGS PICK HOME   Y CHANNEL RUN","PASS FOURTEEN GATES TO SET A RECORD",
+       "EACH GATE RECHARGES THE SKIFF","B LEAVE THE RACE   KEEP YOUR OLD BEST",
+       "RIDE THROUGH THE GOLD GATES IN ORDER"},
+      {"BUILD UNDERWATER   STAND ON THE BOTTOM","LOOK AT A SOLID FACE   L2 PLACE A BLOCK",
+       "R2 MINE BY OPEN WATER TO REFILL THE GAP","LEAVE A CLEAR WAY BACK TO THE SURFACE",
+       "TURTLES SWIM IN WATER BLOCKS ONLY","ONE OPEN BLOCK IS A PASSAGE FOR A TURTLE",
+       "A DIVER NEEDS TWO BLOCKS OF HEADROOM","A CORNER ALONE DOES NOT JOIN TWO CHANNELS",
+       "ANIMALS CANNOT SWIM THROUGH GLASS","THE NEST NEEDS THREE BY THREE OPEN WATER",
+       "CHECK YOUR BUILD FROM BELOW WITH FINS"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   if(indexCursor>=0) { guide_index(cur);return; }
   guide_title(contents+guide_position(cur));

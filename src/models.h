@@ -5,6 +5,15 @@ typedef struct { V eye, right, up, forward; const Slice *slice; } Lens;
 typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
 #include "motion.h"
+// Match the first-person stroke and observers' shoulder and leg poses.
+// Start with the push, hold the glide, then ease back to paddling.
+static float wave_stroke(int id) {
+  int left=s.reef.glide[id];
+  if(!left) return 0;
+  float t=left+1-poseFraction;
+  float k=limit(fminf((BURST_TICKS-t)*.5f,t*.275f),0,1);
+  return k*k*(3-2*k);
+}
 // The main thread samples the music once before the terrain pass. Both
 // halves of a split resident must see the same pose even on a beat edge.
 static struct {
@@ -250,6 +259,7 @@ static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
 // beneath it. The narrow mantles move with the shoulders and elbows.
 #include "lodgemodel.h"
 #include "runmodel.h"
+#include "shellgear.h"
 static void lamplighter(Lens l,Joint head,Joint root,D coat,bool close) {
   D jade=0x27b29e,brass=0xdf852f,gleam=lit(TEAL,251+fl(37*sinf(s.tick*.16f)));
   cube(l,head,0,.205f,0,.664f,.151f,.64f,coat);
@@ -346,7 +356,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   bool wet=!portrait && !boating && get(p->pos)==SEA;
   bool diving=wet && get(eyes(p))==SEA;
   float stroke=(s.tick+poseFraction-1)*.21f;
-  float kick=wet ? sinf(stroke) : 0;
+  float wave=wet ? wave_stroke(id) : 0;
+  float kick=wet ? sinf(stroke+wave*1.6f) : 0;
   float crouch=m.landing;
   float bob=.009f*sinf((s.tick+poseFraction-1)*.075f+id)+.045f*m.speed*cosf(m.phase*2)
            - action*.045f-crouch*.08f;
@@ -390,7 +401,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   }
   if (diving) {
     // Rotate about the waist so the shoulders and kicking legs stay connected.
-    root=pivot(root,0,.78f,0,-.93f+.08f*kick);
+    root=pivot(root,0,.78f,0,-.93f+.08f*kick-.31f*wave);
     root.pos=local_point(root,0,-.78f,0);
   }
   if (!diving && parcel_count()==4 && z<12) {
@@ -427,7 +438,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     }
     if (wet && !action) {
       reach=diving ? 1.73f+side*1.19f*kick : .85f-side*.85f*kick;
-      elbow=.43f+.32f*side*cosf(stroke);
+      reach+=((diving ? 2.71f : 1.47f)-reach)*wave;
+      elbow=.08f*wave+(1-wave)*(.43f+.32f*side*cosf(stroke));
       phase=0;
     }
     if (mine && !wet && side>0 && !mining) {
@@ -501,16 +513,19 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     } else if (side>0 && p->inv[item])
       cube(l,arm,0,-.56f,.17f,.24f,.24f,.24f,tint[item]);
   }
-  if (p->inv[COAT]) {
+  if (p->inv[COAT] && outfit!=SHELLBACK) {
     Joint hem=pivot(root,0,1.15f,-.18f,-.26f-.15f*m.speed-.06f*sinf(s.tick*.19f));
     cube(l,hem,0,-.37f,0,.61f,.78f,.07f,0x7359ad);
     cube(l,hem,0,-.72f,0,.62f,.06f,.08f,GOLD);
   }
   cube(l,root,0,.95f,0,.55f,.62f,.34f,coat);
   cube(l,root,0,.73f,0,.57f,.11f,.36f,0x573137);
-  cube(l,root,0,1,-.22f,.43f,.48f,.2f,0x854434);
-  cube(l,root,0,1.13f,-.26f,.46f,.17f,.18f,0xd08143);
-  cube(l,root,0,1.05f,-.36f,.095f,.12f,.025f,GOLD);
+  if(outfit==SHELLBACK) shell_pack(l,root,z<10);
+  else {
+    cube(l,root,0,1,-.22f,.43f,.48f,.2f,0x854434);
+    cube(l,root,0,1.13f,-.26f,.46f,.17f,.18f,0xd08143);
+    cube(l,root,0,1.05f,-.36f,.095f,.12f,.025f,GOLD);
+  }
   if (s.won && z<10 && stamp_count()==TRIP_COUNT) {
     // Eight-point sun clasp, above the rolled blanket.
     cube(l,root,0,1.056f,-.386f,.15f,.15f,.034f,0x173152);
@@ -521,7 +536,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   }
   // Bedroll, brass clasps and a scarf that trails behind the shoulders.
   cube(l,root,0,1.27f,0,.63f,.135f,.49f,scarfColor);
-  if (z<10) {
+  if (z<10 && outfit!=SHELLBACK) {
     cube(l,root,0,.86f,-.345f,.47f,.16f,.14f,0x268078);
     for(int side=-1;side<=1;side+=2) {
       cube(l,root,side*.155f,.86f,-.345f,.039f,.174f,.154f,0x482532);
@@ -541,7 +556,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     head.right=add(mul(axis,cosf(glance)),mul(head.forward,-sinf(glance)));
     head.forward=add(mul(head.forward,cosf(glance)),mul(axis,sinf(glance)));
   }
-  head=pivot(head,0,0,0,p->pitch*.55f+(diving ? .86f : 0));
+  head=pivot(head,0,0,0,p->pitch*.55f+(diving ? .86f+.29f*wave : 0));
   cube(l,head,0,0,0,.55f,.46f,.5f,0x292941);
   cube(l,head,0,-.025f,.205f,.46f,.31f,.12f,0xf1b577);
   for (int i=-1;i<=1;i+=2) {
@@ -578,7 +593,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if(outfit==SKYRUNNER) skyrunner(l,head,root,z<9,m);
+  if(outfit==SHELLBACK) diving_mask(l,head,root,z<9);
+  else if(outfit==SKYRUNNER) skyrunner(l,head,root,z<9,m);
   else if(outfit==INNKEEPER) lodge_coat(l,head,root,z<9);
   else if(outfit==DAYBREAK) daybreak_coat(l,head,root,z<9);
   else if(outfit==LAMPLIGHTER) lamplighter(l,head,root,coat,z<9);
@@ -886,6 +902,7 @@ static void moth_pose(Player *cam,Mob m,int id,float beat) {
 static void glowmoth(Player *cam,Mob m,int id) { moth_pose(cam,m,id,s.tick); }
 
 #include "shoals.h"
+#include "shellmodel.h"
 
 // A small suspended compass rose leads the eye to each star bell.
 // The same depth buffer hides it through roofs and under the waterline.

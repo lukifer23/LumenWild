@@ -69,7 +69,12 @@ static bool tide_button(int b) {
     if (s.loss || down(me)) { tide_close(true); return true; }
     if (b==6 || b==4 || (b==1 && !tide.tips)) { tide_close(b==6); return true; }
     notice[0]=0;
-    if (b==3 || b==1) {
+    if(b==8 && !tide.tips && tide.tank<0 && (s.lagoon || s.far.layout)) {
+      int key=s.reef.lead[me].child;
+      if(key) open_covelog(family_of(key),child_no(key));
+      else if(shell_route(tracking)) open_covelog(family_route(tracking),tracked_shell(tracking));
+      else open_covelog(cove_number(self()->pos),-1);
+    } else if (b==3 || b==1) {
       tide.tips=!tide.tips;
       cue(FXTurn,.47f,.99f,0);
     } else if (tide.tips) return true;
@@ -234,6 +239,8 @@ static void tide_panel(float beat) {
          s.lagoon ? "CAST FROM SUNFIN PIER" : "HOME ISLAND",pt.x,pt.z);
   }
   if (tank) text(-1,220,WHITE,1,"A %s    X TAKE    Y TIPS    B BACK",tide.old<0 ? "DISPLAY" : "SWAP");
+  else if(s.lagoon || s.far.layout) text(-1,220,WHITE,1,"A BAIT  X %s  Y TIPS  R3 COVE LOG  B BACK",
+            tracking==TRACK_PLACE+FISH_ROUTE+kind ? "UNTRACK" : "TRACK");
   else text(-1,220,WHITE,1,"A EQUIP SEEDS   X %s   Y TIPS   B BACK",
             tracking==TRACK_PLACE+FISH_ROUTE+kind ? "UNTRACK" : "TRACK");
 }

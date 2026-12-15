@@ -41,12 +41,17 @@ static bool shoulder_view(Player *camera, const Player *player) {
   Hit aimAt=driving ? (Hit){.k=-1} : aim(&p);
   int id=driving ? -1 : aimed_mob(&p,aimAt);
   int cast=!driving && id<0 ? cast_cell(&p,aimAt) : -1;
-  bool fishing=cast>=0 || s.anglers[me].timer;
+  int shell=!driving && id<0 && !builder.on && !draftMode ? turtle_view(&p,me) : -1;
+  bool fishing=shell<0 && (cast>=0 || s.anglers[me].timer);
   V offset = driving ? add(mul(heading,-2.96f),v(0,.98f,0)) : add(mul(forward, fishing ? -2.87f : -3.3f),
                  add(mul(right, 1.42f), v(0,fishing ? 1.56f : .69f,0)));
   float range=cast>=0 ? trace(origin,forward,6,false).t : aimAt.t;
   V contact=driving ? origin : aim_spot(&p,aimAt,id>=0 ? s.crit+id : NULL,cast>=0);
-  if (!driving && !fishing && !draftMode && !builder.on) {
+  if(shell>=0 && turtle_at(cove_number(p.pos),shell,poseFraction,&contact)) {
+    if(!shell) contact.y+=.4f;
+    range=dist(origin,contact);
+  }
+  if (!driving && !fishing && !draftMode && !builder.on && shell<0) {
     Framing frame=shoulder_frame(origin,forward,range);
     offset=add(offset,add(mul(forward,frame.side*2.96f),
                           add(mul(right,frame.side*.90f),v(0,.36f*frame.side,0))));
@@ -64,7 +69,7 @@ static bool shoulder_view(Player *camera, const Player *player) {
     if (obstacle.k >= 0)
       reach = fminf(reach, obstacle.t - .22f);
   }
-  V target = add(origin, mul(forward,range));
+  V target = shell>=0 ? contact : add(origin, mul(forward,range));
   if (driving) {
     target=add(origin,add(mul(heading,1.5f),v(0,-.32f+limit(p.pitch-DRIVER_PITCH,-.8f,.36f),0)));
   }
@@ -74,7 +79,10 @@ static bool shoulder_view(Player *camera, const Player *player) {
         (driving && terrain_overlap(eye,(Body){.125f,-.125f,.125f})))
       continue;
     V to = add(target, mul(eye,-1));
-    if (!driving && (id>=0 || aimAt.k>=0)) {
+    // A shoulder camera above the surface would hide a submerged
+    // hatchling and its dive path behind the opaque water plane.
+    if(shell>0 && get(origin)==SEA && get(eye)!=SEA) continue;
+    if (!driving && (id>=0 || shell>=0 || aimAt.k>=0)) {
       V sight=add(contact,mul(eye,-1));
       // Stop just short of the contact, which can lie on a solid face.
       if (trace(eye,sight,.997f,BODY_RAY).k>=0) continue;
@@ -158,10 +166,11 @@ static void draw_hand(Player *p) {
   bob+=.032f*windup-.027f*followThrough-.17f*equipDip;
   bool dive=get(eyes(p))==SEA;
   float stroke=time*.21f;
+  float wave=dive && !mining ? wave_stroke(me) : 0;
   if (dive && !mining) {
-    bob+=.038f*cosf(stroke);
-    push+=.042f*sinf(stroke);
-    recoil+=.052f*sinf(stroke+.6f);
+    bob+=.038f*cosf(stroke)*(1-wave)+.019f*wave;
+    push+=.042f*sinf(stroke)*(1-wave)+.061f*wave;
+    recoil+=.052f*sinf(stroke+.6f)*(1-wave)+.087f*wave;
   } else if (get(p->pos)==SEA) bob+=.022f*sinf(stroke);
   Joint arm = {v(.235f + .015f*walking*sinf(gait) - push,
                  -.221f+bob+.073f*swing-.04f*lift,.275f+.068f*swing-.052f*windup+recoil),
@@ -177,17 +186,29 @@ static void draw_hand(Player *p) {
     arm.pos=add(arm.pos,v(-.029f*extend,.008f*extend,.092f*extend));
   }
   float roll=arc*(.31f*windup-.28f*swing-.39f*followThrough);
-  if (dive && !mining) roll+=.40f*cosf(stroke);
+  if (dive && !mining) roll+=.40f*cosf(stroke)*(1-wave)-.27f*wave;
   V right=arm.right;
   arm.right=add(mul(right,cosf(roll)),mul(arm.up,sinf(roll)));
   arm.up=add(mul(arm.up,cosf(roll)),mul(right,-sinf(roll)));
   // Layered canvas sleeve and fingerless climbing glove. The bronze
   // wrist compass echoes the diamond on the court bells.
   D fabric=lit(jacket(s.outfit[me],me),213);
+  if(wave>0) cube(l,arm,0,0,-.08f-.081f*wave,.123f,.124f,.042f+.163f*wave,fabric);
   cube(l,arm,0,0,-.008f,.124f,.125f,.17f,fabric);
   cube(l,arm,0,.062f,.019f,.045f,.009f,.116f,lit(fabric,326));
   cube(l,arm,-.062f,.008f,.025f,.007f,.036f,.114f,lit(fabric,161));
   cube(l,arm,0,0,.052f,.132f,.132f,.014f,outfits[s.outfit[me]].scarf);
+  if(s.outfit[me]==SHELLBACK) {
+    cube(l,arm,0,0,.007f,.129f,.129f,.065f,0x249376);
+    for(int side=-1;side<=1;side+=2)
+      cube(l,arm,0,0,.006f+.03f*side,.135f,.136f,.008f,0x8dedc7);
+    for(int c=0;c<COVES;c++) {
+      D hue=home_count(&s,c)==YOUNG ? shellColors[kin_style(c)] : INK;
+      float x=(c-1.5f)*.031f;
+      cube(l,arm,x,.071f,.007f,.025f,.009f,.034f,0x103850);
+      cube(l,arm,x,.078f,.007f,.018f,.007f,.024f,hue);
+    }
+  }
   if(s.outfit[me]==SKYRUNNER) {
     for(int j=0;j<3;j++) {
       Joint stripe=pivot(arm,0,.067f,.031f-.023f*j,0);
@@ -239,14 +260,17 @@ static void draw_hand(Player *p) {
     cube(l,arm,0,0,.112f,.149f,.155f,.016f,trim);
   }
   if (dive && !mining) {
-    float sweep=sinf(stroke);
-    Joint left={v(-.198f-.046f*sweep,-.18f-.035f*cosf(stroke),.36f-.09f*sweep),
+    float sweep=sinf(stroke)*(1-wave);
+    Joint left={v(-.198f-.046f*sweep+.021f*wave,-.18f-.035f*cosf(stroke)*(1-wave),.36f-.09f*sweep+.014f*wave),
                 v(.96f,0,-.28f),v(0,1,0),v(.28f,0,.96f)};
-    left=pivot(left,0,0,0,.18f-.15f*cosf(stroke));
+    left=pivot(left,0,0,0,.18f-.15f*cosf(stroke)*(1-wave));
+    if(wave>0) left=bank(left,.27f*wave);
     cube(l,left,0,0,-.075f,.12f,.12f,.24f,fabric);
     cube(l,left,0,0,.054f,.126f,.125f,.028f,GOLD);
     cube(l,left,0,0,.125f,.119f,.082f,.124f,0x985132);
     cube(l,left,.059f,.015f,.125f,.034f,.046f,.068f,0xe39850);
+    for(int n=-1;n<=1;n++)
+      cube(l,left,n*.039f,.018f,.195f,.034f,.05f,.04f,0xe79961);
   }
   if (aloft(me)) {
     CloudRun *r=s.cloud.run+me;
@@ -301,6 +325,7 @@ static bool same_focus(Player *p,Hit a,Player *out) {
   Hit b=aim(out);
   if (a.k!=b.k || a.prev!=b.prev) return false;
   if(lodge_started(&s) && perch_view(p,a,me)!=perch_view(out,b,me)) return false;
+  if(in_cove(cove_number(p->pos),p->pos,7) && turtle_view(p,me)!=turtle_view(out,me)) return false;
   int target=aimed_mob(p,a);
   if (target!=aimed_mob(out,b) || strike_contact(p,me,target)!=strike_contact(out,me,target)) return false;
   if (target<0 && (a.t>4 || b.t>4 || (a.k>=0 && !solid(world[a.k]))) &&

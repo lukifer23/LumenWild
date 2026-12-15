@@ -270,7 +270,9 @@ static void style_panel(void) {
     if (s.outfit[me]==i) text(282,ty,TEAL,1,"ON");
     else if (!outfit_ready(i)) icon(284,y+(gap-8)/2,RELIC,1);
   }
-  if(style==LAMPLIGHTER) text(-1,198,GOLD,1,"LIGHTS YOUR WAY   %d/3 VAULT CACHES",claimed_rooms(&s));
+  if(style==SHELLBACK && !outfit_ready(style)) text(-1,198,GOLD,1,"BRING THREE HATCHLINGS HOME TO ONE NEST");
+  else if(style==SHELLBACK) text(-1,198,TEAL,1,"FAMILIES %d   WAVE DASH   %.1f SEC",swimmer_count(&s),wave_delay()/30.f);
+  else if(style==LAMPLIGHTER) text(-1,198,GOLD,1,"LIGHTS YOUR WAY   %d/3 VAULT CACHES",claimed_rooms(&s));
   else if (style==PASTRY_CHEF && !outfit_ready(style)) text(-1,198,GOLD,1,"SERVE ALL FOUR DISHES   %d/4",dishes_served(&s));
   else if (style==CONDUCTOR && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
   else if(style==SKYRUNNER && !outfit_ready(style)) text(-1,198,GOLD,1,"EARN 3 RIBBONS   Y AT THE RUN CLOCK");

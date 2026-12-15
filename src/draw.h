@@ -812,6 +812,7 @@ static void view(Player *p) {
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
   waterside(p);
+  cove_scene(p);
   garden_visitors(p);
   town_scene(p);
   lodge_scene(p);

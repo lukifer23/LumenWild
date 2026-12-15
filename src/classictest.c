@@ -210,9 +210,9 @@ static void classic_photo(const char *name) {
 }
 static void saved_generations(void) {
   static const int expected[]={2008,2016,2084,2196,2260,2388,2488,2500,2516,2704,
-                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004};
+                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080};
   _Static_assert(LEN(expected)==LEN(save_formats),"check every saved prefix");
-  const char *tags="456789ABCDEFGHIJKLMN";
+  const char *tags="456789ABCDEFGHIJKLMNO";
   for(int i=0;i<LEN(expected);i++) {
     D magic=((D)tags[i]<<24)|0x004e574cU;
     assert(magic==save_formats[i].magic && state_size(magic)==expected[i]);
@@ -224,7 +224,8 @@ static void saved_generations(void) {
       s=t;memcpy(world,work,SZ);refresh_sky();
     }
     if(magic>=BRACE_MAGIC) s.brace[0].worn=1;
-    if(magic==MAGIC) s.runs.built=1;
+    if(magic==RUN_MAGIC) s.runs.built=1;
+    if(magic==MAGIC) { assert(settle_cove(0));s.reef.home=1;s.reef.site[0][0]=0; }
     if(magic>=LODGE_MAGIC) s.guests[1]=(Lodger){.orders=2,.revision=4};
     if(magic>=SONG_MAGIC) {
       s.songs[PLANK_SONG]=(Song){.revision=1,.pages=2,.speed=2};
@@ -246,7 +247,7 @@ static void saved_generations(void) {
     assert(!decode(packet+16,header.len-1,&preview,magic));
   }
   assert(!save_format(0x3a4e574cU) && !save_format(MAGIC+0x01000000u));
-  puts("PASS saved formats 4 through 22, exact field lengths, missing terrain, broken pairs and unknown tags");
+  puts("PASS saved formats 4 through 24, exact field lengths, missing terrain, broken pairs and unknown tags");
 }
 static void controller_copy(void) {
   fixture_world(1702,0,false,false);

@@ -48,7 +48,17 @@ static bool terrain_overlap(V a,Body b) {
       if(solid(world[idx(x,y,z)])) return true;
   return false;
 }
+// Single-axis moves from a legacy overlap may separate the bodies, but
+// cannot push the player further into or through the other traveller.
+static bool approaching_body(V from,V q,V other,Body b) {
+  if (!overlaps(q,person,other,b)) return false;
+  if (!overlaps(from,person,other,b)) return true;
+  return (q.x-from.x)*(from.x-other.x)<0 || (q.z-from.z)*(from.z-other.z)<0 ||
+         (q.y-from.y)*(from.y+.5f*person.high-other.y-.5f*(b.low+b.high))<0;
+}
+#include "coves.h"
 static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
+  if(shell_contact(q,b,NULL)) return true;
   for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
       overlaps(q,b,perch(s.guests[i].desk),perchBody)) return true;
   if (harbors() && q.y<18 && q.y>13) {
@@ -67,15 +77,8 @@ static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
   }
   return false;
 }
-// Single-axis moves from a legacy overlap may separate the bodies, but
-// cannot push the player further into or through the other traveller.
-static bool approaching_body(V from,V q,V other,Body b) {
-  if (!overlaps(q,person,other,b)) return false;
-  if (!overlaps(from,person,other,b)) return true;
-  return (q.x-from.x)*(from.x-other.x)<0 || (q.z-from.z)*(from.z-other.z)<0 ||
-         (q.y-from.y)*(from.y+.5f*person.high-other.y-.5f*(b.low+b.high))<0;
-}
 static bool player_contact(Player *p,V q) {
+  if(shell_contact(q,person,&p->pos)) return true;
   for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
       approaching_body(p->pos,q,perch(s.guests[i].desk),perchBody)) return true;
   if (harbors() && q.y<18 && q.y>13) {
@@ -167,7 +170,22 @@ static float clip_perch(V o,V d,float extent,int *who) {
   }
   return extent;
 }
+static float clip_shells(V o,V d,float extent) {
+  float end=o.y+d.y*extent;
+  if((o.y>=19 && end>=19) || (o.y<=7 && end<=7)) return extent;
+  int c=cove_number(o);
+  float reach=extent*fmaxf(fabsf(d.x),fmaxf(fabsf(d.y),fabsf(d.z)))+1;
+  if(!in_cove(c,o,reach)) return extent;
+  for(int j=0;j<=YOUNG;j++) {
+    V q;
+    if(!turtle_at(c,j,1,&q)) continue;
+    float t=body_range(o,d,q,shell_body(j),extent);
+    if(t>=0) extent=t;
+  }
+  return extent;
+}
 static float clip_friends(int owner,V o,V d,float extent) {
+  extent=clip_shells(o,d,extent);
   return clip_perch(o,d,clip_dock(o,d,clip_players(owner,o,d,extent),NULL),NULL);
 }
 static bool landing(Player *p,int x,int y,int z,V *out) {

@@ -3,7 +3,7 @@
 // is sent to the host. Keep map controls independent of the journal tabs.
 enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, PLACES=GUEST_ROUTE+LODGERS };
 typedef struct { int x,z; D color; const char *name; } Place;
-_Static_assert(TRACK_PLACE+PLACES<=VAULT_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
+_Static_assert(TRACK_PLACE+PLACES<=SHELL_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
 static bool marking, mineMap, chartZoom;
 static int chartX,chartZ,chartScale=1;
@@ -189,6 +189,7 @@ static WalkGoal boarding_goal(V q) {
   return (WalkGoal){shore_x(i,64,d),pier ? 16 : 20,shore_z(i,64,d),1};
 }
 static int chart_destination(void) {
+  if(shell_route(tracking)) { int c=family_route(tracking);return c ? OUTLAND+c-1 : PIER; }
   if(visit_route(tracking)) return (tracking-VISIT_ROUTE)/2 ? EAST_TOWN : WEST_TOWN;
   if(tracking==LINE_ROUTE || vault_route(tracking)) return CAVES;
   if(outing_route(tracking)) return trip_place(tracked_trip());

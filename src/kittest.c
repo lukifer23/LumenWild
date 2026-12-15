@@ -258,7 +258,7 @@ static void guide_controls(void) {
   assert(page==HELP && cur==30 && indexCursor<0);
   button(1);assert(page==PAUSED && cur==2);
   front();
-  puts("PASS index via title and pause, four tabs, all 32 topics, readable headings, cancel and resume focus");
+  puts("PASS index via title and pause, four tabs, all 36 topics, readable headings, cancel and resume focus");
 }
 static void index_controls(void) {
   front();kit_bench();openpage(PLANS);

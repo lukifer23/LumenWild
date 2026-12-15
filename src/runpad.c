@@ -180,7 +180,7 @@ int main(int argc,char **argv) {
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==62);
   write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==RUN_MAGIC);
   assert(s.runs.medals==RUN_RIBBONS && s.outfit[0]==SKYRUNNER);
   assert(s.runs.best[0].count==5 && s.runs.best[0].ticks && !s.runs.best[1].origin);
   assert(s.runs.pad[0].serial==2 && at(65,18,67)==RUN_CLOCK);

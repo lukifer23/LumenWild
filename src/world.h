@@ -20,6 +20,8 @@
 // Expanding a map doubles each horizontal axis without changing height.
 // Load and generation switch the active stride only between frames.
 enum { HOME_SIDE=128, WIDE_SIDE=256, SEA_LINE=15 };
+enum { SHORES=3, THEMES=6, GEOLOGIES=6 };
+enum { COVES=SHORES+1, YOUNG=3, SHELL_STEPS=7 };
 static int W=HOME_SIDE;
 #define H 48
 #define SZ (W * W * H)
@@ -155,17 +157,21 @@ static D skyRevision;
 // A roof can hide a tunnel edit from the skyline. Invalidate local path
 // hints on every edit, including replicated changes and bulk loads.
 static D terrainRevision;
+static D coveRevision[COVES];
+static void cove_edit(int x,int y,int z);
 static void refresh_column(int k) {
   unstaged[k/SAVE_PAGE]=redraw[k/SAVE_PAGE]=1;
   gate_edit(k);
   light_edit(k);
   terrainRevision++;
   int c=k%(W*W), h=H;
+  cove_edit(c%W,k/(W*W),c/W);
   while (h && !world[c+(h-1)*W*W]) h--;
   if (skyline[c]!=h) skyRevision++;
   skyline[c]=h;
 }
 static void refresh_sky(void) {
+  for(int i=0;i<COVES;i++) coveRevision[i]++;
   memset(unstaged,1,sizeof unstaged);
   memset(redraw,1,sizeof redraw);
   terrainRevision++;
@@ -194,6 +200,7 @@ static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
   {
     terrainRevision++;
+    cove_edit(x,y,z);
     int k=idx(x,y,z);
     world[k]=a;
     unstaged[k/SAVE_PAGE]=redraw[k/SAVE_PAGE]=1;
@@ -261,7 +268,6 @@ typedef struct {
 // A fall site is separate from the hand-placed waypoint and the crew pin.
 // The cause also marks whether a site exists, including at X0 Z0.
 typedef struct { U x,y,z,cause; } FallSite;
-enum { SHORES=3, THEMES=6, GEOLOGIES=6 };
 enum { FAIR_SKIES=1, LONG_DAYS=2, SUPPLIES=4, TOUGH_NIGHTS=8, WORLD_RULES=15 };
 typedef struct {
   U layout, rules; // 0 is an unmodified compact island.
@@ -460,6 +466,19 @@ typedef struct {
   PadContact pad[N];
   U built,write,medals,reserved;
 } RunBook;
+
+// A cell in a cove is relative to that pier. Expanding the island to
+// 256 columns never changes a hatchling's saved position.
+typedef struct {
+  uint16_t from,to;
+  U child,phase,facing,wait;
+} Escort;
+typedef struct {
+  Escort lead[N];
+  uint16_t home,den[COVES],site[COVES][YOUNG];
+  U visited,reserved;
+  U glide[N],rest[N];
+} Families;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -495,6 +514,7 @@ typedef struct {
   Song songs[SONGS];
   Lodger guests[LODGERS];
   RunBook runs;
+  Families reef;
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
