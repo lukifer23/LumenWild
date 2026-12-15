@@ -209,7 +209,14 @@ static void paint(void) {
         if (outing_route(tracking)) mine_lights(&cam,outing_mine(self()));
         if (line_way_out() && !by_line(self())) mine_lights(&cam,WANT_EXIT);
       }
-      if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
+      HudAim focusAim={0};
+      if (!sky.active) {
+        focusAim=prepare_hud();
+        if (needle.guided) walk_lights(lens(&cam),poseFraction);
+        if (needle.focus) trail_focus(lens(&cam),needle.focus-1,poseFraction);
+        if (liveEffects) trail_sound();
+        focus_scene(&cam,external,liveEffects ? renderFraction : 1);
+      }
       if (liveEffects && raising.n) raise_light(&cam);
       if (liveEffects) { fishing_scene(&cam); grazer_scene(&cam); }
       draw_motes(&cam);
@@ -231,7 +238,7 @@ static void paint(void) {
         handStep=0;
       }
       if (sky.active) flight_hud();
-      else hud(&cam,external);
+      else hud(&cam,external,focusAim);
       return;
     }
   }
@@ -432,7 +439,16 @@ static void sleep_controls(bool sleeping) {
 #include "railinput.h"
 static void trigger_edge(int t) {
   if (freeze) return;
-  if (!t && page==MAP) { atlas_herd(); return; }
+  if (page==MAP) {
+    if (!t) atlas_herd();
+    else if (!cur && !mineMap) {
+      hideLights=!hideLights;
+      chime(hideLights ? CHIME_DROP : CHIME_TRAIL,.38f,hideLights ? .83f : 1.13f,0);
+      prefs(true);
+      freeze=1;
+    }
+    return;
+  }
   if (page!=PLAY) return;
   if(riding(me)) { cart_key(t ? CART_GO|CART_FAST : CART_BRAKE); return; }
   if (t) start_dig(); else next.bits|=USE;
@@ -838,7 +854,7 @@ static void key(SDL_Scancode k) {
       next.bits |= USE;
     break;
   case SDL_SCANCODE_T:
-    if (page==PLAY && !freeze) trigger_edge(1);
+    trigger_edge(1);
     break;
   case SDL_SCANCODE_C:
     if (page == PLAY && !s.loss && !riding(me))
@@ -1256,7 +1272,7 @@ static int game(int argc, char **argv) {
 
       if ((c.bits & USE) && !(c.bits & PERSONAL_PLAN))
         c.bits |= plan_bits(pattern,buildTurns);
-      if (client || listenfd>=0) quote_use(p,&c);
+      quote_use(p,&c);
       if (client)
         transmit(c);
       else {

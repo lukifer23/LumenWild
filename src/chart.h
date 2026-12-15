@@ -110,6 +110,130 @@ static Place place(int n) {
   }
   return (Place){0};
 }
+// A sealed salt gallery needs a dig before the remaining walk.
+// Follow a cut on either side as soon as the real two-block body fits.
+static bool salt_barrier(int i,WalkGoal *goal) {
+  int start=coast_at(self()->pos)==i && self()->pos.y<16 ?
+    shore_d(i,fl(self()->pos.x),fl(self()->pos.z)) : 0;
+  for(int d=86;d<=93;d+=7) {
+    if(start>=d) continue;
+    int y=20-(d-72)/2;
+    bool cut=false;
+    for(int u=62;u<=66;u++) {
+      int dx=i==0,dz=i!=0;
+      int x=shore_x(i,u,d),z=shore_z(i,u,d);
+      D a=paw_id(x-dx,y+(d==86),z-dz);
+      D b=walk_neighbor(a,dx,dz);
+      if(b && walk_neighbor(b,dx,dz)) { cut=true;break; }
+    }
+    if(!cut) {
+      *goal=(WalkGoal){shore_x(i,64,d),y,shore_z(i,64,d),1};
+      return true;
+    }
+  }
+  return false;
+}
+// Y keeps a surface waypoint distinct from a tunnel directly below.
+// Unspecified heights (a pin or rally) choose the reachable floor.
+static WalkGoal atlas_goal(int n,Place pt) {
+  int y=0,reach=1;
+  if((unsigned)n<4) y=s.court[n];
+  else if(n>=HERD_ROUTE && n<PLACES) y=fl(s.crit[n-HERD_ROUTE].pos.y+.05f);
+  else if(n>=FISH_ROUTE && n<HERD_ROUTE) {
+    y=fishing_water(idx(pt.x,17,pt.z)) ? 18 : SEA_LINE;
+    reach=WALK_CAST;
+  } else if(n>=OUTLAND && n<FISH_ROUTE && s.far.layout) {
+    int i=shore_id(pt.x,pt.z);
+    int u=shore_u(i,pt.x,pt.z),d=shore_d(i,pt.x,pt.z);
+    WalkGoal wall;
+    if(d==100 && salt_barrier(i,&wall)) return wall;
+    y=d==12 ? 16 : d==100 ? 9 : u==28 ? 35 : 20;
+  } else switch(n) {
+    case LAST_FALL: y=s.lastFall[me].y;break;
+    case PARCELS:
+      for(int j=0;j<4;j++) {
+        int k=s.parcel[j];
+        if(k && k%W==pt.x && k/W%W==pt.z) y=k/(W*W);
+      }
+      break;
+    case WEST_TOWN: case EAST_TOWN: case PIER: case CAVES:
+      y=18;reach=0;break;
+    case CAMP: y=18;break;
+    case GROVE: y=GROVE_Y;break;
+    case MY_PIN: case RALLY: reach=0;break;
+  }
+  return (WalkGoal){pt.x,y,pt.z,reach};
+}
+// Fixed island destinations use the ferry network. Personal map marks
+// remain literal so a player can route along a bridge of their own.
+static int ferry_for(int id,Place pt) {
+  Player *p=self();
+  if(!s.far.layout || hideLights || !pt.name || p->fly || s.far.sailing[me] ||
+     get(p->pos)==SEA || riding(me) || aloft(me) || id==MY_PIN || id==RALLY || id==LAST_FALL)
+    return -1;
+  int island=shore_id(pt.x,pt.z);
+  return island==coast_at(p->pos) ? -1 : island+1;
+}
+static WalkGoal boarding_goal(V q) {
+  int i=coast_at(q);
+  if(i<0) return (WalkGoal){64,18,64,1};
+  bool pier=shore_d(i,fl(q.x),fl(q.z))<38;
+  int d=pier ? 12 : 64;
+  return (WalkGoal){shore_x(i,64,d),pier ? 16 : 20,shore_z(i,64,d),1};
+}
+static int chart_destination(void) {
+  if(visit_route(tracking)) return (tracking-VISIT_ROUTE)/2 ? EAST_TOWN : WEST_TOWN;
+  if(tracking==LINE_ROUTE) return CAVES;
+  if(outing_route(tracking)) return trip_place(tracked_trip());
+  if(tracking==1 || tracking==2) return tracking==1 ? WEST_TOWN : EAST_TOWN;
+  return tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
+}
+static bool ferry_bearing(Player *p) {
+  if(!tracking || tracking==3 || hideLights || s.loss) return false;
+  int id=chart_destination();
+  int trip=ferry_for(id,place(id));
+  if(trip<0) return false;
+  if(can_call_ferry(p)) {
+    route_line(TEAL,"SELECT L3   X FERRY TO %s",((const char*[]){"HOME","EAST","FAR","SOUTH"})[trip]);
+  } else {
+    WalkGoal leg=boarding_goal(p->pos);
+    WalkCue cue=walk_toward(p,v(leg.x+.5f,leg.y,leg.z+.5f),leg.reach);
+    const char *stop=leg.y==18 ? "CAMP" : leg.y==16 ? "DOCK" : "LIGHTHOUSE";
+    if(hudStyle==HUD_TEXT) route_line(GOLD,"%s FERRY   %s %dM",stop,
+        fabsf(cue.turn)<.18f ? "AHEAD" : cue.turn<0 ? "LEFT" : "RIGHT",cue.steps);
+    else route_line(GOLD,"%s FERRY   %dM",stop,cue.steps);
+  }
+  return true;
+}
+static int atlas_trail(Player *p,WalkGoal goal) {
+  int status=route_walk(p,goal,WALK_ATLAS);
+  if(status!=WALK_READY) return status;
+  // Outline, then paint the uninterrupted centre line. Decimate the
+  // highlights along with the map when a wide world is zoomed out.
+  for(int pass=0;pass<2;pass++) {
+    for(int i=walkRoute.at;i<walkRoute.count;i++) {
+      D tile=walkRoute.steps[i];
+      int x=tile&255,z=tile>>8&255;
+      if(!chart_visible(x,z)) continue;
+      int u=17+chart_x(x),v=38+chart_z(z);
+      if(!pass) box(u-1,v-1,3,3,INK);
+      else {
+        int beat=(walkRoute.count-i)/chartScale;
+        pixels[v][u]=beat%5 ? GOLD : WHITE;
+        if(beat%5==0) box(u,v,2,2,WHITE);
+      }
+    }
+  }
+  return status;
+}
+static void trail_caption(Player *p,WalkGoal goal,int status,bool crossing,bool salt) {
+  if(hideLights) text(161,130,DIM,1,"R2 TRAIL LIGHTS   OFF");
+  else if(crossing && can_call_ferry(p)) text(161,130,TEAL,1,"R2 LIGHTS ON   L3 FERRY");
+  else if(status==WALK_READY) {
+    int d=walk_length(p->pos,v(goal.x+.5f,goal.y,goal.z+.5f));
+    text(161,130,GOLD,1,"R2 LIGHTS ON  %dM %s",d,crossing ? "BOAT" : salt ? "VEIN" : "WALK");
+  } else text(161,130,DIM,1,"R2 LIGHTS ON  %s",status==WALK_SEARCH ? "MAPPING" : "COMPASS");
+}
 static void change_place(int dir) {
   // The ordinary destinations wrap straight into live animals. Trials
   // and fishing locations are still reached through their own books.
@@ -127,8 +251,7 @@ static void change_place(int dir) {
 static void open_chart(void) {
   marking=chartZoom=false;
   mineMap=mine_here(self())>=0;
-  selectedPlace=visit_route(tracking) ? ((tracking-VISIT_ROUTE)/2 ? EAST_TOWN : WEST_TOWN) :
-                tracking==LINE_ROUTE ? CAVES : outing_route(tracking) ? trip_place(tracked_trip()) : tracking>=TRACK_PLACE ? tracking-TRACK_PLACE : CAMP;
+  selectedPlace=chart_destination();
   // Offer the return trip once. Leave the current route untouched until X.
   if (s.lastFall[me].cause && lastShownDeath!=self()->deaths) {
     mineMap=false;
@@ -233,6 +356,11 @@ static void chart(void) {
   text(98,14,DIM,1,"%s  %06u",home_name(&s),s.seed);
   text(252,14,TEAL,1,"SEALS %d/4",s.seals);
   atlas_relief(x,z,chartZoom);
+  WalkGoal goal=marking ? (WalkGoal){x,0,z,0} : atlas_goal(selectedPlace,pt);
+  bool crossing=!marking && ferry_for(selectedPlace,pt)>=0;
+  bool salt=!crossing && (goal.x!=x || goal.z!=z);
+  if(crossing) goal=boarding_goal(p->pos);
+  int status=crossing && can_call_ferry(p) ? WALK_IDLE : atlas_trail(p,goal);
   if (selectedPlace>=FISH_ROUTE) map_dot(pt.x,pt.z,pt.color);
   for(int i=0;i<FISH_ROUTE;i++) {
     if (i>=LANDMARK_ROUTE && i!=selectedPlace && !chartZoom) continue;
@@ -311,6 +439,7 @@ static void chart(void) {
        !marking && selectedPlace==MY_PIN ? "Y REMOVE WAYPOINT" :
        !s.court[0] ? "X TRACK DESTINATION" : s.won && s.seals==4 ? "Y TRAVEL AT COURTS" : "DAWN + 4 TO TRAVEL");
   }
+  trail_caption(p,goal,status,crossing,salt);
   text(161,142,DIM,1,"YOU  X%d Y%d Z%d",fl(p->pos.x),fl(p->pos.y),fl(p->pos.z));
   if (s.far.layout) text(161,155,DIM,1,"R3 %s   DEATHS %d",chartZoom ? "ALL" : "ZOOM",p->deaths);
   else text(161,155,DIM,1,"DEATHS %d",p->deaths);
@@ -326,16 +455,25 @@ static void chart(void) {
     bool animals=false;
     for(int i=0;i<HERD;i++) animals|=grazer_id(i);
     text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    %s",animals ? "L2 GRAZERS" : "UP DOWN PICK");
-    text(-1,218,DIM,1,"%s",s.far.layout ? "L3 FAR SHORES   FERRIES AND LIGHTHOUSES" : fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
+    text(-1,218,DIM,1,"%s",crossing ? "L3 FAR SHORES   X RIDE THE FERRY" : s.far.layout ? "L3 FAR SHORES   FERRIES AND LIGHTHOUSES" : fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
          "GOLD SEALS    PINK CAMP    WHITE YOU");
   }
 }
 static void bearing(Player *p,Place t) {
   if (!t.name) return;
-  float dx=t.x+.5f-p->pos.x,dz=t.z+.5f-p->pos.z;
-  float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
-  if (dx*dx+dz*dz>.16f) route_mark(angle);
-  int d=(int)hypotf(dx,dz);
+  WalkGoal goal=atlas_goal(tracking==LINE_ROUTE ? CAVES : tracking-TRACK_PLACE,t);
+  bool salt=goal.x!=t.x || goal.z!=t.z;
+  WalkCue cue=walk_toward(p,v(goal.x+.5f,goal.y,goal.z+.5f),goal.reach);
+  float angle=cue.turn;
+  int d=cue.steps;
+  if(!hideLights && tracking==TRACK_PLACE+PARCELS && d<=8) {
+    int n=next_parcel();
+    if(n>=0) needle.focus=s.parcel[n]+1;
+  }
+  if(salt) {
+    if(d<4) { route_line(GOLD,"R2 MINE THE SALT   CLEAR 3 HIGH");return; }
+    t.name="SALT VEIN";
+  }
   const char *turn=d<3 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
   int kind=tracking-TRACK_PLACE-FISH_ROUTE;
   int pet=tracking-TRACK_PLACE-HERD_ROUTE;

@@ -1,16 +1,27 @@
 #pragma once
-static int ticket;
+static int ticket,carryRoute;
 static bool hintPrism;
 static int task_route(int i,int task) { return LANDMARK_ROUTE+i*TASKS+task; }
 static bool task_complete(int i,int task) {
   return task==TOWER ? (s.far.lights&(1<<i))!=0 : (s.far.trials[i]&(1<<task))!=0;
 }
 static void sailing_tab(int id) {
+  carryRoute=0;
   ticket=(id+SHORES+1)%(SHORES+1);
   cur=ticket ? next_lens(ticket-1) : 0;
   hintPrism=false;
 }
 static void crossing_open(void) {
+  int trip=ferry_for(selectedPlace,place(selectedPlace));
+  if(trip>=0 && !marking && !mineMap) {
+    openpage(CROSSINGS);
+    sailing_tab(trip);
+    if(trip && selectedPlace>=LANDMARK_ROUTE && selectedPlace<FISH_ROUTE)
+      cur=(selectedPlace-LANDMARK_ROUTE)%TASKS;
+    if(tracking && tracking!=3 && chart_destination()==selectedPlace)
+      carryRoute=tracking;
+    return;
+  }
   int i=coast_at(self()->pos);
   if (selectedPlace>=HERD_ROUTE) i=coast_at(s.crit[selectedPlace-HERD_ROUTE].pos);
   else if (selectedPlace>=FISH_ROUTE) i=catch_shore(selectedPlace-FISH_ROUTE);
@@ -36,6 +47,7 @@ static void crossing_button(int b) {
     return;
   }
   if (ticket && (b==11 || b==12)) {
+    carryRoute=0;
     cur=(cur+TASKS+(b==11 ? -1 : 1))%TASKS;
     hintPrism=false;
     return;
@@ -56,7 +68,7 @@ static void crossing_button(int b) {
   if (b==0 || b==2) {
     int goal=ticket ? task_route(ticket-1,cur) : CAMP;
     openpage(PLAY);
-    tracking=TRACK_PLACE+goal;
+    tracking=b==2 && carryRoute ? carryRoute : TRACK_PLACE+goal;
     if (b==2) sendop(FERRY,ticket);
     freeze=1;
   }
@@ -126,6 +138,7 @@ static void crossing_panel(void) {
   }
   box(0,205,SW,35,0x172b41);
   text(-1,211,port ? WHITE : GOLD,1,"%s",notice[0] ? notice :
+    port && carryRoute ? "X FERRY AND KEEP ROUTE   A TRACK NEW   B BACK" :
     port ? "X TAKE FERRY   A TRACK ON FOOT   B ATLAS" : "A TRACK   FERRIES AT CAMP, DOCKS AND TOWERS");
   text(-1,226,DIM,1,"%s",ticket && harbors() ?
        "LEFT RIGHT ISLAND    UP DOWN TRIAL    R3 PORTS" : "LEFT RIGHT ISLAND   UP DOWN TRIAL");
@@ -141,13 +154,13 @@ static bool coast_bearing(Player *p) {
     }
     Place t=shore_place(i,task);
     int u=shore_u(i,fl(p->pos.x),fl(p->pos.z)),d=shore_d(i,fl(p->pos.x),fl(p->pos.z));
-    if (i==id && d<54 && abs(u-64)<=6 && task!=TOWER) {
+    if (hideLights && i==id && d<54 && abs(u-64)<=6 && task!=TOWER) {
       // Follow the main road to its junction before turning for a trial.
       t=shore_place(i,TOWER);
       t.name="CROSSROADS";
-    } else if (i==id && task==SALT && p->pos.y>17 && (d<73 || abs(u-64)>4)) {
+    } else if (hideLights && i==id && task==SALT && p->pos.y>17 && (d<73 || abs(u-64)>4)) {
       t.x=shore_x(i,64,73); t.z=shore_z(i,64,73); t.name="MINE RAMP";
-    } else if (i==id && task==CLIMB && p->pos.y<21 && u>30) {
+    } else if (hideLights && i==id && task==CLIMB && p->pos.y<21 && u>36) {
       t.x=shore_x(i,36,60); t.z=shore_z(i,36,60); t.name="BLUE STEPS";
     }
     bearing(p,t);

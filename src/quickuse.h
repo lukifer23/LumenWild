@@ -4,9 +4,12 @@
 // A stale action must not fall through to a new trade, building, or
 // consuming a second batch of ingredients. The host re-aims after moving.
 // 0..7 are material receipts, 8 is a trade, 9 a creature, A a
-// cast, B a reel, C an oven, D a harvest. A zero receipt is ordinary building.
+// cast, B a reel, C an oven, D a harvest, E a placement. The pressed
+// frame's empty cell and held block must still match after the physics
+// step, including falling off a ledge in solo play.
 _Static_assert(MATERIALS<=128 && MAX_CELLS<=(1<<22) && FISH_KINDS<=15,"tap fields");
-enum { CAST_TAP=10, REEL_TAP=11 };
+enum { CAST_TAP=10, REEL_TAP=11, PLACE_TAP=14 };
+_Static_assert(ITEMS<=64,"six-bit item for a placement tap");
 static D use_quote(Player *p,Hit h) {
   int seat=p-s.p;
   Angler *line=s.anglers+seat;
@@ -31,7 +34,13 @@ static D use_quote(Player *p,Hit h) {
     int lake=cast_cell(p,h);
     if (lake>=0) return (D)CAST_TAP<<28 | (D)lake | (D)lure()<<22;
   }
-  if (h.k<0 || build_surface(a)) return 0;
+  if (h.k<0) return 0;
+  if (build_surface(a)) {
+    int held=p->belt[p->slot];
+    if (h.prev>=0 && held!=BUSH && (placeable(held) || held==BEAN))
+      return (D)PLACE_TAP<<28 | (D)held<<22 | (D)h.prev;
+    return 0;
+  }
   if (a==FRUIT) return 0xd0000000u | (D)h.k | (D)self_sown(h.k)<<22;
   if (!oven(a)) return design_surface(h);
   // The oven's exact phase, glazing and species fit above its 22-bit

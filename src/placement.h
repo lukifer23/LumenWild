@@ -35,10 +35,13 @@ static void plan_problem(const Plan *plan,char *out,size_t size) {
   if (plan->missing)
     snprintf(out,size,"NEED %d MORE %s",plan->shortage,names[plan->missing]);
   else if (plan->obstacle) {
-    int k=abs(plan->obstacle)-1,tile=world[k];
-    const char *what=plan->obstacle<0 ? plan->error : names[tile];
-    snprintf(out,size,"%s%s   X%d Y%d Z%d",plan->obstacle>0 ? "OCCUPIED   " : "",
-             what,k%W,k/(W*W),k/W%W);
+    int k=abs(plan->obstacle)-1;
+    // Reserve the coordinates even in the 44-byte field message.
+    _Static_assert(WIDE_SIDE<=256 && H<=256,"one-byte map coordinates");
+    U x=k%W,y=k/(W*W),z=k/W%W;
+    if(plan->obstacle>0)
+      snprintf(out,size,"OCCUPIED   %.15s   X%d Y%d Z%d",names[world[k]],x,y,z);
+    else snprintf(out,size,"%.26s   X%d Y%d Z%d",plan->error,x,y,z);
   } else snprintf(out,size,"%s",plan->error);
 }
 static bool rail_plan(int shape) { return shape>=RAIL_TIE && shape<=RAIL_HALT; }

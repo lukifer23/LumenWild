@@ -6,7 +6,7 @@ enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT,
        CHIME_SAIL, CHIME_GLASS, CHIME_RINK, CHIME_DIVE, CHIME_STEAM, CHIME_LIGHT,
        CHIME_BLEAT, CHIME_WHISTLE, CHIME_COLLAR,
        CHIME_WHEELS, CHIME_DEPOT, CHIME_PIPE, CHIME_BRAKE,
-       CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_COUNT };
+       CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_TRAIL, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -24,6 +24,7 @@ static void tune_samples(void) {
     float steam=limit(t*23,0,1)*limit((.42f-t)*10,0,1);
     float pipe=(439-19*expf(-48*t))*u+.22f*sinf(6*u);
     float rail=a*expf(-41*t);
+    float answer=fmaxf(0,t-.106f);
     float notes[CHIME_COUNT]={
       tin*(.7f*sinf(523*u)+.41f*sinf(1064*u)+.24f*sinf(1618*u))+
         .13f*grain*crisp,
@@ -79,7 +80,11 @@ static void tune_samples(void) {
       a*expf(-6*t)*(.54f*sinf(659.25f*u)+.32f*sinf(1323*u)+.14f*sinf(1933*u))+
         rail*(.19f*grain+.18f*sinf(2345*u)),
       tin*(.61f*sinf(329.63f*u)+.12f*sinf(668*u))+
-        crisp*(.36f*sinf(1118*u)+.16f*sinf(1581*u)+.24f*grain)
+        crisp*(.36f*sinf(1118*u)+.16f*sinf(1581*u)+.24f*grain),
+      // A hollow D, then a lighter answering A with a soft breath.
+      a*expf(-10*t)*(.66f*sinf(587.33f*u)+.18f*sinf(1188*u))+
+        limit(answer*93,0,1)*expf(-8*answer)*(.52f*sinf(880*u)+
+          .19f*sinf((1767-28*answer)*u)+.046f*grain)
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

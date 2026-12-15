@@ -101,6 +101,8 @@ static const char *slot_state(void) {
   return occupied==PENDING ? "PENDING" : occupied==BACKUP ? "BACKUP" : "SAVED";
 }
 #include "hudstyle.h"
+#include "footpath.h"
+#include "trailglow.h"
 #include "mineguide.h"
 static void open_chart(void);
 static void openpage(int i) {
@@ -309,8 +311,8 @@ static void prefs(bool save) {
     snprintf(temp,sizeof temp,"%s.XXXXXX",filename);
     int fd=mkstemp(temp);
     if (fd<0) { warn("SETTINGS NOT SAVED"); return; }
-    bool ok=dprintf(fd,"%d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", hd, farclip, sense, sound,
-        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning, hudStyle)>0 && !fsync(fd);
+    bool ok=dprintf(fd,"%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", hd, farclip, sense, sound,
+        showfps, third, music, frameRate, invertLook, rawCamera, manualAim, toggleSprint, keepRunning, hudStyle, hideLights)>0 && !fsync(fd);
     if (close(fd) || !ok || rename(temp,filename)) {
       unlink(temp);
       warn("SETTINGS NOT SAVED");
@@ -338,6 +340,7 @@ static void prefs(bool save) {
       toggleSprint=fscanf(f,"%d",&flag)==1 && flag!=0;
       keepRunning=fscanf(f,"%d",&flag)==1 && flag!=0;
       hudStyle=fscanf(f,"%d",&flag)==1 && (unsigned)flag<HUD_COUNT ? flag : HUD_FIELD;
+      hideLights=fscanf(f,"%d",&flag)==1 && flag==1;
     }
     fclose(f);
   }
@@ -668,17 +671,11 @@ static void row(int i, int y, const char *label, const char *value) {
   text(54, y, cur == i ? GOLD : WHITE, 1, "%s", label);
   text(266 - 6 * strlen(value), y, cur == i ? TEAL : DIM, 1, "%s", value);
 }
+#include "courtguide.h"
 static void trail(Player *p) {
-  if (s.far.layout && coast_bearing(p)) return;
+  if (s.far.layout && (ferry_bearing(p) || coast_bearing(p))) return;
   int i=court_at(fl(p->pos.x),fl(p->pos.z));
-  if (i>=0 && !boon(i) && !s.loss) {
-    if (locked_court(i)) {
-      if (i==ECHO) route_line(GOLD,"ECHO HALL   L2 RING %d OF 3",bells_lit(i)+1);
-      else if (i==WEIR) route_line(GOLD,"CEDAR WEIR   PLANK BLUE TILES %d/3",deck_count());
-      else route_line(GOLD,"%s   %s",courts[i],trials[i]);
-    } else route_line(TEAL,"%s   L2 TAKE GOLD SEAL",courts[i]);
-    return;
-  }
+  if(court_guide(p,i)) return;
   if ((tracking==LINE_ROUTE || line_way_out()) && by_line(p)) {
     line_bearing(p);
     return;
@@ -711,10 +708,9 @@ static void trail(Player *p) {
   const Project *job=stage<LEN(projects) ? projects+stage : NULL;
   int id=6+town*2;
   V goal=job ? s.crit[id+(job->role==BAKER)].pos : v(village_x(id)+.5f,18,64.5f);
-  float dx=goal.x-p->pos.x,dz=goal.z-p->pos.z;
-  float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
-  if (dx*dx+dz*dz>.16f) route_mark(angle);
-  int distance=(int)hypotf(dx,dz);
+  WalkCue cue=walk_toward(p,goal,1);
+  float angle=cue.turn;
+  int distance=cue.steps;
   const char *turn=distance<2 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
   if (!job) {
     route_line(GOLD,"%s FAIR %s %d   %s",town ? "EAST":"WEST",turn,distance,
@@ -729,25 +725,50 @@ static void trail(Player *p) {
 #include "feedback.h"
 #include "instruments.h"
 #include "belt.h"
-static void hud(Player *cam,bool external) {
+// Resolve the focus and route once for both the 3D guide and the HUD.
+typedef struct { Hit hit; int target,water; bool focused; } HudAim;
+static HudAim prepare_hud(void) {
+  Player *p=self();
+  needle=(RouteArrow){0};
+  if((training && (ring_over() || arena.paused)) ||
+     (!s.loss && (down(me) || s.far.time[me] || draftMode))) return (HudAim){0};
+  Hit h=aim(p);
+  int target=attack_target(p,h);
+  int water=target<0 ? cast_cell(p,h) : -1;
+  bool focused=outing_route(tracking) && outing_focus(p,h,target,water);
+  if(!training && !challenging(me) && (!builder.on || s.loss) && !focused) trail(p);
+  return (HudAim){h,target,water,focused};
+}
+static void hud(Player *cam,bool external,HudAim focusAim) {
   Player *p = self();
   if (training && (ring_over() || arena.paused)) { ring_hud(); return; }
   if (down(me) && !s.loss) { respawn_card(p); return; }
   if (s.far.time[me] && !s.loss) { channel_hud(p); return; }
-  needle=(RouteArrow){0};
   if (draftMode && !s.loss) { drafting_hud(p); return; }
-  Hit h=aim(p);
-  int target=attack_target(p,h);
-  int water=target<0 ? cast_cell(p,h) : -1;
+  Hit h=focusAim.hit;
+  bool focused=focusAim.focused;
+  int target=focusAim.target,water=focusAim.water;
   bool cast=water>=0;
   Interaction use=interaction(p,h,target,water);
   int hello=use.action==Y_TRADE ? use.target : -1;
-  bool focused=outing_route(tracking) && outing_focus(p,h,target,water);
   if (builder.on && !s.loss) builder_hud(p);
-  else if (!training && !challenging(me) && !focused) trail(p);
   // Keep the compass, but give the resident one clear prompt when
   // we are close enough to hand over the tracked dish.
   if (hello>=6 && tracking==VISIT_ROUTE+hello-6 && can_share(hello)) needle.line[0]=0;
+  const char *bridgeHint=target<0 ? weir_prompt(p,h) : NULL;
+  if (bridgeHint && needle.focus && locked_court(WEIR) && deck_count()<3)
+    route_line(GOLD,"CEDAR WEIR   BRIDGE %d/3",deck_count());
+  if (needle.focus && target<0 && h.k==needle.focus-1 && needle.arriving) {
+    // The reticle owns the L2 prompt. Use the upper line for context.
+    int i=court_at(h.k%W,h.k/W%W);
+    if (i>=0 && world[h.k]==RELIC) route_line(TEAL,"%s   %s",courts[i],boons[i]);
+    if (i>=0 && rune(world[h.k])) {
+      if (i==ECHO) route_line(GOLD,"ECHO HALL   NOTE %d OF 3",bells_lit(i)+1);
+      else if (i==PEARL) route_line(TEAL,"PEARL WELL   HOLD A TO SURFACE");
+      else if (i==WEIR) route_line(GOLD,"CEDAR WEIR   BRIDGE COMPLETE");
+      else route_line(GOLD,"FROST SPIRE   TOP STEP");
+    }
+  }
   if (needle.line[0]) caption(50,needle.color,needle.line);
   if (!builder.on && !s.loss && !training && !challenging(me) && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
@@ -870,9 +891,19 @@ static void hud(Player *cam,bool external) {
       int a=world[h.k];
       if (training && a!=BOARD) label="L2 PLACE PLANK";
       if (use.action==Y_ALTAR) label="Y GUARDIANS   R2 MINE LANTERN";
-      if (a==RELIC) label=locked_court(court_at(h.k%W,h.k/W%W)) ? "LOCKED - RING THE PINK BELL" : "L2 TAKE SKY SEAL";
+      if (a==RELIC) {
+        int i=court_at(h.k%W,h.k/W%W);
+        label=!locked_court(i) ? "L2 TAKE SKY SEAL" : i==ECHO ? "RING THE THREE NOTES FIRST" :
+          i==WEIR && deck_count()!=3 ? "BUILD THE THREE PLANK BRIDGE" : "LOCKED - RING THE PINK BELL";
+      }
       if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
           a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
+      if (a==RUNE) {
+        int i=court_at(h.k%W,h.k/W%W);
+        if (i==FROST && p->pos.y<s.court[i]+6) label="CLIMB TO THE TOP STEP";
+        if (i==PEARL && get(eyes(p))!=SEA) label="HOLD B TO DIVE FIRST";
+        if (i==WEIR && deck_count()!=3) label="PLANK THE THREE BLUE TILES";
+      }
       if (a==STEPS) label="A CLIMB   B DOWN   R2 MINE";
       if (a==BED) label=!own_cot(p,h.k) ? "L2 SET RESPAWN" :
         sleep_hour() ? "L2 REST UNTIL DAWN" : client || listenfd>=0 || s.mode==3 ? "COT SET" : "COT SET   REST AT NIGHT";
@@ -916,6 +947,7 @@ static void hud(Player *cam,bool external) {
         label=fast_crop(h.k) ? (a==BLOOM ? "PUMPED BLOOM   2X GROWTH" : "PUMPED SEED   2X GROWTH") :
               watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
     }
+    if(bridgeHint) label=bridgeHint;
     char timer[36];
     if (fern(target)) label=fern_prompt();
     else if (use.action==Y_GRAZER) {
@@ -1068,7 +1100,7 @@ static void guide(void) {
       {"READING THE HUD","HEARTS FOR LIFE   AMBER FOR FOOD",
        "THE DIAL SHOWS WORLD TIME AND WEATHER","SELECT THEN LEFT   X TRACK THE BEACON",
        "ALIGN THE DIAMOND WITH THE GOLD NOTCH","SIDE ARROWS POINT TOWARD A HIDDEN GOAL",
-       "TRACK A PLACE FROM THE ATLAS","THE COMPASS FOLLOWS TURNS IN THE MINE",
+       "ATLAS   X TRACK   R2 TRAIL LIGHTS","FOLLOW THE LIGHTS AROUND CORNERS",
        "SETTINGS   HUD   TEXT FOR NUMBERS","QUIET STOWS YOUR BELT AFTER 3 SECONDS",
        "L1 OR R1 TO BRING IT BACK"},
       {"FIELD LENS   SOLO ONLY","START THEN L3 TO PAUSE FOR A PHOTO",

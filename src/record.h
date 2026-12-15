@@ -10,6 +10,9 @@ static void capture_view(void) {
   if (!audio || !movie)
     return;
   SDL_LockAudioDevice(audio);
+#ifdef LW_RECORD_COPY
+  if(page==CREATE) capture=true;
+#endif
   if (page == PLAY)
     capture = true;
   int frames = recorded * RATE / 22050;

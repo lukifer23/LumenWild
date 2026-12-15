@@ -40,10 +40,8 @@ static void supper_bearing(Player *p) {
   int d=tracking-VISIT_ROUTE;
   if (!visit_open(d)) { tracking=0;return; }
   Visit visit=supper_stop(d);
-  V q=visit.q;
-  float dx=q.x-p->pos.x,dz=q.z-p->pos.z;
-  if (dx*dx+dz*dz>.16f) route_mark(remainderf(atan2f(dx,-dz)-p->yaw,2*PI));
-  int steps=(int)hypotf(dx,dz);
+  int steps=walk_toward(p,visit.q,1).steps;
+  if(!hideLights && visit.kind==VISIT_KITCHEN && steps<=7) needle.focus=visit.oven+1;
   if (visit.kind==VISIT_TABLE)
     route_line(dishes[d].color,"TAKE %s TO %s   %dM",dishes[d].name,resident(visit.speaker),steps);
   else if (visit.kind==VISIT_JOB) {

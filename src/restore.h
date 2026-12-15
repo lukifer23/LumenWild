@@ -27,13 +27,20 @@ static void classic_home(HomeSite *site) {
 // and the courts. They have no road flag. On that generation leave a
 // discovered causeway in place, including any gaps the crew has made.
 static bool classic_roads(const U *data,int w) {
+  // A single plank from a player's cabin must not masquerade as four
+  // historic roads. Look for repeated three-wide paving on two spurs.
+  // Gaps and harvested lamps are common on a lived-in island.
+  int spurs=0;
   for(int i=0;i<4;i++) {
-    int step=outward(i);
-    for(int z=64+2*step;z!=pz[i]-3*step;z+=step)
+    int step=outward(i),rows=0;
+    for(int z=64+2*step;z!=pz[i]-3*step;z+=step) {
       for(int y=15;y<34;y++) {
-        int m=data[px[i]+z*w+y*w*w];
-        if(m==TILES || m==BOARD) return true;
+        const U *r=data+px[i]+z*w+y*w*w;
+        if((*r==TILES || *r==BOARD) && (r[-1]==BLOCK || r[-1]==BOARD) &&
+            (r[1]==BLOCK || r[1]==BOARD)) { rows++;break; }
       }
+    }
+    if(rows>=6 && ++spurs>=2) return true;
   }
   return false;
 }

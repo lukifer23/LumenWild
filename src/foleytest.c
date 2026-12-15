@@ -30,6 +30,28 @@ static void charm_samples(void) {
   sound=6;
   printf("PASS %d distinct rendered charm, court, wildlife and harbor sounds, peaks and mute\n",CHIME_COUNT);
 }
+static void arrival_sample(void) {
+  generate(177,1);
+  for(int j=0;j<34 && !self()->ground;j++) act_tick((Cmd){.slot=-1});
+  memset(voices,0,sizeof voices);
+  unsigned first=voiceIndex;
+  tracking=TRACK_PLACE+PIER;
+  for(int i=0;i<8;i++) {prepare_hud();trail_sound();}
+  assert(needle.guided && voiceIndex==first);
+  D finish=walkRoute.steps[walkRoute.count-2];
+  self()->pos=paw_center(finish);
+  s.tick+=12;
+  for(int i=0;i<8;i++) {prepare_hud();trail_sound();}
+  assert(needle.arriving && voiceIndex==first+1);
+  assert(voices[first%LEN(voices)].pcm==chimes[CHIME_TRAIL]);
+  unsigned samples=audibleSamples;
+  render(NULL,550);
+  assert(audibleSamples-samples>7000);
+  hideLights=true;trail_sound();
+  hideLights=false;tracking=0;trail_sound();
+  assert(voiceIndex==first+1);
+  puts("PASS one audible arrival response across repeated frames, toggle and menu return");
+}
 static void court_samples(void) {
   generate(71,1);
   court_feedback(false);
@@ -353,6 +375,7 @@ int main(int argc,char **argv) {
   puts("PASS three seal chords and seven-note dawn fanfare");
   combat_samples();
   charm_samples();
+  arrival_sample();
   project_samples();
   host_thanks();
   supper_samples();

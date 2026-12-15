@@ -40,7 +40,7 @@ static void beacon_journal(void) {
 }
 static void beacon_course(Player *p) {
   if (s.loss || (s.won && (!s.court[0] || s.seals==4))) return;
-  int x=64,z=64;
+  int x=64,y=18,z=64;
   const char *goal="CAMP ALTAR";
   int recipe=beacon_recipe(p);
   if (recipe>=0) {
@@ -67,13 +67,12 @@ static void beacon_course(Player *p) {
     goal="SEAL";
     for(int i=0;i<4;i++) if (sealed(i)) {
       float d=hypotf(px[i]+.5f-p->pos.x,pz[i]+.5f-p->pos.z);
-      if(d<nearest) { nearest=d; x=px[i]; z=pz[i]; if(s.court[i]) goal=courts[i]; }
+      if(d<nearest) { nearest=d; x=px[i]; y=s.court[i]; z=pz[i]; if(s.court[i]) goal=courts[i]; }
     }
   }
-  float dx=x+.5f-p->pos.x,dz=z+.5f-p->pos.z;
-  float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
-  if (dx*dx+dz*dz>.16f) route_mark(angle);
-  int distance=(int)hypotf(dx,dz);
+  WalkCue cue=walk_toward(p,v(x+.5f,y,z+.5f),z!=58);
+  float angle=cue.turn;
+  int distance=cue.steps;
   const char *turn=distance<3 ? (z==58 ? "DESCEND" : "L2 USE") :
     fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
   if (hudStyle!=HUD_TEXT && distance>=3) route_line(GOLD,"%s  %dM",goal,distance);

@@ -6,7 +6,8 @@ static int hudStyle;
 typedef struct {
   D color;
   float angle;
-  bool active;
+  bool active,guided,arriving;
+  int focus;
   char line[52];
 } RouteArrow;
 static RouteArrow needle;

@@ -118,10 +118,9 @@ static int trip_recipe(int trip,Player *p) {
   return -1;
 }
 static void trip_point(Player *p,V q,D color,const char *label,const char *close) {
-  float dx=q.x-p->pos.x,dz=q.z-p->pos.z;
-  float angle=remainderf(atan2f(dx,-dz)-p->yaw,2*PI);
-  int d=(int)hypotf(dx,dz);
-  if (dx*dx+dz*dz>.16f) route_mark(angle);
+  WalkCue cue=walk_toward(p,q,1);
+  float angle=cue.turn;
+  int d=cue.steps;
   if (d<4 && close) route_line(color,"%s   %s",label,close);
   else if (hudStyle==HUD_TEXT) route_line(color,"%s  %s  %dM",label,
       fabsf(angle)<.22f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT",d);
@@ -213,7 +212,7 @@ static bool outing_bearing(Player *p) {
   } else if (trip==TRIP_WINGS && glowdeep() && wants==WANT_EXIT)
     route_line(GOLD,"R2 MINE BERRIES   %d MORE",2-glow_rank());
   else if (wants && wants!=WANT_EXIT)
-    trip_point(p,v(MOUTH+.5f,0,58.5f),wants&WANT_MOTHS ? 0xe3b7ff : 0xffad70,
+    trip_point(p,v(MOUTH+.5f,18,58.5f),wants&WANT_MOTHS ? 0xe3b7ff : 0xffad70,
       wants&WANT_MOTHS ? "MOTHS   GLOWDEEP" : "COPPER   GLOWDEEP","TAKE THE STAIRS");
   else if (recipe>=0) {
     if (craft_batches(p,recipe,false)) trip_craft(recipe);
@@ -224,8 +223,9 @@ static bool outing_bearing(Player *p) {
     else route_line(TEAL,"L2 BUILD   %d/12   START L1 PLANS",s.deeds[0]);
   } else if (trip==TRIP_WINGS) route_line(GOLD,"L2 PICK RIPE SUNFRUIT   %d/3",s.deeds[1]);
   else {
-    Place t=place(trip_place(trip));
-    if (t.name) trip_point(p,v(t.x+.5f,0,t.z+.5f),t.color,t.name,
+    int id=trip_place(trip);
+    Place t=place(id);
+    if (t.name) trip_point(p,v(t.x+.5f,atlas_goal(id,t).y,t.z+.5f),t.color,t.name,
                            trip==TRIP_POST ? "L2 OPEN" : "L2 TAKE SEAL");
   }
   return true;

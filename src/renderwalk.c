@@ -12,11 +12,12 @@ static int render_entry(int,char **) __attribute__((unused));
 enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RIDGE_VIEW,
        TANKS, TANK_NIGHT, TANK_NEAR, TANK_FAR, BUILDER, FACADE, DEN_VIEW, PIER_VIEW,
        CLOUD_VIEW, MAIL_DRIVER, MAIL_CHASE, MAIL_PAIR, MAIL_SURFACE, MAIL_SKY_PAIR,
-       YARD_FIRST, VIEW_COUNT=YARD_FIRST+YARD_GAME, FRAMES=64 };
+       YARD_FIRST, TRAIL_ROAD=YARD_FIRST+YARD_GAME, TRAIL_BELL, TRAIL_SEARCH,
+       VIEW_COUNT, FRAMES=64 };
 static const char *cases[]={
   "camp","market","descent","ascent","dusk","reef","storm","flight",
   "glass","night","near","far","wide","plan","den","pier","harbor","driver","chase","pair","viaduct","sky-pair",
-  "plain","pump","rain","festival","tray","bank","mills","stages","face"};
+  "plain","pump","rain","festival","tray","bank","mills","stages","face","lights","notes","detour"};
 _Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
 
 static void enter_scene(int i) {
@@ -26,8 +27,18 @@ static void enter_scene(int i) {
   memset(&desk,0,sizeof desk);
   set_projection(195);
   third=i==MARKET || i==STORM_VIEW || i==RIDGE_VIEW;
-  pattern=SINGLE;
-  if(i>=YARD_FIRST) yard_setup(i-YARD_FIRST);
+  pattern=SINGLE;tracking=0;walkRoute.state=WALK_IDLE;
+  if(i>=TRAIL_ROAD) {
+    generate(1701,1);
+    assert(expand_world(1,0));
+    tracking=TRACK_PLACE+(i==TRAIL_ROAD ? FROST : i==TRAIL_BELL ? ECHO : RALLY);
+    if(i==TRAIL_SEARCH) {
+      // A literal, unreachable mark exercises a full budget of nodes
+      // on every frame, including the start of a fresh search.
+      s.pinTime=600;
+      s.pinX=s.pinZ=127;
+    }
+  } else if(i>=YARD_FIRST) yard_setup(i-YARD_FIRST);
   else if(i>=MAIL_DRIVER) line_setup(i-MAIL_DRIVER);
   else if (i>=TANKS && i<=TANK_FAR) tide_setup(3);
   else if (i==BUILDER || i==FACADE) {
@@ -43,6 +54,20 @@ static void enter_scene(int i) {
   }
 }
 static void move_camera(int scene,int frame) {
+  if(scene>=TRAIL_ROAD) {
+    Player *p=self();
+    float f=frame/(float)FRAMES,a=2*PI*f;
+    s.tick=(scene==TRAIL_ROAD ? DAY*3/4 : 1700)+frame*30/55;
+    if(scene==TRAIL_BELL) {
+      p->pos=v(px[ECHO]+.5f+.76f*sinf(a),s.court[ECHO],pz[ECHO]-2.5f);
+      p->yaw=.68f*sinf(a);p->pitch=.13f*cosf(a)-.12f;
+    } else {
+      p->pos=v(61.5f-6*f,18,64.5f+.17f*cosf(a));
+      p->yaw=-PI*.5f+.18f*sinf(a);p->pitch=.08f*cosf(a)-.23f;
+    }
+    assert(!blocked(p->pos));
+    return;
+  }
   if(scene>=YARD_FIRST) {
     int j=scene-YARD_FIRST;
     s.tick=yard_start(j)+frame*30/55;
@@ -106,6 +131,8 @@ static void walk_scene(int scene,FILE *report,bool check) {
     Uint64 start=SDL_GetPerformanceCounter();
     paint();
     double work=elapsed_ms(start,SDL_GetPerformanceCounter());
+    if(scene==TRAIL_BELL) assert(needle.focus==bell(ECHO,1)+1);
+    if(scene==TRAIL_SEARCH) assert(walkRoute.state==WALK_SEARCH);
     if(i<0) continue;
     times[i]=work;
     Image image={digest((U*)pixels,sizeof pixels),digest((U*)depth,sizeof depth)};
@@ -187,5 +214,5 @@ int main(int argc,char **argv) {
   if(check)closeups();
   stop_worker();
   SDL_Quit();
-  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth\n",VIEW_COUNT*FRAMES);
+  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights\n",VIEW_COUNT*FRAMES);
 }

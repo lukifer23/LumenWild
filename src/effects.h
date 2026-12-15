@@ -500,6 +500,28 @@ static void hurt_sound(bool water,bool defeat) {
     cue(FXChink,.54f,.53f,605);
   }
 }
+// Arm once out on the road. Passing in and out of interaction range,
+// opening a menu or drawing a second frame on the same tick is silent.
+static void trail_sound(void) {
+  static struct { D seed,tick,heard; int target,seat; bool armed; } trip;
+  if(!tracking || hideLights || s.loss || down(me) || training || challenging(me)) {
+    trip.target=0;
+    return;
+  }
+  if(trip.seed!=s.seed || me!=trip.seat || tracking!=trip.target || s.tick-trip.tick>60) {
+    trip.seed=s.seed;trip.seat=me;trip.target=tracking;
+    trip.heard=s.tick-120;trip.armed=false;
+  }
+  trip.tick=s.tick;
+  if(needle.guided && walkRoute.count-walkRoute.at>9) trip.armed=true;
+  if(trip.armed && needle.arriving) {
+    if(s.tick-trip.heard>=90) {
+      chime(CHIME_TRAIL,.47f,1,0);
+      trip.heard=s.tick;
+    }
+    trip.armed=false;
+  }
+}
 #include "huntmusic.h"
 // Check at most twice a second, outside the mixer. Keep creature calls
 // quiet, distance-based, and inaudible behind a closed wall.
