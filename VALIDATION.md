@@ -2305,3 +2305,113 @@ opened ALSA, found the GA36-MB gamepad, reported 55.13 Hz native sync
 and returned from the title to the launcher with status 0. All 15
 profile files retained their original checksums. Temporary console
 test files were removed and the filesystem synced.
+
+## Trail Friends 3.8
+
+Tested release source `b2c62f61d6822134203c8afc626f33ee4f600ebe` with the local
+`Lumenwild-3.8-Tekko.zip`. The archive SHA-256 is
+`24c76bb91e0681110d761aea4f5b77edbd2469f406a48f2336c8abbee88bb587`.
+The installed ARM game SHA-256 is
+`93218a3a5e882a563d215641b077a5d94e6974f7e6a69b9093f398fbf9faa87e`.
+
+The [desktop controller run](measurements/trail-friends-3.8.mp4)
+begins at a wild grazer on Haven seed 1701. The first approach used
+normal movement commands. It shows the care menu, renaming, a collar
+change, search, treasure and tracking. The clip is sampled at 15 fps
+with game audio. The [screenshots](measurements/trail-friends-3.8.png)
+include a separate shelter run with the clock advanced to night and dawn.
+
+### Regression and save checks
+
+* The desktop suite recorded 328 passes across the main script and
+  40 additional executables. It included the 90-slot stress run with
+  2,238 checkpoints, corrupted saves, backup recovery, the story ending,
+  deadline and retry, input replay, guest disconnect, building,
+  combat, inventories and shared islands. Contact, mine guidance,
+  companion simulation, companion controls, crew and builder tests
+  passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+* A stair above the mine used to trap a returning player under a
+  grazer's shoulder. The first 1,024-island check found 61 stuck
+  climbs and four islands where the guide omitted the last sunstone.
+  A wider check also found a grazer caught on a player's head while
+  landing. The permanent route tests include all four sparse roost
+  seeds, straddling an edge, a landing and a berry lure mid-descent.
+  The contact test covers wild and staying grazers on both shoulders.
+* Development sweeps on the corrected movement and mine code followed
+  the guide on seeds 1–8192, mining nine deposits and making the drill
+  and core on each island. All 8,192 returned without a death. A separate
+  4,096-seed run followed both moth visits, drill, crystal, ascent and
+  Pip trade. The regular glowmoth check also saves and reloads. A
+  1,024-seed grazer run checked 3,072 starts, wandering, reachability
+  and collisions on the way to camp.
+* Sixteen-block scent recharge, slope and doorway checks, unreachable
+  trails, full packs, reloading mid-search, rank rewards, the 3 × 3
+  den, a hand-built shelter, three dawns of stored fleece, safe undo,
+  wide-map expansion and an archived previous save all passed.
+  A real desktop TCP guest adopted and named a companion, built a den,
+  disconnected mid-search and rejoined. Taking the find in a separate
+  copy left it on the host. All peers need wire revision 35.
+* All 12 companion images matched on desktop, the GA36MB and ARM
+  emulation. The three test saves matched byte for byte between the
+  desktop and handheld. Under emulation two matched exactly. In one
+  256-wide island the test's computed pitch differed by one float step
+  (about 0.00000003 radians) and the checksum changed accordingly.
+  All three environments loaded both files, verified the name, mat
+  and gifts, and reached the same state after aligning the pitch and
+  running 90 more ticks.
+
+### Native Tekko One measurements
+
+[Raw frame samples](measurements/display-3.8.csv) were recorded with
+the DRM scan counter, standard detail, 36-block range, two terrain
+threads, a wide world, audio mixing and autosave to temporary storage.
+The measured display cadence is 55.13 Hz. Each scene covers 180
+intervals after warmup. Paint includes simulation, effects and drawing,
+and excludes the subsequent wait for presentation.
+
+| Scene | Median paint ms | p95 paint ms | One scan | Two scans |
+|---|---:|---:|---:|---:|
+| Close encounter | 9.43 | 13.63 | 180 | 0 |
+| Walking with a follower | 11.41 | 12.86 | 180 | 0 |
+| Search and gold marker | 11.73 | 13.08 | 180 | 0 |
+| Three neighboring dens | 11.45 | 12.57 | 180 | 0 |
+| Sleeping grazers | 12.49 | 13.74 | 180 | 0 |
+| Two unreachable followers | 11.89 | 13.79 | 178 | 2 |
+| High flight | 10.82 | 13.84 | 179 | 1 |
+| Wide 60-block plan | 11.56 | 16.56 | 178 | 2 |
+| Sixteen aquariums at night | 15.38 | 17.54 | 177 | 3 |
+
+The first seven scenes gave 1,257 of 1,260 single-scan intervals.
+Repeating them gave 1,259 of 1,260, with one extra scan at night.
+The fishing and building route recorded 1,257 of 1,260. The separate
+gallery stress run gave 1,433 of 1,440. Across those four runs,
+5,206 of 5,220 gameplay intervals took one scan and 14 took two.
+The care menu and Tide Log run at 20 fps and are reported separately
+in the CSV. Menus and higher graphics settings have different budgets.
+
+The [packaged release check](measurements/tekko-3.8.csv) matched all
+21 desktop reference images on the device, with one and two desktop
+terrain threads and in ARM emulation. Across 16 scene and distance
+pairs, p95 presentation intervals ranged from 18.26 to 18.87 ms.
+Peak resident memory reached 22,504 KiB. In a separate 180-frame
+sample, standard detail measured 18 ms median, 19 ms p95 and 21 ms
+peak. High detail measured 31 ms median, 36 ms p95 and 50 ms peak.
+
+Three handheld controller replays used the game's SDL events with
+the GA36-MB gamepad detected. No interval exceeded 1.5 frame times
+in 396 measured companion gameplay intervals, 104 wide building
+intervals or 336 fishing intervals. The tests verified the saved
+name, collar and first two copper, held triggers, a restored cabin,
+vault, aquarium, game music and effects. Physical button feel and
+speaker quality need listening and play on the unit. No second
+console was attached.
+
+The update rehearsal rejected damaged staging, an unexpected prior
+manifest and an active game. A forced failure after moving the first
+executable restored the previous files. The live update from 3.7
+replaced the two binaries and manifest. The seven managed files and
+seven rollback copies passed checksums. Launching through the installed
+script opened KMSDRM, GLES2 and ALSA, recognized the GA36-MB controller,
+used native 55.13 Hz sync and returned to the launcher with status 0.
+All 15 profile checksums stayed unchanged. Temporary test files were
+removed and the device storage synced.
