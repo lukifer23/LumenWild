@@ -278,11 +278,57 @@ static void simultaneous(void) {
   assert(!q->inv[BUSH] && q->inv[BEAN]==9);
   puts("PASS simultaneous tray collection, delayed release, glazing, fish species, blocked reach, stale quick trade and retry");
 }
+static void kitchen_visibility(void) {
+  generate_world(1701,1,true);
+  assert(expand_world(1,0));
+  openpage(PLAY);
+  Player *p=self();
+  p->pos=v(44.5f,18,66.5f);p->yaw=.5f*PI;p->pitch=-.39f;
+  int k=idx(46,18,66),step=W*W;
+  V tray=v(46.5f,19,66.5f);
+  Lens eye=lens(p);
+  find_yards(eye.eye);
+  assert(!yards.stoves);
+  s.trust[0]=2;
+  find_yards(eye.eye);
+  assert(yards.stoves && yards.ovens[0]==k);
+  int count=yards.stoves;
+  assert(change(k,READY) && change(k+step,BLOCK));
+  find_yards(eye.eye);
+  assert(yards.stoves==count-1);
+  assert(change(k+step,AIR));
+  find_yards(eye.eye);
+  assert(yards.stoves==count && yards.ovens[0]==k);
+  hd=0;
+  assert(fitting_lens(eye,tray).slice->step==2);
+  assert(!eye.slice && !fitting_lens(eye,add(tray,v(5,0,0))).slice);
+  for(hd=0;hd<2;hd++) {
+    if(hd) assert(!fitting_lens(eye,tray).slice);
+    for(int i=0;i<SH;i++) for(int j=0;j<SW;j++) depth[i][j]=100;
+    memset(pixels,0,sizeof pixels);
+    s.p[1].pos=tray;
+    s.p[1].active=1;
+    D blank=digest((U*)pixels,sizeof pixels);
+    oven_tray(eye,k,0);
+    assert(blank==digest((U*)pixels,sizeof pixels));
+    s.p[1].active=0;
+    oven_tray(eye,k,0);
+    assert(blank!=digest((U*)pixels,sizeof pixels) && !actorStep);
+    if(!hd) for(int y=0;y<SH;y+=2) for(int x=0;x<SW;x+=2)
+      for(int n=1;n<4;n++) {
+        assert(pixels[y][x]==pixels[y+n/2][x+n%2]);
+        assert(depth[y][x]==depth[y+n/2][x+n%2]);
+      }
+  }
+  hd=0;
+  puts("PASS oven cache reacts to rank and roof edits, occupied trays hidden, near samples match terrain");
+}
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
   strcpy(basepath,argv[1]);
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures();front();
+  kitchen_visibility();
   simultaneous();
   use_delays();
   village_projects(basepath,1,false);

@@ -7,10 +7,20 @@ static bool town_in_view(Lens l,V q,float radius) {
   return z>-radius && z<farclip && fabsf(dot(l.right,d))<view_span(z)*.83f+radius &&
          fabsf(dot(l.up,d))<view_span(z)*.62f+radius;
 }
+// Close fittings use the same samples as the block faces beneath them.
+// Keep distant stitching and small window details at full resolution.
+// Change just this model's Lens. The rest of the scene (and Field Lens
+// tags) must be independent of which fittings were visible.
+static Lens fitting_lens(Lens l,V center) {
+  static const Slice close={0,SH,2,false};
+  if(!hd && !l.slice && dist(l.eye,center)<4.75f) l.slice=&close;
+  return l;
+}
 static void draw_pump(Lens l,int town,float t) {
   int x=lane_x(6+2*town);
   V p=v(x+.5f,21.73f,63.11f);
   if (!town_in_view(l,p,1.6f) || !mill_mount(town)) return;
+  l=fitting_lens(l,p);
   Joint pin=upright(p,PI);
   if (at(x,22,63)!=AIR || at(x,21,63)!=AIR) return;
   cube(l,pin,0,.29f,-.065f,.31f,1.18f,.14f,0x5e3040);
@@ -47,6 +57,7 @@ static void draw_bakery(Lens l,int town,float t) {
   if (!town_in_view(l,p,2.2f) || !bakery_windows(town)) return;
   D stripe=town ? 0xff5776 : 0x13b8ae;
   D shade=town ? 0xb13c5c : 0x147182;
+  l=fitting_lens(l,p);
   Joint wall=upright(p,PI);
   if (dist(l.eye,p)<15) for(int i=-1;i<=1;i+=2) {
     if (at(x+i,19,62)!=AIR) continue;
@@ -128,6 +139,7 @@ static void oven_tray(Lens l,int k,float beat) {
   int x=k%W,y=k/(W*W)+1,z=k/W%W;
   V p=v(x+.5f,y+.014f,z+.5f);
   if (!town_in_view(l,p,.92f) || occupied_by(x,y,z)) return;
+  l=fitting_lens(l,p);
   int a=world[k],count=pie_yield(k);
   Joint base=upright(p,0);
   if (count==3) {

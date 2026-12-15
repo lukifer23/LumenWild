@@ -18,6 +18,7 @@ static void quiet_mixer(void *user,Uint8 *dest,int n) {
 }
 #include "framesetup.h"
 #include "railstress.h"
+#include "cookstress.h"
 int main(int argc,char **argv) {
   setvbuf(stdout,NULL,_IONBF,0);
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
@@ -33,13 +34,15 @@ int main(int argc,char **argv) {
   SDL_Texture *t=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB888,SDL_TEXTUREACCESS_STREAMING,SW,SH);
   assert(t);
   // All tests stay quiet. Harbor routes also execute the full score.
-  bool rails=getenv("LW_RAIL_TEST")!=NULL;
-  bool pasture=!rails && getenv("LW_HERD_TEST")!=NULL;
-  bool fishing=!rails && !pasture && getenv("LW_TIDE_TEST")!=NULL;
+  bool mill=getenv("LW_MILL_TEST")!=NULL;
+  TownEvents townEvents={0};
+  bool rails=!mill && getenv("LW_RAIL_TEST")!=NULL;
+  bool pasture=!mill && !rails && getenv("LW_HERD_TEST")!=NULL;
+  bool fishing=!mill && !rails && !pasture && getenv("LW_TIDE_TEST")!=NULL;
   // Occupied and empty glass walls at noon and after dark isolate
   // terrain, lighting and model costs. Also cover dense closeups.
-  bool displays=!rails && getenv("LW_TANK_TEST")!=NULL && !fishing && !pasture;
-  bool ports=rails || pasture || fishing || displays || getenv("LW_PORT_TEST")!=NULL;
+  bool displays=!mill && !rails && getenv("LW_TANK_TEST")!=NULL && !fishing && !pasture;
+  bool ports=mill || rails || pasture || fishing || displays || getenv("LW_PORT_TEST")!=NULL;
   music=ports ? 7 : 0; sound=ports ? 6 : 0;
   if(ports) tune_samples();
   tune();
@@ -51,7 +54,7 @@ int main(int argc,char **argv) {
   bool large=ports || getenv("LW_FAR_TEST")!=NULL;
   if (large) {
     D start=millis();
-    assert(open_snapshot(argv[1],1,0,1701,0,0,rails)==0 && expand_world(1,0));
+    assert(open_snapshot(argv[1],1,0,1701,0,0,rails || mill)==0 && expand_world(1,0));
     D generated=millis();
     assert(savegame());
     D saved=millis();
@@ -78,6 +81,7 @@ int main(int argc,char **argv) {
     test[0]=pair ? "pair" : "crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
     liveEffects=true;
   }
+  const char *kitchens[]={"plain","pump","rain","market","tray","bank","toss","pass"};
   const char *railRoutes[]={"driver","chase","pair","viaduct","sky-pair","steps","timetable","pass"};
   const char *friends[]={"close","trail","search","dens","rest","pen","care","pass"};
   const char *decks[]={"pilot","loom","lilies","ice","maze","mill","pool","pass"};
@@ -86,12 +90,12 @@ int main(int argc,char **argv) {
   const char *target[]={"native","half"};
   int nframes=90;
   for(int scene=0;scene<(ports ? LEN(decks) : LEN(test));scene++) {
-    const char *place=rails ? railRoutes[scene] : pasture ? friends[scene] : displays ? cases[scene] : fishing ? waters[scene] : ports ? decks[scene] : test[scene];
+    const char *place=mill ? kitchens[scene] : rails ? railRoutes[scene] : pasture ? friends[scene] : displays ? cases[scene] : fishing ? waters[scene] : ports ? decks[scene] : test[scene];
     int route=ports ? 4 : scene;
     Player *p=self();
     if(ports) {
       for (int j=0;j<N;j++) in[j]=(Cmd){.slot=-1};
-      if(rails) {
+      if(rails || mill) {
         if(scene==7) { openpage(PLAY);tracking=0;generate_world(1701,1,true);assert(expand_world(1,0)); }
       } else if(pasture) pasture_setup(scene);
       else if (displays && scene<7) {
@@ -128,14 +132,14 @@ int main(int argc,char **argv) {
     }
     // A real new world is staged at its first save, an existing one at
     // load. Keep a separate stress mode for a completely dirty 3 MiB map.
-    if(ports && !(rails && scene<7) && !getenv("LW_COLD_CHECKPOINT")) {
+    if(ports && !((rails || mill) && scene<7) && !getenv("LW_COLD_CHECKPOINT")) {
       checkpoint_bytes(packet,&s,world);
       prime_world();
     }
     for(frameRate=0;frameRate<FPS_COUNT;frameRate++) {
       if (getenv("LW_NATIVE_ONLY") && frameRate!=FPS_NATIVE) continue;
-      if (rails && scene<7) {
-        line_setup(scene);
+      if ((rails || mill) && scene<7) {
+        if(mill) yard_setup(scene);else line_setup(scene);
         if(!getenv("LW_COLD_CHECKPOINT")) {
           checkpoint_bytes(packet,&s,world);prime_world();
         }
@@ -146,6 +150,7 @@ int main(int argc,char **argv) {
       D epoch=route==1 ? rain_start()+350 : 1800;
       if (displays && scene<7 && (scene&1)) epoch=DAY*3/4;
       if (pasture && scene==4) epoch=DAY*3/4;
+      if (mill) epoch=yard_start(scene);
       if (large) s.tick=epoch;
       for(;;) {
         SDL_Event e;
@@ -160,6 +165,7 @@ int main(int argc,char **argv) {
         double turn=(n-warm)*(2*PI/total);
         if(rails && scene==RIDE_STEPS) p->yaw=.59f*sinf(turn);
         else if(!rails || scene==7) p->yaw=ports && scene==0 ? PI+.53f*sinf(turn) : (float)turn;
+        if (mill && scene<7) yard_view(scene,turn);
         if (displays && scene<7) p->yaw=.16f*sinf(turn);
         if (pasture && scene<7) {
           p->yaw=(scene==1 ? .08f : .31f)*sinf(turn);
@@ -181,6 +187,7 @@ int main(int argc,char **argv) {
         }
         if (fishing && scene==6) desk.face=n<warm+total/2 ? 0 : 2;
         D targetTick=epoch+(D)((now-start)*30/freq);
+        if (mill && scene==YARD_GAME) targetTick=epoch;
         if (large) {
           while (s.tick<targetTick) {
             if (fishing && !scene && (!s.anglers[0].timer || s.anglers[0].timer==GOLD_TICK))
@@ -207,6 +214,7 @@ int main(int argc,char **argv) {
           port_feedback(true);
           fishing_feedback();
           if(pasture) grazer_feedback();
+          if(mill) town_feedback(&townEvents);
           renderFraction=fmod((now-start)*30./freq,1.);
         }
         soundtrack();
@@ -218,6 +226,7 @@ int main(int argc,char **argv) {
         if(n>warm+total) break;
       }
       assert(finish_write(true)>=0);
+      if (mill) assert(valid(&s));
       if(rails && scene<7) {
         assert(valid(&s) && valid_line_blocks(&s,world));
         if(scene<=RIDE_CHASE) assert(s.railway.log[0].trips==1 && s.railway.log[0].medals==3);
