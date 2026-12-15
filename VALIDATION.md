@@ -2816,3 +2816,70 @@ were removed and storage synced.
 
 The SHA-256 of the local `Lumenwild-4.1-Tekko.zip` was
 `af61f83ce68477f4c9c16e8af0ad2431dbd1cac4626ef9e56c0432be813b513e`.
+
+## New Trails 4.2
+
+### Saved islands
+
+The source of a New Trails copy is read twice. The second pass takes
+both slot locks and checks the source, project sites and destination
+again. Only the destination receives the new terrain. An ordinary copy
+keeps its existing format. Adding areas uses format 18 and a 3,276-byte
+state. The multiplayer wire revision is 39.
+
+* The compatibility suite read formats 4 through 18, rejected truncated
+  and inconsistent checkpoints and matched 18 reference islands from
+  six versions of the generator. It checked all 31 combinations of the
+  five projects, subsequent copies, existing progress, both map sizes,
+  backups and pending saves. Tests distinguish an isolated plank placed
+  by a player from a paved road.
+* Nine disposable copies of older saves each went through three upgrade
+  scenarios with AddressSanitizer and UndefinedBehaviorSanitizer. All
+  27 kept the original files intact. Occupied sites stayed blocked.
+* The court and parcel tests completed 24 trials and recovered 24 parcels
+  on upgraded worlds. An earlier batch of 144 generated classic islands
+  covered 576 of each.
+
+### Following a route
+
+The guide budgets up to 72 search steps per play frame and 512 in the
+Atlas. Its 8,192 nodes include height. A roof, a bridge and the tunnel
+underneath can be separate routes. A blocked route falls back to a
+bearing. Edits trigger a check of the remaining path. The guide spends
+no simulation ticks or world random numbers.
+
+* Tests covered 544 routes and casting spots, 18 complete walks, all six
+  Echo Hall note orders, 16 court completions, moving villagers, visiting
+  players, doors, overhead clearance and water. A longer development
+  run drove 3,250 trips across 250 seeds with the movement simulation.
+* The [controller recording](measurements/new-trails-4.2.mp4) runs from
+  World Select through a classic upgrade and a 72-block walk to Cedar
+  Weir. All five L2 presses went through SDL. The player finished with
+  13 of 16 planks and one seal. The test closed and reopened both saves.
+  Six desktop runs passed on one or two terrain threads. In another run
+  with both sanitizers, the same sequence completed despite slower frame
+  delivery. The video samples the 320 × 240 framebuffer at 15 fps with
+  game audio. SDL used a virtual controller and a 60 Hz software display.
+* Both render configurations agreed on color and depth for 2,176 moving
+  views, including road lights, a trial and route searches. Another 200
+  close-ups checked the two resident detail levels and lens silhouettes.
+  Audio tests checked the arrival chime, the mute setting and the mixer.
+
+### Build and checks
+
+The complete desktop script finished with 415 lines beginning with
+`PASS`. The run covered all 90 slots, 2,238 durable checkpoints,
+co-op commands, recovery, the three-hit combat replay, sleep and resume.
+Both thread modes produced the same 21 captures across all 16 survey
+combinations. A separate compile checked 52 gameplay test programs
+with warnings treated as errors.
+
+The local Tekko archive passed extraction and verification of all seven
+manifest entries. The packaged ARM game completed the expedition,
+lifecycle, grove, lagoon, Glowdeep and general tests under QEMU. Separate
+ARM builds ran the classic, trail and sound suites. These are functional
+checks. The last panel and ALSA output checks were on
+[4.1](#wind-and-hearth-41).
+
+The SHA-256 of `Lumenwild-4.2-Tekko.zip` was
+`6b1765a80ddc3202ba8120137fdff539f411aacc4430cd05bee09e64282ea83e`.

@@ -24,7 +24,28 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#wind-and-hearth-41)
+[Validation record](VALIDATION.md#new-trails-42)
+
+## What to try in 4.2
+
+[Watch a 53-second trip to Cedar Weir](measurements/new-trails-4.2.mp4).
+
+* In **Haven**, open the Atlas with **Select**. Choose Cedar Weir
+  with **L1/R1**. Look for the walking distance beside **R2**, then
+  press **X** to track it. Walk through the village. Try stepping
+  off the path and following the lights back to the road.
+* At the canal, aim down with planks selected. Start on the far blue
+  tile and work back to your feet. Each **L2** should use exactly
+  one plank. Listen for the bell, turn back and collect the seal.
+  Take a crop home and check the extra fruit.
+* Use **R2** on the surface Atlas to switch the lights off. Save and
+  reload. Check the plain compass and turn the lights back on. Try a
+  cliff, an open door, an occupied stair, a road you rebuilt and a
+  destination on another island.
+* For a save from before the home courts, use **X** in World Select,
+  choose an empty slot and press **Select** to inspect the island.
+  Skip a blocked area, add a clear one and compare the two slots.
+  The original should still be playable with its old terrain and gear.
 
 ## What to try in 4.1
 
@@ -325,12 +346,13 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–17. A cookbook meal uses format
+The 90-slot library reads formats 4–18. Adding areas through New Trails
+uses format 18 on the copy. Elsewhere a cookbook meal uses format
 17. Otherwise, an island with rails uses format 16. One with companions
 and no rails uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)
 with your profile. Existing buildings and altars stay where they were.
 Original islands without home courts and parcels keep their old layout.
-Play a fresh slot for those activities. Autosave snapshots the players
+Add them to a copy or start a fresh island. Autosave snapshots the players
 and changed terrain, then a worker packs and writes the checkpoint.
 Wait for Save and Leave to finish before powering down.
 

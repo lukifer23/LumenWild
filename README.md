@@ -11,7 +11,79 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
+[Release checks](VALIDATION.md#new-trails-42) ·
 [Console measurements](VALIDATION.md#wind-and-hearth-41)
+
+## New Trails · 4.2
+
+![Choosing additions for a classic island, planning a walk, crossing the village and finishing Cedar Weir](measurements/new-trails-4.2.png)
+
+[Watch a classic Haven island gain five destinations and its first seal](measurements/new-trails-4.2.mp4).
+The recording follows one controller run through the game, including the
+walk from camp, all three planks, the bell and the return to the altar.
+
+### Bring an older island along
+
+1. Pick the saved island in World Select. Press **X** to copy it and
+   choose an empty slot. On a classic island with missing activities,
+   **Select** opens **New Trails**. Your original stays in its slot.
+2. Move **Up/Down** to preview a project on the map. **A** toggles
+   the highlighted row. **X** selects all clear areas or clears the
+   selection. **B** cancels this review.
+3. Press **Start** to apply your choices to the preview. **Y** adds the
+   Lantern Line when Glowdeep is available. **X** on the copy screen
+   opens the world size options. Press **A** on the copy screen to
+   create the new world, then **A** to play it.
+
+| Area | What you can do there |
+|---|---|
+| Villages | Trade with four neighbors, repair the bakeries and share supper. |
+| Glowdeep | Take the stairs to copper, sunstone and two glowmoth roosts. |
+| Lagoon | Cast from Sunfin Pier and dive for coral. |
+| Grove | Meet Fern, dig up copper and grow berries. |
+| Star Courts | Walk the roads to four trials and collect four lost parcels. |
+
+A pink **Blocked** row identifies a conflict, with coordinates when
+available. Check for a building, a dug-out space, a bed, a player or
+a companion. Skip that row to keep playing, or move the obstruction
+in your own time and make another copy. Existing seal rewards stay
+earned. Your pack, vault, crew and outer islands carry over. New
+worlds already have these areas.
+
+### Walk with the lights
+
+**Select → L1/R1** chooses a destination on the surface Atlas.
+Compare straight-line distance with the walk beside **R2 Lights**.
+**X** starts or stops tracking. **A** lets you position a personal
+waypoint. On wide islands **R3** toggles zoom.
+
+* **R2** on the surface Atlas switches between trail lights and the
+  plain compass. On desktop press **M**, then **T**. The preference
+  stays on your device, even if you join a friend's world.
+* Follow the moving lights on the ground. Look for a winged spark
+  above a turn. The compass points along the path, and a short pair
+  of notes tells you when you get close.
+* New walls, open doors and people in the road can change the route.
+  The guide prefers dry footpaths and stairs. **Compass** means it
+  currently has only a direction. Look for a crossing, open a door,
+  or build a way through. Swimming, flying and sailing use the direct
+  bearing. Glowdeep and the railway have their own guides.
+* For a place on another island, follow the path to a ferry.
+  **Select → L3 → X** boards and keeps the tracked destination.
+  Changing the island or trial in the ferry menu selects a new route.
+  A personal waypoint or rally can lead across a bridge you build.
+
+### First bridge
+
+Try **Haven**. Pick **Cedar Weir** on the Atlas, press **X**, then
+**B**. Keep three planks and the Single plan ready. At the canal,
+look down at the pulsing corners on the far blue tile. Use **L2** to
+place a plank, then work back toward the bank. Ring the pink bell
+across the water and turn around to take the seal with **L2**. Every
+player on the island now gets extra fruit from the harvest.
+
+If your aim or block changes as you tap, the game can ask you to
+aim again. The rejected placement spends nothing.
 
 ## Wind and Hearth · 4.1
 
@@ -309,7 +381,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.1. The host saves the building with the world. Names and the rest of
+4.2. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -570,7 +642,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.1 with wire revision 38. Use only a
+and waypoint. Keep all peers on 4.2 with wire revision 39. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -813,7 +885,9 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–17. Your first cookbook meal uses format 17.
+The game reads formats 4–18. Format 18 is for copies with areas added
+through New Trails. You can keep playing the original on its previous
+version. On other islands your first cookbook meal uses format 17.
 On the first upgrade in place from 7–16 to 17 the previous island
 is preserved as `isleN.lw.pre41-<checksum>`. Keep this with your profile.
 Without a cookbook meal, the Lantern Line and player-built tracks
@@ -837,7 +911,8 @@ guardian challenge upgrades the slot to format 10 and preserves the last
 format 7, 8 or 9 save as an exact `.pre33-<checksum>` archive. A first write to a pre-7 slot keeps
 an exact `.pre18-<checksum>` copy. Older games cannot read the updated
 format. Existing islands keep their terrain, buildings and original
-open altars. Use a fresh slot for home courts and parcels. You can also expand a copy of an old island.
+open altars. To add home courts and parcels, use **New Trails** on
+a copy or start fresh. You can also expand a copy of an old island.
 Earlier release notes below describe their own versions.
 
 ## Islands · 1.7
@@ -1514,7 +1589,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.1-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.2-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1554,7 +1629,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.1 ZIP and the existing three-game launcher, follow the
+For the 4.2 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1603,6 +1678,7 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Track a request, see tips in a conversation | X, Y | E, Q |
 | Show the recipe in Tips, return to the offer | A, B | Enter, Escape |
 | Accept the selected offer in the trade list | A | Enter |
+| Trail lights in the surface Atlas | Select → R2 | M → T |
 | Atlas and journal | Select then right | M then right |
 | Match a block in solo play | Right stick click | Middle mouse |
 | Crew rally | Right stick click | P or middle mouse |
