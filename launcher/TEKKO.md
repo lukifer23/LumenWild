@@ -1,4 +1,4 @@
-# Lumenwild 4.9 for Tekko One
+# Lumenwild 5.0 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,52 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Turtle Cove
+
+For a first rescue, choose **Haven**. Walk south from camp to the end
+of Sunfin Pier. Look left for Nori, the large turtle with the gold
+cross on her shell. Aim at her and press **Y** to open the Cove Log.
+You can also open it anywhere with **Start → Select → R3**.
+
+1. Highlight Pippa, Kelp or Bubble with **Up/Down**. Press **X** to
+   switch between the portrait and the depth chart. Pink shows your
+   position in the cove, gold marks your selection and darker water
+   means a deeper pool. **A** tracks the selected turtle.
+2. Follow the compass to the colored bubbles. Hold **B** to dive and
+   **A** to rise. Aim for the matching shell. When the brackets and
+   **Y Call** appear, press **Y** once.
+3. Swim back toward Nori. Leave the center of the nest open so the
+   hatchling can swim in. If the compass asks you to slow down, wait
+   for the little one. If the path is closed, move aside or mine an
+   opening into the water. A hatchling fits through a single water
+   block. Glass stops it.
+4. The chime and the Home count confirm the rescue. If you were
+   tracking that hatchling, the compass switches to the next lost
+   sibling. To stop partway, face your companion and press **Y** or
+   choose **Y Wait** in the log. It finishes its stroke and waits
+   there. You can save during a rescue and keep swimming after reload.
+
+Reunite a family to unlock **Wave Dash** for the crew. Click **L3**
+in water and steer with the left stick. Watch the turquoise recharge
+line above the belt. **X → X → Y** opens Outfits. Choose **Shellback**
+and press **A** for the diving mask, snorkel and shell pack. Each
+complete family adds a badge. The dash works in any outfit.
+
+Look for the twin bubble trails below a complete nest. **Nest Air**
+means you can breathe here. The effect reaches 3½ blocks through clear
+water. In Expedition, watch the air meter outside that pocket.
+
+With Far Shores, use **L1/R1** in the Cove Log to browse three other
+families. Each additional complete family shortens the recharge by
+eight simulation ticks, down to about 1.7 seconds for all four. On
+older islands without a lagoon, open **World Select → X → Select**
+and add Lagoon to a copy in New Trails.
+
+Each player can guide one hatchling. Choose different siblings and
+leave space for one another at the nest. A friend can take over after
+you disconnect. Use the same guest seat to continue your own rescue.
+A shared world copy keeps the escorts with their players.
 
 ## Build Lists
 
@@ -604,13 +650,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.9. The host saves the building with the world. Names and the rest of
+5.0. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.9**.
+* Start **Games → Lumenwild**. The title should show **5.0**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -698,9 +744,16 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.9 on the host and every guest. Shared checkpoints use wire revision
-46. The game reads formats 4–23. Placing a race part or Tidal Deck
-uses format 23. An upgrade in place from 7–22 to 23 keeps the last
+Use 5.0 on the host and every guest. Shared checkpoints use wire revision
+47. The game reads formats 4–24. Calling a hatchling or changing water
+or headroom in a turtle cove saves the family's locations in format 24.
+This keeps building work from moving a hatchling into another swimmer.
+For an upgrade in place from 7–23, the game saves the prior
+checkpoint as `isleN.lw.pre50-<checksum>`. Keep it with the whole
+profile. Looking at the Cove Log and tracking a turtle leave the
+island format unchanged. On an island without saved turtles, placing a
+race part or Tidal Deck uses format 23. An upgrade in place from
+7–22 to 23 keeps the last
 save as `isleN.lw.pre48-<checksum>`. Keep this with the whole profile.
 Removing a course keeps its records. On islands without race parts
 or Tidal Deck, inviting the first Lodge guest uses
@@ -753,7 +806,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.9 profile
+save. To roll back, close the game, archive the current 5.0 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.9.
+the backup. Keep the new profile for later use with 5.0.

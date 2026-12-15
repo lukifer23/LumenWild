@@ -3457,3 +3457,84 @@ and checksum manifest. It verified all seven entries in both the live
 folder and the 4.8 rollback in `pre-4.9`. The installed title opened
 and returned to the launcher. All 15 existing profile files kept
 their original hashes.
+
+## Turtle Cove 5.0
+
+[See the handheld captures](measurements/turtle-cove-5.0.png) ·
+[Watch a rescue with sound](measurements/turtle-cove-5.0.mp4) ·
+[Find the controls](README.md#turtle-cove--50)
+
+Two builds with different time zones and file creation masks produced
+`Lumenwild-5.0-Tekko.zip` with SHA-256
+`8b02de8837f1a2fe483af12e5faf6616d7f3fafe9b1bc02e680fa462f09a422f`.
+The full desktop run printed 516 lines beginning with `PASS`. All
+70 programs passed the syntax checks. Twenty-two ran under
+AddressSanitizer and UndefinedBehaviorSanitizer, with 147 passing
+checks. QEMU ran 17 Cortex-A7 programs and 24 checks from the package.
+
+### Water, building and persistence
+
+* The six island layouts supplied 144 hatchlings with reversible
+  paths to their nests, 5 to 26 blocks long. In 75 simulations each
+  stroke was checked for collisions every tick. The longest trip took
+  196 ticks. Blocking the route with a wall, then reopening one
+  submerged cell, tested waiting and recovery.
+* A four-player stress test found a bug on seed 362973. A roof above
+  an unclaimed site could move its hatchling onto a swimmer. The first
+  change to the water or headroom now fixes the family's positions.
+  A targeted test repeats that build beside a swimmer, modifies the
+  pool and reloads it. The wider rerun covered 1,024 islands and
+  14,848,000 simulation ticks.
+* Both map sizes exercised the first transition from format 23 to
+  24, an existing archive in the way, a retry and three saves. A
+  mid-stroke save also survived expansion from 128 to 256. Refused
+  updates included two owners for one hatchling, a blocked nest and
+  changes to either end of a stroke.
+* A host and guest on TCP called two hatchlings in the same tick,
+  saved independent copies, reconnected during the rescue and
+  brought both home for a single reward each. The test used the
+  game protocol on one computer. Direct USB between two consoles
+  remains unverified. All peers need wire revision 47.
+* On private copies of 11 island and fallback files, the 4.9 and 5.0
+  ARM readers restored the same players and terrain. No arrival
+  moved. Their checkpoints were byte-identical to each other after
+  the asynchronous save and reopen test.
+
+### Turtle Cove on Tekko
+
+The GA36-MB ran SDL KMSDRM, OpenGL ES 2 and ALSA with the gamepad
+open. Scripted SDL events started at camp on Haven seed 1701, opened
+the chart, brought three hatchlings home and equipped Shellback.
+The run used Wave Dash, saved and reopened with all three home and
+ten health. The contact sheet uses six of 19 verified handheld
+captures. The 68-second film records the same route on desktop at
+15 fps with the game's audio.
+
+* During that controller route, 2,234 of 2,236 gameplay intervals
+  were within 1.5 scans. Gameplay averaged 18.153 ms. All 51 live
+  log intervals were within budget. The 27 static menu intervals
+  averaged 48.993 ms. The 16 transitions included loading and
+  saving, with a peak of 113.986 ms.
+* [Display timing](measurements/display-5.0.csv) recorded 17 scenes
+  of 240 frames at native sync. **4,078 of 4,080** took one scan.
+  Projectors and Innkeeper each took one extra scan once. All
+  1,680 cove presents took one scan, averaging 18.139 ms.
+  Their combined 95th-percentile paint time was 11.754 ms.
+* [Moving camera checks](measurements/paint-5.0.csv) matched color
+  and depth for 3,392 views using one and two threads. Another
+  200 close-ups included Field Lens silhouettes in both detail modes.
+  The highest 95th-percentile paint time was 15.511 ms in Pair.
+* [Packaged route](measurements/tekko-5.0.csv) measured 27,584 KiB
+  peak RSS. At range 36 the storm in shoulder view had the longest
+  95th-percentile paint time at 14.748 ms. Standard detail gave an
+  18 ms median in the 180-present comparison. High detail gave 31 ms.
+  The package matched all 21 desktop verification images.
+* Build Lists finished its course in 88 ticks. Sky Crown finished in
+  409 ticks. The Lodge and Music Room controller routes, the latter
+  holding R2 through save and exit, also passed on the console.
+
+The updater passed 15 rehearsals including an intervening launch,
+a damaged package and restoration after each swap. On the idle
+Tekko, it checked seven live entries and seven retained 4.9 entries
+in `pre-5.0`. The installed title opened and returned to the
+launcher. All 15 original profile files kept their hashes.

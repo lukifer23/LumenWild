@@ -26,6 +26,30 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#build-lists-49)
 
+## What to try in 5.0
+
+[Watch the rescue](measurements/turtle-cove-5.0.mp4) ·
+[See the controls in play](measurements/turtle-cove-5.0.png) ·
+[Check the test results](VALIDATION.md#turtle-cove-50)
+
+* **At the pier** look left for Nori and press **Y**. Try finding
+  Pippa by the orange shell, Kelp by the green shell and Bubble by
+  the blue shell with three pale marks. Compare the depth chart with
+  the water under the pier. The chart reads the blocks you can edit.
+* **On the way home** pause near a turn, ask your companion to wait,
+  save and reopen. Call it again. Try swimming too far ahead. The
+  compass should lead you back to the hatchling. Make a wall with a
+  submerged opening and watch how the swimmer negotiates the gap.
+* **After the third rescue** dive under Nori to see Nest Air. Swim
+  out of the pocket in Expedition to see the air meter start again.
+  Try L3 toward a solid wall, then beside it. Watch the hands push
+  forward and the bubbles pass at the edges. Try the shoulder view
+  with the Shellback outfit.
+* **With a friend** claim different hatchlings. Save separate copies
+  and rejoin. The host and visitor should each receive credit once.
+  If two swimmers or two skiffs share a saved spot, the returning
+  player should reappear close by with a message explaining the move.
+
 ## What to try in 4.9
 
 [Watch the first build](measurements/build-lists-4.9.mp4) ·
@@ -510,7 +534,10 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–23. A course or Tidal Deck uses
+The 90-slot library reads formats 4–24. The first hatchling call or edit to a
+cove's water or headroom saves the family's positions in format 24
+with an archive of the previous checkpoint. Otherwise a
+course or Tidal Deck uses
 format 23. Otherwise a guest invited to a room
 uses format 22. Otherwise an island song uses format 21. Otherwise a fitted Sunbrace uses format
 20. Without one, light parts and the Prism

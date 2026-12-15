@@ -11,8 +11,59 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#build-lists-49) ·
-[Console measurements](VALIDATION.md#build-lists-on-tekko)
+[Release checks](VALIDATION.md#turtle-cove-50) ·
+[Console measurements](VALIDATION.md#turtle-cove-on-tekko)
+
+## Turtle Cove · 5.0
+
+![A visit to Nori, the Cove Log, three hatchlings and the Shellback diving outfit](measurements/turtle-cove-5.0.png)
+
+[Watch the controller run with game audio](measurements/turtle-cove-5.0.mp4) ·
+[See the Tekko checks](VALIDATION.md#turtle-cove-on-tekko)
+
+For a first rescue, choose **Haven**. Walk south from camp to the end
+of Sunfin Pier. Look left for Nori, the large turtle with the gold
+cross on her shell. Aim at her and press **Y** to open the Cove Log.
+You can also open it anywhere with **Start → Select → R3**.
+
+1. Highlight Pippa, Kelp or Bubble with **Up/Down**. Press **X** to
+   switch between the portrait and the depth chart. Pink shows your
+   position in the cove, gold marks your selection and darker water
+   means a deeper pool. **A** tracks the selected turtle.
+2. Follow the compass to the colored bubbles. Hold **B** to dive and
+   **A** to rise. Aim for the matching shell. When the brackets and
+   **Y Call** appear, press **Y** once.
+3. Swim back toward Nori. Leave the center of the nest open so the
+   hatchling can swim in. If the compass asks you to slow down, wait
+   for the little one. If the path is closed, move aside or mine an
+   opening into the water. A hatchling fits through a single water
+   block. Glass stops it.
+4. The chime and the Home count confirm the rescue. If you were
+   tracking that hatchling, the compass switches to the next lost
+   sibling. To stop partway, face your companion and press **Y** or
+   choose **Y Wait** in the log. It finishes its stroke and waits
+   there. You can save during a rescue and keep swimming after reload.
+
+Reunite a family to unlock **Wave Dash** for the crew. Click **L3**
+in water and steer with the left stick. Watch the turquoise recharge
+line above the belt. **X → X → Y** opens Outfits. Choose **Shellback**
+and press **A** for the diving mask, snorkel and shell pack. Each
+complete family adds a badge. The dash works in any outfit.
+
+Look for the twin bubble trails below a complete nest. **Nest Air**
+means you can breathe here. The effect reaches 3½ blocks through clear
+water. In Expedition, watch the air meter outside that pocket.
+
+With Far Shores, use **L1/R1** in the Cove Log to browse three other
+families. Each additional complete family shortens the recharge by
+eight simulation ticks, down to about 1.7 seconds for all four. On
+older islands without a lagoon, open **World Select → X → Select**
+and add Lagoon to a copy in New Trails.
+
+Each player can guide one hatchling. Choose different siblings and
+leave space for one another at the nest. A friend can take over after
+you disconnect. Use the same guest seat to continue your own rescue.
+A shared world copy keeps the escorts with their players.
 
 ## Build Lists · 4.9
 
@@ -73,7 +124,7 @@ and music.
 On the host, `journeys` and `list-N.lwb` remember your pin for each
 island. Back up the whole profile, including the personal plan library.
 The list stores a reference to the drawing and contains no stock.
-The island itself still uses formats 4–23. A guest keeps a private
+Making a list leaves the island format unchanged. A guest keeps a private
 drawing library and the host saves the guest's supplies with the world.
 
 ## Bell Run · 4.8
@@ -824,7 +875,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.9. The host saves the building with the world. Names and the rest of
+5.0. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -1085,7 +1136,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.9 with wire revision 46. Use only a
+and waypoint. Keep all peers on 5.0 with wire revision 47. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1328,8 +1379,15 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–23. Placing a course part or Tidal Deck
-uses format 23. On upgrading an island in place from formats 7–22
+The game reads formats 4–24. Calling a hatchling or changing water
+or headroom in a turtle cove saves the family's locations in format 24.
+This keeps building work from moving a hatchling into another swimmer.
+For an upgrade in place from 7–23, the game saves the prior
+checkpoint as `isleN.lw.pre50-<checksum>`. Keep it with the whole
+profile. Looking at the Cove Log and tracking a turtle leave the
+island format unchanged. On an island without saved turtles, placing a
+course part or Tidal Deck uses format 23. On upgrading an island
+in place from formats 7–22
 to 23, the game keeps the prior save as `isleN.lw.pre48-<checksum>`.
 Keep it with the profile. Removing a course preserves the time book
 and format 23. Otherwise, inviting the first Lodge guest uses
@@ -2051,7 +2109,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.9-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.0-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -2091,7 +2149,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.9 ZIP and the existing three-game launcher, follow the
+For the 5.0 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -2125,6 +2183,12 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Care for a grazer, rename a friend | Y, then X | Q, then E |
 | Claim a find at the gold marker | Tap L2 on the grazer | Right mouse or R |
 | Tide Log | Start, then Select | Escape, then M |
+| Cove Log | Start → Select → R3 | Escape → M → G |
+| Call or ask a hatchling to wait | Y | Q |
+| Chart or portrait in Cove Log | X | E |
+| Track selected turtle | A | Space |
+| Change cove | L1 or R1 | [ or ] |
+| Wave Dash after a family reunion | Tap L3 in water | Tap Left Shift in water |
 | Cast or reel with seeds selected | Tap L2 | Right mouse or R |
 | Open an aquarium, display or retrieve | Y, then A or X | Q, then Enter or E |
 | Cook at an idle glazed oven | Y | Q |
