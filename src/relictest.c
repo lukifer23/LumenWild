@@ -185,7 +185,7 @@ static void resume_tests(void) {
   }
   puts("PASS v7 v8 v9 upgrades, exact v10 mid-cast recovery on 128 and 256, archive survives rotation, malformed state rejected");
 }
-static void shared(void) {
+static void shared_relics(void) {
   int i=ECHO;
   assert(!openworld(basepath,4,1,903));
   deck(i); Hunt *h=&s.hunt;
@@ -285,5 +285,5 @@ int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<540 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
   strcpy(basepath,argv[1]); textures(); front();
-  area_checks(); last_chance(); equipment(); resume_tests(); shared(); first_trigger();
+  area_checks(); last_chance(); equipment(); resume_tests(); shared_relics(); first_trigger();
 }

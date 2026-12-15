@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "4.0"
+#define LUMENWILD_VERSION "4.1"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"

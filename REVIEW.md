@@ -24,7 +24,31 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#the-lantern-line-40)
+[Validation record](VALIDATION.md#wind-and-hearth-41)
+
+## What to try in 4.1
+
+[Watch supper at the market](measurements/wind-and-hearth-4.1.mp4)
+or follow the [cooking route](README.md#first-supper) in Haven.
+
+Start at the last four entries in **Start → L1**. Choose Moss Mill
+and press **Y**. Follow the job, turn in cut stone and glass and
+look up at the mill. Stand in the garden path and see if Moss
+stops. Look away from him at the oven. The crosshair should now
+offer cooking. In the cookbook try **Y** for slow timing. Miss
+the first mark, land two, then cancel with **B**. Check your
+pack. Every ingredient should still be there.
+
+Make a Berry Bun and choose **X** at the plate. Save and leave.
+Check the effect timer and the compass on return. Talk to Moss
+and press **R1**. Watch his greeting, then open the plan with
+**R1** again. Check the return path with **B**. Spend the seed
+you save on your next fishing trip.
+
+Repeat in shoulder view near the cottage wall. Aim at a doorway
+and at a worker behind glass. The glass should block a trade.
+In Creative try all four gifts, rotate them, dismantle the clock
+on the mill and replace it. Check the replant prompt each time.
 
 ## What to try in 4.0
 
@@ -301,8 +325,9 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–16. An island with rails uses
-format 16. One with companions and no rails uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)
+The 90-slot library reads formats 4–17. A cookbook meal uses format
+17. Otherwise, an island with rails uses format 16. One with companions
+and no rails uses format 15. Keep the [upgrade archives](launcher/TEKKO.md#save-compatibility-and-rollback)
 with your profile. Existing buildings and altars stay where they were.
 Original islands without home courts and parcels keep their old layout.
 Play a fresh slot for those activities. Autosave snapshots the players

@@ -579,13 +579,14 @@ static void fair_lanterns(Player *cam) {
   }
 }
 #include "neighbors.h"
-static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
+static void resident_model(Player *cam,Mob m,int id,D beat,bool portrait,const Slice *rows) {
   Lens l=lens(cam);
+  l.slice=rows;
   bool worker=id>=6 && id<10 && neighbor_on(&s,id-6);
   float step=!portrait && worker ? worker_pose(&m,id) : 0;
   float t=beat%30240+(portrait ? 0 : poseFraction-1);
   bool close=portrait || dist(m.pos,l.eye)<8.75f;
-  if (!portrait && !hd && dist(m.pos,l.eye)<3.7f) {
+  if (!portrait && !hd && !l.slice && dist(m.pos,l.eye)<3.7f) {
     static const Slice nearbyResident={0,SH,2,false};
     l.slice=&nearbyResident;
   }
@@ -756,8 +757,30 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
     if (ivy) cube(l,head,i*.238f,-.052f,-.011f,.114f,.397f,.396f,0x30223c);
   }
 }
+static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
+  resident_model(cam,m,id,beat,portrait,NULL);
+}
+// In a face-to-face visit the head can cover most of the panel.
+// Share this one model with the idle terrain worker. The same pose
+// is sampled on both threads and every 2x2 sample has a single owner.
+static struct { Player *camera; Mob body; int id; } closeup;
+static void closeup_rows(int first) {
+  Slice rows={first,first+SH/2,hd ? 0 : 2,false};
+  resident_model(closeup.camera,closeup.body,closeup.id,s.tick,false,&rows);
+}
+static void lower_rows(void) { closeup_rows(SH/2); }
 static void trader(Player *cam,Mob m,int id) {
-  draw_resident(cam,m,id,s.tick,false);
+  if (!worker || dist(m.pos,cam->pos)>1.72f) {
+    draw_resident(cam,m,id,s.tick,false);
+    return;
+  }
+  closeup.camera=cam;
+  closeup.body=m;closeup.id=id;
+  rowJob=lower_rows;
+  SDL_SemPost(begin_rows);
+  closeup_rows(0);
+  SDL_SemWait(rows_done);
+  rowJob=NULL;
 }
 #include "pasturemodel.h"
 static void moth_pose(Player *cam,Mob m,int id,float beat) {

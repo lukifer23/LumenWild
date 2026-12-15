@@ -11,7 +11,69 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Console measurements](VALIDATION.md#the-lantern-line-40)
+[Console measurements](VALIDATION.md#wind-and-hearth-41)
+
+## Wind and Hearth · 4.1
+
+![The night market, a berry bun, a visit with Kio and the chef outfit](measurements/wind-and-hearth-4.1.png)
+
+[Watch a cook bring supper to Kio with game audio](measurements/wind-and-hearth-4.1.mp4).
+The cook starts on the road to the east market with supplies earned
+in Haven. The final plate unlocks the pastry chef outfit. The visit
+unlocks a stage you can build at home.
+
+### First supper
+
+Start in **Haven** for a quiet trip. **Start → L1** opens the plans.
+Go up from the first row to the four gifts at the end. Highlight
+**Moss Mill** and press **Y**. The compass leads you from the next
+village request to the oven and then to Moss. Your route survives a save.
+Bring **four cut stone** to the grower, then **three glass** to the
+baker in that same village. Face each resident and use **Y → A** on the
+request. **Y** inside the conversation shows where to find supplies.
+
+The windmill now pumps the garden, and the two village ovens each
+bake **three pies** with **L2**. For your own supper aim at an idle
+glazed oven and press **Y**. At home you can use the Bakehouse plan
+or hang three glass blocks in a straight line centered over an oven.
+Leave one empty space between the oven and glass. Repair the bakery
+in either village to enable home cooking. Creative has it from the start.
+
+| At the oven | Tekko | Desktop |
+|---|---|---|
+| Browse dishes | D-pad left or right | Arrow keys |
+| Pick a fish for Reef Pot | X | E |
+| Switch to slow timing with the same rewards | Y | Q |
+| Start, then tap three times when the pointer is in gold | A | Enter or Space |
+| Eat, or eat and track the visit | A or X | Enter or E |
+| Cancel without spending, including on the last plate | B | Esc |
+
+Every dish costs **one plank** for fuel. A miss still makes a meal.
+Eating restores up to five food and two health. The new effect replaces
+your previous one and lasts two minutes plus 30 seconds per star. You
+can save with time left. Each player has their own meal.
+
+| Dish | Ingredients | Effect | Share with | Plan |
+|---|---|---|---|---|
+| Berry Bun | 2 berries and 1 seed | Two more sunfruit or one extra berry per harvest | Moss, west | Moss Mill replants harvested crops |
+| Sun Toast | 1 sunfruit and 1 trail pie | Mine blocks faster | Sol, west | Pie Shop has twin glazed ovens and a vault |
+| Reef Pot | 1 seed and 1 fish | Swim faster and hold twice the air | Ivy, east | Reef Gallery holds five aquarium displays |
+| Moon Tart | 2 sunfruit and 2 berries | Carry light and resist extra hunger in storms | Kio, east | Moon Stage plays a festival tune with lights |
+
+Feed the harvest crew **two trail pies** to learn Reef Pot. Supply
+**eight mosaic** to open the night market and learn Moon Tart.
+You can cook during daylight and in bad weather too.
+
+While the meal is active, face its fan and press **Y → R1** to share
+(**Q → ]** on desktop). You keep your bonus. Press **R1** again to
+see the gift, then **B** to return to the conversation. Each gift
+belongs to the island. Use **Start → L1** to build from the plan
+once you have the materials. **Y** on a locked gift tracks its
+dish. **Y** on a learned plan helps you find missing materials.
+
+Serve all four dishes across the crew to unlock **Pastry Chef**.
+In play press **X → X → Y**, go up from Voyager and press **A**.
+Look for a gold stitch on the hat for each perfect recipe.
 
 ## The Lantern Line · 4.0
 
@@ -247,7 +309,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.0. The host saves the building with the world. Names and the rest of
+4.1. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -508,7 +570,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.0 with wire revision 37. Use only a
+and waypoint. Keep all peers on 4.1 with wire revision 38. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -751,7 +813,10 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–16. The Lantern Line and player-built tracks
+The game reads formats 4–17. Your first cookbook meal uses format 17.
+On the first upgrade in place from 7–16 to 17 the previous island
+is preserved as `isleN.lw.pre41-<checksum>`. Keep this with your profile.
+Without a cookbook meal, the Lantern Line and player-built tracks
 use format 16. On a 7–15 island, the first in-place upgrade to 16 keeps
 the previous island as `isleN.lw.pre40-<checksum>`. Without rails, the
 first companion uses format 15.
@@ -1449,7 +1514,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.0-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.1-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1489,7 +1554,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.0 ZIP and the existing three-game launcher, follow the
+For the 4.1 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1525,6 +1590,8 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Tide Log | Start, then Select | Escape, then M |
 | Cast or reel with seeds selected | Tap L2 | Right mouse or R |
 | Open an aquarium, display or retrieve | Y, then A or X | Q, then Enter or E |
+| Cook at an idle glazed oven | Y | Q |
+| Share an active meal in conversation | R1 | Right bracket |
 | Belt | L1 and R1 | Wheel or 1–8 |
 | Pack, workbench | X, D-pad down | E, C |
 | Charms | X → X → R1 | E → E → ] |

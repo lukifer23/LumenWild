@@ -8,6 +8,12 @@ static void visit_rounds(void) {
   Player *p=self();
   int file=slot;
   assert(!s.favors);
+  assert(!shared(-1) && !shared(DISHES) && !neighbor_on(&s,-6) && !neighbor_on(&s,DISHES));
+  speaker=10;openpage(TALK);
+  assert(s.crit[speaker].kind==TRADER && !can_share(speaker));
+  paint();button(10);
+  assert(page==TALK && !s.favors && !tracking && !next.op);
+  button(1);assert(page==PLAY);
   for(int i=0;i<DISHES;i++) {
     assert(!unlocked(MOSS_MILL+i));
     Visit v=supper_stop(i);

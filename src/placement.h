@@ -11,10 +11,10 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
 // the neighbor who likes it and their plan in the builder.
 _Static_assert(MOSS_MILL+DISHES==PLAN_COUNT,"one plan per recipe");
 static bool gift_plan(int shape) { return shape>=MOSS_MILL && shape<PLAN_COUNT; }
-static bool shared(int d) { return (s.favors&(1u<<d))!=0; }
+static bool shared(int d) { return (unsigned)d<DISHES && (s.favors&(1u<<d))!=0; }
 static bool gift_known(int d) { return s.mode==2 || shared(d); }
 static bool neighbor_on(const State *t,int d) {
-  return t->crit[6+d].kind==(d%2 ? BAKER : FARMER);
+  return (unsigned)d<DISHES && t->crit[6+d].kind==(d%2 ? BAKER : FARMER);
 }
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 63 << SHAPE_SHIFT,
        TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK | PERSONAL_PLAN | FLIP_PLAN | QUOTED_USE };

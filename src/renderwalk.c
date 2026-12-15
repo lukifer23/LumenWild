@@ -123,6 +123,47 @@ static void walk_scene(int scene,FILE *report,bool check) {
         (times[FRAMES/2-1]+times[FRAMES/2])*.5,times[FRAMES*95/100],times[FRAMES-1],color,z);
   }
 }
+// Full and standard detail, including the Field Lens ID under each
+// visible pixel. Compare a direct draw with the split pass at the seam.
+static void closeups(void) {
+  static D colors[SH][SW];
+  static float distances[SH][SW];
+  static Silhouette mask,first;
+  yard_setup(YARD_CLOSE);
+  int views=0;
+  for(int detail=0;detail<2;detail++) for(int id=6;id<=10;id++) for (int j=0;j<20;j++) {
+    hd=detail;
+    set_projection(j%3==0 ? 275 : 195);
+    s.tick=(j&1 ? DAY*3/4 : 1200)+19*j;
+    Mob m=s.crit[id];
+    m.pos=v(89.5f,18,64.5f);m.a=PI+.36f*sinf(j);
+    m.wait=j%4==0 ? 58 : 0;
+    Player cam=*self();
+    cam.pos=add(m.pos,v(.18f*sinf(j*2),.23f*cosf(j),.71f+j*.046f));
+    cam.pitch=-.31f+.21f*sinf(.6f*j);
+    for (int pass=0;pass<2;pass++) {
+      memset(&mask,0,sizeof mask);
+      finder=&mask;subject_tag(study_kind(id));
+      memset(pixels,0,sizeof pixels);
+      for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) depth[y][x]=x<32 ? .24f : 16.f;
+      if (!pass) {
+        draw_resident(&cam,m,id,s.tick,false);
+        memcpy(colors,pixels,sizeof colors);
+        memcpy(distances,depth,sizeof distances);
+        first=mask;
+      } else {
+        assert(dist(m.pos,cam.pos)<1.72f);
+        trader(&cam,m,id);
+        assert(!rowJob && !memcmp(colors,pixels,sizeof colors) &&
+               !memcmp(distances,depth,sizeof distances) && !memcmp(first.image,mask.image,sizeof mask.image));
+      }
+      finder=NULL;
+    }
+    views++;
+  }
+  hd=0;set_projection(195);
+  printf("PASS %d nearby residents matched in both detail modes including Field Lens silhouettes\n",views);
+}
 int main(int argc,char **argv) {
   assert(argc==1 || argc==2);
   bool check=argc==1 || strcmp(argv[1],"--time");
@@ -143,6 +184,7 @@ int main(int argc,char **argv) {
   start_worker();assert(worker);
   for(int i=0;i<VIEW_COUNT;i++) walk_scene(i,report,check);
   if(report!=stdout) assert(!fclose(report));
+  if(check)closeups();
   stop_worker();
   SDL_Quit();
   if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth\n",VIEW_COUNT*FRAMES);

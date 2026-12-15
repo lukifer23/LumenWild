@@ -83,6 +83,8 @@ static const char *trade_hint(int item) {
 static void conversation(D beat) {
   Mob *m=s.crit+speaker;
   bool farmer=m->kind==FARMER,camp=m->kind==TRADER;
+  int dish=speaker-6;
+  bool neighbor=neighbor_on(&s,dish);
   int town=town_id(m),stage=s.trust[town],route=trade_route();
   const Project *job=request(m);
   list_deals();
@@ -95,14 +97,20 @@ static void conversation(D beat) {
   const char *line=camp ? parcel_count()==4 ? "CINDER LOVES THE TRAILS." :
         s.parcel[0] && glow_rank()==2 ? "FOLLOW THE ROADS TO MY PARCELS." :
         glow_rank()==2 ? "THE MOTHS KEEP YOUR PATH LIT." : "TAKE BERRIES TO THE MINE MOTHS." :
-      can_share(speaker) ? (const char *[]){"A BUN FOR THE ROAD?","TOAST WITH SUNFRUIT GLAZE!",
-                                           "I SMELL THE TIDE.","MOON TART! MY FAVORITE."}[speaker-6] :
-      shared(speaker-6) && m->wait>45 ? (const char *[]){"MY MILL SOWS ITS OWN SEED.","LET US BAKE SIDE BY SIDE.",
-                                                     "BUILD MY GALLERY AT SEA.","PLAY OUR SONG AT HOME."}[speaker-6] :
       job ? job->name : night_market(town) ? "DANCE WITH US UNTIL SUNRISE." :
       farmer ? speaker<8 ? "THE CANAL KEEPS MY ROOTS COOL." : "BRING CANOPY FOR CEDAR." :
       stage>=2 ? "TRY Y AT MY GLAZED OVEN." :
                speaker<8 ? "I CAN HELP BAKE YOUR PIES." : "I MELT SAND INTO GLASS.";
+  if (neighbor) {
+    static const char *const favorite[DISHES]={
+      "A BUN FOR THE ROAD?","TOAST WITH SUNFRUIT GLAZE!","I SMELL THE TIDE.","MOON TART! MY FAVORITE."
+    };
+    static const char *const thanks[DISHES]={
+      "MY MILL SOWS ITS OWN SEED.","LET US BAKE SIDE BY SIDE.","BUILD MY GALLERY AT SEA.","PLAY OUR SONG AT HOME."
+    };
+    if (can_share(speaker)) line=favorite[dish];
+    else if (shared(dish) && m->wait>45) line=thanks[dish];
+  }
   text(91,39,WHITE,1,"%s",line);
   if (camp) text(91,60,DIM,1,"MOTHS %d/2   PARCELS %d/4",glow_rank(),parcel_count());
   else {
@@ -158,9 +166,9 @@ static void conversation(D beat) {
                    route==TRACK_PLACE+CAMP ? "CAMP" : "REQUEST";
   text(-1,203,WHITE,1,"X %s %s   %s",tracking==route ? "UNTRACK" : "TRACK",name,
        talkTips ? "UP DOWN ITEM" : "Y TIPS   A TRADE   B BACK");
-  if (camp) text(-1,221,DIM,1,"%s",client || listenfd>=0 ? "ONLINE   TIME CONTINUES" : "WORLD PAUSED");
+  if (!neighbor) text(-1,221,DIM,1,"%s",client || listenfd>=0 ? "ONLINE   TIME CONTINUES" : "WORLD PAUSED");
   else {
-    int d=speaker-6;
+    int d=dish;
     if(shared(d)) text(13,221,TEAL,1,"R1 VIEW %s",shapes[MOSS_MILL+d]);
     else if(can_share(speaker)) text(13,221,GOLD,1,"R1 SHARE %s   FREE",dishes[d].name);
     else text(13,221,TEAL,1,"R1 %s %s",tracking==VISIT_ROUTE+d ? "UNTRACK" : "TRACK",dishes[d].name);
