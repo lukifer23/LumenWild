@@ -5,7 +5,17 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR,
        TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL,
        JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, GRAZER_DEN,
-       TRAIL_TENT, GLASS_SPIRE, RAIL_TIE, RAIL_RUN, RAIL_BOOST, RAIL_HALT, PLAN_COUNT };
+       TRAIL_TENT, GLASS_SPIRE, RAIL_TIE, RAIL_RUN, RAIL_BOOST, RAIL_HALT,
+       MOSS_MILL, PIE_SHOP, REEF_GALLERY, MOON_STAGE, PLAN_COUNT };
+// These last four plans are gifts. The same index identifies a recipe,
+// the neighbor who likes it and their plan in the builder.
+_Static_assert(MOSS_MILL+DISHES==PLAN_COUNT,"one plan per recipe");
+static bool gift_plan(int shape) { return shape>=MOSS_MILL && shape<PLAN_COUNT; }
+static bool shared(int d) { return (s.favors&(1u<<d))!=0; }
+static bool gift_known(int d) { return s.mode==2 || shared(d); }
+static bool neighbor_on(const State *t,int d) {
+  return t->crit[6+d].kind==(d%2 ? BAKER : FARMER);
+}
 enum { SHAPE_SHIFT = 8, SHAPE_MASK = 63 << SHAPE_SHIFT,
        TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK | PERSONAL_PLAN | FLIP_PLAN | QUOTED_USE };
 _Static_assert(PLAN_COUNT<=64,"plan id on the wire");
@@ -96,7 +106,48 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (rail_plan(shape)) {
+  if (shape==MOSS_MILL) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      int soil=x && z!=1 ? BLOCK : x || z!=1 ? DIRT : SEA;
+      component(&b,x,0,z,soil);
+      if(soil==DIRT) component(&b,x,1,z,SPROUT);
+    }
+    for(int i=-1;i<=1;i+=2)
+      for(int y=1;y<=3;y++) component(&b,i,y,2,BOARD);
+    component(&b,0,3,2,CLOCK_BLOCK);
+  } else if (shape==PIE_SHOP) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,2,z,GLASS);
+      if(x && z==2) for(int y=0;y<2;y++) component(&b,x,y,z,BOARD);
+      if(x && z==1) component(&b,x,0,z,OVEN);
+    }
+    component(&b,0,0,2,CHEST);
+    component(&b,0,1,2,SHELF);
+  } else if (shape==REEF_GALLERY) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,0,z,BOARD);
+      // Leave a gap on each side. A continuous U hides the rear
+      // corners behind other tanks when viewed from the middle.
+      if(x && z==1) component(&b,x,3,z,BOARD);
+      if(z!=2 && (!x || z!=0)) continue;
+      component(&b,x,1,z,LAMP);
+      component(&b,x,2,z,GLASS);
+      component(&b,x,3,z,TILES);
+    }
+  } else if (shape==MOON_STAGE) {
+    for(int x=-1;x<=1;x++) for(int z=0;z<3;z++) {
+      component(&b,x,0,z,x && z!=1 ? BOARD : TILES);
+      if (x && z!=1) {
+        component(&b,x,1,z,BOARD);
+        component(&b,x,2,z,TILES);
+        component(&b,x,3,z,LAMP);
+      }
+    }
+    component(&b,0,1,2,GLASS);
+    component(&b,0,2,2,MUSIC_BOX);
+    component(&b,0,3,2,TILES);
+    for(int i=-1;i<=1;i+=2) component(&b,i,3,1,GLASS);
+  } else if (rail_plan(shape)) {
     int a=shape==RAIL_BOOST ? SUN_RAIL : shape==RAIL_HALT ? BELL_STOP : RAIL;
     for(int i=0;i<(shape==RAIL_RUN ? 5 : 1);i++) component(&b,0,0,i,a);
   } else if (shape==TRAIL_TENT) {
@@ -315,7 +366,7 @@ static void turn_plan(int *dx,int *dz,int turns) {
 }
 // The pier sits above the surface, preserving the water below the deck.
 // Other shapes still let a diver select blocks on the seabed.
-static bool floats(int shape) { return shape==WHARF || shape==TIDE_HUT || rail_plan(shape); }
+static bool floats(int shape) { return shape==WHARF || shape==TIDE_HUT || shape==REEF_GALLERY || rail_plan(shape); }
 static Hit build_hit(Player *p,Hit h,int shape) {
   if (floats(shape) && construction(p->belt[p->slot]) && get(eyes(p))!=SEA) {
     Hit surface=trace(eyes(p),dir(p),6,false);
@@ -329,6 +380,7 @@ static bool dive_well(int x,int z) {
 static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static int stamp_cost(int shape) { return shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 6 : 0; }
 static bool unlocked(int shape) {
+  if (gift_plan(shape)) return gift_known(shape-MOSS_MILL);
   if (stamp_cost(shape)) return s.mode==2 || stamp_count()>=stamp_cost(shape);
   if (shape==GRAZER_DEN || rail_plan(shape)) return true;
   if (shape>=JAY_ROOST) return shape<PLAN_COUNT && (s.mode==2 || studied(&s.book)>=research_cost(shape));
@@ -336,7 +388,7 @@ static bool unlocked(int shape) {
 }
 static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   Plan plan={.item=required_material(shape),.shape=shape};
-  if (!unlocked(shape)) { plan.error=stamp_cost(shape) ? "START RIGHT   EARN OUTING STAMPS" : shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
+  if (!unlocked(shape)) { plan.error=gift_plan(shape) ? "SHARE A FAVORITE DISH FIRST" : stamp_cost(shape) ? "START RIGHT   EARN OUTING STAMPS" : shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
   if (p->belt[p->slot]!=plan.item) {
     plan.error=plan.item==DIRT ? "SELECT EARTH" : "SELECT PLANKS";
     return plan;
@@ -354,7 +406,8 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   }
   turn_plan(&dx,&dz,turns);
   int high=shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 8 : shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
-           (shape==GRAZER_DEN || shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
+           (shape==GRAZER_DEN || shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO ||
+            shape==MOSS_MILL || shape==REEF_GALLERY || shape==MOON_STAGE) ? 3 : 2;
   int half=shape==TRAIL_POST || track ? 0 : 1;
   int length=track ? (shape==RAIL_RUN ? 5 : 1) : (shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 :
              shape==TRAIL_TENT || shape==GLASS_SPIRE ? 4 : 3;

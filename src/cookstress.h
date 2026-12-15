@@ -2,7 +2,8 @@
 // Rebuild each material and sky from the same seed and clock on every
 // pass. The first two views differ only in village services. The last
 // kitchen is deliberately denser than a generated island.
-enum { YARD_PLAIN, YARD_MILL, YARD_RAIN, YARD_FAIR, YARD_TRAY, YARD_WALL, YARD_GAME };
+enum { YARD_PLAIN, YARD_MILL, YARD_RAIN, YARD_FAIR, YARD_TRAY, YARD_WALL,
+       YARD_GREEN, YARD_MUSIC, YARD_CLOSE, YARD_GAME, YARD_COUNT };
 static void yard_setup(int scene) {
   openpage(PLAY);close_builder();
   pattern=tracking=0;
@@ -54,6 +55,30 @@ static void yard_setup(int scene) {
     }
     refresh_sky();
   }
+  if (scene>=YARD_GREEN && scene<=YARD_CLOSE) {
+    s.cook[0]=(Cook){.served=4,.best={4,4,4,4}};
+    s.favors=15;
+    if (scene==YARD_CLOSE) {
+      p->pos=v(89.5f,18,65.46f);p->pitch=-.18f;p->yaw=0;
+      s.crit[9].pos=v(89.5f,18,64.5f);s.crit[9].a=PI;
+    } else {
+      // Two rows of complete, active builds. All six foreground
+      // fixtures fit within the standard-detail animation radius.
+      p->pos=v(64.5f,30,73.5f);p->pitch=scene==YARD_MUSIC ? .35f : .19f;p->yaw=0;
+      for(int x=53;x<=75;x++) for(int z=60;z<=76;z++)
+        for(int y=29;y<H;y++) put(x,y,z,y==29 ? BLOCK : AIR);
+      for(int i=-2;i<=2;i++) for(int j=0;j<2;j++) {
+        int shape=scene==YARD_GREEN ? MOSS_MILL : j ? PIE_SHOP : MOON_STAGE;
+        Blueprint b=blueprint(shape);
+        for(int n=0;n<b.n;n++) {
+          int a=b.parts[n].block;
+          put(64+3*i+b.parts[n].x,30+b.parts[n].y,70-4*j-b.parts[n].z,
+              a==MUSIC_BOX ? MUSIC_ON : a==OVEN ? READY : a==SPROUT ? BLOOM : a);
+        }
+      }
+      refresh_sky();
+    }
+  }
   assert(valid(&s) && !blocked(p->pos));
   memset(motion,0,sizeof motion);
   memset(lastMotion,0,sizeof lastMotion);
@@ -61,7 +86,7 @@ static void yard_setup(int scene) {
 }
 static D yard_start(int scene) {
   return scene==YARD_RAIN ? rain_start()+330 :
-         scene==YARD_FAIR || scene==YARD_WALL ? 7200 : 1800;
+         scene==YARD_FAIR || scene==YARD_WALL || scene==YARD_MUSIC || scene==YARD_CLOSE ? 7200 : 1800;
 }
 static void yard_view(int scene,float turn) {
   Player *p=self();

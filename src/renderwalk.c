@@ -16,7 +16,7 @@ enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RI
 static const char *cases[]={
   "camp","market","descent","ascent","dusk","reef","storm","flight",
   "glass","night","near","far","wide","plan","den","pier","harbor","driver","chase","pair","viaduct","sky-pair",
-  "plain","pump","rain","festival","tray","bank"};
+  "plain","pump","rain","festival","tray","bank","mills","stages","face"};
 _Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
 
 static void enter_scene(int i) {

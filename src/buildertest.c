@@ -66,7 +66,9 @@ static Hit site(int shape,int turns) {
   refresh_sky();
   Player *p=self();
   p->pos=v(64.5f,30,73.5f); p->yaw=0; p->pitch=-atan2f(1.57f,5.f); p->ground=1;
-  s.trust[0]=3;
+  s.trust[0]=4;
+  s.cook[0]=(Cook){.served=4,.best={1,1,1,1}};
+  s.favors=(1u<<DISHES)-1;
   s.deeds[0]=goals[0]; s.deeds[4]=1;
   s.tides.best[0]=shoal[0].small; s.tides.landed[0]=1;
   s.herd[0].finds=1;

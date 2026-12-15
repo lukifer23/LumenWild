@@ -4,7 +4,7 @@
 // back on the island. Read the host's rank, never the local button.
 typedef struct {
   int rank[2],pending[2];
-  D seed,last,served[N];
+  D seed,last,served[N],favors,thanks;
   bool ready,walking;
 } TownEvents;
 static void project_music(int town,int rank) {
@@ -30,6 +30,8 @@ static void project_music(int town,int rank) {
 static void town_feedback(TownEvents *e) {
   bool playing=page==PLAY && !s.loss && !down(me) && !sky.active && !training;
   bool listening=playing || page==COOKBOOK || page==TALK || (page==BOOK && tradeReturn>=0);
+  watch_neighbors(playing,e->walking && e->seed==s.seed);
+  if (page==PLANS && gift_plan(cur)) listening=true;
   bool fresh=listening && e->ready && s.seed==e->seed;
   bool ambient=playing && e->walking && fresh && e->last!=s.tick && s.tick-e->last<10;
   // A menu confirmation by a guest can fail at the host. The steam,
@@ -54,6 +56,34 @@ static void town_feedback(TownEvents *e) {
       motes[emitted++%LEN(motes)]=(Mote){q,velocity,s.tick,color,true};
     }
   }
+  if (!fresh) e->thanks=0;
+  // Celebrate the host's first confirmation. If it happened over the
+  // portrait, save the paper stars for the return to the street.
+  for(int d=0;d<DISHES;d++) {
+    D bit=1u<<d;
+    V q=s.crit[6+d].pos;
+    if(fresh && (s.favors&~e->favors&bit)) {
+      if (tracking==VISIT_ROUTE+d) tracking=0;
+      if(dist(self()->pos,q)<12) {
+        float pitch=(float[]){.75f,.94f,1.125f,1.25f}[d];
+        chime(CHIME_SPOON,.52f,pitch,0);
+        chime(CHIME_DROP,.53f,pitch*1.25f,92);
+        chime(CHIME_GLINT,.6f,pitch*1.5f,193);
+        e->thanks|=bit;
+      }
+    }
+    if (playing && (e->thanks&bit)) {
+      e->thanks&=~bit;
+      if(dist(self()->pos,q)>12) continue;
+      for(int j=0;j<16;j++) {
+        float a=2*PI*j/16;
+        V rise=v(.039f*cosf(a),.046f+.019f*(j%3),.039f*sinf(a));
+        D ink=j%2 ? GOLD : dishes[d].color;
+        motes[emitted++%LEN(motes)]=(Mote){add(q,v(0,1.96f,0)),rise,s.tick,ink,true};
+      }
+    }
+  }
+  e->favors=s.favors;
   for(int town=0;town<2;town++) {
     int rank=s.trust[town];
     if (!fresh || rank<e->rank[town]) e->pending[town]=0;

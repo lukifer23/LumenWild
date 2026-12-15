@@ -34,6 +34,7 @@ static bool pumped_water(int x,int y,int z) {
   return at(x-1,y,z-1)==BLOCK && at(x-1,y,z+1)==BLOCK &&
          at(x+1,y,z-1)==BLOCK && at(x+1,y,z+1)==BLOCK;
 }
+#include "homegifts.h"
 static bool fast_crop(int k) {
   if (s.mode!=2 && !s.trust[0] && !s.trust[1]) return false;
   int x=k%W,z=k/W%W,y=k/(W*W)-1;

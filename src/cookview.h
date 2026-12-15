@@ -85,7 +85,10 @@ static void cook_panel(D now) {
     if (error) text(-1,187,PINK,1,"%s",error);
     else if (s.cook[me].meal) text(-1,187,DIM,1,"EATING REPLACES %s",dishes[s.cook[me].meal-1].name);
     else text(-1,187,DIM,1,"INGREDIENTS ARE USED WHEN YOU EAT");
-    text(-1,216,TEAL,1,"A SERVE AND EAT   B CANCEL FREE");
+    if (visit_open(a->dish)) {
+      text(-1,201,dish->color,1,"SHARE WITH %s TO LEARN %s",resident(6+a->dish),shapes[MOSS_MILL+a->dish]);
+      text(-1,219,TEAL,1,"A EAT   X EAT AND TRACK   B CANCEL FREE");
+    } else text(-1,216,TEAL,1,"A SERVE AND EAT   B CANCEL FREE");
     return;
   }
   int middle=flip_target(a,p->step),radius=flip_margin(p->step),x=60+2*pan_mark(now);

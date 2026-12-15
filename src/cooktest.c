@@ -375,6 +375,7 @@ static void market_suppers(void) {
   closeworld();
   puts("PASS fresh Haven to night market, moon eel, four perfect dishes and chef outfit using earned supplies and a reload after two dishes");
 }
+#include "visitcases.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
   strcpy(basepath,argv[1]);
@@ -384,4 +385,5 @@ int main(int argc,char **argv) {
   meal_effects();
   check_progression(false);check_progression(true);
   market_suppers();
+  visit_rounds();
 }

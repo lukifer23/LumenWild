@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -180,6 +180,7 @@ static int victim(Player *p,float range);
 #include "windship.h"
 static void tend_tank(Player *p,int request);
 static void care_for(Player *p,int request);
+static void share_meal(Player *p,int dish);
 static void command(Player *p, int op, int a) {
   if (riding(p-s.p) && op!=RECALL) { if(op) msg(p,"B STEP OFF FIRST"); return; }
   if (op==SKY_TRIP) { sail_sky(p,a); return; }
@@ -187,6 +188,7 @@ static void command(Player *p, int op, int a) {
     if(op==RECALL) sail_sky(p,0);
     return;
   }
+  if (op==SHARE_MEAL) { share_meal(p,a); return; }
   if (op==CARE) { care_for(p,a); return; }
   if (op==TEND_TANK) { tend_tank(p,a); return; }
   if (op==CHALLENGE) { hunt_command(p,a); return; }
@@ -467,7 +469,9 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   if (m==MUSIC_BOX || m==MUSIC_ON) {
     if (nc==LEN(changes)) return;
     change(k,m==MUSIC_ON ? MUSIC_BOX : MUSIC_ON);
-    msg(p,m==MUSIC_ON ? "MUSIC BOX CLOSED" : "MUSIC BOX - STAY WITHIN 3 BLOCKS");
+    bool festival=stage_facing(k%W,k/(W*W),k/W%W)>=0;
+    msg(p,m==MUSIC_ON ? "MUSIC BOX CLOSED" : festival ? "MOON STAGE   STAY WITHIN 3 BLOCKS" :
+          "MUSIC BOX - STAY WITHIN 3 BLOCKS");
     return;
   }
   if (m==CLOCK_BLOCK) {
@@ -537,14 +541,19 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     bool pollinated=bee_garden(k);
     bool bonus=nourished(p-s.p,BERRY_BUN);
     int yield=3+boon(WEIR)+pollinated+2*bonus;
-    if (s.mode != 2 && (p->inv[FRUIT] > 999-yield || p->inv[BEAN] == 999)) {
-      msg(p, "MAKE ROOM FOR FRUIT AND SEED");
+    bool sow=self_sown(k);
+    if (s.mode != 2 && (p->inv[FRUIT] > 999-yield || (!sow && p->inv[BEAN] == 999))) {
+      msg(p,sow ? "MAKE ROOM FOR FRUIT" : "MAKE ROOM FOR FRUIT AND SEED");
       return;
     }
-    change(k, AIR);
-    give(p, FRUIT, yield);
-    give(p, BEAN, 1);
-    if (bonus) {
+    if (!change(k,sow ? SPROUT : AIR)) return;
+    give(p,FRUIT,yield);
+    if (!sow) give(p,BEAN,1);
+    if (sow) {
+      char line[44];
+      snprintf(line,sizeof line,"MOSS MILL   +%d SUNFRUIT   REPLANTED",yield);
+      msg(p,line);
+    } else if (bonus) {
       char bonusNote[44];
       snprintf(bonusNote,sizeof bonusNote,"BERRY BUN   +%d SUNFRUIT   +1 SEED",yield);
       msg(p,bonusNote);

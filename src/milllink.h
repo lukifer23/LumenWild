@@ -50,11 +50,26 @@ static void kitchen_guest(const char *out,int port) {
   enqueue(peers,wrap(SERVE_PACKET,sizeof duplicate));
   SPIN(strstr(self()->note,"ALREADY SERVED"));
   assert(s.cook[1].served==1 && s.cook[1].stars==3 && self()->inv[BOARD]==4 && self()->inv[BEAN]==1 && self()->inv[BUSH]==2);
+  // The host sets up a conversation across the lane. Exercise the
+  // actual guest command, a duplicated tap and both persistent copies.
+  transmit((Cmd){.slot=-1,.op=MARK,.item=64*W+40});
+  SPIN(resident_contact(self(),aim(self()))==6);
+  button(3);assert(page==TALK && speaker==6 && can_share(6));
+  button(10);
+  Cmd gift=next;
+  assert(gift.op==SHARE_MEAL && gift.item==BERRY_BUN);
+  transmit(gift);transmit(up);
+  SPIN(shared(BERRY_BUN));
+  assert(nourished(1,BERRY_BUN) && unlocked(MOSS_MILL) && !can_share(6));
+  transmit(gift);transmit(up);
+  SPIN(strstr(self()->note,"ALREADY SHARED"));
+  button(10);assert(page==PLANS && cur==MOSS_MILL);
+  openpage(PLAY);
   crew_request();SPIN(stamp.ack[1]==awaiting && awaiting);
   assert(!crew_copy(1));
   netreset();
   assert(openworld(basepath,1,0,1)==1 && !badmain && valid(&s));
-  assert(me==0 && W==256 && world[k]==OVEN && s.trust[0]==2);
+  assert(me==0 && W==256 && world[k]==OVEN && s.trust[0]==2 && s.favors==1 && unlocked(MOSS_MILL));
   assert(self()->inv[FOOD]==3 && s.p[1].inv[FOOD]==2 && self()->inv[BOARD]==4 && !s.p[1].inv[BOARD]);
   assert(nourished(0,BERRY_BUN) && nourished(1,SUN_TOAST) && s.cook[0].stars==3 && !s.cook[1].stars);
   closeworld();
@@ -95,6 +110,12 @@ static void kitchen_link(const char *out) {
   SPIN(s.waypoint[1]==66*W+48);
   Serving toast={.oven=k,.dish=SUN_TOAST};
   assert(serve_meal(self(),&toast));
+  SPIN(s.waypoint[1]==64*W+40);
+  s.p[1].pos=v(39.5f,18,66.5f);s.p[1].yaw=0;s.p[1].pitch=-.25f;
+  s.crit[6].pos=v(39.5f,18,64.5f);
+  assert(!blocked(s.p[1].pos) && resident_contact(s.p+1,aim(s.p+1))==6);
+  SPIN(shared(BERRY_BUN));
+  assert(unlocked(MOSS_MILL) && !unlocked(PIE_SHOP));
   SPIN(requested[1]);
   assert(s.p[1].inv[FOOD]==3 && !s.p[1].inv[FRUIT] && s.p[1].inv[BOARD]==4 && !s.p[1].inv[LOG]);
   assert(valid(&s) && begin_autosave() && finish_write(true)==1);
@@ -106,9 +127,11 @@ static void kitchen_link(const char *out) {
   assert(world[k]==OVEN && self()->inv[FOOD]==2 && s.p[1].inv[FOOD]==3);
   assert(!self()->inv[BOARD] && !self()->inv[FRUIT] && s.p[1].inv[BOARD]==4);
   assert(nourished(0,SUN_TOAST) && nourished(1,BERRY_BUN) && s.cook[1].stars==3 && !s.cook[0].stars);
+  assert(s.favors==1 && unlocked(MOSS_MILL));
   int held=s.cook[1].left;
   for(int n=0;n<15;n++) step();
   assert(!s.p[1].active && s.cook[1].left==held);
+  puts("PASS TCP guest taught the crew a mill plan, duplicate visit refused, host and guest copies retain it");
   puts("PASS TCP cook together, exact star marks, duplicate serving refused, swapped meals and paused offline timer");
   closeworld();
   puts("PASS TCP delayed tray pickup refused, fresh batch and release, both packs saved and reopened on each side");

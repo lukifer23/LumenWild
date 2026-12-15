@@ -5,6 +5,26 @@
 static SDL_AudioDeviceID audio;
 static int submerged;
 static int breeze, patter, habitat, natureGain;
+// A working stage plays the village fair at home. When two music
+// boxes overlap, listen to the closest one. Crossing a block boundary
+// or rebuilding an instrument invalidates this small neighborhood.
+static int house_song(Player *p,int fallback) {
+  static struct { int cell,width,track; D revision; bool unlocked,ready; } a;
+  int x=fl(p->pos.x),y=fl(p->pos.y),z=fl(p->pos.z),k=idx(x,y,z);
+  bool festival=gift_known(MOON_TART);
+  if (!a.ready || a.revision!=terrainRevision || a.cell!=k || a.width!=W || a.unlocked!=festival) {
+    int best=100;
+    a.track=-1;
+    for(int h=-2;h<=2;h++) for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++) {
+      int cost=i*i+h*h+j*j;
+      if (cost>=best || at(x+i,y+h,z+j)!=MUSIC_ON) continue;
+      best=cost;
+      a.track=stage_facing(x+i,y+h,z+j)<0 ? CARILLON : FESTIVAL;
+    }
+    a.ready=true;a.revision=terrainRevision;a.cell=k;a.width=W;a.unlocked=festival;
+  }
+  return a.track<0 ? fallback : a.track;
+}
 static int landscape(Player *p) {
   V q=p->pos;
   if (q.y<13) return CAVERN;
@@ -32,7 +52,7 @@ static void soundtrack(void) {
     V pos=self()->pos;
     bool outside=outdoors(idx(fl(pos.x),fl(pos.y),fl(pos.z)));
     place=landscape(self());
-    track=nearby(self(),MUSIC_ON) ? CARILLON : place;
+    track=house_song(self(),place);
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
     if (challenging(me)) track=COURT_SONG;
     if (riding(me)) track=RAIL_SONG;

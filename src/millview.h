@@ -16,23 +16,14 @@ static Lens fitting_lens(Lens l,V center) {
   if(!hd && !l.slice && dist(l.eye,center)<4.75f) l.slice=&close;
   return l;
 }
-static void draw_pump(Lens l,int town,float t) {
-  int x=lane_x(6+2*town);
-  V p=v(x+.5f,21.73f,63.11f);
-  if (!town_in_view(l,p,1.6f) || !mill_mount(town)) return;
-  l=fitting_lens(l,p);
-  Joint pin=upright(p,PI);
-  if (at(x,22,63)!=AIR || at(x,21,63)!=AIR) return;
-  cube(l,pin,0,.29f,-.065f,.31f,1.18f,.14f,0x5e3040);
-  cube(l,pin,0,.69f,.022f,.39f,.12f,.081f,GOLD);
-  bool turning=mill_turns(town);
+static void wind_wheel(Lens l,Joint pin,int town,bool turning,float t) {
   if (turning) {
     // The two farms turn in opposite directions. One turn per
     // eight seconds, with the same small gust on host and guest.
     float phase=(town ? -1 : 1)*(t*(2*PI/240)+.24f*sinf(t*(2*PI/540)));
     D cloth=town ? 0xfc5375 : 0x159b92;
     D trim=town ? 0x8c3261 : 0x136381;
-    bool near=dist(l.eye,p)<15;
+    bool near=dist(l.eye,pin.pos)<15;
     for (int i=0;i<4;i++) {
       Joint blade=bank(pin,phase+.48f+i*PI*.5f);
       cube(l,blade,0,.74f,.064f,.093f,1.28f,.096f,0x733636);
@@ -50,6 +41,18 @@ static void draw_pump(Lens l,int town,float t) {
   cube(l,wheel,0,0,.245f,.335f,.335f,.064f,turning ? GOLD : 0xa8714e);
   cube(l,pin,0,0,.273f,.172f,.172f,.071f,turning ? TEAL : INK);
   if(turning) cube(l,pin,.035f,.032f,.314f,.043f,.042f,.022f,WHITE);
+}
+static void draw_pump(Lens l,int town,float t) {
+  int x=lane_x(6+2*town);
+  V p=v(x+.5f,21.73f,63.11f);
+  if (!town_in_view(l,p,1.6f) || !mill_mount(town)) return;
+  l=fitting_lens(l,p);
+  Joint pin=upright(p,PI);
+  if (at(x,22,63)!=AIR || at(x,21,63)!=AIR) return;
+  cube(l,pin,0,.29f,-.065f,.31f,1.18f,.14f,0x5e3040);
+  cube(l,pin,0,.69f,.022f,.39f,.12f,.081f,GOLD);
+  bool turning=mill_turns(town);
+  wind_wheel(l,pin,town,turning,t);
 }
 static void draw_bakery(Lens l,int town,float t) {
   int x=lane_x(7+2*town);
@@ -102,19 +105,21 @@ static void draw_bakery(Lens l,int town,float t) {
 
 // Search only on a new cell, world edit or rank. A dense farm has
 // bounded drawing cost. Nearest beds and kitchens get the animation.
-enum { NEAR_STOVES=10, NEAR_WATER=10, YARD_RADIUS=8 };
+enum { NEAR_STOVES=10, NEAR_WATER=10, NEAR_HOMES=6, YARD_RADIUS=8 };
+typedef struct { int cell,face; } Mount;
 static struct {
   D revision;
-  int cell,width,rank;
+  int cell,width,rank,homes;
+  Mount mount[NEAR_HOMES];
   int ovens[NEAR_STOVES],waters[NEAR_WATER],stoves,sprays;
 } yards;
 static void find_yards(V eye) {
   int cx=fl(eye.x),cy=fl(eye.y),cz=fl(eye.z);
-  int rank=s.trust[0]+5*s.trust[1]+(s.mode==2 ? 25 : 0);
+  int rank=s.trust[0]+5*s.trust[1]+(s.mode==2 ? 25 : 0)+50*s.favors;
   int cell=idx(cx,cy,cz);
   if (yards.cell==cell && yards.revision==terrainRevision && yards.width==W && yards.rank==rank) return;
   yards.cell=cell; yards.revision=terrainRevision; yards.width=W; yards.rank=rank;
-  yards.stoves=yards.sprays=0;
+  yards.stoves=yards.sprays=yards.homes=0;
   for(int r=0;r<=YARD_RADIUS;r++) for(int dz=-r;dz<=r;dz++) {
     int z=cz+dz;
     if ((unsigned)z>=(unsigned)W) continue;
@@ -124,17 +129,25 @@ static void find_yards(V eye) {
       for (int y=min(H-2,cy+2);y>=max(1,cy-5);y--) {
         int k=idx(x,y,z);
         int a=world[k];
-        if ((a!=SEA && !oven(a)) || world[k+W*W]!=AIR) continue;
+        if (!a) continue;
+        int face=-1;
         if (a==SEA) {
-          if (rank && yards.sprays<NEAR_WATER && pumped_water(x,y,z))
-            yards.waters[yards.sprays++]=k;
-        } else if (yards.stoves<NEAR_STOVES && (a!=OVEN || pie_yield(k)>2))
-          yards.ovens[yards.stoves++]=k;
-        if (yards.stoves==NEAR_STOVES && yards.sprays==NEAR_WATER) return;
+          if (!rank || world[k+W*W]!=AIR) continue;
+          if (yards.sprays<NEAR_WATER && pumped_water(x,y,z)) yards.waters[yards.sprays++]=k;
+          if (yards.homes<NEAR_HOMES && gift_known(BERRY_BUN)) face=mill_facing(x,y,z);
+        } else if (oven(a)) {
+          if (yards.stoves<NEAR_STOVES && world[k+W*W]==AIR && (a!=OVEN || pie_yield(k)>2))
+            yards.ovens[yards.stoves++]=k;
+        } else if (yards.homes<NEAR_HOMES) {
+          if (a==CHEST) face=shop_facing(x,y,z);
+          else if (a==MUSIC_ON) face=stage_facing(x,y,z);
+        }
+        if (face>=0) yards.mount[yards.homes++]=(Mount){k,face};
       }
     }
   }
 }
+#include "porch.h"
 static void oven_tray(Lens l,int k,float beat) {
   int x=k%W,y=k/(W*W)+1,z=k/W%W;
   V p=v(x+.5f,y+.014f,z+.5f);
@@ -172,6 +185,7 @@ static void oven_tray(Lens l,int k,float beat) {
 }
 static void kitchen_scene(Lens l,float beat) {
   find_yards(l.eye);
+  for(int i=0;i<yards.homes;i++) yard_fitting(l,yards.mount[i],beat);
   for(int i=0;i<yards.stoves;i++) oven_tray(l,yards.ovens[i],beat);
   for(int i=0;i<yards.sprays;i++) {
     int k=yards.waters[i];
@@ -196,5 +210,6 @@ static void town_scene(Player *cam) {
     if (!s.trust[town] || !town_in_view(l,square,10)) continue;
     draw_pump(l,town,beat);
     draw_bakery(l,town,beat);
+    bunting(l,town,beat);
   }
 }

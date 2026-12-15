@@ -106,7 +106,7 @@ static void exchange(Player *p,Mob *m,int item) {
                rank==FRIENDS ? "FRIENDS" : job->name,rank,LEN(projects));
       allmsg(news);
       msg(p,rank==1 ? "GARDEN   2X GROWTH   START THEN L1" :
-            rank==2 ? "BAKEHOUSE   3 PIES   START THEN L1" :
+            rank==2 ? "GLAZED OVEN   Y COOK   L2 THREE PIES" :
             rank==FRIENDS ? "FRIENDS - LODGE AND OVEN MOSAIC" :
             "NIGHT MARKET - RETURN AFTER DARK");
       return;

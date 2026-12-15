@@ -55,12 +55,18 @@ static void service_test(int t) {
   countryside(t,0,false);
   for(int i=0;i<4;i++) {
     rank_up(t,i);
+    assert(has_bunting(t)==(i+1>=FRIENDS));
     assert(mill_turns(t) && fast_crop(crop) && fast_crop(idx(b+1,18,68)));
     assert(pie_yield(stove)==(i ? 3 : 2) && pie_yield(inside)==pie_yield(stove));
     assert(pie_yield(other)==2);
     countryside(t,i+1,false);
   }
   countryside(t,4,true);
+  int tie=idx(x+1,21,62),tileAtTie=world[tie],space=idx(x+4,21,62);
+  assert(has_bunting(t) && change(tie,AIR) && !has_bunting(t));
+  assert(change(tie,tileAtTie) && has_bunting(t));
+  assert(change(space,GLASS) && !has_bunting(t));
+  assert(change(space,AIR) && has_bunting(t));
   // Nothing grows through a roof extension, a missing wind hub
   // or a filled canal. A repaired window or pump works immediately.
   assert(change(idx(x+1,22,63),GLASS));
@@ -323,11 +329,14 @@ static void kitchen_visibility(void) {
   hd=0;
   puts("PASS oven cache reacts to rank and roof edits, occupied trays hidden, near samples match terrain");
 }
+#include "giftcases.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
   strcpy(basepath,argv[1]);
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures();front();
+  neighbors_walk();
+  gift_plans();
   kitchen_visibility();
   simultaneous();
   use_delays();

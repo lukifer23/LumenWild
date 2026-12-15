@@ -411,6 +411,7 @@ typedef struct {
   Bond herd[HERD];
   Railway railway;
   Cook cook[N];
+  D favors; // One shared recipe plan per neighbor, earned by any seat.
 } State;
 static State s;
 static bool nourished(int id,int dish) {

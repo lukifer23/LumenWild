@@ -121,7 +121,9 @@ static void pier_walkthrough(void) {
 static Hit clear_site(void) {
   generate(1701,1);
   for (int i=0;i<N;i++) in[i]=(Cmd){.slot=-1};
-  s.trust[0]=3;
+  s.trust[0]=4;
+  s.cook[0]=(Cook){.served=4,.best={1,1,1,1}};
+  s.favors=(1u<<DISHES)-1;
   s.deeds[0]=goals[0]; s.deeds[4]=1;
   s.tides.best[0]=shoal[0].small; s.tides.landed[0]=1;
   s.herd[0].finds=1;

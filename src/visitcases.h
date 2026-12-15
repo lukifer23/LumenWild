@@ -1,0 +1,115 @@
+#pragma once
+// Learn all four plans, exiting to the title while the dish is still
+// warm. The resident may have changed places before the next visit.
+static void visit_rounds(void) {
+  front();slot=6;
+  assert(!openworld(basepath,slot,1,3069) && expand_world(1,0));
+  cook_setup(0);
+  Player *p=self();
+  int file=slot;
+  assert(!s.favors);
+  for(int i=0;i<DISHES;i++) {
+    assert(!unlocked(MOSS_MILL+i));
+    Visit v=supper_stop(i);
+    assert(v.kind==VISIT_JOB && v.speaker==6);
+  }
+  builder.on=true;pattern=WALL;
+  openpage(PLANS);cur=MOSS_MILL;
+  button(0);assert(page==PLANS && strstr(notice,"MOSS"));
+  button(3);assert(page==PLAY && tracking==VISIT_ROUTE && !builder.on && pattern==SINGLE);
+  paint();assert(needle.active && strstr(needle.line,"MOSS"));
+  openpage(PLANS);cur=MOSS_MILL;button(3);
+  assert(page==PLAY && !tracking);
+  s.trust[0]=4;
+  s.trust[1]=0;
+  keep_fish(0,SUNFIN,1);
+  State bad=s;
+  bad.favors=1;assert(!valid(&bad));
+  bad.favors=1u<<DISHES;assert(!valid(&bad));
+  for(int d=0;d<DISHES;d++) {
+    int who=6+d;
+    Mob *m=s.crit+who;
+    cook_setup(4);
+    p->ttl=0;
+    openpage(PLANS);cur=MOSS_MILL+d;button(3);
+    assert(page==PLAY && tracking==VISIT_ROUTE+d);
+    paint();
+    Visit target=supper_stop(d);
+    assert(target.kind==VISIT_KITCHEN && target.oven==stove() && strstr(needle.line,"Y COOK"));
+    assert(change(idx(46,19,61),AIR));
+    assert(supper_stop(d).kind==VISIT_REPAIR);
+    assert(change(idx(46,19,61),GLASS));
+    int count=p->inv[dishes[d].a];
+    p->inv[dishes[d].a]=0;
+    paint();
+    assert(strstr(needle.line,names[dishes[d].a]) && strstr(needle.line,"0/"));
+    button(3);
+    assert(page==COOKBOOK && kitchen.order.dish==d);
+    button(1);
+    p->inv[dishes[d].a]=count;
+    choose(d);
+    cook_button(0,1000);
+    assert(kitchen.screen==AT_STOVE);
+    for(int i=0;i<FLIPS;i++)
+      cook_button(0,kitchen.start+(i ? TOSS_MS : 0)+pan_span(i)*flip_target(&kitchen.order,i)/100);
+    assert(kitchen.screen==TASTE && flip_count(&kitchen.order)==3);
+    tracking=0;
+    cook_button(2,kitchen.start+TOSS_MS);
+    assert(page==PLAY && tracking==VISIT_ROUTE+d && nourished(0,d));
+    assert(supper_stop(d).speaker==who);
+    assert(savegame() && remember_route());
+    closeworld();front();tracking=0;
+    slot=file;
+    assert(openworld(basepath,file,1,0)==1 && !badmain && valid(&s));
+    restore_route(false);
+    openpage(PLAY);
+    assert(tracking==VISIT_ROUTE+d && s.favors==(1u<<d)-1 && nourished(0,d));
+    Cook before=s.cook[0];
+    s.cook[0].left=1;cook_tick(0);
+    assert(supper_stop(d).kind==VISIT_KITCHEN);
+    command(p,SHARE_MEAL,d);
+    assert(!shared(d) && !unlocked(MOSS_MILL+d));
+    s.cook[0]=before;
+    m->pos=v(lane_x(who)+.5f,18,64.5f);m->a=PI;
+    p->pos=add(m->pos,v(0,0,2.08f));p->yaw=0;p->pitch=-.23f;
+    int barrier=idx(lane_x(who),19,65);
+    assert(!blocked(p->pos) && change(barrier,GLASS));
+    command(p,SHARE_MEAL,d);assert(!shared(d));
+    assert(change(barrier,AIR));
+    s.p[1].pos=add(m->pos,v(0,0,1));s.p[1].active=1;
+    command(p,SHARE_MEAL,d);assert(!shared(d));
+    s.p[1].active=0;
+    command(p,SHARE_MEAL,-1);command(p,SHARE_MEAL,DISHES);
+    command(p,SHARE_MEAL,(d+1)%DISHES);assert(!shared(d));
+    p->ttl=0;
+    char tag[32];snprintf(tag,sizeof tag,"visit-%d",d);record_plate(tag,0);
+    assert(!needle.line[0] && needle.active);
+    assert(resident_contact(p,aim(p))==who && can_share(who));
+    button(3);assert(page==TALK && speaker==who);
+    int pack[ITEMS];memcpy(pack,p->inv,sizeof pack);
+    snprintf(tag,sizeof tag,"share-%d",d);record_plate(tag,0);
+    milestone=dirty=false;
+    button(10);
+    assert(page==TALK && dirty && milestone && shared(d) && !can_share(who));
+    assert(unlocked(MOSS_MILL+d) && strstr(p->note,shapes[MOSS_MILL+d]));
+    assert(!memcmp(p->inv,pack,sizeof pack) && !memcmp(&before,s.cook,sizeof before));
+    snprintf(tag,sizeof tag,"thanks-%d",d);record_plate(tag,0);
+    milestone=false;
+    command(p,SHARE_MEAL,d);assert(!milestone && strstr(p->note,"ALREADY"));
+    button(10);assert(page==PLANS && cur==MOSS_MILL+d);
+    snprintf(tag,sizeof tag,"gift-%d",d);record_plate(tag,0);
+    button(1);
+    assert(page==TALK && speaker==who && giftReturn==-1);
+    button(10);assert(page==PLANS && cur==MOSS_MILL+d);
+    V here=m->pos;
+    m->pos.x+=8;
+    button(1);assert(page==PLAY && giftReturn==-1 && strstr(p->note,"CLOSER"));
+    m->pos=here;
+    paint();
+    assert(!tracking && valid(&s));
+  }
+  assert(savegame() && openworld(basepath,file,1,0)==1 && !badmain);
+  assert(s.favors==15 && dishes_served(&s)==DISHES && valid(&s));
+  closeworld();
+  puts("PASS four supper routes through reload, lost heat, window edits, wall and crew occlusion, gifts survive restart");
+}

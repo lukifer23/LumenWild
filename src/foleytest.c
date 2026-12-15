@@ -239,6 +239,32 @@ static void supper_samples(void) {
   assert(voiceIndex==end && audioPeak<32767);
   puts("PASS one timing chime per target entry, three hits, one verified serving burst, no repeat on load and full mute");
 }
+static void host_thanks(void) {
+  generate(1701,1);openpage(PLAY);
+  TownEvents e={0};
+  town_feedback(&e);
+  for(int d=0;d<DISHES;d++) {
+    sound=d==3 ? 0 : 6;
+    speaker=6+d;
+    self()->pos=add(s.crit[speaker].pos,v(0,0,2));
+    openpage(TALK);town_feedback(&e);
+    unsigned start=voiceIndex,stars=emitted;
+    tracking=VISIT_ROUTE+d;
+    s.favors|=1u<<d;
+    town_feedback(&e);town_feedback(&e);
+    unsigned end=voiceIndex;
+    assert(end==start+(sound ? 3 : 0) && emitted==stars && !tracking && e.thanks==(1u<<d));
+    openpage(PLANS);cur=MOSS_MILL+d;town_feedback(&e);
+    openpage(PLAY);town_feedback(&e);town_feedback(&e);
+    assert(voiceIndex==end && emitted==stars+16 && !e.thanks);
+    render(NULL,600);
+  }
+  sound=6;openpage(TITLE);town_feedback(&e);
+  unsigned old=voiceIndex,bits=emitted;
+  openpage(PLAY);town_feedback(&e);
+  assert(voiceIndex==old && emitted==bits && audioPeak<32767);
+  puts("PASS four neighbor gifts, one flourish per share, delayed stars, no duplicates, full mute");
+}
 static void combat_samples(void) {
   generate(1701,0);
   s.tick=7600;
@@ -328,6 +354,7 @@ int main(int argc,char **argv) {
   combat_samples();
   charm_samples();
   project_samples();
+  host_thanks();
   supper_samples();
   court_samples();
   harbor_samples();

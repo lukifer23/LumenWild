@@ -81,7 +81,8 @@ int main(int argc,char **argv) {
     test[0]=pair ? "pair" : "crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
     liveEffects=true;
   }
-  const char *kitchens[]={"plain","pump","rain","market","tray","bank","toss","pass"};
+  const char *kitchens[]={"plain","pump","rain","market","tray","bank","mills","stages","face","toss","pass"};
+  _Static_assert(LEN(kitchens)==YARD_COUNT+1,"village pace labels");
   const char *railRoutes[]={"driver","chase","pair","viaduct","sky-pair","steps","timetable","pass"};
   const char *friends[]={"close","trail","search","dens","rest","pen","care","pass"};
   const char *decks[]={"pilot","loom","lilies","ice","maze","mill","pool","pass"};
@@ -89,16 +90,17 @@ int main(int argc,char **argv) {
   const char *cases[]={"tanks","moon","empty","lamps","close","night","far","pass"};
   const char *target[]={"native","half"};
   int nframes=90;
-  for(int scene=0;scene<(ports ? LEN(decks) : LEN(test));scene++) {
+  int pass=mill ? YARD_COUNT : LEN(decks)-1;
+  for(int scene=0;scene<(ports ? pass+1 : LEN(test));scene++) {
     const char *place=mill ? kitchens[scene] : rails ? railRoutes[scene] : pasture ? friends[scene] : displays ? cases[scene] : fishing ? waters[scene] : ports ? decks[scene] : test[scene];
     int route=ports ? 4 : scene;
     Player *p=self();
     if(ports) {
       for (int j=0;j<N;j++) in[j]=(Cmd){.slot=-1};
       if(rails || mill) {
-        if(scene==7) { openpage(PLAY);tracking=0;generate_world(1701,1,true);assert(expand_world(1,0)); }
+        if(scene==pass) { openpage(PLAY);tracking=0;generate_world(1701,1,true);assert(expand_world(1,0)); }
       } else if(pasture) pasture_setup(scene);
-      else if (displays && scene<7) {
+      else if (displays && scene<pass) {
         tide_setup(3);
         if (scene==2 || scene==3) memset(&s.tides,0,sizeof s.tides);
         if (scene==4 || scene==5) { p->pos.z=68.9f; p->pitch=.03f; }
@@ -106,10 +108,10 @@ int main(int argc,char **argv) {
         assert(!blocked(p->pos) && valid(&s));
       }
       else if(fishing) tide_setup(scene);
-      else if(scene==7) { generate(1701,0); assert(expand_world(1,0)); }
+      else if(scene==pass) { generate(1701,0); assert(expand_world(1,0)); }
       else visit_port(scene);
     }
-    if(!ports || scene==7) {
+    if(!ports || scene==pass) {
       p->pos=(V[]){{64.5f,18.05f,66.5f},{85.5f,18.05f,70.5f},{92.5f,35.05f,18.5f},
                    {64.5f,37.05f,80.5f},{84.5f,37.05f,64.5f}}[route];
       p->pitch=route==2 ? -.45f : route>=3 ? -.21f : -.14f;
@@ -132,13 +134,13 @@ int main(int argc,char **argv) {
     }
     // A real new world is staged at its first save, an existing one at
     // load. Keep a separate stress mode for a completely dirty 3 MiB map.
-    if(ports && !((rails || mill) && scene<7) && !getenv("LW_COLD_CHECKPOINT")) {
+    if(ports && !((rails || mill) && scene<pass) && !getenv("LW_COLD_CHECKPOINT")) {
       checkpoint_bytes(packet,&s,world);
       prime_world();
     }
     for(frameRate=0;frameRate<FPS_COUNT;frameRate++) {
       if (getenv("LW_NATIVE_ONLY") && frameRate!=FPS_NATIVE) continue;
-      if ((rails || mill) && scene<7) {
+      if ((rails || mill) && scene<pass) {
         if(mill) yard_setup(scene);else line_setup(scene);
         if(!getenv("LW_COLD_CHECKPOINT")) {
           checkpoint_bytes(packet,&s,world);prime_world();
@@ -148,7 +150,7 @@ int main(int argc,char **argv) {
       int n=0;
       Uint64 start=SDL_GetPerformanceCounter();
       D epoch=route==1 ? rain_start()+350 : 1800;
-      if (displays && scene<7 && (scene&1)) epoch=DAY*3/4;
+      if (displays && scene<pass && (scene&1)) epoch=DAY*3/4;
       if (pasture && scene==4) epoch=DAY*3/4;
       if (mill) epoch=yard_start(scene);
       if (large) s.tick=epoch;
@@ -164,10 +166,10 @@ int main(int argc,char **argv) {
         if(rails && scene<2) total=frameRate==FPS_NATIVE ? 1104 : 552;
         double turn=(n-warm)*(2*PI/total);
         if(rails && scene==RIDE_STEPS) p->yaw=.59f*sinf(turn);
-        else if(!rails || scene==7) p->yaw=ports && scene==0 ? PI+.53f*sinf(turn) : (float)turn;
-        if (mill && scene<7) yard_view(scene,turn);
-        if (displays && scene<7) p->yaw=.16f*sinf(turn);
-        if (pasture && scene<7) {
+        else if(!rails || scene==pass) p->yaw=ports && scene==0 ? PI+.53f*sinf(turn) : (float)turn;
+        if (mill && scene<pass) yard_view(scene,turn);
+        if (displays && scene<pass) p->yaw=.16f*sinf(turn);
+        if (pasture && scene<pass) {
           p->yaw=(scene==1 ? .08f : .31f)*sinf(turn);
           if(scene==2) {
             V d=add(s.crit[0].pos,mul(p->pos,-1));
@@ -175,12 +177,12 @@ int main(int argc,char **argv) {
             p->pitch=atan2f(-.93f,hypotf(d.x,d.z));
           }
         }
-        if (fishing && scene<7) {
+        if (fishing && scene<pass) {
           if (!scene) p->yaw=1.973f;
           else if (scene==1) p->yaw=PI+.79f*sinf(turn);
           else if (scene==3 || scene==6) p->yaw=.16f*sinf(turn);
         }
-        if (route==4 && (!ports || scene==7)) {
+        if (route==4 && (!ports || scene==pass)) {
           float center=large ? 192.5f : 64.5f;
           p->pos=v(center+20*cosf(turn),37.05f+1.5f*sinf(turn*2),center+20*sinf(turn));
           p->yaw+=PI;
@@ -227,7 +229,7 @@ int main(int argc,char **argv) {
       }
       assert(finish_write(true)>=0);
       if (mill) assert(valid(&s));
-      if(rails && scene<7) {
+      if(rails && scene<pass) {
         assert(valid(&s) && valid_line_blocks(&s,world));
         if(scene<=RIDE_CHASE) assert(s.railway.log[0].trips==1 && s.railway.log[0].medals==3);
       }

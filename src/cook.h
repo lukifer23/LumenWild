@@ -24,6 +24,12 @@ static bool cook_ready(const State *t,int d) {
 }
 static int meal_seconds(int stars) { return 120+30*stars; }
 static bool valid_cooking(const State *t) {
+  if (t->favors>>DISHES) return false;
+  for(int d=0;d<DISHES;d++) if (t->favors&(1u<<d)) {
+    bool made=false;
+    for(int i=0;i<N;i++) if(t->cook[i].best[d]) made=true;
+    if (!made || !neighbor_on(t,d)) return false;
+  }
   for(int i=0;i<N;i++) {
     const Cook *c=t->cook+i;
     int count=0;
@@ -71,7 +77,8 @@ static const char *order_problem(Player *p,const Serving *a) {
   if (s.cook[id].served!=a->number || a->number==UINT32_MAX) return "MEAL ALREADY SERVED";
   int d=a->dish;
   const Dish *dish=dishes+d;
-  if (!cook_ready(&s,d)) return d==REEF_POT ? "FEED THE HARVEST CREW FIRST" : "LIGHT THE NIGHT MARKET FIRST";
+  if (!cook_ready(&s,d)) return d==MOON_TART ? "LIGHT THE NIGHT MARKET FIRST" :
+                                d==REEF_POT ? "FEED THE HARVEST CREW FIRST" : "GLAZE THE BAKERY FIRST";
   Hit h=aim(p);
   if ((D)h.k!=a->oven || !can_cook(p,h)) return "FACE AN IDLE GLAZED OVEN";
   if (s.mode==2) return NULL;
@@ -106,6 +113,27 @@ static bool serve_meal(Player *p,const Serving *a) {
   if (unlock && outfit_ready(PASTRY_CHEF)) allmsg("PASTRY CHEF UNLOCKED   X X Y");
   else msg(p,line);
   return true;
+}
+// Each recipe leaves a taste for the resident who taught their trade.
+// Their first visit earns a permanent plan for the island. No second
+// charge, and a second seat making the same visit cannot earn it twice.
+static void share_meal(Player *p,int d) {
+  int id=p-s.p;
+  if ((unsigned)d>=DISHES || !neighbor_on(&s,d) || !p->active || !p->hp || s.loss) return;
+  if (s.anglers[id].timer || s.far.sailing[id] || challenging(id) || aloft(id) || riding(id)) {
+    msg(p,"FINISH YOUR ACTIVITY TO SHARE");return;
+  }
+  if (shared(d)) { msg(p,"ALREADY SHARED   START L1 FOR PLANS");return; }
+  if (!nourished(id,d)) { msg(p,"EAT THEIR FAVORITE DISH FIRST");return; }
+  int who=6+d;
+  if (resident_contact(p,aim(p))!=who) { msg(p,"FACE YOUR FRIEND AND MOVE CLOSER");return; }
+  s.favors|=1u<<d;
+  s.crit[who].wait=65;
+  milestone=dirty=true;
+  char line[44];
+  static const char *gift[DISHES]={"MOSS MILL","PIE SHOP","REEF GALLERY","MOON STAGE"};
+  snprintf(line,sizeof line,"%s TAUGHT %s   START L1",resident(who),gift[d]);
+  allmsg(line);
 }
 static void cook_tick(int id) {
   Cook *c=s.cook+id;

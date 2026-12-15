@@ -588,6 +588,10 @@ static void button(int b) {
     return;
   }
   if (page != PLAY) {
+    if (page==TALK && b==10 && speaker>=6 && speaker<10 && neighbor_on(&s,speaker-6)) {
+      visit_friend();
+      return;
+    }
     if (page==TALK && b==3) {
       talkTips=!talkTips;
       cue(FXTurn,.40f,talkTips ? 1.1f : .85f,0);

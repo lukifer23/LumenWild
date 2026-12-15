@@ -52,9 +52,20 @@ static int material_recipe(int item) {
   }
   return first;
 }
+static void plan_lock(bool track) {
+  if (!gift_plan(cur)) {
+    warn(stamp_cost(cur) ? "START RIGHT   EARN OUTING STAMPS" :
+         cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE");
+    return;
+  }
+  int d=cur-MOSS_MILL;
+  if (track) { track_visit(d);return; }
+  if (!neighbor_on(&s,d)) warn("NO VILLAGES   TRY A NEW ISLAND");
+  else snprintf(notice,sizeof notice,"SHARE %s WITH %s   Y TRACK",dishes[d].name,resident(6+d));
+}
 // Opening a recipe never spends materials or changes a user's pinned goal.
 static void plan_supplies(void) {
-  if (!unlocked(cur)) { warn(stamp_cost(cur) ? "START RIGHT   EARN OUTING STAMPS" : cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE"); return; }
+  if (!unlocked(cur)) { plan_lock(true);return; }
   Blueprint b=layout(cur,offered_item(cur));
   int material=0,recipe=-1;
   bool kiln=s.mode==2 || nearby(self(),OVEN);
@@ -73,7 +84,7 @@ static void plan_supplies(void) {
   else warn("ALL MATERIALS READY   A SELECT");
 }
 static void select_plan(void) {
-  if (!unlocked(cur)) { warn(stamp_cost(cur) ? "START RIGHT   EARN OUTING STAMPS" : cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE"); return; }
+  if (!unlocked(cur)) { plan_lock(false);return; }
   int shape=cur,item=offered_item(cur);
   bool change=shape!=SINGLE || planItem;
   if (change && !stocked(item)) {
@@ -137,7 +148,9 @@ static void plans_panel(void) {
     "3X3 JAYS AND BERRIES", "3X3 BEES AT BLOOM", "3X3 BED AND OVEN ON WATER",
     "3X3 CLIMB ABOVE THE CHIMES", "3X3 STAND ON MAT   Y CARE",
     "3X4  L2 ON COT TO REST", "3X4  HOLD A TO CLIMB",
-    "ON RAIL   Y RIDE", "5 AHEAD   JOIN AT ENDS", "RIDE OVER FOR A BOOST", "AUTO STOP   A DEPART"
+    "ON RAIL   Y RIDE", "5 AHEAD   JOIN AT ENDS", "RIDE OVER FOR A BOOST", "AUTO STOP   A DEPART",
+    "3X3 L2 HARVEST AND SOW", "3X3 TWIN OVENS AND VAULT",
+    "3X3 Y AT GLASS   5 TANKS", "3X3 L2 FESTIVAL MUSIC"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
@@ -154,7 +167,8 @@ static void plans_panel(void) {
       box(14,y-4,3,15,TEAL);
     }
     text(22,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
-    if (!unlocked(i)) text(100,y,PINK,1,"%d",stamp_cost(i) ? stamp_cost(i) : i>=JAY_ROOST ? research_cost(i) : i-GARDEN+1);
+    if (!unlocked(i) && gift_plan(i)) text(100,y,dishes[i-MOSS_MILL].color,1,"+");
+    else if (!unlocked(i)) text(100,y,PINK,1,"%d",stamp_cost(i) ? stamp_cost(i) : i>=JAY_ROOST ? research_cost(i) : i-GARDEN+1);
     else if (i==pattern) text(100,y,TEAL,1,"*");
   }
   box(114,40,2,156,0x273b56);
@@ -175,12 +189,18 @@ static void plans_panel(void) {
     else text(237,y,ready ? TEAL : PINK,1,"%3d / %2d",have,b.cost[i]);
   }
   if (!required_material(cur)) text(136,165,DIM,1,"L1 R1 MATERIAL");
-  if (!unlocked(cur) && stamp_cost(cur))
+  bool gift=gift_plan(cur) && !unlocked(cur);
+  if (gift) {
+    int d=cur-MOSS_MILL;
+    if (neighbor_on(&s,d)) text(136,188,dishes[d].color,1,"%s LIKES %s",resident(6+d),dishes[d].name);
+    else text(136,188,PINK,1,"NO VILLAGES ON ISLAND");
+  } else if (!unlocked(cur) && stamp_cost(cur))
     text(136,188,PINK,1,"OUTINGS %d/%d   START RIGHT",stamp_count(),stamp_cost(cur));
   else if (!unlocked(cur) && cur>=JAY_ROOST)
     text(136,188,PINK,1,"PHOTO SUBJECTS %d/%d",studied(&s.book),research_cost(cur));
   else if (!unlocked(cur)) text(136,188,PINK,1,"NEEDS VILLAGE TRUST %d",cur-GARDEN+1);
   else text(136,188,TEAL,1,"%s",tips[cur]);
   text(-1,210,notice[0] ? PINK : DIM,1,"%s",notice[0] ? notice : !client && listenfd<0 ? "UP DOWN PLAN   SELECT FOR BUILD MODE" : "UP DOWN PLAN    LEFT RIGHT SKIP 4");
-  text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");
+  if(gift) text(-1,225,WHITE,1,"Y %s   A HINT   X TURN   B BACK",tracking==VISIT_ROUTE+cur-MOSS_MILL ? "UNTRACK" : "TRACK GIFT");
+  else text(-1,225,WHITE,1,"A SELECT   X TURN   Y SUPPLIES   B BACK");
 }

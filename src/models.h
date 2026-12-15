@@ -554,6 +554,16 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   }
 }
 static void explorer(Player *cam,Player *p,int id) { draw_explorer(cam,p,id,-1); }
+static void paper_lamp(Lens l,V q,D paper,float phase) {
+  Joint lamp=upright(q,.45f*sinf(phase));
+  cube(l,lamp,0,0,0,.40f,.52f,.40f,paper);
+  cube(l,lamp,0,0,0,.42f,.24f,.42f,0xffeea3);
+  for (int j=-1;j<=1;j+=2)
+    cube(l,lamp,0,.29f*j,0,.46f,.075f,.46f,0x772f45);
+  Joint tail=pivot(lamp,0,-.32f,0,.32f*sinf(phase*1.4f));
+  cube(l,tail,0,-.12f,0,.065f,.25f,.065f,GOLD);
+  cube(l,tail,0,-.26f,0,.12f,.09f,.12f,paper);
+}
 static void fair_lanterns(Player *cam) {
   Lens l=lens(cam);
   for (int town=0;town<2;town++) {
@@ -563,21 +573,22 @@ static void fair_lanterns(Player *cam) {
       V d=add(q,mul(l.eye,-1));
       float z=dot(l.forward,d);
       if (z<.9f || z>farclip || fabsf(dot(l.right,d))>view_span(z)+1 || !clear_light(q)) continue;
-      float phase=s.tick*.045f+i;
-      Joint lamp=upright(q,.45f*sinf(phase));
       D paper=(D[]){0xff644a,0x47dbce,0xffb937,0xef6ea1}[(i+town)%4];
-      cube(l,lamp,0,0,0,.40f,.52f,.40f,paper);
-      cube(l,lamp,0,0,0,.42f,.24f,.42f,0xffeea3);
-      for (int j=-1;j<=1;j+=2)
-        cube(l,lamp,0,.29f*j,0,.46f,.075f,.46f,0x772f45);
-      Joint tail=pivot(lamp,0,-.32f,0,.32f*sinf(phase*1.4f));
-      cube(l,tail,0,-.12f,0,.065f,.25f,.065f,GOLD);
-      cube(l,tail,0,-.26f,0,.12f,.09f,.12f,paper);
+      paper_lamp(l,q,paper,(s.tick%1080+poseFraction-1)*(2*PI/135)+i);
     }
   }
 }
+#include "neighbors.h"
 static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
   Lens l=lens(cam);
+  bool worker=id>=6 && id<10 && neighbor_on(&s,id-6);
+  float step=!portrait && worker ? worker_pose(&m,id) : 0;
+  float t=beat%30240+(portrait ? 0 : poseFraction-1);
+  bool close=portrait || dist(m.pos,l.eye)<8.75f;
+  if (!portrait && !hd && dist(m.pos,l.eye)<3.7f) {
+    static const Slice nearbyResident={0,SH,2,false};
+    l.slice=&nearbyResident;
+  }
   Joint root=upright(m.pos,m.a);
   if (!portrait) {
     float lean=0;
@@ -592,20 +603,27 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
   D skin=ivy ? 0x81422e : kio ? 0xe9a765 : farmer ? 0xb9744a : 0xab5b3b;
   bool fair=(farmer || baker) && night_market(id>=8);
   bool dancing=!portrait && fair && !m.wait && fabsf(m.pos.z-64.5f)<.01f;
-  float sway=dancing ? sinf(beat*.17453f+id*PI) : 0;
+  float sway=dancing ? sinf(t*(2*PI/36)+id*PI) : 0;
+  float spring=dancing ? .5f-.5f*cosf(t*(2*PI/18)) : 0;
+  bool friend=worker && shared(id-6);
+  bool thanks=friend && m.wait>45;
+  float nod=thanks ? (portrait ? .45f+.4f*sinf(t*(2*PI/42)) : sinf((65-m.wait)*PI/20)) : 0;
   root.pos=add(root.pos,mul(root.right,.079f*sway));
-  root.pos.y+=.06f*sway*sway;
-  float breath=.018f*sinf(beat*.11f+m.pos.x);
+  root.pos.y+=.059f*spring+.12f*step*step;
+  float breath=.014f*sinf(t*(2*PI/56)+m.pos.x);
+  Joint hips=root;
   root.pos.y+=breath;
-  // A footfall per tile, including side trips around player construction.
-  float step=!portrait && (farmer || baker) && !m.wait ? sinf((m.pos.x+m.pos.z)*PI)*.51f : 0;
   bool onDuty=!portrait && (farmer || baker) && !m.wait && !market_hours() &&
               !showers() && sun()>=.36f && fabsf(m.a+PI*.5f)<.001f &&
               fabsf(m.pos.z-(farmer ? 65.5f+(beat/180)%6 : 66.5f))<.01f &&
               fabsf(m.pos.x-(fl(m.pos.x)+.5f))<.01f;
-  float reach=onDuty ? .5f-.5f*cosf((beat%90)*(2*PI/90)) : 0;
-  root.pos.y+=.12f*step*step;
-  root=pivot(root,0,0,0,-reach*(farmer ? .28f : .12f));
+  int work=onDuty ? at(fl(m.pos.x)-1,18,fl(m.pos.z)) : AIR;
+  bool can=onDuty && farmer && (work==SPROUT || work==BLOOM || work==AIR);
+  bool stir=onDuty && baker && oven(work) && at(fl(m.pos.x)-1,19,fl(m.pos.z))==AIR;
+  float reach=can || stir ? .5f-.5f*cosf(t*(2*PI/90)) : 0;
+  root=pivot(root,0,.48f,0,-reach*(farmer ? .18f : .12f)-.11f*nod);
+  root.pos=local_point(root,0,-.48f,0);
+  if (dancing) root=bank(root,-sway*.065f);
   cube(l,root,0,.82f,0,.60f,.76f,.44f,cloth);
   if (baker || farmer) cube(l,root,0,.78f,.23f,.45f,.61f,.04f,apron);
   else {
@@ -615,6 +633,18 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
   }
   cube(l,root,0,.79f,0,.62f,.11f,.46f,0x62332e);
   cube(l,root,0,1.16f,0,.66f,.16f,.52f,ivy ? 0xff84ac : kio ? GOLD : TEAL);
+  if(worker && close) {
+    // Double stitched hems, the seed pocket and the baker's towel.
+    cube(l,root,0,.508f,.249f,.454f,.041f,.024f,lit(cloth,348));
+    cube(l,root,0,.778f,.252f,.156f,.112f,.054f,GOLD);
+    cube(l,root,0,.778f,.282f,.078f,.052f,.036f,0x462842);
+    cube(l,root,-.131f,.954f,.267f,.168f,.14f,.039f,lit(apron,187));
+    cube(l,root,-.131f,1.013f,.284f,.171f,.039f,.024f,WHITE);
+    if(baker) {
+      cube(l,root,.19f,.63f,.267f,.134f,.31f,.067f,0xffeab2);
+      cube(l,root,.19f,.535f,.304f,.132f,.036f,.015f,0xd45144);
+    }
+  }
   // Pip's mail satchel and brass sun clasp match the parcels. Raise a
   // hand on arrival, then settle into an occasional greeting at camp.
   float hello=0;
@@ -633,26 +663,41 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
     }
   }
   for (int i=-1;i<=1;i+=2) {
-    Joint leg=pivot(root,i*.16f,.49f,0,step*i);
+    float kick=step*i+.48f*fmaxf(0,sway*i)*spring;
+    Joint leg=pivot(hips,i*.16f,.49f,0,kick);
     cube(l,leg,0,-.21f,0,.24f,.46f,.30f,0x483347);
-    float wave=m.wait && i==1 ? 1.7f+.4f*sinf(beat*.36f) : .43f;
+    if(worker && close) {
+      cube(l,leg,0,-.411f,.041f,.242f,.152f,.339f,0x603438);
+      cube(l,leg,0,-.459f,.044f,.252f,.051f,.35f,0x352433);
+    }
+    float wave=m.wait && i==1 ? 1.7f+.4f*sinf(t*(2*PI/18)) : .43f;
     bool selling=!portrait && !m.wait && i==1 && (farmer || baker) && (market_hours() || fair) &&
                  fabsf(m.pos.z-64.5f)<.1f;
     if (portrait) wave=i==1 ? 1.22f+.25f*sinf(beat*.22f) : .56f;
-    if (onDuty && (baker || i==1)) wave+=reach*(farmer ? .91f : .72f);
+    if (can && i==1) wave=1.17f+.64f*reach;
+    if (stir) wave=i==1 ? 1.77f+.28f*reach : 1.02f+.45f*reach;
     if (dancing && i==-1) wave=1.4f+.7f*sway;
     if (selling) wave=1.24f+.13f*sinf(beat*.12f+m.pos.x);
+    if (thanks) wave=1.16f+.41f*nod;
     Joint arm=pivot(root,i*.40f,1.11f,0,wave-step*i);
+    if (dancing && i==-1) arm=bank(arm,-.66f-.5f*spring);
+    if (thanks) arm=bank(arm,-i*.61f);
     if (pip && i==1 && hello>0)
       arm=bank(arm,hello*(2.51f+.36f*sinf(beat*.285f)));
     cube(l,arm,0,-.19f,0,.18f,.42f,.22f,lit(cloth,310));
     cube(l,arm,0,-.44f,0,.17f,.16f,.18f,skin);
+    if(worker && close) cube(l,arm,0,-.337f,0,.19f,.068f,.23f,fair ? GOLD : apron);
+    if(i==1 && close && (can || stir)) {
+      Joint hand=pivot(arm,0,-.434f,0,-wave+step*i);
+      if (can) watering_can(l,pivot(hand,0,-.178f,-.025f,0),reach,t);
+      else kitchen_spoon(l,hand,reach);
+    }
     if (selling) {
       cube(l,arm,0,-.55f,.12f,.27f,.24f,.24f,tint[farmer ? WOOL : fair ? LAMP : COPPER]);
       cube(l,arm,0,-.55f,.12f,.055f,.25f,.25f,farmer ? TEAL : GOLD);
     }
   }
-  Joint head=pivot(root,0,1.43f,0,.05f*sinf(beat*.09f)-.18f*reach);
+  Joint head=pivot(root,0,1.43f,0,.05f*sinf(t*(2*PI/70))-.18f*reach-.22f*nod);
   cube(l,head,0,0,0,.5f,.47f,.47f,skin);
   cube(l,head,0,.23f,0,kio ? .58f : .86f,.09f,kio ? .56f : .8f,ivy ? 0x47784d : GOLD);
   cube(l,head,0,.33f,0,.5f,.17f,.49f,kio ? 0x293650 : baker ? WHITE : farmer ? 0x228755 : 0xeb9238);
@@ -666,6 +711,28 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
     for (int side=-1;side<=1;side+=2) {
       cube(l,head,.24f*side,.055f,-.057f,.069f,.239f,.346f,0x68343b);
       cube(l,head,.134f*side,.107f,.242f,.111f,.029f,.05f,0x693445);
+    }
+  }
+  if(worker) {
+    if(close) {
+      D hair=ivy ? 0x30223c : kio ? 0x472539 : farmer ? 0xf1dcc0 : 0xb99160;
+      cube(l,head,0,.063f,-.183f,.52f,.27f,.167f,hair);
+      for(int j=-1;j<=1;j+=2) {
+        cube(l,head,.244f*j,.086f,.042f,.052f,.198f,.249f,hair);
+        cube(l,head,.249f*j,-.018f,.015f,.076f,.108f,.129f,skin);
+        if(!kio) {
+          cube(l,head,.12f*j,.097f,.243f,.102f,.024f,.028f,hair);
+          cube(l,head,.158f*j,-.058f,.243f,.084f,.03f,.025f,ivy ? 0xc0635c : 0xe47a5b);
+        }
+      }
+      cube(l,head,0,.258f,0,.54f,.054f,.523f,ivy ? PINK : kio ? 0xc84d36 : farmer ? 0x115953 : 0xd85642);
+    }
+    if(friend) favor_pin(l,head,id-6);
+    if(fair) {
+      Joint flower=bank(pivot(head,.239f,.314f,.2f,0),.785f+.17f*sway);
+      cube(l,flower,0,0,0,.161f,.161f,.081f,farmer ? 0xfc4871 : 0x2ebeaf);
+      cube(l,flower,0,0,.049f,.094f,.094f,.051f,GOLD);
+      cube(l,flower,0,0,.074f,.047f,.046f,.023f,WHITE);
     }
   }
   if (baker && !kio) cube(l,head,0,.45f,0,.62f,.18f,.57f,WHITE);
@@ -682,8 +749,9 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
       cube(l,head,i*.126f,.042f,.278f,.171f,.117f,.06f,TEAL);
       cube(l,head,i*.15f,.059f,.31f,.073f,.038f,.015f,WHITE);
     } else {
-      float blink=(beat+id*37)%119<4 ? .021f : .083f;
+      float blink=thanks || (beat+id*37)%119<4 ? .021f : .083f;
       cube(l,head,i*.12f,.02f,.24f,.063f,blink,.045f,INK);
+      if (close && blink>.05f) cube(l,head,i*.12f-.01f,.039f,.264f,.021f,.023f,.009f,WHITE);
     }
     if (ivy) cube(l,head,i*.238f,-.052f,-.011f,.114f,.397f,.396f,0x30223c);
   }

@@ -21,6 +21,9 @@ static void start_cooking(int oven) {
     if (chosen<0) chosen=d;
     if (!s.cook[me].best[d]) { chosen=d;break; }
   }
+  // Keep a pinned supper first even if the pack is still short.
+  int visit=tracking-VISIT_ROUTE;
+  if (visit_open(visit)) chosen=visit;
   p->order.dish=max(0,chosen);
   if (chosen==REEF_POT) p->order.fish=p->fish;
   freeze=1;
@@ -105,8 +108,15 @@ static void cook_button(int b,D now) {
     }
     return;
   }
-  if (b || (p->step && now-p->start<TOSS_MS)) return;
-  if (p->screen==TASTE) { confirm_dish();return; }
+  if (p->step && now-p->start<TOSS_MS) return;
+  if (p->screen==TASTE) {
+    bool visit=b==2 && visit_open(a->dish);
+    if (b && !visit) return;
+    confirm_dish();
+    if (visit && page==PLAY) tracking=VISIT_ROUTE+a->dish;
+    return;
+  }
+  if (b) return;
   int step=p->step;
   // Score the mark the player saw on the last frame, even at the end
   // of a gold window. Discard a stale frame after a long suspension.

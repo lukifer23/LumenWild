@@ -26,6 +26,16 @@ static void back_to_trade(void) {
   for (int j=0;j<dealCount;j++) if (deals[j]==saved) { cur=j; return; }
   msg(self(),"OFFER CHANGED   CHECK THE LIST");
 }
+static void visit_friend(void) {
+  int d=speaker-6;
+  if (shared(d)) {
+    giftReturn=dealCount ? deals[cur] : -1;
+    openpage(PLANS);cur=MOSS_MILL+d;
+  } else if (can_share(speaker)) {
+    if ((client || listenfd>=0) && next.op) { msg(self(),"WAIT FOR CREW UPDATE");return; }
+    sendop(SHARE_MEAL,d);
+  } else track_visit(d);
+}
 static void talk_menu(int dy,int ok,int back,int tab) {
   if (back) {
     if (talkTips) { talkTips=false; return; }
@@ -85,8 +95,13 @@ static void conversation(D beat) {
   const char *line=camp ? parcel_count()==4 ? "CINDER LOVES THE TRAILS." :
         s.parcel[0] && glow_rank()==2 ? "FOLLOW THE ROADS TO MY PARCELS." :
         glow_rank()==2 ? "THE MOTHS KEEP YOUR PATH LIT." : "TAKE BERRIES TO THE MINE MOTHS." :
+      can_share(speaker) ? (const char *[]){"A BUN FOR THE ROAD?","TOAST WITH SUNFRUIT GLAZE!",
+                                           "I SMELL THE TIDE.","MOON TART! MY FAVORITE."}[speaker-6] :
+      shared(speaker-6) && m->wait>45 ? (const char *[]){"MY MILL SOWS ITS OWN SEED.","LET US BAKE SIDE BY SIDE.",
+                                                     "BUILD MY GALLERY AT SEA.","PLAY OUR SONG AT HOME."}[speaker-6] :
       job ? job->name : night_market(town) ? "DANCE WITH US UNTIL SUNRISE." :
-      farmer ? speaker<8 ? "THE CANAL KEEPS MY ROOTS COOL." : "I SWAP CEDAR FOR LIVING HEDGES." :
+      farmer ? speaker<8 ? "THE CANAL KEEPS MY ROOTS COOL." : "BRING CANOPY FOR CEDAR." :
+      stage>=2 ? "TRY Y AT MY GLAZED OVEN." :
                speaker<8 ? "I CAN HELP BAKE YOUR PIES." : "I MELT SAND INTO GLASS.";
   text(91,39,WHITE,1,"%s",line);
   if (camp) text(91,60,DIM,1,"MOTHS %d/2   PARCELS %d/4",glow_rank(),parcel_count());
@@ -143,19 +158,39 @@ static void conversation(D beat) {
                    route==TRACK_PLACE+CAMP ? "CAMP" : "REQUEST";
   text(-1,203,WHITE,1,"X %s %s   %s",tracking==route ? "UNTRACK" : "TRACK",name,
        talkTips ? "UP DOWN ITEM" : "Y TIPS   A TRADE   B BACK");
-  text(-1,221,DIM,1,"%s",client || listenfd>=0 ? "ONLINE   TIME CONTINUES" : "WORLD PAUSED");
+  if (camp) text(-1,221,DIM,1,"%s",client || listenfd>=0 ? "ONLINE   TIME CONTINUES" : "WORLD PAUSED");
+  else {
+    int d=speaker-6;
+    if(shared(d)) text(13,221,TEAL,1,"R1 VIEW %s",shapes[MOSS_MILL+d]);
+    else if(can_share(speaker)) text(13,221,GOLD,1,"R1 SHARE %s   FREE",dishes[d].name);
+    else text(13,221,TEAL,1,"R1 %s %s",tracking==VISIT_ROUTE+d ? "UNTRACK" : "TRACK",dishes[d].name);
+    text(212,221,DIM,1,"%s",client || listenfd>=0 ? "ONLINE   LIVE" : "WORLD PAUSED");
+  }
 }
 
 // The same worker and quote as the tracked line on the HUD. Hide the
 // marker behind walls and outside the current drawing range.
 static void village_marker(Player *cam) {
-  if (tracking<1 || tracking>2 || s.crit[6].kind!=FARMER) return;
-  int town=tracking-1,stage=s.trust[town];
-  if (stage>=LEN(projects)) return;
-  const Project *job=projects+stage;
-  Mob *m=s.crit+6+2*town+(job->role==BAKER);
+  V q;
+  bool ready;
+  if (visit_route(tracking)) {
+    int d=tracking-VISIT_ROUTE;
+    if (!visit_open(d)) return;
+    Visit goal=supper_stop(d);
+    q=goal.q;
+    q.y+=goal.speaker<0 ? 1.52f : 2.36f;
+    ready=goal.kind==VISIT_TABLE;
+  } else {
+    if (tracking<1 || tracking>2 || s.crit[6].kind!=FARMER) return;
+    int town=tracking-1,stage=s.trust[town];
+    if (stage>=LEN(projects)) return;
+    const Project *job=projects+stage;
+    q=s.crit[6+2*town+(job->role==BAKER)].pos;
+    q.y+=2.36f;
+    ready=self()->inv[job->deal.pay]>=job->deal.cost;
+  }
   Lens l=lens(cam);
-  V q=add(m->pos,v(0,2.36f+.075f*sinf(s.tick*.13f),0));
+  q.y+=.075f*sinf(s.tick*.13f);
   V delta=add(q,mul(l.eye,-1));
   float z=dot(delta,l.forward);
   if (z<2 || z>farclip || fabsf(dot(delta,l.right))>z*.88f ||
@@ -166,7 +201,6 @@ static void village_marker(Player *cam) {
   q=add(q,mul(add(l.right,v(0,-.89f,0)),.81f*side));
   if (solid(get(q))) return;
   Joint gem=bank(upright(q,cam->yaw),PI*.25f);
-  bool ready=self()->inv[job->deal.pay]>=job->deal.cost;
   float r=limit(z*.048f,.16f,.41f);
   cube(l,gem,0,0,0,r*1.42f,r*1.42f,.05f,INK);
   cube(l,gem,0,0,-.036f,r,r,.06f,ready ? TEAL : GOLD);

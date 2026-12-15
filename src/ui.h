@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=20 };
+enum { GUIDE_PAGES=22 };
 enum {
   TITLE,
   CREATE,
@@ -26,7 +26,8 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
   "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
   "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN", "TRAIL TENT", "GLASS SPIRE",
-  "CEDAR RAIL", "RAIL RUN", "SUN RAIL", "BELL STOP"};
+  "CEDAR RAIL", "RAIL RUN", "SUN RAIL", "BELL STOP",
+  "MOSS MILL", "PIE SHOP", "REEF GALLERY", "MOON STAGE"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot;
@@ -35,7 +36,7 @@ static void drafting_hud(Player *p);
 static int pattern, tracking, crewCheck, lastShownDeath=-1;
 // Reserve the top half of a local route byte for the moving targets.
 // The beacon keeps its original code so its Atlas toggle is shared.
-enum { LINE_ROUTE=127, TRIP_ROUTE=128 };
+enum { LINE_ROUTE=127, TRIP_ROUTE=128, VISIT_ROUTE=LINE_ROUTE-DISHES };
 static int trip_route(int i) { return i==TRIP_DAWN ? 3 : TRIP_ROUTE+i; }
 static bool outing_route(int n) { return (unsigned)(n-TRIP_ROUTE)<TRIP_DAWN; }
 static int tracked_trip(void) {
@@ -53,7 +54,7 @@ static struct {
   int returnRow,reward,latest,planFrom;
   bool showing,observing,spread;
 } journal;
-static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1;
+static int buildTurns,previewTurns,planItem,planReturn=-1,tradeReturn=-1,giftReturn=-1;
 static int paletteBack,paletteReturn=-1;
 static bool palettePlans;
 static int pinnedRecipe=-1,lastIsland;
@@ -111,7 +112,7 @@ static void openpage(int i) {
     builder.on=false;
   }
   if (i!=BOOK) paletteReturn=-1;
-  if (i!=PLANS && i!=BOOK) { palettePlans=false; journal.planFrom=0; }
+  if (i!=PLANS && i!=BOOK) { palettePlans=false; journal.planFrom=0; giftReturn=-1; }
   if (i==PLAY) ribbon=(HudMemory){0};
   if (i==MAP) open_chart();
   if (i!=BOOK) planReturn=tradeReturn=-1;
@@ -281,6 +282,7 @@ static void sendop(int op, int item) {
   next.item = item;
 }
 #include "beacon.h"
+#include "supperpath.h"
 #include "chart.h"
 #include "linepath.h"
 #include "crossings.h"
@@ -354,6 +356,16 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     return;
   }
   if (page==PLANS) {
+    if (back && giftReturn>=0) {
+      if (resident_contact(self(),aim(self()))==speaker) {
+        tradeReturn=giftReturn;
+        back_to_trade();
+      } else {
+        openpage(PLAY);freeze=1;
+        msg(self(),"MOVE CLOSER TO RESUME THE VISIT");
+      }
+      return;
+    }
     if (back && journal.planFrom) {
       int row=journal.planFrom-1;
       openpage(OUTINGS);
@@ -675,6 +687,7 @@ static void trail(Player *p) {
     return;
   }
   if (outing_bearing(p)) return;
+  if (visit_route(tracking)) { supper_bearing(p); return; }
   if (tracking>=TRACK_PLACE) {
     if (tracking==TRACK_PLACE+CAVES && mine_here(p)>=0 && !at_mine_exit(p)) {
       mine_bearing(p,WANT_EXIT);
@@ -730,6 +743,9 @@ static void hud(Player *cam,bool external) {
   bool focused=outing_route(tracking) && outing_focus(p,h,target,water);
   if (builder.on && !s.loss) builder_hud(p);
   else if (!training && !challenging(me) && !focused) trail(p);
+  // Keep the compass, but give the resident one clear prompt when
+  // we are close enough to hand over the tracked dish.
+  if (hello>=6 && tracking==VISIT_ROUTE+hello-6 && can_share(hello)) needle.line[0]=0;
   if (needle.line[0]) caption(50,needle.color,needle.line);
   if (!builder.on && !s.loss && !training && !challenging(me) && pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
   if (diskFault || writer.thread) {
@@ -797,7 +813,8 @@ static void hud(Player *cam,bool external) {
   } else if (hello>=0) {
     char line[52];
     Trade deal=offer(s.crit+hello,p->belt[p->slot]);
-    if (target==hello && deal.pay && deal.pay==p->belt[p->slot])
+    if (can_share(hello)) snprintf(line,sizeof line,"%s   Y TALK THEN R1 SHARE %s",resident(hello),dishes[hello-6].name);
+    else if (target==hello && deal.pay && deal.pay==p->belt[p->slot])
       snprintf(line,sizeof line,"%s  Y TALK   L2 %d %s FOR %d %s",resident(hello),
                deal.cost,names[deal.pay],deal.count,names[deal.product]);
     else snprintf(line,sizeof line,"%s   Y TALK AND TRADE",resident(hello));
@@ -865,14 +882,18 @@ static void hud(Player *cam,bool external) {
       if (a==VEIN) label="R2 BREAK SALT FOR GLASS";
       if (a==PRISM || a==GLEAM) label="L2 FLIP WITH NEIGHBORS";
       if (a==CHEST) label="L2 OPEN VAULT   B AND L2 BUILD";
-      if (a==FRUIT) label=nourished(me,BERRY_BUN) ? "L2 HARVEST   BUN BONUS +2" : bee_garden(h.k) ? "L2 HARVEST   BEE BONUS +1" : "L2 HARVEST SUNFRUIT";
+      if (a==FRUIT) label=self_sown(h.k) ? "L2 HARVEST AND REPLANT" : nourished(me,BERRY_BUN) ? "L2 HARVEST   BUN BONUS +2" : bee_garden(h.k) ? "L2 HARVEST   BEE BONUS +1" : "L2 HARVEST SUNFRUIT";
       if (a==STAR && !p->inv[PICK]) label="SUNSTONE - NEED A DRILL";
       if (a==HEART) label=s.seals<3 ? "FIND 3 SEALS - SELECT THEN LEFT" :
         p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
       if (a==BEAM) label="DAWN RESTORED";
       if (a==SHELF) label="L2 READ A TIP   R2 MINE";
       if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
-      if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
+      if (a==MUSIC_BOX || a==MUSIC_ON) {
+        bool stage=stage_facing(h.k%W,h.k/(W*W),h.k/W%W)>=0;
+        label=stage ? a==MUSIC_BOX ? "L2 PLAY MOON STAGE" : "L2 STOP MOON STAGE" :
+              a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
+      }
       if (a==LAMP && tank_block(h.k)) label="Y AT GLASS   REMOVE THE FISH FIRST";
       if (a==OVEN) {
         int count=pie_yield(h.k);
@@ -985,7 +1006,7 @@ static void guide(void) {
       {"VILLAGES ON THE CAMP ROAD", "WEST 43 64     EAST 85 64",
        "Y TALK   X TRACK THE CURRENT JOB", "Y IN TRADES FOR TIPS AND RECIPES",
        "L2 HARVEST GOLD SUNFRUIT", "MOSS BUYS FRUIT FOR PLANKS",
-       "OVEN L2   1 FRUIT AND 1 PLANK", "TAKE TWO PIES WHEN GOLD",
+       "OVEN L2   1 FRUIT AND 1 PLANK", "2 PIES   GLAZED 3 PIES OR Y TO COOK",
        "SOL BUYS PIES FOR COPPER", "SOL TRADES STONE FOR BRICKS",
        "STORMS   WEAR CLOAK OR SHELTER"},
       {"NIGHT WISPS   EXPEDITION AND RUSH","R2 OR RIGHT ON D PAD   HOLD TO HIT",
@@ -1089,7 +1110,19 @@ static void guide(void) {
        "A GO   R2 FAST   L2 BRAKE   B OFF","L1 LEFT   UP STRAIGHT   R1 RIGHT",
        "CHOOSE BEFORE THE NEXT SWITCH","X REVERSE   Y WHISTLE   SELECT GUIDE",
        "START AT THE DEPOT AND FIND THE MAIL","PASS ALL THREE LETTERS THEN GO HOME",
-       "EARN THE CONDUCTOR SUIT FOR YOUR CREW"}};
+       "EARN THE CONDUCTOR SUIT FOR YOUR CREW"},
+      {"WIND AND HEARTH   4 JOBS IN EACH TOWN",
+       "GIVE 4 CUT STONE TO MOSS OR IVY","THE PUMP DOUBLES GROWTH IN GARDENS",
+       "GIVE 3 GLASS TO SOL OR KIO","TRY THEIR OVENS OR BUILD A BAKEHOUSE",
+       "AT HOME HANG 3 GLASS OVER AN OVEN","LEAVE ONE AIR BLOCK ABOVE THE HEAT",
+       "L2 FOR 3 PIES   Y FOR THE COOKBOOK","ARROWS CHOOSE   X FISH   Y SLOW",
+       "TAP A IN GOLD TO ADD 30 SECONDS","MISSES STILL COOK   B CANCELS FREE"},
+      {"SHARE A MEAL   EARN A PLAN",
+       "MOSS   BERRY BUN    SELF SEEDING MILL","SOL    SUN TOAST    TWIN OVEN SHOP",
+       "IVY    REEF POT     FIVE FISH TANKS","KIO    MOON TART    FESTIVAL STAGE",
+       "AT THE PLATE   A EAT OR X EAT AND TRACK","VISIT WHILE THE EFFECT IS ACTIVE",
+       "Y TALK   R1 SHARE   KEEP YOUR BONUS","R1 AGAIN TO VIEW THEIR PLAN",
+       "OR START THEN L1   UP FOR GIFT PLANS","Y ON A LOCKED GIFT TO TRACK IT"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1124,8 +1157,8 @@ static void atlas(void) {
       return;
     }
     if (s.trust[0]==FRIENDS || s.trust[1]==FRIENDS) {
-      text(-1,181,WHITE,1,"NEW OVEN RECIPE   10 MOSAIC");
-      text(-1,194,TEAL,1,"4 CUT STONE AND 2 GLASS");
+      text(-1,181,WHITE,1,"Y AT THE GLAZED OVEN   REEF POT");
+      text(-1,194,TEAL,1,"LIGHT THE MARKET TO COOK MOON TART");
       return;
     }
     text(-1,181,WHITE,1,"%s",market_hours() ? "GROWER 3 CEDAR / BAKER 4 BRICKS" :

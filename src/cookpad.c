@@ -2,7 +2,7 @@
 // timing, service and outfit reward use SDL in the actual game.
 #define LW_DUEL_TEST
 #define LW_PAD_TEST
-#define LW_CLIP_SECONDS 42
+#define LW_CLIP_SECONDS 52
 #define main lumenwild_entry
 #include "main.c"
 #undef main
@@ -20,13 +20,13 @@ static bool aim_toward(V target) {
 }
 static bool walk_to_point(V q) {
   walk_stick(q);
-  return hypotf(self()->pos.x-q.x,self()->pos.z-q.z)<.071f;
+  return hypotf(self()->pos.x-q.x,self()->pos.z-q.z)<.07f;
 }
 static void duel_frame(double hz) {
   D now=millis();
   if (!begin) begin=now;
   Player *p=self();
-  if (now-begin>57000) {
+  if (now-begin>64000) {
     fprintf(stderr,"Kitchen timeout stage %d page %d pos %.2f %.2f %.2f turn %.2f %.2f served %u step %d %s\n",
             stage,page,p->pos.x,p->pos.y,p->pos.z,p->yaw,p->pitch,s.cook[0].served,kitchen.step,notice);
     abort();
@@ -77,27 +77,46 @@ static void duel_frame(double hz) {
       mistakes+=FLIPS-flip_count(&kitchen.order);
       if (ms>847 && !kitchen.order.number) fire(true);
       if(ms<1270) return;
-      tap(0);break;
+      tap(kitchen.order.dish==MOON_TART ? 2 : 0);break;
     case 9:
       if (ms<834) return;
       assert(page==PLAY && !p->fly && p->ground && !p->mine && aim(p).k==oven && world[oven]==OVEN);
       assert(s.cook[me].served==kitchen.order.number+1 && p->inv[BOARD]==16-(int)s.cook[me].served);
       if (s.cook[me].served<DISHES) {stage=5;return;}
-      assert(outfit_ready(PASTRY_CHEF));
-      tap(2);break;
-    case 10:assert(page==BAG);tap(2);break;
-    case 11:assert(page==GEAR);tap(3);break;
-    case 12:assert(page==STYLE);tap(11);break;
-    case 13:assert(style_id(cur)==PASTRY_CHEF);tap(0);break;
-    case 14:if (ms<890)return;assert(s.outfit[me]==PASTRY_CHEF);tap(10);break;
-    case 15:if (ms<414)return;tap(10);break;
-    case 16:if (ms<462)return;tap(1);break;
-    case 17:tap(1);break;
-    case 18:assert(page==PLAY);if (!aim_toward(v(85.5f,20.49f,62.5f)))return;tap(6);break;
-    case 19:assert(page==PAUSED);tap(2);break;
-    case 20:
+      assert(outfit_ready(PASTRY_CHEF) && tracking==VISIT_ROUTE+MOON_TART);
+      break;
+    case 10:
+      if (!walk_to_point(v(86.5f,18,64.5f))) return;
+      break;
+    case 11:
+      if (!aim_toward(add(s.crit[9].pos,v(0,1.21f,0)))) return;
+      break;
+    case 12:
+      if(ms<1350)return;
+      assert(page==PLAY && resident_contact(p,aim(p))==9 && can_share(9));
+      tap(3);break;
+    case 13:if(ms<1160)return;assert(page==TALK && speaker==9);tap(10);break;
+    case 14:if(ms<1300)return;assert(page==TALK && shared(MOON_TART) && !tracking);tap(10);break;
+    case 15:if(ms<1825)return;assert(page==PLANS && cur==MOON_STAGE && unlocked(cur));tap(1);break;
+    case 16:assert(page==TALK && speaker==9);tap(1);break;
+    case 17:if(ms<1330)return;assert(page==PLAY);tap(2);break;
+    case 18:assert(page==BAG);tap(2);break;
+    case 19:assert(page==GEAR);tap(3);break;
+    case 20:assert(page==STYLE);tap(11);break;
+    case 21:assert(style_id(cur)==PASTRY_CHEF);tap(0);break;
+    case 22:if (ms<890)return;assert(s.outfit[me]==PASTRY_CHEF);tap(10);break;
+    case 23:if (ms<414)return;tap(10);break;
+    case 24:if (ms<462)return;tap(1);break;
+    case 25:tap(1);break;
+    case 26:
+      assert(page==PLAY);
+      if (!walk_to_point(v(85.5f,18,68.5f)))return;
+      if (!aim_toward(v(85.5f,19.18f,62.5f)))return;
+      tap(6);break;
+    case 27:assert(page==PAUSED);tap(2);break;
+    case 28:
       if(ms<1455)return;
-      assert(page==PLAY && third && s.outfit[me]==PASTRY_CHEF && s.cook[me].left);
+      assert(page==PLAY && third && shoulder_view(&(Player){0},p) && s.outfit[me]==PASTRY_CHEF && s.cook[me].left);
       { SDL_Event e={.type=SDL_QUIT};assert(SDL_PushEvent(&e)==1); }
       break;
     default:return;
@@ -127,12 +146,12 @@ int main(int argc,char **argv) {
   assert(!lumenwild_entry(3,args));
   write_clip(argv[1]);
   printf("Supper %d intervals, %d late, %d table frames, %d/12 stars\n",frames,late,menuFrames,marks-mistakes);
-  assert(stage==21 && marks==12 && mistakes<=1 && menuFrames>550 && frames>30);
+  assert(stage==29 && marks==12 && mistakes<=1 && menuFrames>550 && frames>30);
   assert(scorePeak>1000 && fxPeak>1000);
   assert(openworld(argv[1],5,0,1)==1 && valid(&s) && !movedOnLoad);
-  assert(s.cook[0].served==4 && nourished(0,MOON_TART) && s.outfit[0]==PASTRY_CHEF);
+  assert(shared(MOON_TART) && !tracking && s.cook[0].served==4 && nourished(0,MOON_TART) && s.outfit[0]==PASTRY_CHEF);
   assert(!s.anglers[0].fish && self()->inv[FRUIT]==4 && self()->inv[BUSH]==2 && self()->inv[BEAN]==3);
   closeworld();
   free(movie);
-  puts("PASS SDL earned night market, stick approach, Y recipes, slow and normal A timing, cook four dishes, fit chef outfit, shoulder and reopen");
+  puts("PASS SDL earned night market, stick approach, Y recipes, slow and normal A timing, cook four dishes, X track and R1 share then view gift, fit chef outfit, shoulder and reopen");
 }

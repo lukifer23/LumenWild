@@ -4,7 +4,7 @@
 // A stale action must not fall through to a new trade, building, or
 // consuming a second batch of ingredients. The host re-aims after moving.
 // 0..7 are material receipts, 8 is a trade, 9 a creature, A a
-// cast, B a reel, C/D an oven. A zero receipt is ordinary building.
+// cast, B a reel, C an oven, D a harvest. A zero receipt is ordinary building.
 _Static_assert(MATERIALS<=128 && MAX_CELLS<=(1<<22) && FISH_KINDS<=15,"tap fields");
 enum { CAST_TAP=10, REEL_TAP=11 };
 static D use_quote(Player *p,Hit h) {
@@ -32,6 +32,7 @@ static D use_quote(Player *p,Hit h) {
     if (lake>=0) return (D)CAST_TAP<<28 | (D)lake | (D)lure()<<22;
   }
   if (h.k<0 || build_surface(a)) return 0;
+  if (a==FRUIT) return 0xd0000000u | (D)h.k | (D)self_sown(h.k)<<22;
   if (!oven(a)) return design_surface(h);
   // The oven's exact phase, glazing and species fit above its 22-bit
   // cell. Bit 30 separates oven receipts from other surface materials.

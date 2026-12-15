@@ -16,7 +16,7 @@
 #define HERD_MAGIC 0x464e574cU
 #define RAIL_MAGIC 0x474e574cU
 #define MAGIC 0x484e574cU
-_Static_assert(offsetof(State,cook)==3220 && sizeof(State)==3268,"preserve v16 body");
+_Static_assert(offsetof(State,cook)==3220 && sizeof(State)==3272,"preserve v16 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
 _Static_assert(offsetof(State,herd)==2848,"preserve v14 body");
 _Static_assert(offsetof(State,tides)==2704,"preserve v13 body");
