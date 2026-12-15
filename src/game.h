@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.0"
+#define LUMENWILD_VERSION "5.1"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -87,6 +87,8 @@ static void rain(Player *cam) {
 #include "fieldpages.h"
 #include "harbor.h"
 #include "register.h"
+#include "postdesk.h"
+#include "postview.h"
 #include "beltpage.h"
 #include "beltview.h"
 #include "renewal.h"
@@ -117,6 +119,7 @@ static void rain(Player *cam) {
 static void paint(void) {
   houseBeat.live=false;
   if(kitDesk.open) { kit_panel();return; }
+  if(page==POST_DESK) { sign_panel();return; }
   if(page==COVE_LOG) { covelog_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400);return; }
   if(page==COURSE_CARD) { clock_panel();return; }
   if(page==GUESTBOOK) { room_panel(liveEffects ? millis() : s.tick*33u);return; }
@@ -225,6 +228,7 @@ static void paint(void) {
       if (sky.active) flight_scene(&cam);
       else if (!training && !s.loss && !down(me)) {
         if (s.far.layout) voyage_scene(&cam);
+        if(liveEffects && flags.count) post_flourish(lens(&cam),renderFraction);
         pilot_marker(&cam);
         windwake(&cam);
         gate_scene(&cam,liveEffects ? renderFraction : 1);
@@ -437,7 +441,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -469,6 +473,9 @@ static void trigger_edge(int t) {
   if (freeze) return;
   if(kitDesk.open) { kit_button(t ? 16 : 15);return; }
   if(page==STUDIO) { studio_history(t);return; }
+  if(page==PAUSED && !t && !training && !sky.active && !aloft(me) && !riding(me) && !down(me) && !s.loss) {
+    post_directory(-1);return;
+  }
   if(page==BAG && t) { belt_page();cue(FXPack,.44f,1,0);return; }
   if(page==PLANS) {
     switch_plans(t ? 1 : -1);
@@ -516,6 +523,7 @@ static void interact(void) {
     greeting(i);
     break;
   case Y_SHELL: shell_interact(i);break;
+  case Y_POST: begin_sign(i);break;
   case Y_GRAZER: grazer_open(i,false); break;
   case Y_COURSE: clock_open(i);break;
   case Y_ROOM: room_open(i);break;
@@ -539,6 +547,11 @@ static void button(int b) {
   }
   if(b==7 && (page==PLANS || inventory_page() || (page==MY_PLANS && desk.screen==BROWSE_PLANS))) {
     open_kit();return;
+  }
+  if(page==POST_DESK) { sign_button(b);return; }
+  if(page==MAP && !cur && !marking && !mineMap && b==3 && !s.loss && !down(me) &&
+     selectedPlace>=POST_ROUTE && selectedPlace<PLACES) {
+    post_directory(selectedPlace-POST_ROUTE);return;
   }
   if(page==COVE_LOG) { covelog_button(b);return; }
   if(page==COURSE_CARD) { clock_button(b);return; }
@@ -569,7 +582,7 @@ static void button(int b) {
   if (trial_button(b)) return;
   if (page==CROSSINGS) { crossing_button(b); return; }
   if(page==MAP && b==3 && !s.loss &&
-      (cur==2 || (!cur && !marking && !mineMap && selectedPlace>=GUEST_ROUTE && selectedPlace<PLACES))) {
+      (cur==2 || (!cur && !marking && !mineMap && selectedPlace>=GUEST_ROUTE && selectedPlace<POST_ROUTE))) {
     guest_list(cur==2 ? -1 : selectedPlace-GUEST_ROUTE);
     return;
   }
@@ -865,7 +878,7 @@ static void key(SDL_Scancode k) {
     if(kitDesk.open) { button(8);break; }
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
-    } else if (page==TIDE_LOG || page==COVE_LOG || page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
+    } else if (page==TIDE_LOG || page==COVE_LOG || page==POST_DESK || page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
     break;
   case SDL_SCANCODE_Z:
   case SDL_SCANCODE_Y:
@@ -929,7 +942,7 @@ static void key(SDL_Scancode k) {
       next.bits |= FLY;
     break;
   case SDL_SCANCODE_R:
-    if (page==PLANS || page==STUDIO || kitDesk.open) trigger_edge(0);
+    if (page==PLANS || page==PAUSED || page==STUDIO || kitDesk.open) trigger_edge(0);
     if (page==MAP) atlas_herd();
     if (page == PLAY)
       next.bits |= USE;
@@ -1084,6 +1097,7 @@ static int game(int argc, char **argv) {
   const double hz=display_hz(win);
   const Uint64 freq=SDL_GetPerformanceFrequency();
   Cadence cadence={0};
+  int lastPresented=-1;
   printf("Display %.2f Hz sync %d mode %s\n",hz,synced,frameRate==FPS_HALF ? "half" : "native");
   fflush(stdout);
   while (!done) {
@@ -1110,7 +1124,10 @@ static int game(int argc, char **argv) {
       if (e.type==SDL_CONTROLLERAXISMOTION && e.caxis.axis>=4 && e.caxis.axis<=5 &&
           pad && e.caxis.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
         int t=e.caxis.axis-4;
-        if (gated_trigger(&trigger[t],&blockedTrigger[t],e.caxis.value/32768.f,freeze)) trigger_edge(t);
+        if (gated_trigger(&trigger[t],&blockedTrigger[t],e.caxis.value/32768.f,freeze)) {
+          cadence.changed=true;
+          trigger_edge(t);
+        }
       }
       if (e.type == SDL_WINDOWEVENT &&
           e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -1141,9 +1158,12 @@ static int game(int argc, char **argv) {
         if (e.key.keysym.scancode == SDL_SCANCODE_A) strafeLeft = held;
         if (e.key.keysym.scancode == SDL_SCANCODE_D) strafeRight = held;
       }
-      if (e.type == SDL_CONTROLLERBUTTONDOWN && !freeze)
+      if (e.type == SDL_CONTROLLERBUTTONDOWN && !freeze) {
+        cadence.changed=true;
         button(e.cbutton.button);
+      }
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !freeze) {
+        cadence.changed=true;
         if (page != PLAY || riding(me) || draftMode==BOX_MARK || e.key.keysym.scancode < SDL_SCANCODE_RIGHT ||
             e.key.keysym.scancode > SDL_SCANCODE_UP)
           key(e.key.keysym.scancode);
@@ -1202,6 +1222,7 @@ static int game(int argc, char **argv) {
     else if (kitDesk.open) screen+=100*(1+!!kitDesk.quote);
     else if (catalogOrigin>=0 || indexCursor>=0) screen+=300;
     else if (page==BELTS) screen+=100*rack.page;
+    else if (page==POST_DESK) screen+=100*signDesk.mode;
     else if (page==COURSE_CARD) screen+=100*courseCard.tab;
     else if (page==GUESTBOOK) screen+=100*stay.mode;
     else if (page==STUDIO) screen+=100*studio.mode;
@@ -1211,9 +1232,16 @@ static int game(int argc, char **argv) {
     else if ((page==CREW || page==LOST_LINK) && copyTo) screen+=100;
     int direction=menu_motion(&navigation,screen,tuning ? 0 : menu_axis(0),tuning ? 0 : menu_axis(1),held_menu_key(k),now,
                               page==MAP && !cur && marking);
-    if (direction) button(direction);
-    for (int t=0;t<2;t++)
-      if (gated_trigger(&trigger[t],&blockedTrigger[t],axis(4+t),freeze)) trigger_edge(t);
+    if (direction) {
+      cadence.changed=true;
+      button(direction);
+    }
+    for (int t=0;t<2;t++) {
+      if (gated_trigger(&trigger[t],&blockedTrigger[t],axis(4+t),freeze)) {
+        cadence.changed=true;
+        trigger_edge(t);
+      }
+    }
     pump();
     if (neterr) link_interrupted();
     if (draftMode && !free_to_plan()) {
@@ -1460,6 +1488,7 @@ static int game(int argc, char **argv) {
     lodge_feedback(&guestEvents);
     race_feedback(&runEvents);
     reef_feedback(&reefEvents);
+    post_feedback();
     if (finish_write(false)<0) msg(self(),"SAVE FAILED - CHECK FREE SPACE");
     if (savefile[0] && !client && dirty && !writer.thread &&
         (milestone || now - autosave >= 35000)) {
@@ -1479,7 +1508,9 @@ static int game(int argc, char **argv) {
       SDL_Delay(client || listenfd>=0 ? 10 : 32);
       continue;
     }
+    if (lastPresented!=page) cadence.changed=true;
     if (frame_due(&cadence,SDL_GetPerformanceCounter(),freq,hz,synced)) {
+      lastPresented=page;
       if (page == PLAY && !sky.active) {
         mining = digging || (struck && now-struck < 210 && now-struck < now-placed);
         D start = mining ? struck : placed;

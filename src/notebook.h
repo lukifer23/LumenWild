@@ -88,6 +88,10 @@ static void restore_route(bool fresh) {
     tracking=trip_done(b.route-TRIP_ROUTE) ? 0 : b.route;
     return;
   }
+  // Don't point at a different post after a crew member erases and
+  // reuses a slot. The original notebook already stored a nonzero flag.
+  int post=b.route-TRACK_PLACE-POST_ROUTE;
+  if ((unsigned)post<POSTS && b.used!=s.posts[post].edition) return;
   if (b.route>=TRACK_PLACE && (b.route>=TRACK_PLACE+PLACES || !place(b.route-TRACK_PLACE).name)) return;
   tracking=b.route;
 }
@@ -101,6 +105,11 @@ static bool remember_route(void) {
   lastIsland=slot;
   if(kitPin.kit.count && !store_kit_pin()) return false;
   Bookmark b={s.seed,s.mode,tracking,kitPin.kit.count ? 255 : pinnedRecipe+1,1};
+  int post=tracking-TRACK_PLACE-POST_ROUTE;
+  if ((unsigned)post<POSTS) {
+    if (s.posts[post].base) b.used=s.posts[post].edition;
+    else b.route=0;
+  }
   if (valid && (int)book.last==slot && !memcmp(book.island+slot-1,&b,sizeof b)) return true;
   book.last=slot;
   book.island[slot-1]=b;

@@ -22,7 +22,8 @@
 #define SONG_MAGIC 0x4c4e574cU
 #define LODGE_MAGIC 0x4d4e574cU
 #define RUN_MAGIC 0x4e4e574cU
-#define MAGIC 0x4f4e574cU
+#define REEF_MAGIC 0x4f4e574cU
+#define MAGIC 0x504e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -42,8 +43,9 @@ _Static_assert(sizeof(Sunbrace)==12 && offsetof(State,songs)==3328,"v20 Sunbrace
 _Static_assert(offsetof(State,guests)==3616,"v21 song book");
 _Static_assert(offsetof(State,runs)==3696,"v22 lodge register");
 _Static_assert(offsetof(State,reef)==4004,"v23 bell courses");
-_Static_assert(sizeof(State)==4080,"v24 turtle coves");
-#define WIRE_REV 47
+_Static_assert(offsetof(State,posts)==4080,"v24 turtle coves");
+_Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && sizeof(State)==4416,"v25 signed posts");
+#define WIRE_REV 48
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -118,7 +120,8 @@ static const SaveFormat save_formats[]={
   {SONG_MAGIC,    offsetof(State,guests),"46"},
   {LODGE_MAGIC,   offsetof(State,runs),"47"},
   {RUN_MAGIC,     offsetof(State,reef),"48"},
-  {MAGIC,         sizeof(State),"50"}
+  {REEF_MAGIC,    offsetof(State,posts),"50"},
+  {MAGIC,         sizeof(State),"51"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -143,7 +146,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->reef.visited ? MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
+  D magic=have_posts(state) ? MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
           state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
@@ -338,7 +341,7 @@ static bool valid(State *t) {
       (guide->hp>FOUND_ORE || guide->pos.x!=GROVE_X+.5f ||
        guide->pos.y!=GROVE_Y || guide->pos.z<dig_stop ||
        guide->pos.z>TRAIL_HEAD+.5f || (unsigned)guide->wait>90)) return false;
-  return valid_families(t) && valid_run_book(t) && valid_lodgers(t) && valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
+  return valid_posts(t) && valid_families(t) && valid_run_book(t) && valid_lodgers(t) && valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
@@ -349,7 +352,7 @@ static bool decode(U *a, int n, State *preview, D magic) {
   int cells=volume_of(&t);
   if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work) || !valid_hall_blocks(&t,work) ||
       !valid_rooms(&t,(BlockRead){.blocks=work}) || !valid_run_tiles(&t,(BlockRead){.blocks=work}) ||
-      !valid_coves(&t,(BlockRead){.blocks=work}))
+      !valid_coves(&t,(BlockRead){.blocks=work}) || !valid_post_sites(&t,(BlockRead){.blocks=work}))
     return false;
   int devices=0;
   for (int i = 0; i < cells; i++)
@@ -1111,6 +1114,15 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       serve_meal(s.p+p->id,&order);
       return true;
     }
+    if (kind==LETTER_PACKET) {
+      Letter item;
+      if(n!=sizeof item) return false;
+      memcpy(&item,a,sizeof item);
+      if(!valid_letter(&item)) return false;
+      Player *guest=s.p+p->id;
+      if(!sign_post(guest,&item)) msg(guest,"SIGN CHANGED   AIM AND TRY AGAIN");
+      return true;
+    }
     if (kind==PET_NAME_PACKET) {
       if (n!=1+2*ISLE_NAME || a[0]>=HERD || !name_ok((char *)a+1) ||
           !name_ok((char *)a+1+ISLE_NAME) || !a[1+ISLE_NAME]) return false;
@@ -1257,6 +1269,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     }
   }
   if((s.runs.built && !t.runs.built) || (s.runs.medals&~t.runs.medals) || !valid_run_tiles(&t,pending) ||
+     !posts_continue(&t) || !valid_post_sites(&t,pending) ||
      !family_continues(&t) || !valid_coves(&t,pending) ||
      !valid_carriages(&t,pending) || !valid_rooms(&t,pending)) return false;
   for (int j=0;j<TANK_LIMIT;j++) if (t.tides.tank[j]) {

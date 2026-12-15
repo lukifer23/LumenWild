@@ -115,6 +115,7 @@ static bool edit_cell(int k,int m,bool automatic) {
     return false;
   if(automatic && resting_material(m)!=resting_material(world[k])) return false;
   if(!hall_change(k,world[k],m)) return false;
+  if(m!=world[k] && post_guard(k)) return false;
   if(light_part(m) && !light_part(world[k]) && lightGrid.count>=LIGHT_LIMIT) return false;
   if (m!=world[k] && s.railway.kind) {
     int x=k%W,y=k/(W*W),z=k/W%W;
@@ -431,6 +432,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "foraging.h"
 #include "companions.h"
 #include "nursery.h"
+#include "lettering.h"
 static void open_parcel(Player *p,int k) {
   for(int i=0;i<4;i++) if ((int)s.parcel[i]==k && world[k]==PARCEL) {
     Parcel gift=supplies[i];
@@ -725,6 +727,7 @@ static const char *dig_limit(Player *p,int k) {
   if (a==WOOL && bed_owner(paw_tile(k%W,k/(W*W)+1,k/W%W))>=0)
     return "Y AT GRAZER   FREE ITS MAT FIRST";
   if (tank_block(k)) return "Y AT GLASS   REMOVE THE FISH FIRST";
+  if (post_guard(k)) return "Y AT POST   CLEAR THE SIGN FIRST";
   if (a==ROOT) return "BEDROCK";
   const char *reserved=line_reservation(k%W,k/(W*W),k/W%W);
   if (reserved) return reserved;

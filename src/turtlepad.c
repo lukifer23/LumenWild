@@ -187,14 +187,14 @@ int main(int argc,char **argv) {
   for(int j=0;j<N;j++) peers[j].fd=-1;
   textures();front();
   assert(!open_snapshot(basepath,1,1,1701,0,0,true));
-  assert(savegame() && committedHeader.magic!=MAGIC);
+  assert(savegame() && committedHeader.magic!=REEF_MAGIC);
   closeworld();front();test_pad_init();SDL_AtomicSet(&progress,3);
   filming=getenv("LW_CAPTURE")!=NULL;
   if(filming) { movie=malloc((size_t)RATE*DURATION*FRAME_BYTES);assert(movie); }
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==40);
   timing_report();write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==REEF_MAGIC);
   assert(s.reef.home==7 && s.reef.visited==1 && s.outfit[0]==SHELLBACK && self()->hp==10);
   assert(fxPeak>500 && audioPeak<32767 && audibleSamples>22050);
   printf("PASS SDL Tide Log, cove chart, fresh Haven, three reunited hatchlings, Shellback, L3 dash, reopen and PCM peak %d, %d of %d late\n",audioPeak,timing[SWIM_SPAN].late,timing[SWIM_SPAN].count);

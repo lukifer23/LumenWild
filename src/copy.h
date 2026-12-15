@@ -110,6 +110,7 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
     if (!valid(&preview) || !valid_line_blocks(&preview,work) || !valid_hall_blocks(&preview,work) ||
         !valid_tanks(&preview,work) || !valid_rooms(&preview,(BlockRead){.blocks=work}) ||
         !valid_run_tiles(&preview,(BlockRead){.blocks=work}) || !valid_coves(&preview,(BlockRead){.blocks=work}) ||
+        !valid_post_sites(&preview,(BlockRead){.blocks=work}) ||
         !checkpoint_bytes(packet,&preview,work)) goto end;
     memcpy(&h,packet,sizeof h);
   }

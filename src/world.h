@@ -479,6 +479,15 @@ typedef struct {
   U visited,reserved;
   U glide[N],rest[N];
 } Families;
+
+// Signed trail posts live on the three ordinary blocks of a Trail Post.
+// A packed base position stays valid when a home island is expanded.
+enum { POSTS=12, POST_COLORS=10, POST_SIGNS=12, POST_WAYS=5 };
+typedef struct {
+  D base,revision;
+  char name[ISLE_NAME];
+  U color,sign,arrow,edition;
+} TrailPost;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -515,6 +524,7 @@ typedef struct {
   Lodger guests[LODGERS];
   RunBook runs;
   Families reef;
+  TrailPost posts[POSTS];
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
@@ -986,6 +996,7 @@ static bool blocked(V a) {
 #include "tides.h"
 #include "herd.h"
 #include "railway.h"
+#include "waymarks.h"
 #include "rooms.h"
 #include "runcourse.h"
 #include "linegen.h"

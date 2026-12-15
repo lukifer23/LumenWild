@@ -1,7 +1,7 @@
 #pragma once
 // All selection and bearings stay local. Only a committed pin or a journey
 // is sent to the host. Keep map controls independent of the journal tabs.
-enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, PLACES=GUEST_ROUTE+LODGERS };
+enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, POST_ROUTE=GUEST_ROUTE+LODGERS, PLACES=POST_ROUTE+POSTS };
 typedef struct { int x,z; D color; const char *name; } Place;
 _Static_assert(TRACK_PLACE+PLACES<=SHELL_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
@@ -68,7 +68,11 @@ static Place fishing_spot(int kind) {
   return pt;
 }
 static Place place(int n) {
-  if(n>=GUEST_ROUTE && n<PLACES) {
+  if(n>=POST_ROUTE && n<PLACES) {
+    const TrailPost *m=s.posts+(n-POST_ROUTE);
+    return m->base ? (Place){m->base&255,(m->base>>8)&255,postHue[m->color],m->name} : (Place){0};
+  }
+  if(n>=GUEST_ROUTE && n<POST_ROUTE) {
     int j=n-GUEST_ROUTE;
     D d=s.guests[j].cot;
     return d ? (Place){d&255,(d>>8)&255,lodgeHue[j],lodgerName[j]} : (Place){0};
@@ -144,7 +148,8 @@ static bool salt_barrier(int i,WalkGoal *goal) {
 static WalkGoal atlas_goal(int n,Place pt) {
   int y=0,reach=1;
   if((unsigned)n<4) y=s.court[n];
-  else if(n>=GUEST_ROUTE && n<PLACES) y=(int)(s.guests[n-GUEST_ROUTE].cot>>16);
+  else if(n>=POST_ROUTE && n<PLACES) y=s.posts[n-POST_ROUTE].base>>16;
+  else if(n>=GUEST_ROUTE && n<POST_ROUTE) y=(int)(s.guests[n-GUEST_ROUTE].cot>>16);
   else if(n>=HERD_ROUTE && n<GUEST_ROUTE) y=fl(s.crit[n-HERD_ROUTE].pos.y+.05f);
   else if(n>=FISH_ROUTE && n<HERD_ROUTE) {
     y=fishing_water(idx(pt.x,17,pt.z)) ? 18 : SEA_LINE;
@@ -252,7 +257,7 @@ static void change_place(int dir) {
   } else if (selectedPlace>=LANDMARK_ROUTE) selectedPlace=OUTLAND+(selectedPlace-LANDMARK_ROUTE)/TASKS;
   int n=selectedPlace;
   do {
-    int count=LANDMARK_ROUTE+HERD+LODGERS;
+    int count=LANDMARK_ROUTE+HERD+LODGERS+POSTS;
     n=(n+dir+count)%count;
     selectedPlace=n<LANDMARK_ROUTE ? n : HERD_ROUTE+n-LANDMARK_ROUTE;
   } while (!place(selectedPlace).name);
@@ -334,6 +339,12 @@ static void map_dot(int x,int z,D color) {
   box(17+x,36+z,1,5,color);
   box(16+x,37+z,3,3,color);
 }
+static D atlas_tile(int x,int z) {
+  int k=x+z*W,h=skyline[k];
+  int west=x ? skyline[k-1] : h,north=z ? skyline[k-W] : h;
+  int shade=216+min(39,max(-70,17*(2*h-north-west)));
+  return h ? lit(terrain_tint(terrain_style(&s),world[k+(h-1)*W*W]),shade) : INK;
+}
 static void atlas_relief(int x,int z,bool zoom) {
   panel(12,33,138,138);
   chartScale=zoom ? 1 : W/HOME_SIDE;
@@ -347,10 +358,7 @@ static void atlas_relief(int x,int z,bool zoom) {
     oldScale=chartScale; oldX=chartX; oldZ=chartZ; version=terrainRevision;
     for(int j=0;j<HOME_SIDE;j++) for(int i=0;i<HOME_SIDE;i++) {
       int x0=chartX+i*chartScale, z0=chartZ+j*chartScale;
-      int k=x0+z0*W,h=skyline[k];
-      int west=x0 ? skyline[k-1] : h,north=z0 ? skyline[k-W] : h;
-      int shade=216+min(39,max(-70,17*(2*h-north-west)));
-      relief[j][i]=h ? lit(terrain_tint(terrain_style(&s),world[k+(h-1)*W*W]),shade) : INK;
+      relief[j][i]=atlas_tile(x0,z0);
     }
   }
   for(int j=0;j<HOME_SIDE;j++) memcpy(&pixels[38+j][17],relief[j],sizeof relief[j]);
@@ -373,6 +381,10 @@ static void chart(void) {
   bool salt=!crossing && (goal.x!=x || goal.z!=z);
   if(crossing) goal=boarding_goal(p->pos);
   int status=crossing && can_call_ferry(p) ? WALK_IDLE : atlas_trail(p,goal);
+  for(int j=0;j<POSTS;j++) if(s.posts[j].base) {
+    Place b=place(POST_ROUTE+j);
+    map_dot(b.x,b.z,b.color);
+  }
   if (selectedPlace>=FISH_ROUTE && selectedPlace<GUEST_ROUTE) map_dot(pt.x,pt.z,pt.color);
   for(int j=0;j<LODGERS;j++) if(s.guests[j].cot) {
     Place b=place(GUEST_ROUTE+j);
@@ -411,7 +423,12 @@ static void chart(void) {
   text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
-  if(!marking && selectedPlace>=GUEST_ROUTE) {
+  if(!marking && selectedPlace>=POST_ROUTE) {
+    const TrailPost *m=s.posts+(selectedPlace-POST_ROUTE);
+    text(161,89,GOLD,1,"%s   %s   Y%d",postIcon[m->sign],postWay[m->arrow],(int)(m->base>>16));
+    text(161,102,WHITE,1,"Y VIEW ALL POSTS");
+    text(161,119,TEAL,1,"EDIT AT THE POST");
+  } else if(!marking && selectedPlace>=GUEST_ROUTE) {
     int j=selectedPlace-GUEST_ROUTE;
     const Lodger *g=s.guests+j;
     const Wish *w=guest_wish(j);
@@ -501,7 +518,12 @@ static void bearing(Player *p,Place t) {
   int kind=tracking-TRACK_PLACE-FISH_ROUTE;
   int pet=tracking-TRACK_PLACE-HERD_ROUTE;
   int guestID=tracking-TRACK_PLACE-GUEST_ROUTE;
-  if((unsigned)guestID<LODGERS && s.guests[guestID].cot) {
+  int post=tracking-TRACK_PLACE-POST_ROUTE;
+  if((unsigned)post<POSTS && s.posts[post].base) {
+    if(d<=4 && post_base(aim(p).k)==s.posts[post].base) needle.guided=false;
+    if(!hideLights && d>4 && d<=8) needle.focus=post_bottom(s.posts[post].base,W)+W*W+1;
+    route_line(t.color,"%s  %s %dM  Y%d",t.name,turn,d,goal.y);
+  } else if((unsigned)guestID<LODGERS && s.guests[guestID].cot) {
     if(!hideLights && d<=8) needle.focus=tie_index(s.guests[guestID].cot,W)+1;
     route_line(t.color,"%s   %s %dM   Y%d   %s",t.name,turn,d,goal.y,guest_wish(guestID)->title);
   } else if (grazer_id(pet))

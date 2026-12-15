@@ -9,6 +9,7 @@ typedef struct {
 } Inscription;
 static Inscription entry;
 static void finish_pet_name(const char *name);
+static void finish_post_name(const char *title);
 static const int decimal[]={100000,10000,1000,100,10,1};
 static void start_inscription(void) {
   bool live=page==CREW && !client && !copyTo && savefile[0];
@@ -39,6 +40,7 @@ static void finish_inscription(bool accept) {
   int n=strlen(entry.name);
   if (n && entry.name[n-1]==' ') entry.name[n-1]=0;
   if (!name_ok(entry.name)) return;
+  if (page==POST_DESK) { finish_post_name(entry.name); return; }
   if (page==COMPANIONS) { finish_pet_name(entry.name); return; }
   if (page==STUDIO) { store_record(entry.name);return; }
   if (page==BELTS) { name_belt(entry.name);return; }
@@ -97,9 +99,10 @@ static void inscription_key(SDL_Scancode k) {
 }
 static void inscription_panel(void) {
   box(0,0,SW,SH,0x0b1426);
+  bool post=entry.origin==POST_DESK;
   bool record=entry.origin==STUDIO,belt=entry.origin==BELTS,plan=entry.origin==MY_PLANS,pet=entry.origin==COMPANIONS;
-  text(12,11,GOLD,2,"%s",record ? "RECORD NAME" : belt ? "BELT NAME" : pet ? "GRAZER NAME" : plan ? "PLAN NAME" : entry.number ? "WORLD SEED" : "ISLAND NAME");
-  if (!pet) text(238,14,TEAL,1,"SLOT   %02d",record ? collection.row+1 : belt ? rack.dest+1 : plan ? personalSlot+1 : slot);
+  text(12,11,GOLD,2,"%s",post ? "POST NAME" : record ? "RECORD NAME" : belt ? "BELT NAME" : pet ? "GRAZER NAME" : plan ? "PLAN NAME" : entry.number ? "WORLD SEED" : "ISLAND NAME");
+  if (!pet && !post) text(238,14,TEAL,1,"SLOT   %02d",record ? collection.row+1 : belt ? rack.dest+1 : plan ? personalSlot+1 : slot);
   box(10,34,300,1,0x3d6175);
   if (entry.number) {
     shoreline_preview(16,57,entry.key,newLayout);
@@ -131,8 +134,8 @@ static void inscription_panel(void) {
       box(x,y,26,19,chosen ? TEAL : 0x1d304c);
       text(x+8,y+3,chosen ? INK : WHITE,2,"%c",nameKeys[j]);
     }
-    text(-1,177,GOLD,1,"%s",pet ? "A ADD   X DELETE   Y SPACE" : "A ADD   X DELETE   Y SPACE   BLANK FOR DEFAULT");
-    text(-1,192,DIM,1,"%s",pet ? "THIS GRAZER IS SHARED BY YOUR CREW" : plan || belt || record ? "LOCAL TO THIS DEVICE   ALL WORLDS" : entry.origin==CREATE ? "L1 R1 EDIT THE SIX DIGIT SEED" :
+    text(-1,177,GOLD,1,"%s",pet || post ? "A ADD   X DELETE   Y SPACE" : "A ADD   X DELETE   Y SPACE   BLANK FOR DEFAULT");
+    text(-1,192,DIM,1,"%s",post ? "USE UP TO 15 LETTERS   START TO APPLY" : pet ? "THIS GRAZER IS SHARED BY YOUR CREW" : plan || belt || record ? "LOCAL TO THIS DEVICE   ALL WORLDS" : entry.origin==CREATE ? "L1 R1 EDIT THE SIX DIGIT SEED" :
                                              "NAME FOLLOWS THE WORLD AND NEW COPIES");
   }
   box(0,207,SW,33,0x172b41);

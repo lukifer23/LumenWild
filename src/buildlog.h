@@ -97,6 +97,7 @@ static const char *check_history(Player *p,Stamp *r,bool redo) {
       const char *shell=shell_site(x,y,z,x,y,z);
       if(shell) return shell;
     }
+    if (!redo && post_guard(k)) return "Y AT POST   CLEAR THE SIGN FIRST";
     if (!redo && desk_owner(k)>=0) return "Y AT COT   SEE GUEST OFF FIRST";
     if (!redo && solid(r->after[i])) {
       // Removing a plank under someone's feet can open a deep drop.

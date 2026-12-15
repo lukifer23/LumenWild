@@ -42,7 +42,33 @@ static void control_tests(void) {
       for(int i=0;i<60000;i+=10) frames+=frame_due(&c,i,60000,60,true);
       assert(frames==30);
     }
+    openpage(OPTIONS);
+    for(int synced=0;synced<2;synced++) {
+      // A quiet menu paints at 20 Hz. Even a one-tick press arriving
+      // just after a paint must survive until the next allowed frame.
+      c=(Cadence){0};
+      frames=0;
+      for(int i=0;i<60000;i+=100) frames+=frame_due(&c,i,60000,60,synced);
+      assert(frames==20);
+      c=(Cadence){0};
+      int step=(half+1)*1000;
+      assert(frame_due(&c,0,60000,60,synced));
+      c.changed=true;
+      assert(!frame_due(&c,1,60000,60,synced));
+      assert(!frame_due(&c,step-1,60000,60,synced) && c.changed);
+      assert(frame_due(&c,step,60000,60,synced) && !c.changed);
+      assert(!frame_due(&c,step+2999,60000,60,synced));
+      assert(frame_due(&c,step+3000,60000,60,synced));
+      frames=0;
+      for(int i=0;i<60000;i+=10) {
+        c.changed=true;
+        frames+=frame_due(&c,step+3000+i,60000,60,synced);
+      }
+      assert(frames==(half ? 29 : 59));
+    }
+    openpage(PLAY);
   }
+  puts("PASS quiet menus at 20 Hz, taps wake on next eligible scan, burst limit at native and half sync");
   frameRate=FPS_NATIVE;
   openpage(OPTIONS);
   cur=7; button(13);

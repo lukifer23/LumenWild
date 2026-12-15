@@ -39,6 +39,9 @@ static void preview(Player *cam) {
   if (gate_aim(p,h)>=0 || (!builder.on && turtle_focus(p)>=0) || clip_shells(eyes(p),dir(p),h.t)<h.t) return;
   if (h.k>=0 && (world[h.k]==SPROUT || world[h.k]==BLOOM)) return;
   Plan plan = place_against(p,h,pattern,buildTurns,clockModifier);
+  // On a finished post the sign prompt is more useful than a warning
+  // that the same spot cannot hold a second plan.
+  if(!builder.on && plan.error && letter_target(p,h)) return;
   // Racing always owns the foreground. During a result banner, leave
   // valid builds available but keep rejected footprints off the finish.
   if(!builder.on && s.runs.run[me].mode && (running_course(me) || plan.error)) return;

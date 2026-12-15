@@ -168,7 +168,11 @@ static bool idle_pause(D now,Cmd c) {
   freeze=1;
   return true;
 }
-typedef struct { Uint64 deadline, alignAt; int mode; } Cadence;
+typedef struct {
+  Uint64 deadline, alignAt, earliest;
+  int mode;
+  bool changed;
+} Cadence;
 #ifdef TEKKO
 #include "scan.h"
 #endif
@@ -198,7 +202,15 @@ static bool live_scene(void) { return page==PLAY || page==PAD || page==STUDIO ||
 static bool frame_due(Cadence *c,Uint64 now,Uint64 freq,double hz,bool synced) {
   int mode=live_scene() ? 1+frameRate : 0;
   if (mode!=c->mode) *c=(Cadence){.mode=mode};
-  if (now<c->deadline) return false;
+  // A quiet menu idles at 20 Hz. An edge or stick repeat should reach
+  // the next available presentation, including on software renderers.
+  // Preserve the chosen sync limit even with a burst of events.
+  if (now<c->deadline && (mode || !c->changed || now<c->earliest)) return false;
+  if (!mode) {
+    c->earliest=now+(Uint64)(freq*((1+frameRate)/hz));
+    if (c->changed) c->deadline=now;
+    c->changed=false;
+  }
   if (mode==1 && synced) return true;
   double interval=mode ? mode/hz : .05;
   Uint64 period=(Uint64)(freq*interval);

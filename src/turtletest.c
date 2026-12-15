@@ -124,7 +124,7 @@ static void rescue_midway(void) {
   front();slot=1;
   assert(!open_snapshot(basepath,slot,1,1701,0,0,true));
   openpage(PLAY);
-  assert(savegame() && committedHeader.magic!=MAGIC);
+  assert(savegame() && committedHeader.magic!=REEF_MAGIC);
   for(int j=0;j<N;j++) in[j]=(Cmd){.slot=-1};
   rescue_start(0,3,0);
   Escort *e=s.reef.lead;
@@ -132,7 +132,7 @@ static void rescue_midway(void) {
   assert(e->phase==3 && e->from!=e->to);
   V saved=swimming_at(e,1);
   Families reef=s.reef;
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==REEF_MAGIC);
   Head old=committedHeader;
   closeworld();
   assert(!copy_slot_as(basepath,1,2,PRIMARY,old.sum,6));
@@ -150,7 +150,7 @@ static void rescue_midway(void) {
   assert(t.reef.lead[0].child==11 && t.reef.lead[1].child==3 && valid(&t));
   switch_owner(&t,1);
   assert(!memcmp(&t.reef,&s.reef,sizeof reef));
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==REEF_MAGIC);
   reef=s.reef;
   closeworld();
   assert(openworld(basepath,2,1,0)==1 && !s.p[1].active && !movedOnLoad);
@@ -424,7 +424,7 @@ static void rescue_log(void) {
   button(1);assert(page==TIDE_LOG && cur==row);
   button(8);button(12);button(12);assert(cur==3);
   button(0);assert(page==PLAY && tracking==to_shell(0,3));
-  assert(savegame() && committedHeader.magic!=MAGIC && remember_route());
+  assert(savegame() && committedHeader.magic!=REEF_MAGIC && remember_route());
   closeworld();front();slot=3;assert(openworld(basepath,3,1,0)==1);
   restore_route(false);assert(tracking==to_shell(0,3));
   openpage(PLAY);
@@ -451,7 +451,7 @@ static void rescue_log(void) {
   button(3);assert(page==PLAY && tracking==to_shell(0,2));
   for(int n=0;n<SHELL_STEPS && leading(2)>=0;n++) lead_swim(0);
   assert(leading(2)<0 && s.reef.site[0][1] && valid(&s));
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==REEF_MAGIC);
   closeworld();front();
   generate_world(582441,1,true);assert(expand_world(3,0));
   openpage(PLAY);open_covelog(0,0);
@@ -521,7 +521,7 @@ static void rescue_archive(void) {
     assert(fread(token,1,19,foreign)==9 && !strcmp(token,"unrelated") && !fclose(foreign));
     assert(!unlink(archive));
     Families now=s.reef;
-    assert(begin_autosave() && finish_write(true)==1 && !diskFault && committedHeader.magic==MAGIC);
+    assert(begin_autosave() && finish_write(true)==1 && !diskFault && committedHeader.magic==REEF_MAGIC);
     assert(loadfile(archive,&old)==1 && !memcmp(packet,&prior,sizeof prior) && !old.reef.visited);
     assert(s.runs.built && old.runs.built);
     closeworld();assert(openworld(basepath,slot,0,0)==1);
@@ -591,13 +591,13 @@ static void shelter_build(void) {
   assert(!actor_collision(p->pos,person,p,NULL));
   int roof=idx(57,18,87);
   assert(world[roof]==AIR && change(idx(47,23,76),BOARD) && !s.reef.visited);
-  assert(savegame() && committedHeader.magic!=MAGIC);
+  assert(savegame() && committedHeader.magic!=REEF_MAGIC);
   assert(change(roof,GLASS));
   assert(s.reef.visited==1 && !s.reef.home && !outfit_ready(SHELLBACK));
   assert(turtle_at(0,1,1,&q) && !dist(q,home) && !open_column(0,q));
   assert(!actor_collision(p->pos,person,p,NULL));
   assert(valid(&s) && valid_coves(&s,(BlockRead){.blocks=world}));
-  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==MAGIC);
+  assert(begin_autosave() && finish_write(true)==1 && committedHeader.magic==REEF_MAGIC);
   closeworld();assert(openworld(basepath,6,1,0)==1 && !movedOnLoad);
   assert(turtle_at(0,1,1,&q) && !dist(q,home) && !actor_collision(p->pos,person,p,NULL));
   assert(world[roof]==GLASS && change(roof,AIR) && open_column(0,home));

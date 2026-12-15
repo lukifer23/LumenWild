@@ -20,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -841,6 +841,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   if (builder.on && !s.loss) builder_hud(p);
   // Keep the compass, but give the resident one clear prompt when
   // we are close enough to hand over the tracked dish.
+  int signId=use.action==Y_POST ? post_index(use.target) : -1;
+  if (signId>=0 && tracking==TRACK_PLACE+POST_ROUTE+signId) needle.line[0]=0;
   if (hello>=6 && tracking==VISIT_ROUTE+hello-6 && can_share(hello)) needle.line[0]=0;
   const char *bridgeHint=target<0 ? weir_prompt(p,h) : NULL;
   if (bridgeHint && needle.focus && locked_court(WEIR) && deck_count()<3)
@@ -861,7 +863,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   if (!builder.on && !s.loss && !training && !challenging(me)) {
     if(pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
     else if(kitPin.kit.count && !s.runs.run[me].mode && !kit_interrupted() && target<0 && hello<0 &&
-            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM && use.action!=Y_SHELL)
+            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM && use.action!=Y_POST && use.action!=Y_SHELL)
       collecting=kit_hud(p,h);
   }
   if (diskFault || writer.thread) {
@@ -1123,6 +1125,14 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
       label=action;
     }
     if(bridgeHint) label=bridgeHint;
+    if(use.action==Y_POST) {
+      int i=post_index(use.target);
+      if(i>=0) {
+        const TrailPost *sign=s.posts+i;
+        snprintf(action,sizeof action,"%s  %s   Y EDIT",sign->name,postWay[sign->arrow]);
+        label=action;
+      } else label="TRAIL POST   Y ADD SIGN";
+    }
     char timer[36];
     if (fern(target)) label=fern_prompt();
     else if (use.action==Y_GRAZER) {
@@ -1143,7 +1153,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
       label = timer;
     }
     bool hurt=s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
-    int y=grazer_id(target) && !hurt && !external ? closeY :
+    int y=use.action==Y_POST && !hurt ? (needle.line[0] || has_pin() ? closeY : 50) :
+          grazer_id(target) && !hurt && !external ? closeY :
           fern(target) && !hurt && !external ? 164 : actionY;
     bool wall=target<0 && label==generic && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W);
     bool racing=s.runs.run[me].mode && target<0 && h.k>=0 && !p->mine && !builder.on &&
@@ -1151,7 +1162,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
            (world[h.k]==RUN_CLOCK && s.runs.run[me].mode==RUN_LIVE));
     bool placementTip=use.action==Y_COURSE && !clockModifier && p->ttl && !strcmp(p->note,clockPlaced);
     if (!placementTip && !wall && !racing && (busy || label!=generic) && !(target<0 && world[h.k]==BEAM && s.victoryTicks))
-      caption(y,fern(target) ? GOLD : WHITE,label);
+      caption(y,signId>=0 ? postHue[s.posts[signId].color] : fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
@@ -1185,10 +1196,12 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
   // Keep a close-up clear for the face and collar. The selected
   // item still has a label, aligned with the left end of the belt.
-  if (busy && !external && (grazer_id(target) || hello>=0 || pilot>=0) && note==names[p->belt[p->slot]]) {
+  // Leave the lettering above the belt clear of generic item hints.
+  bool reading=use.action==Y_POST && !p->ttl && get(p->pos)!=SEA && !s.runs.run[me].mode;
+  if (!reading && busy && !external && (grazer_id(target) || hello>=0 || pilot>=0) && note==names[p->belt[p->slot]]) {
     plate(40,185,14+6*(int)strlen(note),13,0x445a70);
     text(47,188,WHITE,1,"%s",note);
-  } else if (busy || use.action==Y_BOARD || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly)) {
+  } else if (!reading && (busy || use.action==Y_BOARD || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))) {
     if(!below_roost(p) || (p->ttl && strcmp(note,needle.line)) || a.timer || builder.on || s.far.sailing[me])
       caption(185,p->ttl ? TEAL : WHITE,note);
   }
@@ -1440,7 +1453,31 @@ static void guide(void) {
        "TURTLES SWIM IN WATER BLOCKS ONLY","ONE OPEN BLOCK IS A PASSAGE FOR A TURTLE",
        "A DIVER NEEDS TWO BLOCKS OF HEADROOM","A CORNER ALONE DOES NOT JOIN TWO CHANNELS",
        "ANIMALS CANNOT SWIM THROUGH GLASS","THE NEST NEEDS THREE BY THREE OPEN WATER",
-       "CHECK YOUR BUILD FROM BELOW WITH FINS"}};
+       "CHECK YOUR BUILD FROM BELOW WITH FINS"},
+      {"ON FOOT   HOLD B TO TAKE SMALL STEPS",
+       "KEEP B HELD AS YOU NEAR A DROP","FACE THE EDGE AND LOOK DOWN",
+       "L2 ON THE SIDE OF A BLOCK TO EXTEND IT","WALK ON THE NEW BLOCK AND REPEAT",
+       "A JUMP RELEASES THE LEDGE GUARD","TAP JUST BEFORE LANDING TO JUMP AGAIN",
+       "HOLD A TO KEEP HOPPING OR CLIMB A LADDER","B TO CLIMB DOWN OR DIVE IN WATER",
+       "BOOTS IN YOUR PACK ADD HEIGHT AND SPEED","START THEN X FOR A VIEW OVER YOUR SHOULDER"},
+      {"SELECT OPENS YOUR ATLAS","L1 R1 CHANGE THE DESTINATION",
+       "X TRACK IT   R2 TRAIL LIGHTS ON OR OFF","A TO SET A PERSONAL WAYPOINT",
+       "D PAD MOVE   X CENTER ON YOURSELF","L1 R1 MOVE EIGHT BLOCKS WEST OR EAST",
+       "A CONFIRM AND TRACK   B CANCEL","Y ON YOUR WAYPOINT TO REMOVE IT",
+       "TRY MARKING THE ENTRANCE TO A CAVE","START THEN L2 FOR SHARED TRAIL POSTS",
+       "AIM AT A POST AND TAP Y TO ADD A SIGN"},
+      {"START THEN L2   Y FOR THE TRAIL POST PLAN","SET TWO PLANKS UNDER ONE LANTERN",
+       "AIM AT ANY OF THE THREE BLOCKS AND TAP Y","LEFT RIGHT PICK A PRESET   X TYPE A NAME",
+       "START APPLIES THE NAME   A SAVES THE SIGN","DOWN TO CHOOSE A CREST THEN DYE THEN ARROW",
+       "ALL PLAYERS CAN SEE AND EDIT THE SIGN","START L2   CHOOSE A POST   A TRACK IT",
+       "R3 ZOOMS IN IF TWO POSTS ARE CLOSE","TO REMOVE A SIGN   Y AT THE POST THEN R3",
+       "A TO CLEAR   B TO CANCEL   R2 MINES BARE POSTS"},
+      {"SOLO OR HOST   START FOR THE CAMP MENU","SAVE WORLD KEEPS YOU IN THE GAME",
+       "SAVE AND LEAVE RETURNS TO THE TITLE","WAIT FOR THE TITLE BEFORE POWERING OFF",
+       "TO TRY A NEW BUILD ON A COPY","CHOOSE LOCAL WORLD AND YOUR OLD SLOT",
+       "X COPY WORLD   LEFT RIGHT EMPTY SLOT","A TO COPY   B TO CANCEL",
+       "A COPY KEEPS YOUR ORIGINAL IN ITS SLOT","PLAY THE NEW COPY OR HOST IT FOR TWO",
+       "CHECK THE SLOT NUMBER BEFORE YOU START"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   if(indexCursor>=0) { guide_index(cur);return; }
   guide_title(contents+guide_position(cur));
@@ -1545,7 +1582,8 @@ static void menuart(void) {
           i==1 && riding(me) ? "RAIL GUIDE" : i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
           i==1 && riding(me) ? "SELECT" : i==2 && !aloft(me) && !riding(me) ? "LEFT RAILS" :
           !i && !aloft(me) && !riding(me) && !client && listenfd<0 ? "L3 FIELD LENS" :
-          i==1 && !aloft(me) && !riding(me) ? "SELECT TIDE LOG" : "");
+          i==1 && !aloft(me) && !riding(me) ? "SELECT TIDE LOG" :
+          i==3 && !aloft(me) && !riding(me) && !s.loss && !down(me) ? "L2 POSTS" : "");
     if (riding(me)) text(-1,184,GOLD,1,"LANTERN LINE   R1 CREW   X CAMERA");
     else if (aloft(me))
       text(-1,184,TEAL,1,"IN COURSE   SELECT TO RETRY OR RETURN");
@@ -1560,7 +1598,7 @@ static void menuart(void) {
          stamp_cost(pattern) ? "AIM AT NEAR EDGE OF LEVEL 3X4" :
          floats(pattern) && !rail_plan(pattern) ? "AIM AT LEVEL SHORE OR WATER" :
          pattern==WAYGATE ? "AIM AT MIDDLE OF LEVEL 3 WIDE" :
-         pattern==TRAIL_POST ? "AIM AT GROUND   1X1" :
+         pattern==TRAIL_POST ? "AIM AT GROUND   Y ON POST TO SIGN" :
          rail_plan(pattern) ? "L2 LAY TRACK   Y RIDE FROM ON TOP" :
          pattern>=GARDEN ? "AIM AT NEAR EDGE OF LEVEL 3X3" :
          pattern==CLOCKWORK ? "1 PLANK   L2 FORECAST" :

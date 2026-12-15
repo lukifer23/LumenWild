@@ -485,6 +485,7 @@ static void sprite(V o, V f, V rt, V up, V pos, float height, int kind,
     }
 }
 #include "sight.h"
+#include "postcloth.h"
 #include "horizon.h"
 // Festival decorations live above the market road. Their phase is shared
 // by everyone and they never edit the terrain or consume simulation RNG.
@@ -708,6 +709,11 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           else if (wave<3) col=mix(col,horizon,32);
           if (a.t>6) col=mix(col,horizon,min(74,(int)a.t*4-24));
         }
+        int fog = haze && !wet ? (int)(a.t*248/far) : (int)(a.t*a.t*215/(far*far));
+        if (m==BOARD && a.side!=1 && flags.count) {
+          int face=post_face(a.k);
+          if(face && sign_paint(face,a,pt,d,&col,i,j,step==1,wet,light,horizon,fog)) continue;
+        }
         col = lit(col, light);
         if (a.k == aimCell && p->mine > 0) {
           // Branching fracture spreads outwards as the block weakens.
@@ -720,7 +726,6 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           if (line && line<=progress)
             col = INK;
         }
-        int fog = haze && !wet ? (int)(a.t*248/far) : (int)(a.t*a.t*215/(far*far));
         col = mix(col, horizon, fog);
       }
       pixels[j][i] = col;
@@ -789,6 +794,13 @@ static void stop_worker(void) {
 #include "millview.h"
 static void draw_rows(Player *p) {
   prepare_landscape();
+  prepare_posts();
+  if(flags.count && !hd) {
+    Lens l=lens(p);
+    postRay[1]=mul(l.right,1/focal);
+    postRay[2]=mul(l.up,-1/focal);
+    postRay[3]=add(postRay[1],postRay[2]);
+  }
   check_view(p);
   // Each renderer owns disjoint scanlines. No mutation until both return.
   if (worker && focal>=97) survey(eyes(p),min(SURVEY_MAX,2+(int)(survey_speed()*farclip)));
