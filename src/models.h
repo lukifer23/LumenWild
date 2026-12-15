@@ -1,6 +1,7 @@
 #pragma once
 // Small jointed models share the terrain depth buffer. Local Z faces forward.
-typedef struct { V eye, right, up, forward; } Lens;
+typedef struct { int first,end,step; } Slice;
+typedef struct { V eye, right, up, forward; const Slice *slice; } Lens;
 typedef struct { V pos, right, up, forward; } Joint;
 typedef struct { float x,y,iz; } Vertex;
 #include "motion.h"
@@ -13,7 +14,7 @@ static bool mining,punch;
 static Lens lens(Player *p) {
   float a = p->yaw, b = p->pitch;
   return (Lens){eyes(p),v(cosf(a),0,sinf(a)),
-          v(-sinf(a)*sinf(b),cosf(b),cosf(a)*sinf(b)),dir(p)};
+          v(-sinf(a)*sinf(b),cosf(b),cosf(a)*sinf(b)),dir(p),NULL};
 }
 static Joint upright(V pos, float a) {
   return (Joint){pos,v(cosf(a),0,sinf(a)),v(0,1,0),v(sinf(a),0,-cosf(a))};
@@ -32,21 +33,49 @@ static Joint pivot(Joint base,float x,float y,float z,float angle) {
 // so an adjacent wall cannot cut off fingers or the tool. In the standard
 // view each sample covers the same 2x2 footprint as a terrain ray.
 static int handStep,actorStep;
-static void facet(Vertex a, Vertex b, Vertex c, D color) {
+// Drafts may put many surfaces over one sample. Keep only the nearest
+// one at terrain resolution before blending it into the finished scene.
+static bool stampPass;
+static float stampZ[SH/2][SW/2];
+static D stampInk[SH/2][SW/2];
+static void facet(Vertex a, Vertex b, Vertex c, D color,const Slice *slice) {
   float dx = b.x-a.x, dy = b.y-a.y, ex = c.x-a.x, ey = c.y-a.y;
   float area = dx*ey - dy*ex;
   if (area <= .001f)
     return;
-  int x0 = max(0,fl(fminf(a.x,fminf(b.x,c.x))));
-  int x1 = min(SW-1,fl(fmaxf(a.x,fmaxf(b.x,c.x))));
-  int y0 = max(0,fl(fminf(a.y,fminf(b.y,c.y))));
-  int y1 = min(SH-1,fl(fmaxf(a.y,fmaxf(b.y,c.y))));
+  // Projected vertices are finite. Truncating a negative edge can only
+  // add a test at the left/top border, which still checks coverage.
+  int x0 = max(0,min((int)a.x,min((int)b.x,(int)c.x)));
+  int x1 = min(SW-1,max((int)a.x,max((int)b.x,(int)c.x)));
+  int y0 = max(0,min((int)a.y,min((int)b.y,(int)c.y)));
+  int y1 = min(SH-1,max((int)a.y,max((int)b.y,(int)c.y)));
+  int stride=actorStep;
+  if (slice) {
+    y0=max(y0,slice->first);
+    y1=min(y1,slice->end-1);
+    stride=slice->step;
+  }
   if (x0>x1 || y0>y1) return;
   float du=(b.iz-a.iz)/area,dw=(c.iz-a.iz)/area;
-  if (handStep || actorStep) {
-    int step=handStep ? handStep : actorStep;
-    x0-=x0%step;
-    y0-=y0%step;
+  if (stampPass) {
+    x0&=~1;
+    for(int y=y0&~1;y<=y1;y+=2) {
+      float u=(x0+1-a.x)*ey-(y+1-a.y)*ex;
+      float w=(y+1-a.y)*dx-(x0+1-a.x)*dy;
+      for(int x=x0;x<=x1;x+=2,u+=ey*2,w-=dy*2) {
+        if (u<0 || w<0 || u+w>area) continue;
+        float iz=a.iz+du*u+dw*w;
+        if (iz>stampZ[y/2][x/2]) {
+          stampZ[y/2][x/2]=iz;
+          stampInk[y/2][x/2]=color;
+        }
+      }
+    }
+    return;
+  }
+  if (handStep || stride) {
+    int step=handStep ? handStep : stride;
+    if (step==2) { x0&=~1; y0&=~1; }
     float half=step*.5f;
     for(int y=y0;y<=y1;y+=step) {
       float u=(x0+half-a.x)*ey-(y+half-a.y)*ex;
@@ -54,7 +83,7 @@ static void facet(Vertex a, Vertex b, Vertex c, D color) {
       for (int x=x0;x<=x1;x+=step,u+=ey*step,w-=dy*step) {
         if (u<0 || w<0 || u+w>area) continue;
         float iz=a.iz+du*u+dw*w;
-        if (actorStep) {
+        if (stride) {
           if (iz*depth[y][x]<=1) continue;
           float t=1/iz;
           depth[y][x]=depth[y+1][x]=depth[y][x+1]=depth[y+1][x+1]=t;
@@ -110,8 +139,8 @@ static void cube(Lens l, Joint j, float x,float y,float z,
     Vertex a=corner[q[0]],b=corner[q[1]],c=corner[q[2]];
     if ((b.x-a.x)*(c.y-a.y)<=(b.y-a.y)*(c.x-a.x)) continue;
     D col = lit(color,light[i]);
-    facet(corner[q[0]],corner[q[1]],corner[q[2]],col);
-    facet(corner[q[0]],corner[q[2]],corner[q[3]],col);
+    facet(corner[q[0]],corner[q[1]],corner[q[2]],col,l.slice);
+    facet(corner[q[0]],corner[q[2]],corner[q[3]],col,l.slice);
   }
 }
 // Rotate a joint in the local right/up plane about its existing pivot.
@@ -123,6 +152,8 @@ static Joint bank(Joint j,float a) {
 }
 // Cinder is a travelling light, never another collision body or an attack
 // target. Leave the shoulder empty in a narrow tunnel or beside a wall.
+#include "edges.h"
+#include "rod.h"
 #include "focusmodel.h"
 #include "keepermodel.h"
 static void cinder(Lens l,V from,V pos,float yaw,int id,bool portrait) {
@@ -189,7 +220,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
   Lens l = lens(cam);
   V offset = add(p->pos,mul(l.eye,-1));
   float z = dot(l.forward,offset);
-  if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > z+1)
+  if (z < .35f || z > farclip || fabsf(dot(l.right,offset)) > view_span(z)+1)
     return;
   bool portrait=sample>=0;
   bool mine=id==me && !portrait;
@@ -273,6 +304,12 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
       reach+=offering*.64f*(1-action);
       elbow+=offering*.21f*(1-action);
     }
+    bool angling=side>0 && !portrait && s.anglers[id].timer && !(mine ? mining : p->mine);
+    if (angling) {
+      reach=.98f+.35f*action;
+      elbow=.58f+.047f*sinf(stroke*2);
+      phase=0;
+    }
     Joint upper=pivot(root,side*.37f,1.18f,0,reach-phase*.57f);
     if (!wet) upper=bank(upper,side*(.065f+.38f*crouch+.78f*m.wing*(1-action))
                         -side*sinf(m.phase)*m.side*.21f);
@@ -291,7 +328,11 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
       focus_model(l,hold,charm->equipped,.93f,s.tick*.18f,active);
       continue;
     }
-    if (side>0 && (mine ? mining : p->mine)) {
+    if (angling) {
+      Joint rod=upright(local_point(arm,0,-.5f,.03f),p->yaw+.16f);
+      V tip=fish_rod(l,rod,id,2.43f,p->pitch*.42f+.26f*action);
+      fishing_line(l,tip,id);
+    } else if (side>0 && (mine ? mining : p->mine)) {
       if (p->inv[PICK] && !(mine && punch)) {
         cube(l,arm,0,-.67f,.05f,.19f,.34f,.2f,0x39445c);
         cube(l,arm,0,-.87f,.05f,.135f,.12f,.135f,TEAL);
@@ -367,7 +408,30 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if (outfit>=4) for (int side=-1;side<=1;side+=2) {
+  if (outfit==MARINER) {
+    // A white sailor's crown, a double stripe and a compass brooch.
+    cube(l,head,0,.231f,0,.658f,.111f,.614f,WHITE);
+    cube(l,head,0,.181f,0,.666f,.041f,.622f,0x168e94);
+    cube(l,head,0,.137f,.264f,.555f,.04f,.307f,INK);
+    if (!(s.fitted[id]&HEADLAMP)) {
+      cube(l,head,0,.224f,.311f,.141f,.115f,.022f,coat);
+      cube(l,bank(pivot(head,0,.224f,.33f,0),PI/4),0,0,0,.064f,.064f,.02f,GOLD);
+    }
+    for (int side=-1;side<=1;side+=2) {
+      Joint lapel=bank(pivot(root,.137f*side,1.105f,.181f,0),side*.83f);
+      cube(l,lapel,0,0,0,.328f,.054f,.046f,WHITE);
+      cube(l,root,.065f*side,.924f,.188f,.033f,.04f,.042f,GOLD);
+    }
+    if (tide_count(&s)==LOCAL_FISH+SHORES) {
+      // The complete outer chart adds a rising brass sun and a pair of wings.
+      cube(l,head,0,.323f,0,.167f,.079f,.132f,GOLD);
+      for(int d=-1;d<=1;d+=2) {
+        Joint ray=bank(pivot(head,.162f*d,.3f,0,0),.45f*d);
+        cube(l,ray,0,0,0,.18f,.051f,.092f,GOLD);
+        cube(l,ray,.087f*d,.015f,0,.079f,.036f,.072f,TEAL);
+      }
+    }
+  } else if (outfit>=4) for (int side=-1;side<=1;side+=2) {
     if (outfit==4) {
       Joint plume=bank(head,.45f*side);
       cube(l,plume,.16f*side,.32f,0,.09f,.22f,.12f,WHITE);
@@ -394,7 +458,7 @@ static void fair_lanterns(Player *cam) {
       V q=fair_light(town,i);
       V d=add(q,mul(l.eye,-1));
       float z=dot(l.forward,d);
-      if (z<.9f || z>farclip || fabsf(dot(l.right,d))>z+1 || !clear_light(q)) continue;
+      if (z<.9f || z>farclip || fabsf(dot(l.right,d))>view_span(z)+1 || !clear_light(q)) continue;
       float phase=s.tick*.045f+i;
       Joint lamp=upright(q,.45f*sinf(phase));
       D paper=(D[]){0xff644a,0x47dbce,0xffb937,0xef6ea1}[(i+town)%4];
@@ -582,56 +646,7 @@ static void glowmoth(Player *cam,Mob m,int id) {
   }
 }
 
-static void sunfin(Lens l,V pos,float yaw,int id) {
-  subject_tag(STUDY_SUNFIN);
-  Joint fish=upright(pos,yaw);
-  D scales=id%2 ? 0xff8e48 : 0xffcf55;
-  cube(l,fish,0,0,0,.21f,.30f,.52f,scales);
-  cube(l,fish,0,.16f,-.04f,.045f,.115f,.22f,0xee553e);
-  cube(l,fish,0,-.105f,.02f,.22f,.07f,.39f,0xffedc6);
-  for (int side=-1;side<=1;side+=2) {
-    cube(l,fish,.108f*side,.04f,.17f,.02f,.061f,.055f,INK);
-    cube(l,fish,.11f*side,.035f,-.1f,.022f,.22f,.06f,WHITE);
-  }
-  Joint tail=upright(local_point(fish,0,0,-.25f),yaw+.6f*sinf(s.tick*.39f+id));
-  cube(l,tail,0,0,-.08f,.06f,.19f,.18f,scales);
-  cube(l,tail,0,0,-.19f,.045f,.31f,.10f,0xee553e);
-  subject_tag(-1);
-}
-static void waterside(Player *cam) {
-  Lens l=lens(cam);
-  bool wet=get(l.eye)==SEA;
-  for (int i=0;i<N;i++) {
-    Angler a=s.anglers[i];
-    if (!s.p[i].active || !a.timer) continue;
-    V q=float_pos(a.cell);
-    bool bite=a.timer<=REEL_TICKS;
-    q.y+=.042f*sinf(s.tick*(bite ? .86f : .14f));
-    Joint cork=upright(q,0);
-    cube(l,cork,0,.05f,0,.19f,.14f,.19f,WHITE);
-    cube(l,cork,0,.18f,0,.16f,.13f,.16f,bite ? GOLD : PINK);
-    for (int j=0;j<12;j++) {
-      float angle=j*PI/6, r=.22f+(s.tick%(bite ? 12 : 32))*(bite ? .042f : .013f);
-      cube(l,cork,r*cosf(angle),0,r*sinf(angle),.07f,.03f,.07f,bite ? GOLD : WHITE);
-    }
-    if (bite && !wet) {
-      q.y+=.52f+.19f*sinf(s.tick*.28f);
-      q.x+=.48f*cosf(s.tick*.2f);
-      sunfin(l,q,s.tick*.2f,i);
-    }
-  }
-  if (!s.lagoon || !wet || fabsf(l.eye.x-64)>22 || fabsf(l.eye.z-89)>15) return;
-  for (int j=0;j<16;j++) {
-    float angle=s.tick*.021f+j*.52f;
-    V q=v(64.5f+4.3f*cosf(angle),14.6f+.86f*sinf(angle*2+j),
-          89.5f+2.4f*sinf(angle)+.4f*(j%3));
-    V d=add(q,mul(l.eye,-1));
-    float z=dot(l.forward,d);
-    if (z>-.5f && fabsf(dot(l.right,d))<.821f*z+.8f && fabsf(dot(l.up,d))<.616f*z+.8f &&
-        get(q)==SEA && dot(d,d)<81)
-      sunfin(l,q,atan2f(-4.3f*sinf(angle),-2.4f*cosf(angle)),j);
-  }
-}
+#include "shoals.h"
 
 // A small suspended compass rose leads the eye to each star bell.
 // The same depth buffer hides it through roofs and under the waterline.
@@ -646,7 +661,7 @@ static void bell_lights(Player *cam) {
       V pos=v(k%W+.5f,k/(W*W)+1.39f+.08f*sinf(t),k/W%W+.5f);
       V d=add(pos,mul(l.eye,-1));
       float z=dot(l.forward,d);
-      if(z<.4f || z>min(farclip,18) || fabsf(dot(d,l.right))>z+1) continue;
+      if(z<.4f || z>min(farclip,18) || fabsf(dot(d,l.right))>view_span(z)+1) continue;
       Joint j=bank(upright(pos,t),PI/4);
       cube(l,j,0,0,0,.26f,.26f,.26f,lit ? TEAL : tint[world[k]]);
       for(int a=-1;a<=1;a+=2) {

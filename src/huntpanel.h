@@ -76,7 +76,7 @@ static void hunt_panel(D now) {
     int x=77+fl(57*sinf(j*3.72f+time*.02f)),y=136-(now/39+41*j)%91;
     box(x,y,1+j%2,2+j%2,lit(hue,105+j*10));
   }
-  Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,-1)};
+  Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,-1),NULL};
   float range=cur==PEARL ? 4.84f : cur==ECHO ? 4.07f : 3.52f;
   keeper_model(l,v(-.4256f*range,.134f*range-.874f,-range),
     PI-.394f+.55f*sinf(time*.032f),cur,time,ROAMING,0,0);

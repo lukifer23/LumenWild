@@ -2,16 +2,19 @@
 // Pack gear reuses the ordinary recipes and vault counts. Fitted items
 // stay with an explorer, so they cannot be duplicated through a vault.
 enum { HEADLAMP=1, FINS=2 };
-// Each explorer can choose a different outfit. The last four come with
+// Each explorer can choose a different outfit. Outfits 4 through 7 need
 // the corresponding crew seal. Clothing never replaces functional gear.
 typedef struct { const char *name; D coat,scarf; } Outfit;
+enum { MARINER=8 };
 static const Outfit outfits[]={
   {"VOYAGER",0x27b6a8,0xf46240},{"SUNSET",0xdb5242,0xffbe4a},
   {"TIDELINE",0x3264bb,0x77eae3},{"MARIGOLD",0xf69d32,0x533188},
   {"FROST",0x62aeef,0xfff7d0},{"ECHO",0x8053bc,0xf7b15c},
-  {"PEARL",0xef7195,0x94f8dc},{"CEDAR",0x46925e,0xe2b852}
+  {"PEARL",0xef7195,0x94f8dc},{"CEDAR",0x46925e,0xe2b852},
+  {"MARINER",0x275076,0x51e2db}
 };
 static bool outfit_ready(int index) {
+  if (index==MARINER) return tide_count(&s)>=4;
   return (unsigned)index<LEN(outfits) && (index<4 || s.mode==2 || boon(index-4));
 }
 static D jacket(int index,int id) {

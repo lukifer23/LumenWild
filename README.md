@@ -13,6 +13,45 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#cloud-harbors-35)
 
+## Tide Log · 3.7
+
+![Leafskip in the Tide Log, a gold catch at the pier, swapping a fish and the Mariner outfit](measurements/tide-log-3.7.png)
+
+[Watch the pier run with controller input and game audio](measurements/tide-log-3.7.mp4)
+on a desktop build. The run starts at the pier with an empty glass tank.
+
+**Start → Select** opens the Tide Log. Use **Left/Right** to browse,
+**X** to track a fishing spot, **A** to equip seeds and **Y** for tips.
+A route leads to open water and leaves your saved waypoint alone.
+You can also press **Y** on Sunfin Pier in the atlas.
+
+1. Follow the boardwalk south from camp to the end of the pier.
+   Look down at open water at least two blocks deep. With seeds
+   selected, the prompt names the local fish. **Y** opens its page.
+2. Tap **L2** once to cast. Wait for the splash and moving marker.
+   Tap **L2** again while the marker is visible. The whole bar lands
+   the fish. Gold doubles the score and puts your catch in the top third
+   of its size range. Changing belt slots cuts the line. Craft four seeds
+   from a berry for more bait.
+3. During daylight, cast toward the mangroves on the west side for
+   Leafskip, straight out for Sunfin or toward the eastern reef for
+   Glass Ray. At night, fish anywhere around home for Moon Eel.
+   Each of the three outer islands has its own catch around the clock.
+   The six charts offer ten species in all.
+4. Two kinds unlock a wider gold zone. Three give everyone a reusable
+   lure. Keep seeds selected to fish with an empty seed stack. Four
+   unlock the Mariner outfit in **X → X → Y**. Seven add a brass sun
+   to its hat. Your crew shares the log and unlocks. Each player keeps
+   a separate basket and last measurement.
+5. Stack glass on a lantern, aim at the glass and press **Y**.
+   **A** displays a fish or swaps it with one in your basket.
+   **X** takes it back. Empty a tank before mining either block.
+   Each world holds up to 16 occupied tanks. My Plans copies
+   the structure and leaves the fish in the original.
+6. With seeds selected, look at the oven to see which fish will cook.
+   **L2** uses one fish and a plank for two trail pies. The oven picks
+   the most plentiful kind first. Display your favorites to keep them.
+
 ## My Plans · 3.6
 
 [Watch a 60-block cabin get copied, built and used](measurements/my-plans-3.6.mp4)
@@ -44,7 +83,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.6. The host saves the building with the world. Names and the rest of
+3.7. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -305,7 +344,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.6 with wire revision 33. Use only a
+and waypoint. Keep all peers on 3.7 with wire revision 34. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -548,7 +587,11 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–13. Cloud Harbors uses 13. Naming an island
+The game reads formats 4–14. Old baskets keep their fish as Sunfin.
+New fishing records, occupied aquariums and lines for species other
+than Sunfin use 14. The first upgrade from 7–13 to 14 preserves
+the last save as `isleN.lw.pre37-<checksum>`.
+Cloud Harbors uses 13. Naming an island
 uses 12 or newer. The first in-place upgrade from 7–11 to these formats
 preserves the previous save in a `.pre35-<checksum>` archive.
 A recorded subject in an earlier world uses format 11 and preserves
@@ -1236,7 +1279,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.6-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.7-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1258,7 +1301,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.6 ZIP and the existing three-game launcher, follow the
+For the 3.7 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1288,6 +1331,9 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Sprint | Hold left stick click | Left Shift |
 | Attack, shear or mine | Hold R2 or D-pad right | Hold left mouse or T |
 | Place, use, harvest, open a vault | L2 or D-pad left | Right mouse or R |
+| Tide Log | Start, then Select | Escape, then M |
+| Cast or reel with seeds selected | Tap L2 | Right mouse or R |
+| Open an aquarium, display or retrieve | Y, then A or X | Q, then Enter or E |
 | Belt | L1 and R1 | Wheel or 1–8 |
 | Pack, workbench | X, D-pad down | E, C |
 | Charms | X → X → R1 | E → E → ] |

@@ -118,7 +118,7 @@ static void garden_visitors(Player *cam) {
     V root=v(a.x+.5f,a.y,a.z+.5f),d=add(root,mul(l.eye,-1));
     float z=dot(l.forward,d);
     if (z<-.9f || z>min(farclip,WATCH_RADIUS) || dot(d,d)>WATCH_RADIUS*WATCH_RADIUS ||
-        fabsf(dot(d,l.right))>z*.83f+1.6f || fabsf(dot(d,l.up))>z*.62f+2.1f) continue;
+        fabsf(dot(d,l.right))>view_span(z)*.83f+1.6f || fabsf(dot(d,l.up))>view_span(z)*.62f+2.1f) continue;
     float t=(s.tick%65536)+poseFraction-1+(a.seed%503);
     bool jay=a.kind==STUDY_JAY,glint=a.kind==STUDY_GLINT;
     V to=add(eyes(p),mul(root,-1));

@@ -40,8 +40,8 @@ static void wayfare(Player *p,int i) {
     p->vy=0;
     p->mine=p->ground=0;
     s.jump[p-s.p]=(JumpWindow){0};
-    Angler *ang=&s.anglers[p-s.p];
-    ang->timer=ang->airUsed=0;
+    cut_line(p-s.p);
+    s.anglers[p-s.p].airUsed=0;
     msg(p,courts[i]);
     milestone=true;
     return;

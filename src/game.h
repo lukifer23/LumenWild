@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "3.6"
+#define LUMENWILD_VERSION "3.7"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -83,8 +83,11 @@ static void rain(Player *cam) {
 #include "portlog.h"
 #include "portview.h"
 #include "portaudio.h"
+#include "tidebook.h"
+#include "catchfx.h"
 static void paint(void) {
   if (page==MY_PLANS) { desk_panel(); return; }
+  if (page==TIDE_LOG) { tide_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==PORT_LOG) { port_log(liveEffects ? millis()/33 : s.tick); return; }
   if (page==NAME_ENTRY) { inscription_panel(); return; }
   if (page==CREATE) { world_select(); return; }
@@ -168,6 +171,7 @@ static void paint(void) {
       }
       if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
       if (liveEffects && raising.n) raise_light(&cam);
+      if (liveEffects) fishing_scene(&cam);
       draw_motes(&cam);
       if (draftMode && !s.loss && !down(me)) draft_scene(&cam);
       else if (!sky.active && (builder.on || guide_aim(self())<0)) preview(&cam);
@@ -175,8 +179,15 @@ static void paint(void) {
       if (!sky.active && !external && !down(me) && !wide) {
         cinder_view(&cam);
         handStep=hd ? 1 : 2;
-        if (s.far.sailing[me] && !mining && swing<.01f) tiller_view();
-        else draw_hand(self());
+        if (s.far.sailing[me] && !mining && swing<.01f && !s.anglers[me].timer) tiller_view();
+        else {
+          draw_hand(self());
+          if (lineTip.z>0) {
+            Lens l=lens(&cam);
+            V tip=local_point((Joint){l.eye,l.right,l.up,l.forward},lineTip.x,lineTip.y,lineTip.z);
+            fishing_line(l,tip,me);
+          }
+        }
         handStep=0;
       }
     }
@@ -353,7 +364,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -387,6 +398,7 @@ static void button(int b) {
     return;
   }
   if (port_button(b)) return;
+  if (tide_button(b)) return;
   if (b==4 && page==CREATE && occupied) {
     warn(occupied>0 ? "RENAME VIA START   R1 CREW   SELECT" : "PROTECTED SLOT");
     return;
@@ -870,7 +882,7 @@ static int game(int argc, char **argv) {
   int lastPage = TITLE, priorTrust[2]={-1,-1};
   int priorFern=-1;
   int priorSeals=-1, priorWon=-1;
-  int priorGlow=-1, priorLine=-1, priorFish=-1;
+  int priorGlow=-1;
   unsigned phase = 0;
   D last = millis(), counter = last, autosave = last;
   int frames = 0, rel = 0;
@@ -1116,7 +1128,10 @@ static int game(int argc, char **argv) {
         struck = lastStrike = now;
       }
       digging = hit;
-      if (page == PLAY && !aloft(me) && !draftMode && (c.bits & USE)) {
+      bool usePressed=page==PLAY && !aloft(me) && !draftMode && (c.bits&USE);
+      // An active reel owns the tap even when the camera is now
+      // pointing at an NPC, an oven, a vault or a gate.
+      if (usePressed && !s.anglers[me].timer) {
         Hit focus=build_hit(p,aim(p),pattern);
         int npc=aimed_mob(p,focus);
         int guide=guide_aim(p);
@@ -1128,7 +1143,7 @@ static int game(int argc, char **argv) {
         } else if (gate_use(p,focus,&c,npc)) {
           if (page==WAYGATES) cue(FXSetGlass,.53f,1.2f,0);
         } else if (npc<0 && focus.k>=0 && world[focus.k]==CHEST && !(c.bits&DOWN) &&
-            !s.anglers[me].timer && cast_cell(p,focus)<0) {
+            cast_cell(p,focus)<0) {
           c.bits&=~USE;
           if (nearby(p,CHEST)) {
             openpage(VAULT);
@@ -1141,8 +1156,8 @@ static int game(int argc, char **argv) {
           cue(FXPack,.55f,1,0);
         else if (focus.k>=0 && world[focus.k]==SHELF)
           cue(FXTurn,.5f,1,0);
-        if (c.bits&USE) placed=now;
       }
+      if (usePressed && (c.bits&USE)) placed=now;
       if (page == PLAY && lastPage == PLAY) {
         bool wet=get(p->pos)==SEA;
         int air=s.anglers[me].airUsed;
@@ -1199,20 +1214,7 @@ static int game(int argc, char **argv) {
       seal_chord(s.seals,s.won>priorWon);
     priorSeals=page==PLAY ? s.seals : -1;
     priorWon=s.won;
-    Angler ang=s.anglers[me];
-    if (page==PLAY && priorLine>=0) {
-      if (!priorLine && ang.timer) cue(FXWater,.65f,.92f,0);
-      if (priorLine>REEL_TICKS && ang.timer && ang.timer<=REEL_TICKS) {
-        cue(FXWater,.8f,1.38f,0);
-        cue(FXChink,.65f,1.4f,60);
-      }
-      if (ang.fish>priorFish) {
-        cue(FXWater,.8f,.83f,0);
-        cue(FXPack,.65f,1.2f,120);
-      }
-    }
-    priorLine=page==PLAY ? ang.timer : -1;
-    priorFish=ang.fish;
+    fishing_feedback();
     int glow=bonded(s.crit+WEST_MOTH) | (bonded(s.crit+EAST_MOTH)<<1);
     if (page==PLAY && priorGlow>=0 && (glow & ~priorGlow)) {
       cue(FXChink,.46f,1.17f,0);

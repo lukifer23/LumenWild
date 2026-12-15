@@ -12,7 +12,8 @@ static void sailing_tab(int id) {
 }
 static void crossing_open(void) {
   int i=coast_at(self()->pos);
-  if (selectedPlace>=LANDMARK_ROUTE) i=(selectedPlace-LANDMARK_ROUTE)/TASKS;
+  if (selectedPlace>=FISH_ROUTE) i=catch_shore(selectedPlace-FISH_ROUTE);
+  else if (selectedPlace>=LANDMARK_ROUTE) i=(selectedPlace-LANDMARK_ROUTE)/TASKS;
   else if (selectedPlace>=OUTLAND) i=selectedPlace-OUTLAND;
   if (i<0) {
     i=0;
@@ -130,7 +131,7 @@ static void crossing_panel(void) {
 }
 static bool coast_bearing(Player *p) {
   int id=coast_at(p->pos);
-  if (tracking>=TRACK_PLACE+LANDMARK_ROUTE && tracking<TRACK_PLACE+PLACES) {
+  if (tracking>=TRACK_PLACE+LANDMARK_ROUTE && tracking<TRACK_PLACE+FISH_ROUTE) {
     int k=tracking-TRACK_PLACE-LANDMARK_ROUTE,i=k/TASKS,task=k%TASKS;
     if (task_complete(i,task)) {
       if (s.far.lights&(1<<i)) { tracking=0; return true; }

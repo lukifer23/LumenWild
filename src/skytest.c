@@ -50,7 +50,25 @@ static void check_border(void) {
   }
   puts("PASS six borders, signed zero, corner ties, changing sizes and independent save and display edits");
 }
+static void compare_light(void) {
+  for (lightCount=0;lightCount<=LEN(lights);lightCount++) {
+    for (int i=0;i<lightCount;i++) lights[i]=v(1.5f+i*.4f,18.5f+i%3,66.5f+i%7);
+    align_lights();
+    for (int n=0;n<32000;n++) {
+      V pt=v((n*17%911)*.011f,16+(n*47%191)*.029f,61+(n*83%997)*.016f);
+      int base=54+n%163,ref=base;
+      for(int i=0;i<lightCount;i++) {
+        V q=add(pt,mul(lights[i],-1));
+        ref=max(ref,290-(int)(dot(q,q)*9));
+      }
+      assert(local_light(base,pt,lightCount)==ref);
+    }
+  }
+  lightCount=0;
+  puts("PASS 544000 reference lighting samples at every emitter count");
+}
 int main(void) {
+  compare_light();
   check_border();
   start_worker(); assert(worker);
   for (int seed=1;seed<=5+GEOLOGIES;seed++) {
@@ -63,6 +81,10 @@ int main(void) {
         if (pass==1) assert(change(idx(x,32,z),GLASS));
         if (pass==2) o.y=34+rnd()%14;
         prepare_landscape();
+        // Alternate between both bounds at a fixed position, including
+        // switching back to the standard lens after the wide survey.
+        bool wide=(i+pass)%2;
+        set_projection(wide ? 97 : 195);
         sky_bounds(o);
         for (int j=0;j<32;j++) {
           float y=j<3 ? (j-1)*1.e-8f : ((int)(rnd()%24001)-12000)*.0001f;
@@ -73,6 +95,7 @@ int main(void) {
           for (int r=0;r<64;r++) {
             float x=((int)(rnd()%28001)-14000)*.0001f;
             float z=((int)(rnd()%28001)-14000)*.0001f;
+            if (wide) { x*=1.635f; z*=1.635f; }
             if (r==0) x=z=0;
             if (r<5) x=r%2 ? z : -z;
             if (r==5) z=0;

@@ -11,7 +11,10 @@ typedef struct {
   int bands;
   Band layer[32];
 } Horizon;
-enum { SECTORS=24, SURVEY_MAX=83 };
+// With focal length 97 px, sqrt(1 + (200/97)^2) < 2.30.
+// At maximum range the furthest sampled column is at most 129 away.
+enum { SECTORS=24, SURVEY_MAX=131 };
+static float survey_speed(void) { return focal<195 ? 2.30f : 1.44f; }
 static Horizon horizonMap[SECTORS];
 static float slopes[SECTORS];
 static SDL_atomic_t nextRow;
@@ -31,15 +34,17 @@ static inline void survey_cell(U high[SECTORS][SURVEY_MAX+1],int q,int dx,int dz
 }
 static void survey(V o,int reach) {
   static int oldX=-1,oldZ,oldY,oldReach;
+  static float oldSpeed;
+  float speed=survey_speed();
   static D revision;
   int x0=fl(o.x),z0=fl(o.z),y0=fl(16*o.y);
-  if (oldX!=x0 || oldZ!=z0 || revision!=skyRevision || oldReach<reach) {
+  if (oldX!=x0 || oldZ!=z0 || revision!=skyRevision || oldReach<reach || oldSpeed!=speed) {
+    oldSpeed=speed;
     oldX=x0; oldZ=z0; oldY=-10000; revision=skyRevision;
     oldReach=reach;
     U high[SECTORS][SURVEY_MAX+1]={{0}};
     x0=max(0,min(x0,W-1)); z0=max(0,min(z0,W-1));
-    // A ray at the maximum view distance travels fewer than 81 cells
-    // horizontally. Bound the survey independently of map size.
+    // Bound the survey by the current lens and range, independent of map size.
     int east=min(W-1,x0+reach),south=min(W-1,z0+reach);
     for (int z=max(0,z0-reach);z<=south;z++) for (int x=max(0,x0-reach);x<=east;x++) {
       int dx=abs(x-x0),dz=abs(z-z0);
@@ -62,8 +67,7 @@ static void survey(V o,int reach) {
       }
       // Keep the first six columns separate. When looking down a cliff,
       // the column underfoot may be much higher than the distant ground.
-      // The furthest possible ray at range 56 ends within 81 cells
-      // horizontally. Include the overlapping origin and last column.
+      // Include the overlapping origin and last column.
       a->bands=0;
       for (int r=0;r<=reach;) {
         int end=min(reach+1,r+(r<6 ? 1 : r<18 ? 3 : 6));
@@ -72,7 +76,7 @@ static void survey(V o,int reach) {
         if (top) {
           Band *b=a->bands ? a->layer+a->bands-1 : NULL;
           if (b && b->top==top+.01f) b->end=end+.01f;
-          else a->layer[a->bands++]=(Band){(r-1.01f)*(1.f/1.44f),end+.01f,top+.01f};
+          else a->layer[a->bands++]=(Band){(r-1.01f)*(1.f/speed),end+.01f,top+.01f};
         }
         r=end;
       }
@@ -98,15 +102,12 @@ static inline int sector(V d) {
   return (d.x<0)+2*(d.z<0)+4*(z>x)+8*(b>a)+8*(b>2*a);
 }
 static inline bool above_horizon(V d) {
-  // A wide lens projects beyond the surveyed reach. Its draw pass
-  // deliberately skips survey(), so the previous slopes are stale.
-  if (d.y<=0 || !worker || focal<195.f) return false;
+  if (d.y<=0 || !worker || focal<97.f) return false;
   float x=fabsf(d.x),z=fabsf(d.z),slope=slopes[sector(d)];
   return slope<1e6f && d.y>slope*(x>z ? x : z);
 }
-// Ray vectors share their Y component across a row. |d| is at most
-// sqrt(1+(160/195)^2+(120/195)^2) < 1.44. Before reaching a column
-// and descending to its top, a ray cannot meet a block in that column.
+// Ray vectors share their Y component across a row. Until a ray both
+// reaches a column and descends to its top it cannot meet a block there.
 typedef struct { float start[SECTORS]; bool any; } AirRow;
 static inline AirRow clear_air(V o,RayRow row,float far,float speed) {
   AirRow a={0};

@@ -41,7 +41,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -165,12 +165,14 @@ static void barter(Player *p,int code);
 static void way_trip(Player *p,int dest);
 static int victim(Player *p,float range);
 #include "windship.h"
+static void tend_tank(Player *p,int request);
 static void command(Player *p, int op, int a) {
   if (op==SKY_TRIP) { sail_sky(p,a); return; }
   if (aloft(p-s.p)) {
     if(op==RECALL) sail_sky(p,0);
     return;
   }
+  if (op==TEND_TANK) { tend_tank(p,a); return; }
   if (op==CHALLENGE) { hunt_command(p,a); return; }
   if (op==EQUIP_RELIC) { toggle_relic(p,a); return; }
   if (op==WAY_TRIP) { way_trip(p,a); return; }
@@ -178,7 +180,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,"TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -209,7 +211,7 @@ static void command(Player *p, int op, int a) {
     spawn(p);
     p->homeX=hx; p->homeY=hy; p->homeZ=hz;
     s.anglers[p-s.p].airUsed=0;
-    s.anglers[p-s.p].timer=0;
+    cut_line(p-s.p);
     p->hp = h;
     p->food = max(1, f - 2);
     msg(p, "RETURNED TO CAMP");
@@ -256,7 +258,7 @@ static void command(Player *p, int op, int a) {
   }
   if (a <= 0 || a >= ITEMS)
     return;
-  if (op == EQUIP && (p->inv[a] || (a==BEAN && s.anglers[p-s.p].fish)) &&
+  if (op == EQUIP && (p->inv[a] || (a==BEAN && (s.anglers[p-s.p].fish || lure()))) &&
       can_pin(a)) {
     p->belt[p->slot] = a;
     msg(p, names[a]);
@@ -387,8 +389,9 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   h=build_hit(p,h,pattern);
   int k = h.k, a = p->belt[p->slot], m = k < 0 ? 0 : world[k];
   int target=aimed_mob(p,h);
+  if (s.anglers[p-s.p].timer) { fish_action(p,h); return; }
   if (guide_aim(p)>=0) { msg(p,"Y TALK   CLOUD HARBOR"); return; }
-  if ((target<0 || s.anglers[p-s.p].timer) && fish_action(p,h)) return;
+  if (target<0 && fish_action(p,h)) return;
   if (fern(target)) { feed_fern(p,a); return; }
   if (target<0 && bramble(m)) { pick_berries(p,k); return; }
   if (target>=0 && s.crit[target].kind==MOTH) {
@@ -603,6 +606,7 @@ static const char *dig_limit(Player *p,int k) {
   if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
   if (rune(a)) return "L2 RING THE BELL";
   if (a==PARCEL) return "L2 OPEN LOST PARCEL";
+  if (tank_block(k)) return "Y AT GLASS   REMOVE THE FISH FIRST";
   if (a==ROOT) return "BEDROCK";
   if (a==HEART || a==BEAM || a==RELIC) return "USE THE SHRINE";
   if (a==STAR && !p->inv[PICK]) return "MAKE A DRILL FOR SUNSTONE";
@@ -704,7 +708,7 @@ static void damage(Player *p, int n,int cause) {
     p->mine=0;
     p->vy=0;
     p->fly=0;
-    s.anglers[p-s.p].timer=0;
+    cut_line(p-s.p);
     milestone=true;
   }
 }
@@ -887,7 +891,7 @@ static void player(Player *p, Cmd c) {
   if (!s.far.layout || !drive_skiff(p,&c)) walk_or_swim(p,c);
   if (!p->hp) return;
   if (s.far.layout) discover_shore(p);
-  line_tick(p);
+  if (line_tick(p,(c.bits&USE)!=0)) c.bits&=~USE;
   Hit h = aim(p);
 #ifndef HEADLESS
   if (builder.on && p==s.p && !training) {

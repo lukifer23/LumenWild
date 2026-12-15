@@ -90,7 +90,7 @@ static void draw_belt(Player *p) {
   plate(40,205,240,32,0x698190);
   for(int i=0;i<8;i++) {
     int x=58+i*29, m=p->belt[i],count=p->inv[m];
-    bool selected=i==p->slot,stocked=count || s.mode==2;
+    bool selected=i==p->slot,stocked=count || s.mode==2 || (m==BEAN && (lure() || s.anglers[me].fish));
     int y=selected ? 202 : 208;
     if (selected) {
       plate(x-14,y-1,29,35,GOLD);
@@ -102,6 +102,7 @@ static void draw_belt(Player *p) {
     small_icon(x,y+(selected ? 4 : 1),m,stocked);
     int base=y+(selected ? 23 : 18);
     if (s.mode==2) text(x-2,base,TEAL,1,"+");
+    else if (m==BEAN && !count && lure()) text(x-11,base,TEAL,1,"LURE");
     else text(x-(count>=100 ? 8 : count>=10 ? 5 : 2),base,count ? selected ? GOLD : WHITE : DIM,1,"%d",count);
   }
   guardian_badges(p);

@@ -2,10 +2,14 @@
 // Change the actual projection of both terrain rays and model vertices.
 // Recompute the ray offsets between frames, before either terrain worker
 // starts. A narrower field always fits the normal horizon survey.
-static float focal=195,rayOffset[SW];
+static float focal=195,rayOffset[SW],viewScale=1;
+// Broaden the normal actor bounds along with the preview lens. A subject
+// straddling the near plane must retain its old padding behind the eye.
+static float view_span(float z) { return z>0 ? z*viewScale : z; }
 static void set_projection(float nextFocal) {
   if (focal==nextFocal && rayOffset[0]) return;
   focal=nextFocal;
+  viewScale=focal<195 ? 195.f/focal : 1;
   for(int x=0;x<SW;x++) rayOffset[x]=(x-160)/focal;
 }
 

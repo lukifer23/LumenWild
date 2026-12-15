@@ -26,6 +26,23 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#starry-courts-18)
 
+## What to try in 3.7
+
+* Start a Haven island. Walk south along the boardwalk and open
+  **Start → Select**. Pick Sunfin, use **A** to equip seeds, then
+  look down beyond the last plank. Tap **L2**, let go and listen for
+  the bite. Tap again on gold. A second kind widens the gold window.
+  At dusk, watch for the Moon Eel.
+* Stack glass on a lantern. Aim at the glass and use **Y → A** to
+  display a catch. Save and return. The fish should still be swimming.
+  Get it back with **Y → X** before taking down the tank.
+* Try [My Plans](README.md#my-plans--36) on a small build. Hold **R2**
+  for the wide preview. Test a rotation and a mirror, place with
+  **L2** and try undo and redo. The library follows you between worlds.
+* For a longer trip, visit a [Cloud Harbor](README.md#cloud-harbors--35),
+  follow the [Field Lens](README.md#field-lens--34) journal and look
+  for the outer island's fish on the way home.
+
 ## What to try in 3.3
 
 1. From the title start a fresh Haven island. Test a Gale Bell, Star Rod

@@ -3,7 +3,7 @@
 // change while the panel is open, so rebuild visible rows on demand.
 static bool inventory_page(void) { return page>=BAG && page<=VAULT; }
 static bool stocked(int t) {
-  return self()->inv[t] || (t==BEAN && s.anglers[me].fish);
+  return self()->inv[t] || (t==BEAN && (s.anglers[me].fish || lure()));
 }
 static bool visible_item(int i,bool kiln) {
   if (!filtered) return true;
@@ -166,7 +166,7 @@ static void inventory_panel(void) {
       text(181,121,near ? TEAL : PINK,1,"%s",s.mode==2 ? "CREATIVE STOCK" : near ? "CONNECTED" : "MOVE NEAR A VAULT");
     } else {
       text(181,92,TEAL,1,"%s",pack_hint(t));
-      if (t==BEAN) text(181,106,WHITE,1,"SUNFIN  %d",s.anglers[me].fish);
+      if (t==BEAN) text(181,106,WHITE,1,"FISH %d%s",s.anglers[me].fish,lure() ? "  LURE" : "");
       text(181,122,DIM,1,"%s",!stocked(t) ? "OUT OF STOCK" :
            t==PICK || t==BOOTS || t==COAT ? "AUTO EQUIPPED" :
            can_pin(t) ? "A PIN TO BELT" : "STAYS IN PACK");
@@ -246,16 +246,17 @@ static void style_panel(void) {
   pose.ground=1;
   draw_explorer(&cam,&pose,me,cur);
   for(int i=0;i<LEN(outfits);i++) {
-    int y=35+i*19;
-    box(176,y,131,17,cur==i ? 0x28465f : INK);
-    if (cur==i) box(176,y,3,17,GOLD);
+    int y=35+i*17;
+    box(176,y,131,16,cur==i ? 0x28465f : INK);
+    if (cur==i) box(176,y,3,16,GOLD);
     box(184,y+3,12,11,jacket(i,me));
     box(184,y+11,12,3,outfits[i].scarf);
     text(202,y+5,cur==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
     if (s.outfit[me]==i) text(282,y+5,TEAL,1,"ON");
     else if (!outfit_ready(i)) icon(284,y+4,RELIC,1);
   }
-  if (!outfit_ready(cur)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[cur-4]);
+  if (cur==MARINER && !outfit_ready(cur)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
+  else if (!outfit_ready(cur)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[cur-4]);
   else text(-1,198,TEAL,1,"%s",self()->ttl ? self()->note :
             s.outfit[me]==cur ? "CURRENT OUTFIT" : "PREVIEW WITH YOUR GEAR");
   text(-1,221,WHITE,1,"UP DOWN PICK   L1 R1 TURN   A WEAR   B GEAR");

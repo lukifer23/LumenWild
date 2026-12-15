@@ -32,7 +32,7 @@ static void charm_panel(D now) {
     int x=77+45*sinf(phase+i*3.4f),y=139-(int)((now/28+79*i)%94);
     box(x,y,1,2,lit(hue,100+(i*21)%155));
   }
-  Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,-1)};
+  Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,-1),NULL};
   Joint j=upright(v(-.942f,(cur ? .085f : -.069f)+.026f*sinf(phase),-2.2f),PI+.19f+.40f*sinf(phase*.333333f));
   j=bank(j,.13f);
   focus_model(l,j,cur,cur==STAR_ROD ? 1.14f : 1.36f,phase,0);

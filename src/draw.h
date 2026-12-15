@@ -366,6 +366,45 @@ static bool clear_light(V q) {
 // same bounded list until all scanlines have finished.
 static V lights[16];
 static int lightCount;
+// Lots of lanterns at dusk used to turn one hit into sixteen float to
+// integer conversions. Only the nearest point can raise this sample's
+// brightness. On Tekko, compare four squared distances together.
+#if defined(TEKKO) && defined(__ARM_NEON)
+#include <arm_neon.h>
+_Static_assert(LEN(lights)%4==0,"SIMD batches cover four lights");
+static struct { float x[LEN(lights)],y[LEN(lights)],z[LEN(lights)]; } emitters;
+#endif
+static void align_lights(void) {
+#if defined(TEKKO) && defined(__ARM_NEON)
+  for(int i=0;i<LEN(lights);i++) {
+    V a=i<lightCount ? lights[i] : v(1000,1000,1000);
+    emitters.x[i]=a.x;
+    emitters.y[i]=a.y;
+    emitters.z[i]=a.z;
+  }
+#endif
+}
+static inline int local_light(int light,V pt,int count) {
+#if defined(TEKKO) && defined(__ARM_NEON)
+  if (count>=4) {
+    float32x4_t near=vdupq_n_f32(33.f);
+    for(int i=0;i<count;i+=4) {
+      float32x4_t x=vsubq_f32(vdupq_n_f32(pt.x),vld1q_f32(emitters.x+i));
+      float32x4_t y=vsubq_f32(vdupq_n_f32(pt.y),vld1q_f32(emitters.y+i));
+      float32x4_t z=vsubq_f32(vdupq_n_f32(pt.z),vld1q_f32(emitters.z+i));
+      float32x4_t d=vaddq_f32(vmulq_f32(x,x),vmulq_f32(y,y));
+      near=vminq_f32(near,vaddq_f32(d,vmulq_f32(z,z)));
+    }
+    float32x2_t pair=vmin_f32(vget_low_f32(near),vget_high_f32(near));
+    return max(light,290-(int)(vget_lane_f32(vpmin_f32(pair,pair),0)*9));
+  }
+#endif
+  for (int l=0;l<count;l++) {
+    V q=add(pt,mul(lights[l],-1));
+    light=max(light,290-(int)(dot(q,q)*9));
+  }
+  return light;
+}
 static void collect_lights(Player *p) {
   V o=eyes(p);
   int count = 0;
@@ -386,6 +425,7 @@ static void collect_lights(Player *p) {
     }
   }
   lightCount=count;
+  align_lights();
 }
 static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet,bool aerial) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
@@ -491,11 +531,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           light = light * 3 / 4;
         if (optics[m]&FULLBRIGHT)
           light = 315;
-        if (light < 220 && a.t < 11)
-          for (int l = 0; l < count; l++) {
-            V q = add(pt, mul(lights[l], -1));
-            light = max(light, 290 - (int)(dot(q, q) * 9));
-          }
+        if (light < 220 && a.t < 11) light=local_light(light,pt,count);
         if (wet) {
           // Moving bands cross the reef in world coordinates.
           int x=(int)(pt.x*12),z=(int)(pt.z*12),t=s.tick/2;
@@ -545,20 +581,21 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
 static void terrain(Player *p) {
   V eye=eyes(p);
   if (get(eye)==SEA) terrain_pass(p,true,false);
-  // The air-skip bound assumes the normal field of view or a zoom.
-  // A wide overhead lens must use full rays, on either worker.
-  else if (worker && focal>=195 && eye.y>=26.f) terrain_pass(p,false,true);
+  else if (worker && focal>=97 && eye.y>=26.f) terrain_pass(p,false,true);
   else terrain_pass(p,false,false);
 }
 static SDL_sem *begin_rows, *rows_done;
 static Player *camera;
+// A second, optional job can reuse the idle terrain worker. The same
+// semaphore pair publishes its parameters and joins before the next pass.
+static void (*rowJob)(void);
 static int render_worker(void *data) {
   (void)data;
   for (;;) {
     SDL_SemWait(begin_rows);
-    if (!camera)
-      return 0;
-    terrain(camera);
+    if (rowJob) rowJob();
+    else if (camera) terrain(camera);
+    else return 0;
     SDL_SemPost(rows_done);
   }
 }
@@ -588,7 +625,7 @@ static void stop_worker(void) {
 static void draw_rows(Player *p) {
   prepare_landscape();
   // Each renderer owns disjoint scanlines. No mutation until both return.
-  if (worker && focal>=195) survey(eyes(p),min(SURVEY_MAX,2+(int)(1.44f*farclip)));
+  if (worker && focal>=97) survey(eyes(p),min(SURVEY_MAX,2+(int)(survey_speed()*farclip)));
   SDL_AtomicSet(&nextRow,0);
   if (worker) {
     camera = p;
@@ -623,11 +660,11 @@ static void view(Player *p) {
     // Test the whole actor before posing its individual joints.
     V center=add(relative,v(0,1,0));
     float ahead=dot(center,f);
-    if (ahead < -1.7f || fabsf(dot(center,rt))>ahead*.821f+2.2f ||
-        fabsf(dot(center,up))>ahead*.616f+2.f) continue;
+    if (ahead < -1.7f || fabsf(dot(center,rt))>view_span(ahead)*.821f+2.2f ||
+        fabsf(dot(center,up))>view_span(ahead)*.616f+2.f) continue;
     if (finder) subject_tag(study_kind(i));
     if (m.kind==MOTH) {
-      if (z>.35f && z<farclip && fabsf(dot(relative,rt))<z+1) glowmoth(p,m,i);
+      if (z>.35f && z<farclip && fabsf(dot(relative,rt))<view_span(z)+1) glowmoth(p,m,i);
       continue;
     }
     if (m.kind>=TRADER) {
@@ -644,12 +681,12 @@ static void view(Player *p) {
       }
       continue;
     }
-    if (m.kind==2 && z>.35f && z<(finder ? farclip : min(farclip,10)) && fabsf(dot(relative,rt))<z+1) {
+    if (m.kind==2 && z>.35f && z<(finder ? farclip : min(farclip,10)) && fabsf(dot(relative,rt))<view_span(z)+1) {
       wisp(p,m,i);
       continue;
     }
     if (m.kind == 1 && z > .45f && z < (finder ? farclip : min(15,farclip)) &&
-        fabsf(dot(relative,rt)) < z+1) {
+        fabsf(dot(relative,rt)) < view_span(z)+1) {
       grazer(p,m,i);
       continue;
     }

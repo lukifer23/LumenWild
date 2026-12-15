@@ -51,7 +51,7 @@ static void old_coast(void) {
   button(2); button(0);
   assert(page==CREATE && slot==to && info.cloud.site[0] && info.cloud.site[0]!=first);
   button(0);
-  assert(page==PLAY && harbors() && committedHeader.magic==MAGIC);
+  assert(page==PLAY && harbors() && committedHeader.magic==HARBOR_MAGIC);
   assert(at(q.x+1,41,q.z-4)==ROSE && s.p[1].inv[BRICK]==83 && s.book.best[STUDY_JAY]==67 &&
          s.vault[TILES]==59 && s.far.trials[1]==3 && s.far.drums[1]==7 && !strcmp(s.name,"SKYWATCH"));
   State source;

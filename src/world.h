@@ -316,6 +316,26 @@ typedef struct {
   CloudRun run[N];
   U gust[N],spent[N];
 } Harbors;
+// The old basket total still includes every fish. Non-sunfin counts
+// distinguish the new species, so a legacy catch needs no conversion.
+enum { SUNFIN, LEAFSKIP, GLASSRAY, MOON_EEL, LOCAL_FISH,
+       FISH_KINDS=LOCAL_FISH+THEMES, TANK_LIMIT=16,
+       TANK_SHIFT=22, TANK_CELL=(1<<TANK_SHIFT)-1 };
+_Static_assert(MAX_CELLS<=TANK_CELL && FISH_KINDS<=15,"packed tank cell and species");
+enum { LAND_GOLD=0x80 };
+typedef struct {
+  U other[FISH_KINDS-1],line;
+  // The last measured catch belongs to the player. Displaying a fish,
+  // trading tanks and cooking never rewrite this record.
+  U recent,length;
+} Creel;
+typedef struct {
+  uint16_t landed[FISH_KINDS],gold;
+  U best[FISH_KINDS];
+  Creel bag[N];
+  D tank[TANK_LIMIT];
+} Tides;
+_Static_assert(sizeof(Tides)==144,"tide log save layout");
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -340,6 +360,7 @@ typedef struct {
   FieldBook book;
   char name[ISLE_NAME];
   Harbors cloud;
+  Tides tides;
 } State;
 static State s;
 static bool harbors(void) { return s.cloud.site[0]!=0; }
@@ -716,3 +737,4 @@ static bool blocked(V a) {
     return true;
   return terrain_overlap(a,person);
 }
+#include "tides.h"

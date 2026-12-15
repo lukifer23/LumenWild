@@ -18,7 +18,7 @@ static int landscape(Player *p) {
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
-  bool atCamp = page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
+  bool atCamp = page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
                 (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);

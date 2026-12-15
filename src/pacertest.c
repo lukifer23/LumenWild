@@ -48,6 +48,55 @@ static void visit_port(int scene) {
   }
   assert(!blocked(p->pos));
 }
+// Scripted fishing and personal building scenes. The log and full
+// display cases deliberately fill the screen for the entire sample.
+static void tide_setup(int scene) {
+  if(page!=PLAY || draftMode) openpage(PLAY);
+  close_builder();
+  draftMode=HAND_FREE;
+  third=false;
+  if(scene==5) { visit_port(4); return; }
+  generate(1701,1);
+  assert(expand_world(1,0));
+  Player *p=self();
+  if(scene==0) {
+    p->pos=v(65.63f,18,83.4f);
+    p->slot=6;p->pitch=-.288f;
+    p->yaw=1.973f;
+    p->inv[BEAN]=80;
+    assert(cast_cell(p,aim(p))>=0);
+  } else if(scene==1) {
+    p->pos=v(64.5f,13,85.5f);p->pitch=0;
+  } else if(scene==2) {
+    p->pos=v(188.5f,11.96f,4.5f);p->pitch=.06f;
+  } else if(scene==3) {
+    p->pos=v(64.5f,18,70.5f);p->pitch=.27f;
+    for(int j=0;j<TANK_LIMIT;j++) {
+      int x=60+j%8,y=18+2*(j/8),kind=j%7;
+      int k=idx(x,y+1,66);
+      put(x,y,66,LAMP);put(x,y+1,66,GLASS);
+      if (kind>=4) kind=log_kind(kind);
+      s.tides.best[kind]=shoal[kind].small;s.tides.landed[kind]++;
+      s.tides.tank[j]=k|((kind+1)<<TANK_SHIFT);
+    }
+  } else if(scene==4) {
+    tide_open(GLASSRAY,-1);
+  } else if(scene==6) {
+    p->pos=v(64.5f,30,72.5f);p->pitch=-.342f;
+    for(int x=53;x<77;x++) for(int z=52;z<78;z++)
+      for(int y=29;y<H;y++) put(x,y,z,y==29 ? ROCK : AIR);
+    p->inv[BOARD]=80;
+    build_active();
+    draftMode=STAMP_PLAN;
+    desk.wide=true;desk.widen=1;
+    Design *d=&desk.copy.form;
+    *d=(Design){.width=5,.height=3,.length=4};
+    for(int y=0;y<3;y++) for(int z=0;z<4;z++) for(int x=0;x<5;x++)
+      d->blocks[d->n++]=tile_offset(x,y,z)|(BOARD<<9);
+  }
+  refresh_sky();
+  assert(valid(&s) && valid_tanks(&s,world) && !blocked(p->pos));
+}
 int main(int argc,char **argv) {
   setvbuf(stdout,NULL,_IONBF,0);
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
@@ -63,7 +112,11 @@ int main(int argc,char **argv) {
   SDL_Texture *t=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB888,SDL_TEXTUREACCESS_STREAMING,SW,SH);
   assert(t);
   // All tests stay quiet. Harbor routes also execute the full score.
-  bool ports=getenv("LW_PORT_TEST")!=NULL;
+  bool fishing=getenv("LW_TIDE_TEST")!=NULL;
+  // Occupied and empty glass walls at noon and after dark isolate
+  // terrain, lighting and model costs. Also cover dense closeups.
+  bool displays=getenv("LW_TANK_TEST")!=NULL && !fishing;
+  bool ports=fishing || displays || getenv("LW_PORT_TEST")!=NULL;
   music=ports ? 7 : 0; sound=ports ? 6 : 0;
   if(ports) tune_samples();
   tune();
@@ -103,15 +156,25 @@ int main(int argc,char **argv) {
     liveEffects=true;
   }
   const char *decks[]={"pilot","loom","lilies","ice","maze","mill","pool","pass"};
+  const char *waters[]={"cast","lagoon","shoal","tanks","log","pool","draft","pass"};
+  const char *cases[]={"tanks","moon","empty","lamps","close","night","far","pass"};
   const char *target[]={"native","half"};
   int nframes=90;
   for(int scene=0;scene<(ports ? LEN(decks) : LEN(test));scene++) {
-    const char *place=ports ? decks[scene] : test[scene];
+    const char *place=displays ? cases[scene] : fishing ? waters[scene] : ports ? decks[scene] : test[scene];
     int route=ports ? 4 : scene;
     Player *p=self();
     if(ports) {
       for (int j=0;j<N;j++) in[j]=(Cmd){.slot=-1};
-      if(scene==7) { generate(1701,0); assert(expand_world(1,0)); }
+      if (displays && scene<7) {
+        tide_setup(3);
+        if (scene==2 || scene==3) memset(&s.tides,0,sizeof s.tides);
+        if (scene==4 || scene==5) { p->pos.z=68.9f; p->pitch=.03f; }
+        if (scene==6) { p->pos.z=73.f; p->pitch=.22f; }
+        assert(!blocked(p->pos) && valid(&s));
+      }
+      else if(fishing) tide_setup(scene);
+      else if(scene==7) { generate(1701,0); assert(expand_world(1,0)); }
       else visit_port(scene);
     }
     if(!ports || scene==7) {
@@ -147,6 +210,7 @@ int main(int argc,char **argv) {
       int n=0;
       Uint64 start=SDL_GetPerformanceCounter();
       D epoch=route==1 ? rain_start()+350 : 1800;
+      if (displays && scene<7 && (scene&1)) epoch=DAY*3/4;
       if (large) s.tick=epoch;
       for(;;) {
         SDL_Event e;
@@ -159,14 +223,30 @@ int main(int argc,char **argv) {
         int total=frameRate==FPS_NATIVE ? nframes*2 : nframes;
         double turn=(n-warm)*(2*PI/total);
         p->yaw=ports && scene==0 ? PI+.53f*sinf(turn) : (float)turn;
+        if (displays && scene<7) p->yaw=.16f*sinf(turn);
+        if (fishing && scene<7) {
+          if (!scene) p->yaw=1.973f;
+          else if (scene==1) p->yaw=PI+.79f*sinf(turn);
+          else if (scene==3 || scene==6) p->yaw=.16f*sinf(turn);
+        }
         if (route==4 && (!ports || scene==7)) {
           float center=large ? 192.5f : 64.5f;
           p->pos=v(center+20*cosf(turn),37.05f+1.5f*sinf(turn*2),center+20*sinf(turn));
           p->yaw+=PI;
         }
+        if (fishing && scene==6) desk.face=n<warm+total/2 ? 0 : 2;
         D targetTick=epoch+(D)((now-start)*30/freq);
         if (large) {
-          while (s.tick<targetTick) step();
+          while (s.tick<targetTick) {
+            if (fishing && !scene && (!s.anglers[0].timer || s.anglers[0].timer==GOLD_TICK))
+              in[0].bits|=USE;
+            step();
+          }
+          if (fishing && (scene==1 || scene==2)) {
+            p->pos.y=scene==1 ? 13 : 11.96f;
+            p->vy=0;
+            assert(get(eyes(p))==SEA);
+          }
           if (route==3) {
             p->pos.z=82.5f+6*sinf(turn);
             s.far.wake[0]=SKIFF_RAMP;
@@ -179,6 +259,7 @@ int main(int argc,char **argv) {
         } else s.tick=targetTick;
         if(ports) {
           port_feedback(true);
+          fishing_feedback();
           renderFraction=fmod((now-start)*30./freq,1.);
         }
         soundtrack();

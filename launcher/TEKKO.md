@@ -1,4 +1,4 @@
-# Lumenwild 3.6 for Tekko One
+# Lumenwild 3.7 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -82,6 +82,40 @@ To add harbors to an older four-island world, use **X** on its slot,
 choose an empty destination and press **X** to add Sky Ports to the
 copy. Confirm with **A**. Keep the original slot for rollback.
 
+## Fish at the pier
+
+**Start → Select** opens the Tide Log. Use **Left/Right** to browse,
+**X** to track a fishing spot, **A** to equip seeds and **Y** for tips.
+A route leads to open water and leaves your saved waypoint alone.
+You can also press **Y** on Sunfin Pier in the atlas.
+
+1. Follow the boardwalk south from camp to the end of the pier.
+   Look down at open water at least two blocks deep. With seeds
+   selected, the prompt names the local fish. **Y** opens its page.
+2. Tap **L2** once to cast. Wait for the splash and moving marker.
+   Tap **L2** again while the marker is visible. The whole bar lands
+   the fish. Gold doubles the score and puts your catch in the top third
+   of its size range. Changing belt slots cuts the line. Craft four seeds
+   from a berry for more bait.
+3. During daylight, cast toward the mangroves on the west side for
+   Leafskip, straight out for Sunfin or toward the eastern reef for
+   Glass Ray. At night, fish anywhere around home for Moon Eel.
+   Each of the three outer islands has its own catch around the clock.
+   The six charts offer ten species in all.
+4. Two kinds unlock a wider gold zone. Three give everyone a reusable
+   lure. Keep seeds selected to fish with an empty seed stack. Four
+   unlock the Mariner outfit in **X → X → Y**. Seven add a brass sun
+   to its hat. Your crew shares the log and unlocks. Each player keeps
+   a separate basket and last measurement.
+5. Stack glass on a lantern, aim at the glass and press **Y**.
+   **A** displays a fish or swaps it with one in your basket.
+   **X** takes it back. Empty a tank before mining either block.
+   Each world holds up to 16 occupied tanks. My Plans copies
+   the structure and leaves the fish in the original.
+6. With seeds selected, look at the oven to see which fish will cook.
+   **L2** uses one fish and a plank for two trail pies. The oven picks
+   the most plentiful kind first. Display your favorites to keep them.
+
 ## Explore with the Field Lens
 
 In a local world, press **Start → L3**. Aim with the right stick and
@@ -150,13 +184,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.6. The host saves the building with the world. Names and the rest of
+3.7. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.6**.
+* Start **Games → Lumenwild**. The title should show **3.7**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -244,15 +278,19 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.6 on the host and every guest. Shared checkpoints use wire revision
-33. The game reads formats 4–13. Islands without journal entries,
+Use 3.7 on the host and every guest. Shared checkpoints use wire revision
+34. The game reads formats 4–14. Islands without Tide Log records, journal entries,
 charms or guardian progress can still use compact format 7 or expanded format 8. Charms
 use format 9. Starting a guardian challenge upgrades a slot to format
 10. Recording a subject uses format 11. The first journal upgrade keeps
 the previous version 7–10 save in a pre34 archive. Keep pre31, pre33
 and pre34 archives. Naming an island uses format 12. Worlds with cloud
 harbors use format 13. Keep pre35 archives alongside earlier backups.
-Formats 12 and 13 need 3.5 or newer. Back up field-*.bmp
+Formats 12 and 13 need 3.5 or newer. Fish in old baskets count as Sunfin.
+New fishing records, occupied tanks and lines for species other than
+Sunfin use format 14. The first upgrade from 7–13 to 14 keeps the
+previous save as `isleN.lw.pre37-<checksum>`. Keep that archive.
+Back up `field-*.bmp`
 with your profile. Each album holds twelve photos, about 2.64 MiB.
 Photos stay on the original device when you copy an island.
 The update keeps the original terrain and altars on existing islands. New
@@ -264,7 +302,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.6 profile
+save. To roll back, close the game, archive the current 3.7 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.6.
+the backup. Keep the new profile for later use with 3.7.

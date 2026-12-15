@@ -111,7 +111,7 @@ static void dock_people(Player *cam) {
     Mob m=s.cloud.guide[i];
     V d=add(m.pos,mul(l.eye,-1));
     float z=dot(l.forward,d);
-    if(z<-.5f || z>farclip || fabsf(dot(l.right,d))>z+2 || fabsf(dot(l.up,d))>z+3) continue;
+    if(z<-.5f || z>farclip || fabsf(dot(l.right,d))>view_span(z)+2 || fabsf(dot(l.up,d))>view_span(z)+3) continue;
     if (finder) subject_tag(STUDY_MERCHANT);
     actorStep=!hd && z<5 ? 2 : 0;
     guide_model(l,m,port_kind(i),s.tick,false);

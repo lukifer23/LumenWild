@@ -352,6 +352,10 @@ static bool expand_terrain(State *t,U *data,int layout,int rules) {
   }
   t->far=(Voyage){.layout=layout,.rules=rules};
   for (int j=0;j<4;j++) t->parcel[j]=wide_cell(t->parcel[j]);
+  for (int j=0;j<TANK_LIMIT;j++) {
+    D slot=t->tides.tank[j];
+    if (slot) t->tides.tank[j]=(slot&~TANK_CELL) | wide_cell(slot&TANK_CELL);
+  }
   for (int j=0;j<N;j++) {
     Player *p=t->p+j;
     if (p->aim>0) p->aim=wide_cell(p->aim);

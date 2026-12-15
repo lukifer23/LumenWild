@@ -110,7 +110,8 @@ static void port_arrival(Player *p,V q) {
   p->pos=q; p->hurt=max(45,p->hurt);
   p->pitch=-.18f;
   s.jump[id]=(JumpWindow){0};
-  s.anglers[id].timer=s.anglers[id].airUsed=0;
+  cut_line(id);
+  s.anglers[id].airUsed=0;
   s.journey.charm[id].flight=0;
   s.cloud.gust[id]=0;
   milestone=dirty=true;

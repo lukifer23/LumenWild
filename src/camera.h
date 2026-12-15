@@ -5,7 +5,14 @@ static bool shoulder_view(Player *camera, const Player *player) {
   Player p = *player;
   V origin = eyes(&p), forward = dir(&p);
   V right = v(cosf(p.yaw), 0, sinf(p.yaw));
-  V offset = add(mul(forward, -3.3f), add(mul(right, 1.42f), v(0,.69f,0)));
+  // Aiming at a fishing surface needs the near surface, not the sea
+  // bed several blocks behind it. Lift the view over the jetty posts.
+  Hit aimAt=aim(&p);
+  int id=aimed_mob(&p,aimAt);
+  int cast=id<0 ? cast_cell(&p,aimAt) : -1;
+  bool fishing=cast>=0 || s.anglers[me].timer;
+  V offset = add(mul(forward, fishing ? -2.87f : -3.3f),
+                 add(mul(right, 1.42f), v(0,fishing ? 1.56f : .69f,0)));
   float length = sqrtf(dot(offset, offset));
   V ray = mul(offset, 1 / length);
   float reach = length;
@@ -18,11 +25,10 @@ static bool shoulder_view(Player *camera, const Player *player) {
     if (obstacle.k >= 0)
       reach = fminf(reach, obstacle.t - .22f);
   }
-  Hit aimAt = aim(&p);
-  V target = add(origin, mul(forward, aimAt.t));
+  float range=cast>=0 ? trace(origin,forward,6,false).t : aimAt.t;
+  V target = add(origin, mul(forward,range));
   // Use the foreground actor, rather than letting the offset shoulder
   // camera converge on a distant wall behind the actual target.
-  int id=aimed_mob(&p,aimAt);
   if (id>=0) {
     Mob *m=s.crit+id;
     Body b=body(m);
@@ -49,8 +55,10 @@ static bool shoulder_view(Player *camera, const Player *player) {
 
 #include "handblock.h"
 // Camera-local geometry for the sleeve, cuff, glove and selected material.
+static V lineTip;
 static void draw_hand(Player *p) {
-  Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1)};
+  lineTip=v(0,0,0);
+  Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1),NULL};
   Motion m=pose_at(me);
   float time=s.tick+poseFraction-1;
   float walking=m.speed,gait=m.phase,lift=m.landing;
@@ -137,7 +145,10 @@ static void draw_hand(Player *p) {
   int item = p->belt[p->slot];
   Charm *charm=&s.journey.charm[me];
   int aimed=charm->equipped && !mining && !dive ? attack_target(p,aim(p)) : -1;
-  if (charm->equipped && (strike || charm->flash || (training && !arena.ticks) ||
+  if (item==BEAN && !mining && !dive && s.anglers[me].timer) {
+    Joint rod={local_point(arm,.012f,.04f,.214f),v(.976f,0,-.218f),v(0,1,0),v(.218f,0,.976f)};
+    lineTip=fish_rod(l,rod,me,1,-.18f*swing+.22f*windup);
+  } else if (charm->equipped && (strike || charm->flash || (training && !arena.ticks) ||
       (!mining && !dive && p->cool && s.impact[me].target) ||
       (aimed>=0 && s.crit[aimed].kind==2))) {
     float active=charm->flash/12.f;

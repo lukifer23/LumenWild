@@ -6,7 +6,7 @@ static void water_arch(Lens l,int index,bool lead) {
   V center=v(b.x+.5f,SEA_LINE+.12f,b.z+.5f);
   V d=add(center,mul(l.eye,-1));
   float z=dot(d,l.forward);
-  if (z< -4 || z>farclip+3 || fabsf(dot(d,l.right))>z+7) return;
+  if (z< -4 || z>farclip+3 || fabsf(dot(d,l.right))>view_span(z)+7) return;
   D color=!lead ? 0x54d7cf : index+1==LEN(channel) ? 0xff8260 : GOLD;
   V approach=index ? v(channel[index-1].x,0,channel[index-1].z) : v(134,0,64);
   Joint root=upright(center,atan2f(b.x-approach.x,approach.z-b.z));
@@ -64,7 +64,7 @@ static void voyage_scene(Player *cam) {
 // In first person, the prow and the rider's hands move as a unit. Leave
 // the normal held item visible for attacks and building while afloat.
 static void tiller_view(void) {
-  Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1)};
+  Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1),NULL};
   bool dash=s.far.boosts[me]>DASH_RECHARGE-DASH_LEN;
   float bob=.005f*sinf(s.tick*.12f)+.00043f*s.far.wake[me]*sinf(s.tick*.31f);
   Joint hull={v(0,-.263f+bob,.54f),v(1,0,0),v(0,1,0),v(0,0,1)};

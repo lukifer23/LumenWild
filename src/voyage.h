@@ -50,7 +50,8 @@ static void ferry(Player *p,int ticket) {
   disembark(id);
   s.far.moored[id]=ticket;
   s.jump[id]=(JumpWindow){0};
-  s.anglers[id].timer=s.anglers[id].airUsed=0;
+  cut_line(id);
+  s.anglers[id].airUsed=0;
   p->pos=q;
   p->vy=0;
   p->mine=p->ground=0;

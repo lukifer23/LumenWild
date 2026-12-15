@@ -1,7 +1,7 @@
 #pragma once
 // All selection and bearings stay local. Only a committed pin or a journey
 // is sent to the host. Keep map controls independent of the journal tabs.
-enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, PLACES=LANDMARK_ROUTE+SHORES*TASKS };
+enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, PLACES=FISH_ROUTE+FISH_KINDS };
 typedef struct { int x,z; D color; const char *name; } Place;
 static int selectedPlace, markX, markZ;
 static bool marking, mineMap, chartZoom;
@@ -31,8 +31,43 @@ static Place shore_place(int i,int task) {
   return (Place){shore_x(i,u,d),shore_z(i,u,d),coast.color,
                  task<0 ? coast.name : taskName[task]};
 }
+static int catch_shore(int kind) {
+  if (s.far.layout && kind>=LOCAL_FISH)
+    for(int i=0;i<SHORES;i++) if (coast_kind(s.far.layout,i)+LOCAL_FISH==kind) return i;
+  return -1;
+}
+static bool in_season(int kind) {
+  return kind>=LOCAL_FISH || (sun()<.36f)==(kind==MOON_EEL);
+}
+// Prefer a cast from the tip of the pier. If a bridge or a new wall
+// displaced that surface, find the nearest open water of the same kind.
+// Cache the search across frames and invalidate it on any terrain edit.
+static Place fishing_spot(int kind) {
+  if (!fish_on_chart(&s,kind)) return (Place){0};
+  static struct { D version; Place p; bool ready; } cache[FISH_KINDS];
+  if (cache[kind].ready && cache[kind].version==terrainRevision) return cache[kind].p;
+  int id=catch_shore(kind);
+  int x=id<0 ? kind==LEAFSKIP ? 58 : kind==GLASSRAY ? 70 : 64 : shore_x(id,64,7);
+  int z=id<0 ? 85 : shore_z(id,64,7);
+  int x0=x&~127,z0=z&~127;
+  Place pt={0};
+  int nearest=2*128*128;
+  for (int b=z0;b<z0+HOME_SIDE && nearest;b++) for(int a=x0;a<x0+HOME_SIDE;a++) {
+    int d=(a-x)*(a-x)+(b-z)*(b-z);
+    if (d>=nearest || water_kind(a,b,kind==MOON_EEL)!=kind) continue;
+    if (fishing_water(idx(a,SEA_LINE-1,b)) || (id<0 && fishing_water(idx(a,17,b)))) {
+      pt=(Place){a,b,shoal[kind].scales,shoal[kind].name};
+      nearest=d;
+    }
+  }
+  cache[kind].p=pt;
+  cache[kind].ready=true;
+  cache[kind].version=terrainRevision;
+  return pt;
+}
 static Place place(int n) {
-  if (s.far.layout && n>=OUTLAND && n<PLACES) {
+  if (n>=FISH_ROUTE && n<PLACES) return fishing_spot(n-FISH_ROUTE);
+  if (s.far.layout && n>=OUTLAND && n<FISH_ROUTE) {
     if (n<LANDMARK_ROUTE) return shore_place(n-OUTLAND,-1);
     int k=n-LANDMARK_ROUTE;
     return shore_place(k/TASKS,k%TASKS);
@@ -69,7 +104,10 @@ static Place place(int n) {
   return (Place){0};
 }
 static void change_place(int dir) {
-  if (selectedPlace>=LANDMARK_ROUTE) selectedPlace=OUTLAND+(selectedPlace-LANDMARK_ROUTE)/TASKS;
+  if (selectedPlace>=FISH_ROUTE) {
+    int id=catch_shore(selectedPlace-FISH_ROUTE);
+    selectedPlace=id>=0 ? OUTLAND+id : PIER;
+  } else if (selectedPlace>=LANDMARK_ROUTE) selectedPlace=OUTLAND+(selectedPlace-LANDMARK_ROUTE)/TASKS;
   do selectedPlace=(selectedPlace+dir+LANDMARK_ROUTE)%LANDMARK_ROUTE;
   while (!place(selectedPlace).name);
 }
@@ -181,7 +219,8 @@ static void chart(void) {
   text(98,14,DIM,1,"%s  %06u",s.court[0] ? island_name(s.seed) : "CLASSIC",s.seed);
   text(252,14,TEAL,1,"SEALS %d/4",s.seals);
   atlas_relief(x,z,chartZoom);
-  for(int i=0;i<PLACES;i++) {
+  if (selectedPlace>=FISH_ROUTE) map_dot(pt.x,pt.z,pt.color);
+  for(int i=0;i<FISH_ROUTE;i++) {
     if (i>=LANDMARK_ROUTE && i!=selectedPlace && !chartZoom) continue;
     Place t=place(i);
     if(t.name) map_dot(t.x,t.z,t.color);
@@ -214,7 +253,13 @@ static void chart(void) {
   text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
-  if (!marking && s.far.layout && (selectedPlace==CAMP || selectedPlace>=OUTLAND)) {
+  if (!marking && (selectedPlace==PIER || selectedPlace>=FISH_ROUTE)) {
+    int kind=selectedPlace==PIER ? -1 : selectedPlace-FISH_ROUTE;
+    text(161,89,GOLD,1,"TIDE LOG   %d/%d",tide_count(&s),s.far.layout ? 7 : 4);
+    text(161,102,WHITE,1,"%s",kind<0 ? "EQUIP SEEDS TO FISH" :
+         in_season(kind) ? "L2 CAST WITH SEEDS" : kind==MOON_EEL ? "RETURN AT NIGHT" : "RETURN IN DAYLIGHT");
+    text(161,119,TEAL,1,"Y OPEN TIDE LOG");
+  } else if (!marking && s.far.layout && (selectedPlace==CAMP || selectedPlace>=OUTLAND)) {
     int i=selectedPlace<OUTLAND ? -1 : selectedPlace<LANDMARK_ROUTE ?
           selectedPlace-OUTLAND : (selectedPlace-LANDMARK_ROUTE)/TASKS;
     text(161,89,GOLD,1,"%s",i<0 ? isles[s.far.layout-1] : coasts[coast_kind(s.far.layout,i)].name);
@@ -268,7 +313,10 @@ static void bearing(Player *p,Place t) {
   if (dx*dx+dz*dz>.16f) route_mark(angle);
   int d=(int)hypotf(dx,dz);
   const char *turn=d<3 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
-  if (hudStyle!=HUD_TEXT && d>=3) {
+  int kind=tracking-TRACK_PLACE-FISH_ROUTE;
+  if ((unsigned)kind<FISH_KINDS && !in_season(kind))
+    route_line(t.color,"%s  %s  %dM",t.name,kind==MOON_EEL ? "NIGHT" : "DAY",d);
+  else if (hudStyle!=HUD_TEXT && d>=3) {
     if (tracking==TRACK_PLACE+LAST_FALL) route_line(t.color,"%s  %dM   Y%d",t.name,d,s.lastFall[me].y);
     else route_line(t.color,"%s  %dM",t.name,d);
   } else if (tracking==TRACK_PLACE+LAST_FALL)

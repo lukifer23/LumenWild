@@ -568,8 +568,11 @@ static void outfit_tests(const char *base) {
   button(3);
   assert(page==STYLE && !cur);
   button(11); button(0);
+  assert(!s.outfit[0] && cur==MARINER);
+  button(11); button(0);
   assert(!s.outfit[0] && cur==7);
   snap(base,"outfit-locked");
+  button(12);
   button(12); button(12); button(0);
   assert(s.outfit[0]==1 && !s.outfit[1]);
   snap(base,"outfit");
@@ -624,6 +627,7 @@ static void keeper(const char *base) {
   assert(s.seals==4 && fl(self()->pos.x)==px[3]);
   button(2); button(2); button(3);
   assert(page==STYLE);
+  button(11); assert(cur==MARINER);
   for(int i=0;i<4;i++) {
     button(11); button(0);
     assert(s.outfit[0]==7-i);

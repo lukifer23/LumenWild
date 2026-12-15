@@ -9,6 +9,7 @@ static void switch_owner(State *t,int id) {
   memcpy(t->field+id,tmp,sizeof tmp); } while(0)
   TRADE_SEATS(p);
   TRADE_SEATS(anglers);
+  TRADE_SEATS(tides.bag);
   TRADE_SEATS(fitted);
   TRADE_SEATS(impact);
   int owner=pin_column(t,0),guestPin=pin_column(t,id);

@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=16 };
+enum { GUIDE_PAGES=17 };
 enum {
   TITLE,
   CREATE,
@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -694,9 +694,20 @@ static void hud(bool external) {
     box(136,36,(AIR_TICKS-a.airUsed)*70/AIR_TICKS,6,a.airUsed>270 ? PINK : TEAL);
   } else if (a.timer || p->belt[p->slot]==BEAN) {
     box(78,33,164,13,INK);
-    if (a.timer) text(-1,36,a.timer<=REEL_TICKS ? GOLD : TEAL,1,"%s",
-         a.timer<=REEL_TICKS ? "BITE - L2 REEL NOW" : "WAIT FOR THE BITE");
-    else text(-1,36,TEAL,1,"SUNFIN %d   SEEDS FOR BAIT",a.fish);
+    if (a.timer) {
+      bool bite=a.timer<=REEL_TICKS;
+      text(-1,36,bite ? GOLD : TEAL,1,"%s",bite ? "BITE   TAP L2 TO REEL" : "WAIT FOR THE BITE");
+      if (bite) {
+        // Each of the 45 playable ticks owns three pixels. Include
+        // both end ticks of the bonus zone, exactly as the host does.
+        int w=gold_width(),cursor=93+3*(REEL_TICKS-a.timer);
+        plate(86,144,148,18,great_catch(a.timer) ? GOLD : 0x457590);
+        box(93,150,REEL_TICKS*3,5,0x247f96);
+        box(93+3*(REEL_TICKS-GOLD_TICK-w),149,3*(2*w+1),7,GOLD);
+        box(cursor-1,146,5,13,INK);
+        box(cursor,147,3,11,WHITE);
+      }
+    } else text(-1,36,TEAL,1,"FISH %d/99   %s",a.fish,lure() ? "LURE" : "SEED BAIT");
   } else if (p->food<=2 && !s.loss && (s.mode==0 || s.mode==3)) {
     box(77,33,166,13,0x501f3c);
     text(-1,36,WHITE,1,"%s",p->inv[BUSH] || p->inv[FOOD] || p->inv[FRUIT] ?
@@ -706,7 +717,8 @@ static void hud(bool external) {
   int target=attack_target(p,h);
   int hello=!training && !builder.on && target<0 && h.t>4 && !a.timer ?
             resident_contact(p,h) : -1;
-  bool cast=target<0 && cast_cell(p,h)>=0;
+  int water=target<0 ? cast_cell(p,h) : -1;
+  bool cast=water>=0;
   bool busy=hud_busy(p,max(target,hello));
   if (busy) vitals(p);
   if (challenging(me) && !s.loss) hunt_hud(p);
@@ -727,7 +739,7 @@ static void hud(bool external) {
       text(-1,actionY+2,DIM,1,"%s",distant_wisp(p,h) ? "MOVE CLOSER TO STRIKE" : "R2 STRIKE   B AND R2 MINE");
     }
   }
-  int pilot=builder.on ? -1 : pilot_talk(p);
+  int pilot=builder.on || a.timer ? -1 : pilot_talk(p);
   if (pilot>=0) {
     char line[42];
     snprintf(line,sizeof line,"%s   Y TALK   %s",ports[port_kind(pilot)].guide,ports[port_kind(pilot)].name);
@@ -739,12 +751,20 @@ static void hud(bool external) {
   } else if (showAction && target<0 && distant_wisp(p,h)) {
     box(67,actionY,186,12,INK);
     text(-1,actionY+2,GOLD,1,"%s",challenging(me) ? "MOVE CLOSER TO STRIKE" : "WISP   MOVE CLOSER TO STRIKE");
-  } else if (!challenging(me) && stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
+  } else if (!a.timer && !challenging(me) && stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
     box(71,actionY,178,12,INK);
     text(-1,actionY+2,TEAL,1,"RELEASE R2 THEN HOLD TO MINE");
   } else if (showAction && cast) {
-    box(96,actionY,128,12,INK);
-    text(-1,actionY+2,TEAL,1,"%s",s.mode==2 ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST - 1 SEED" : "OUT OF BAIT");
+    int kind=water_kind(water%W,water/W%W,sun()<.36f);
+    char line[44];
+    snprintf(line,sizeof line,"%s   %s%s",shoal[kind].name,
+             s.mode==2 || lure() ? "L2 CAST" : p->inv[BEAN] ? "L2 CAST 1 SEED" : "NEED BAIT",
+             builder.on || training || sky.active ? "" : "   Y LOG");
+    caption(actionY,TEAL,line);
+  } else if (showAction && target<0 && !builder.on && can_tend(p,h)) {
+    char line[44]; int occupant=tank_fish(h.k);
+    snprintf(line,sizeof line,"%s   Y AQUARIUM",occupant<0 ? "EMPTY" : shoal[occupant].name);
+    caption(70,occupant<0 ? WHITE : TEAL,line);
   } else if (showAction && target<0 && gate_aim(p,h)>=0) {
     box(71,actionY,178,12,INK);
     text(-1,actionY+2,TEAL,1,"L2 WAYGATES   B AND L2 BUILD");
@@ -806,8 +826,14 @@ static void hud(bool external) {
       if (a==BEAM) label="DAWN RESTORED";
       if (a==CLOCK_BLOCK) label="L2 TIME AND WEATHER";
       if (a==MUSIC_BOX || a==MUSIC_ON) label=a==MUSIC_BOX ? "L2 PLAY MUSIC BOX" : "L2 STOP MUSIC BOX";
-      if (a==OVEN) label=s.anglers[me].fish && p->belt[p->slot]==BEAN ?
-          "L2 COOK  1 SUNFIN + 1 PLANK" : "L2 BAKE  1 FRUIT + 1 PLANK";
+      if (a==LAMP && tank_block(h.k)) label="Y AT GLASS   REMOVE THE FISH FIRST";
+      if (a==OVEN) {
+        label="L2 BAKE  1 FRUIT + 1 PLANK";
+        if (s.anglers[me].fish && p->belt[p->slot]==BEAN) {
+          snprintf(action,sizeof action,"L2 COOK  1 %s%s",shoal[supper(me)].name,s.mode==2 ? "" : " + 1 PLANK");
+          label=action;
+        }
+      }
       if (a==READY) label="L2 TAKE TWO PIES";
       if (a==SPROUT || a==BLOOM)
         label=watered(h.k) ? (a==BLOOM ? "IRRIGATED BLOOM" : "IRRIGATED SEED") : names[a];
@@ -824,17 +850,17 @@ static void hud(bool external) {
     int y=fern(target) && !hurt && !external ? 164 : actionY;
     if (busy || label!=generic) caption(y,fern(target) ? GOLD : WHITE,label);
   }
-  const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "SUNFIN ON THE LINE") : p->ttl ? p->note : names[p->belt[p->slot]];
+  const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
   bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
   if (builder.on && !p->ttl && !a.timer) note=pattern ?
     "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   R3 PICK   SELECT END";
   if (!builder.on && intro) note=hello>=0 ? "LEFT STICK MOVE   RIGHT STICK LOOK   A JUMP" :
       "R2 ATTACK / MINE    L2 USE / PLACE";
-  if (!p->ttl && s.cloud.won && !p->ground && !p->fly && get(p->pos)==AIR && !s.far.sailing[me] && !builder.on)
+  if (!p->ttl && !a.timer && s.cloud.won && !p->ground && !p->fly && get(p->pos)==AIR && !s.far.sailing[me] && !builder.on)
     note=s.cloud.gust[me] ? "WINDSTEP" : s.cloud.spent[me] ? "WINDSTEP RECHARGING" : "L3 WINDSTEP";
-  if (!p->ttl && s.far.layout && s.far.sailing[me])
+  if (!p->ttl && !a.timer && s.far.layout && s.far.sailing[me])
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
-  else if (!p->ttl && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
+  else if (!p->ttl && !a.timer && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
     note="UP LAUNCH SKIFF   B DIVE";
   if (guardian_id(target) && challenging(me) && !p->ttl)
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
@@ -963,7 +989,13 @@ static void guide(void) {
        "MAX 8 PER SIDE   60 BLOCKS   Y REVIEW","Y NAME   START APPLY   A SAVE",
        "A BUILD   Y TURN   R3 MIRROR","L2 ON TOP OF A BLOCK   GOLD IS PIVOT",
        "SOLO   LEFT UNDO   RIGHT REDO","SELECT EXIT   USE ON ANY WORLD",
-       "CREW MEMBERS PAY FROM THEIR OWN PACK"}};
+       "CREW MEMBERS PAY FROM THEIR OWN PACK"},
+      {"TIDE LOG   START THEN SELECT","A EQUIP SEEDS   X TRACK FISHING WATER",
+       "FACE DEEP WATER   L2 CAST ONE SEED","AT THE BITE TAP L2   GOLD FOR A BONUS",
+       "DAY   WEST LEAFSKIP   EAST GLASS RAY","SUNFIN IN THE MIDDLE   MOON EEL AT NIGHT",
+       "CATCH TWO KINDS FOR AN EASIER BONUS","THREE FOR FREE BAIT   FOUR FOR A COAT",
+       "EACH OUTER ISLAND HAS ITS OWN SPECIES","SEEDS AT OVEN   PLANK AND FISH MAKE PIES",
+       "GLASS ON LANTERN   Y AT GLASS FOR TANK"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
@@ -1072,7 +1104,8 @@ static void menuart(void) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" :
           i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
-          !i && !aloft(me) && !client && listenfd<0 ? "L3 FIELD LENS" : "");
+          !i && !aloft(me) && !client && listenfd<0 ? "L3 FIELD LENS" :
+          i==1 && !aloft(me) ? "SELECT TIDE LOG" : "");
     if (aloft(me))
       text(-1,184,TEAL,1,"IN COURSE   SELECT TO RETRY OR RETURN");
     else if (!client && listenfd<0)

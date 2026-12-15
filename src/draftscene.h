@@ -49,10 +49,9 @@ static void outline_box(Lens l,V a,V b,D color) {
 // Composite the closest ghost surface only once. The model pass uses
 // the existing terrain and actor depth, before drawing the player's hand.
 static void ghost_build(Lens l,const Plan *r,int pivot) {
-  static D background[SH][SW];
   if (!r->n) return;
-  memcpy(background,pixels,sizeof pixels);
-  actorStep=2;
+  memset(stampZ,0,sizeof stampZ);
+  stampPass=true;
   for(int j=0;j<r->n;j++) {
     int k=r->cells[j];
     V center=v(k%W+.5f,k/(W*W)+.5f,k/W%W+.5f);
@@ -60,7 +59,7 @@ static void ghost_build(Lens l,const Plan *r,int pivot) {
     D color=r->error ? mix(m,PINK,181) : mix(m,k==pivot ? GOLD : TEAL,k==pivot ? 166 : 84);
     cube(l,upright(center,0),0,0,0,.958f,.958f,.958f,color);
   }
-  actorStep=0;
+  stampPass=false;
   D outline=r->error ? PINK : TEAL;
   // All ghost samples cover exactly 2x2 pixels. Outline the silhouette
   // even when terrain and the proposed part are the same material.
@@ -68,11 +67,15 @@ static void ghost_build(Lens l,const Plan *r,int pivot) {
   for(int y=0;y<SH;y+=2) {
     bool left=false;
     for(int x=0;x<SW;x+=2) {
-      bool cover=pixels[y][x]!=background[y][x];
+      float iz=stampZ[y/2][x/2];
+      bool cover=iz*depth[y][x]>1;
       if(cover) {
-        D ink=pixels[y][x];
-        for(int i=y;i<=y+1;i++) for(int j=x;j<=x+1;j++)
-          pixels[i][j]=mix(background[i][j],ink,y&2 ? 139 : 175);
+        D ink=stampInk[y/2][x/2];
+        float t=1/iz;
+        for(int i=y;i<=y+1;i++) for(int j=x;j<=x+1;j++) {
+          pixels[i][j]=mix(pixels[i][j],ink,y&2 ? 139 : 175);
+          depth[i][j]=t;
+        }
       }
       if(x && cover!=left) pixels[y][x-!cover]=pixels[y+1][x-!cover]=outline;
       if(y && cover!=row[x/2]) pixels[y-!cover][x]=pixels[y-!cover][x+1]=outline;

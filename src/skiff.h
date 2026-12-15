@@ -19,7 +19,8 @@ static bool board_space(Player *p,V q) {
 }
 static void embark(Player *p,V q) {
   int id=p-s.p;
-  s.anglers[id].timer=s.anglers[id].airUsed=0;
+  cut_line(id);
+  s.anglers[id].airUsed=0;
   s.jump[id]=(JumpWindow){0};
   p->pos=q;
   p->mine=p->ground=p->fly=0;
