@@ -2722,3 +2722,97 @@ The title exited with status zero and the launcher returned. All
 
 The SHA-256 of the local `Lumenwild-4.0-Tekko.zip` was
 `9d6d52b44063e0020ac4ee69f35fbd3195e09d147292e4853dedd7e0cc61d526`.
+
+## Wind and Hearth 4.1
+
+### Supper, visits and saves
+
+The cooking replay on the Tekko earned the night market, walked to the
+oven, cooked all four suppers on both timing settings across the run,
+earned all 12 stars, tracked a visit, gave a meal with R1 and opened
+the gift. It equipped Pastry Chef, switched to shoulder view and
+reopened the island. All 860 gameplay intervals landed within 1.5
+refreshes. The table recorded another 1,290 frames. The game mixer
+registered a score peak of 21,040 and an effect peak of 7,367.
+
+The desktop checks visit each neighbor, track the right request,
+find the kitchen, reload a meal in progress and place the gift in
+each rotation. Other cases cover missed taps, cancellation, blocked
+ovens, switching recipes, feeding two players independently, duplicate
+gifts and stale requests over the two-player link. Separate address
+and undefined behavior checks passed for the cooking, village,
+mill, interaction, workshop, crew and relic tests.
+
+Nine copies of islands from save formats 4 through 7 opened, saved
+and reopened without moving a player. Block data, inventories, player
+records, vaults, creatures and clocks matched after the round trip.
+Eight older files eligible for a pre-1.8 archive retained an exact
+copy. Six islands had both village crews. None had the four courts.
+Normal loading preserves the terrain and features of each island.
+
+### Tekko One GA36-MB, A23 Panel 2
+
+The [display trace](measurements/display-4.1.csv) records 180 intervals
+per scene at standard detail with two terrain threads. On the 55.13 Hz
+panel 1,978 of 1,980 intervals took one refresh. Rain and a close view
+of a resident each took a second refresh once. Median and 95th
+percentile intervals were 18.140 and 18.942 ms. The 95th percentile
+time before presentation was 15.754 ms.
+
+| Scene | Mean drawing and game time (ms) | Frames per second |
+|---|---:|---:|
+| Before village repairs | 10.88 | 55.13 |
+| Mill running | 12.12 | 55.13 |
+| Rain and a guest | 13.51 | 54.83 |
+| Night market with two chefs | 15.51 | 55.13 |
+| Ready oven | 10.08 | 55.13 |
+| 187 ovens under glass | 14.17 | 55.13 |
+| Ten home mills | 13.23 | 55.13 |
+| Five stages and five bakeries | 13.55 | 55.13 |
+| Close view of Kio | 13.70 | 54.83 |
+| Cooking | 4.80 | 55.13 |
+| Far Shores crossing | 11.60 | 55.13 |
+
+The same 187-oven stress case previously averaged 22.65 ms and
+40.76 fps. The [drawing check](measurements/paint-4.1.csv) covers
+31 routes of 64 frames. Color and depth matched across both thread
+counts for 1,984 views. Another 200 close-ups compared resident
+pixels, depth and Field Lens silhouettes in both detail settings.
+The [release survey](measurements/tekko-4.1.csv) peaked at 27,320 KiB
+resident. In a separate 180-frame comparison, standard detail gave
+median and 95th percentile intervals of 18 and 19 ms. High detail
+gave 30 and 37 ms. Standard remains the default.
+
+Both a held R2 and a sequence of quick taps dealt three points of
+damage. Each route recorded three hit cues, two hurt cues, defeat,
+a manual respawn, a return trip to the vault and a save. The first
+hit reached presentation about 32 ms after queuing the input.
+The Rime Stag fight took 12.50 seconds at 54.81 fps, with four
+long intervals in 685. The checkpoint reopened with Rime Tread.
+The packaged playtest also checked shoulder aim, wall fallback,
+backup selection, building, crafting, drilling and mixer output.
+These routes inject controller events into SDL. Button feel and
+speaker volume still need a human listener.
+
+### Regression and installation
+
+The complete desktop script finished with 396 lines beginning with
+`PASS`. Coverage includes all 90 slots, 2,238 durable checkpoints,
+recovery after a failed write and live guest saves. All 21 captures
+matched with one and two render threads. Both surveys covered the
+same 16 scene and range combinations. An independent compile checked
+all 49 main gameplay test programs with warnings treated as errors.
+
+Eight installation rehearsals exercised a normal update, an active
+game, a lock, an existing backup, stale files, a bad package, an
+unexpected installation and rollback after the first replacement.
+On the handheld, the update replaced the game, playable test and
+manifest. All seven entries verified in 4.1 and in 4.0 under
+`pre-4.1`. The installed game started through the supervisor with
+KMSDRM, OpenGL ES 2, GA36-MB input, native sync at 55.13 Hz and
+running ALSA output. The title exited with status zero, the launcher
+returned and all 15 profile checksums matched. Temporary test files
+were removed and storage synced.
+
+The SHA-256 of the local `Lumenwild-4.1-Tekko.zip` was
+`af61f83ce68477f4c9c16e8af0ad2431dbd1cac4626ef9e56c0432be813b513e`.
