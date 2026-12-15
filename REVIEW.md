@@ -24,7 +24,33 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#steady-hands-44)
+[Validation record](VALIDATION.md#sunbrace-45)
+
+## What to try in 4.5
+
+[Watch a flawless round](measurements/sunbrace-4.5.mp4) ·
+[See the prompts and gear](measurements/sunbrace-4.5.png)
+
+1. From the title press **X → X → A**. Try tapping **B** as soon as
+   the eyes light up. On the next flash, wait for the white mark to
+   reach gold. Compare the two sounds and how fast the mirror folds
+   away. Use the right stick to turn, or tap **A** to face the wisp.
+2. Pause and resume with **Start → A** halfway through. Finish, retry
+   and leave. Quit and reopen to check the best run. The ordinary R2
+   ring still has a separate best for each charm.
+3. For a first evening, try Expedition seed 1701. Trade berries to
+   Pip for three sand. From the Glowdeep fork collect one stone near
+   (65, 6, 44) and the two copper on the western ledge at (57–58, 7, 46).
+   Craft glass, then make the Sunbrace from the last row of Gear.
+   No drill is required.
+4. Follow the east road to (74, 64) outside camp light. Save and reopen.
+   Face the wisps at night, turn away for one attack, then try again
+   with the timing bar. Check that a solid pane between you and a wisp
+   blocks the blow. Earn six catches and wear Daybreak. Check the
+   outfit after saving and reopening.
+5. From play hold **R2** through opening and closing the Pack. You
+   should be able to walk and use **L2** without first releasing R2.
+   Release and squeeze R2 again to resume attacks or mining.
 
 ## What to try in 4.4
 
@@ -268,7 +294,7 @@ without opening a menu.
 | Right stick and click | Aim, then match a block solo or rally the crew online | Check travel on the Controller page |
 | R2 / L2 | Attack or mine / use, pick up or place | R2 opens Tool Belts from Pack |
 | L1 / R1 | Previous / next belt slot | Cycle locations, turn an outfit or move one vault item |
-| A / B | Jump and swim up / guard ledges and dive | Confirm / back |
+| A / B | Jump and swim up / tap to catch with Sunbrace, hold to guard ledges and dive | Confirm / back |
 | X / Y | Pack / talk to a resident or eat | X again for Gear, then Y for Outfits |
 | D-pad | Down crafts, Up toggles unlocked flight, Right attacks, Left uses | Navigate lists |
 | Select | Atlas | Left for beacon, Right for journal, X to track. Select filters inventory lists |
@@ -349,11 +375,12 @@ it extensively. There is no chunk streaming or flowing-water simulation.
   pool stays protected from infill until you ring its submerged bell.
 * An eight-slot belt, a stocked-items filter and one-item vault transfers
   keep resource handling quick. Drill, boots and cloak work while in the
-  pack. A headlamp and reef fins are individually fitted. Ten clothing
-  options on a Lantern Line island can be previewed from multiple angles.
-* The camera can interpolate between simulation ticks. It uses the
-  current pose when blending would change the target. Shoulder view
-  retreats from walls or returns to first person. The glove and sleeve
+  pack. Fit a headlamp, reef fins and Sunbrace to individual explorers.
+  Up to thirteen outfits can be previewed from multiple angles. The last
+  four rows appear with their island activities.
+* The camera interpolates between simulation ticks. When your aim
+  reaches a new block, it advances just enough to show that contact.
+  Shoulder view retreats from walls or returns to first person. The glove and sleeve
   follow the outfit. The wrist turns on impact, the drill spins, hands
   alternate when swimming and the sail opens in flight. There are
   separate cues for a miss, impact, finishing hit, damage and defeat.
@@ -363,10 +390,12 @@ it extensively. There is no chunk streaming or flowing-water simulation.
 ## Console constraints
 
 Keep **Native Sync, standard detail, range 36** on this Tekko.
-The [4.0 scene survey](measurements/tekko-4.0.csv) measured median
-intervals of 18.13–18.16 ms across both ranges. Try range 24 if a
-dense build slows down. The [display traces](measurements/display-4.0.csv)
-include the two railway cameras. The original [Half Sync
+The [4.5 survey](measurements/tekko-4.5.csv) recorded median intervals
+of 18.13–18.15 ms across both ranges. Try range 24 if a dense build
+slows down. The [village trace](measurements/display-4.5.csv) captured
+1,977 single-refresh intervals out of 1,980. The
+[moving camera tests](measurements/paint-4.5.csv) include both railway
+cameras, all three vaults and a wall of 192 projectors. The original [Half Sync
 measurement](measurements/pacing-2.0.csv) averaged 27.57 fps and
 used two scans for all 450 frames. See the [storage
 report](VALIDATION.md#tekko-one-and-native-sync-19) for the FAT
@@ -375,7 +404,7 @@ repair and backup checks.
 | Observed hardware or budget | Consequence for the game |
 | --- | --- |
 | GA36-MB A23 Panel 2, ARMv7 Linux, Cortex-A7 build, SDL 2.32.10 | Keep the native SDL2 runtime. The unit reported goodluckOS 0.0.1 with a supervisor matching 0.1.0. |
-| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 4.0 scene survey peaked at 27,128 KiB for the process. |
+| About 512 MiB RAM, 506,092 KiB reported | Compact terrain uses 768 KiB and expanded terrain uses 3 MiB. The 4.5 scene survey peaked at 27,656 KiB for the process. |
 | 640 × 480 at about 55.13 Hz | About 18.14 ms per refresh or 36.28 ms at half rate. The simulation stays at 30 ticks per second. |
 | CPU terrain renderer, two workers including the main thread | Use 160 × 120 terrain and 320 × 240 UI. High detail casts four times as many rays. Keep range 36 initially, then try 24. |
 | 14 logical buttons, six axes, triggers mapped to buttons 6 and 7 | Verify the printed labels, analog travel and speaker on the physical unit. |
@@ -389,7 +418,8 @@ on trusted local connections. Online menus and a player's defeat leave
 the world running. A stalled guest stops moving after 250 ms of silence.
 
 Back up the installed game and the whole profile before updating.
-The 90-slot library reads formats 4–19. Light parts and the Prism
+The 90-slot library reads formats 4–20. A fitted Sunbrace uses format
+20. Without one, light parts and the Prism
 Vaults use format 19. Without them, adding areas through New Trails
 uses format 18 on the copy. Elsewhere a cookbook meal uses format
 17. Otherwise, an island with rails uses format 16. One with companions

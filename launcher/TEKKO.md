@@ -1,4 +1,4 @@
-# Lumenwild 4.4 for Tekko One
+# Lumenwild 4.5 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -54,6 +54,24 @@ launcher to return. The resulting temporary folder contains captures
 and `route.csv`. Compare the village and storm rows at ranges 36 and 24.
 The p95 interval includes display sync. The p95 paint time measures
 just the drawing work. The default matches the panel refresh rate.
+
+## Sunbrace
+
+For a quick round with no island, press **X → X → A** at the title.
+Turn with the right stick or tap **A** to face a wisp. **Tap B** as
+its eyes flash. Release B before the next catch. Aim for the gold end
+of the bar to heal a heart and get a stronger return. Catch six within
+90 seconds. Press **Start** to pause, **A** to resume or **B** to leave.
+**X** switches back to the ordinary fight before a round begins.
+The best run and four ordinary ring times live in `ring-records`.
+
+Carry two copper and one glass. Press **X → X → Up → A** in the field
+to fit a Sunbrace. Face ordinary night wisps on foot beyond camp light
+in Expedition or Dusk Rush before dawn is restored. The mirror stays
+folded in water, on a ride or while fishing. Keep using **R2** to hit
+or mine and hold **B** to guard edges or dive. Make six catches on
+one island to unlock Daybreak under **X → X → Y**. Practice scores are
+separate.
 
 ## Steady Hands
 
@@ -394,13 +412,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.4. The host saves the building with the world. Names and the rest of
+4.5. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **4.4**.
+* Start **Games → Lumenwild**. The title should show **4.5**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -488,8 +506,11 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 4.4 on the host and every guest. Shared checkpoints use wire revision
-41. The game reads formats 4–19. New islands, copies with Prism Vaults
+Use 4.5 on the host and every guest. Shared checkpoints use wire revision
+42. The game reads formats 4–20. Equipping the first Sunbrace on an
+island uses format 20. The first upgrade in place from 7–19 to 20
+keeps `isleN.lw.pre45-<checksum>`. Keep it with your profile.
+Without a Sunbrace, new islands, copies with Prism Vaults
 and islands with your own light parts use format 19. On the first
 upgrade in place from 7–18 to 19 the game keeps
 `isleN.lw.pre43-<checksum>`. Keep that file with your profile.
@@ -528,7 +549,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 4.4 profile
+save. To roll back, close the game, archive the current 4.5 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 4.4.
+the backup. Keep the new profile for later use with 4.5.

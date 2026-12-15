@@ -11,8 +11,45 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#steady-hands-44) ·
-[Console measurements](VALIDATION.md#wind-and-hearth-41)
+[Release checks](VALIDATION.md#sunbrace-45) ·
+[Console measurements](VALIDATION.md#sunbrace-on-tekko)
+
+## Sunbrace · 4.5
+
+![Practice, a raised Sunbrace, a perfect catch, the scorecard, fitting the gear and the Daybreak outfit](measurements/sunbrace-4.5.png)
+
+[Watch the six catches with sound](measurements/sunbrace-4.5.mp4).
+This clip uses the desktop build with SDL controller events. The
+[handheld run](VALIDATION.md#sunbrace-on-tekko) finished in the same time.
+
+**At the title press X, X, A** (keyboard E, E, Enter). Turn on the gold
+tile with the right stick. Tap **A** to face the next wisp if you need
+a hand turning. When its eyes flash, **tap B** (left Ctrl). Release
+between catches. Catch all six within 90 seconds. **Start** pauses,
+**A** resumes or retries after a finish and **B** leaves from pause
+or the results. On the starting tile before the clock runs, **X**
+switches back to the regular R2 fight.
+
+The moving white line shows when a blow will land. A catch in the last
+half second turns it back for one damage. Wait for the gold part of the
+bar in the final 0.2 seconds to return three damage, recover one heart
+up to full and ready the mirror sooner. Listen for a bright second chime.
+The best run favors gold catches, then fewer misses, then time. The
+profile also keeps a time for each of the four regular ring loadouts.
+Neither drill needs an island slot.
+
+**On an island**, carry two copper and one glass. Press **X → X → Up → A**
+from play to make and equip a Sunbrace on the last Gear row. Face an
+ordinary night wisp on foot in Expedition or Dusk Rush before restoring
+dawn. Step beyond the light of the lamps and the shelter of the hearth.
+Watch for the left or right hint. Tap **B** once per flash. Holding it
+still guards ledges and dives in water. The brace stays folded while
+flying, sailing, riding, fishing or in the water. It cannot turn court
+guardian attacks. Hold **R2** to keep attacking or mining as usual.
+
+Six catches on the same island unlock **Daybreak** in Outfits
+(**X → X → Y**). Crew members share the goal. Practice has a separate
+scorecard and never advances this unlock.
 
 ## Steady Hands · 4.4
 
@@ -510,7 +547,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-4.4. The host saves the building with the world. Names and the rest of
+4.5. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -771,7 +808,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 4.4 with wire revision 41. Use only a
+and waypoint. Keep all peers on 4.5 with wire revision 42. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1014,7 +1051,10 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–19. New islands with vaults, copies that add
+The game reads formats 4–20. An island with a fitted Sunbrace uses
+format 20. On the first upgrade in place from 7–19 to 20, the game
+keeps the previous save as `isleN.lw.pre45-<checksum>`. Without a
+Sunbrace, new islands with vaults, copies that add
 them and islands where you first place a light part use format 19.
 The first upgrade in place from 7–18 to 19 preserves the last save as
 `isleN.lw.pre43-<checksum>`. Keep it in the profile. Without Lightworks,
@@ -1722,7 +1762,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-4.4-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-4.5-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1762,7 +1802,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 4.4 ZIP and the existing three-game launcher, follow the
+For the 4.5 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1832,6 +1872,9 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Switch view | Start → X | V |
 | Respawn after defeat | A | Space or Enter |
 | Practice at the title | X | E |
+| Start Sunbrace practice from the title | X → X → A | E → E → Enter |
+| Face a wisp in Sunbrace practice | Tap A | Tap Enter |
+| Catch a wisp attack with a Sunbrace | Tap B | Tap left Ctrl |
 | Sky Trails at the title | Y | Q |
 | Recent island preview at the title | Start | Tab |
 | Find a new island at the title | R1 | Right bracket |

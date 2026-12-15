@@ -3032,3 +3032,99 @@ These numbers isolate the lighting code and give no handheld FPS estimate.
 
 The SHA-256 of `Lumenwild-4.4-Tekko.zip` was
 `332fcd3e39af92184e4597052440438ff836191db17cf46e4d40e5a156f50cdb`.
+
+## Sunbrace 4.5
+
+### Combat and practice
+
+* 1,225 live wisp contacts swept 35 lead times and 35 facing angles.
+  The tests covered a single return per press, damage, recoil, healing,
+  the final recovery tick, two attackers, a swing from behind, lamp
+  safety, a resident crossing the line and a pane of glass. A miss
+  still let Tide Ward protect its wearer. The checks included the
+  return chime, pickup counts and a single credit for a defeat.
+* The controller trial ran at all ten look speeds with two reaction
+  delays. Cases included manual override, loss, retry, four charm times,
+  rank by accuracy then time, a locked file and a damaged record.
+  The [desktop clip](measurements/sunbrace-4.5.mp4) records 6 gold catches
+  in 507 simulation ticks with no misses. None of 1,013 sampled intervals
+  exceeded 1.5 frame periods at 60 Hz. The video samples 15 frames per
+  second and uses the game's mixer.
+* Twenty-five new expeditions on seeds 1701–1724 and 1750 took the
+  berry trade, west mine and glass recipe to a fitted mirror before
+  night. Each run saved and reopened on the east road, caught six blows,
+  collected 12 sunstones and returned to the profile with Daybreak
+  equipped. End health ranged from 7 to 10.
+* The trigger test swept 32,768 possible rest values during a page
+  change. A held R2 left movement and L2 available. It had to return
+  below the release threshold before another strike. The test placed
+  one plank from the saved belt and counted the remaining inventory.
+
+### Saves, co-op and older content
+
+The layout is 3,328 bytes for the simulation state and 160 for a
+command. A fitted Sunbrace adds 48 bytes to a format 19 island.
+The upgrade test compared the pre-4.5 archive byte for byte, completed
+a worker checkpoint, reopened a two-owner island and rejected 12 bad
+updates. The TCP test combined an entire guest tap into one host tick
+and checked one hit, one reward, both saves and rejoining. Use wire
+revision 42 throughout a crew. This ran over local sockets.
+
+The extended vault check covered 768 layouts and 64 round trips
+with 1,391 interactions. Color and depth hashes on desktop matched
+the 4.4 baseline for all 40 camera routes. Seven programs ran under
+AddressSanitizer and UndefinedBehaviorSanitizer with leak checking.
+All 59 syntax checks passed with warnings treated as errors. Six ARM
+test binaries and six modes of the packaged game ran under QEMU.
+
+### Sunbrace on Tekko
+
+The GA36-MB Panel 2 ran the same six catches in 16.9 s. No interval
+out of 931 crossed 1.5 refresh periods at native 55.13 Hz. The game
+opened KMSDRM, OpenGL ES 2, the GA36-MB controller and ALSA. All
+six impact cues fired, the trial saved a record, and retry worked.
+Separate SDL runs used a saved belt, held a trigger across a page
+change, captured a 60-block build, mirrored it, placed it once,
+undid and redid it, walked through the entrance and reopened the save.
+No wide preview interval out of 104 exceeded 1.5 periods. These
+events are injected into the game process. They do not measure
+physical button travel or perceived speaker balance.
+
+* The [village trace](measurements/display-4.5.csv) covers 180 intervals
+  in each of eleven scenes including the running mill, rain and 187
+  ovens. 1,977 intervals used one refresh. The night market used two
+  twice and the close conversation once. Median and 95th percentile
+  intervals were 18.139 and 18.979 ms. The 95th percentile game and
+  draw time was 15.727 ms.
+* The [moving camera test](measurements/paint-4.5.csv) matched both
+  thread counts for 2,560 views plus 200 close views of residents
+  including Field Lens silhouettes. At the 192-projector limit the
+  95th percentile drawing time reached 19.501 ms, over the 18.14 ms
+  panel budget. The other 39 scenes were below that budget at p95.
+* The [packaged game survey](measurements/tekko-4.5.csv) covered
+  sixteen combinations of scene and range. Resident memory peaked at
+  27,656 KiB. In a separate 180-frame comparison, standard detail
+  measured 18 ms median and 19 ms at p95. High detail measured 31
+  and 36 ms. The handheld matched all 21 desktop screenshots. The
+  packaged playtest also checked a mine and rebuild, vault transfers,
+  shoulder aim against a wall, the backup selection and a failed load.
+
+### Build and delivery
+
+The complete script reported 450 lines beginning with `PASS`.
+Two independent builds in different time zones and with different file
+creation masks produced identical archives. The SHA-256 of
+`Lumenwild-4.5-Tekko.zip` is
+`5643251502cc2eb535cdcbb47bd0e21cf8499b31d6041b28dcc54d640f068c69`.
+Fifteen local update rehearsals covered a missing supervisor, an
+occupied game, a read-only mount, an existing backup, bad inputs and
+interruptions after each replacement. A separate pre-update copy
+verified all 483 installed files and 15 profile files.
+
+The connected handheld retained 4.1 in `pre-4.5`. Only the game,
+playtest and manifest changed. All seven checksums passed for both
+installs. The installed title opened under the supervisor with a
+scratch profile and active ALSA output. It exited cleanly and the
+launcher returned. The final comparison covered all 491 game files
+including rollback copies. All 15 live profile files retained their
+checksums.
