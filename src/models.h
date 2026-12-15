@@ -228,6 +228,39 @@ static void sunskiff(Lens l,Joint hull,D coat,bool boost) {
   }
 }
 #include "carriage.h"
+// A double-breasted apron and a pleated toque. The berry pin sits
+// above the lamp, leaving both its lens and the player's face visible.
+static void pastry_chef(Lens l,Joint head,Joint root,int id,D coat,bool close) {
+  D trim=0xece8cd;
+  cube(l,head,0,.226f,0,.643f,.145f,.61f,trim);
+  cube(l,head,0,.165f,0,.654f,.065f,.618f,coat);
+  for(int side=-1;side<=1;side++) {
+    Joint puff=bank(pivot(head,side*.227f,.313f,0,0),side*-.17f);
+    cube(l,puff,0,0,0,.264f,side ? .146f : .214f,.654f,side ? trim : WHITE);
+    if (close) cube(l,puff,0,side ? .072f : .1f,0,.174f,.043f,.499f,WHITE);
+  }
+  cube(l,root,0,.908f,.209f,.405f,.447f,.052f,trim);
+  cube(l,root,0,.745f,.232f,.487f,.182f,.053f,WHITE);
+  cube(l,root,0,.688f,.266f,.482f,.039f,.023f,coat);
+  if (!close) return;
+  for(int side=-1;side<=1;side+=2) {
+    cube(l,root,side*.167f,1.157f,.219f,.067f,.167f,.044f,WHITE);
+    for(int j=0;j<2;j++) cube(l,root,.101f*side,.918f+j*.113f,.25f,.045f,.044f,.026f,0x57233e);
+    cube(l,root,side*.22f,.83f,-.18f,.081f,.063f,.099f,trim);
+    for(int j=0;j<2;j++) cube(l,head,side*(.12f+j*.094f),.303f,-.327f,.037f,.108f,.011f,0xc6c6bf);
+  }
+  for(int j=0;j<5;j++) cube(l,root,(j-2)*.089f,.737f,.266f,.066f,.042f,.021f,j%2 ? 0xffbf5f : 0xeba775);
+  Joint pin=pivot(head,(s.fitted[id]&HEADLAMP) ? .215f : 0,.306f,.346f,0);
+  cube(l,pin,0,0,0,.112f,.096f,.044f,0xd62350);
+  cube(l,pin,.037f,.024f,.024f,.033f,.028f,.011f,PINK);
+  cube(l,bank(pin,.35f),-.051f,.063f,0,.103f,.045f,.039f,0x69b33c);
+  // One gold stitch per recipe mastered by anyone in the crew.
+  for(int j=0;j<DISHES;j++) for(int i=0;i<N;i++) if (s.cook[i].best[j]==FLIPS+1) {
+    cube(l,head,(j-1.5f)*.103f,.169f,-.321f,.061f,.063f,.025f,GOLD);
+    break;
+  }
+}
+
 // Ease shoulders back a little when the other hat is at arm's
 // length. Feet, aim and both collision bodies keep their true positions.
 static float personal_space(Joint root,V other) {
@@ -370,7 +403,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     Joint arm=pivot(upper,0,-.265f,0,elbow);
     arm.pos=local_point(arm,0,.265f,0);
     cube(l,upper,0,-.133f,0,.19f,.29f,.24f,coat);
-    cube(l,arm,0,-.33f,0,.186f,.18f,.225f,coat);
+    cube(l,arm,0,-.33f,0,.186f,.18f,.225f,outfit==PASTRY_CHEF ? WHITE : coat);
     cube(l,arm,0,-.37f,0,.2f,.09f,.25f,relic_on(id,ECHO) ? keepers[ECHO].trim : GOLD);
     cube(l,arm,0,-.5f,0,.185f,.18f,.21f,0x994a38);
     int item = p->belt[p->slot];
@@ -477,7 +510,8 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     cube(l,head,0,.17f,.31f,.19f,.15f,.09f,INK);
     cube(l,head,0,.17f,.37f,.13f,.11f,.045f,WHITE);
   }
-  if (outfit==CONDUCTOR) conductor(l,head,root,id,coat);
+  if (outfit==PASTRY_CHEF) pastry_chef(l,head,root,id,coat,z<9);
+  else if (outfit==CONDUCTOR) conductor(l,head,root,id,coat);
   else if (outfit==MARINER) {
     // A white sailor's crown, a double stripe and a compass brooch.
     cube(l,head,0,.231f,0,.658f,.111f,.614f,WHITE);

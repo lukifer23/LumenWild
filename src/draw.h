@@ -420,7 +420,10 @@ static inline int local_light(int light,V pt,int count) {
 static void collect_lights(Player *p) {
   V o=eyes(p);
   int count = 0;
-  if ((p->pos.y<13 && glow_rank()) || (s.fitted[me]&HEADLAMP)) lights[count++]=eyes(self());
+  if ((p->pos.y<13 && glow_rank()) || (s.fitted[me]&HEADLAMP) || nourished(me,MOON_TART))
+    lights[count++]=eyes(self());
+  for(int i=0;i<N;i++) if (i!=me && nourished(i,MOON_TART) && present_player(i) &&
+      dist(o,s.p[i].pos)<10) lights[count++]=eyes(s.p+i);
   // Only lights which move independently of terrain need point tests.
   int ox=fl(o.x),oz=fl(o.z);
   for (int town=0;town<2;town++) {
@@ -473,6 +476,9 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     high=mix(high,0x664a9b,dusk/2);
   }
   const int count=lightCount,aimCell=p->mine ? picture_index(p->aim) : -1;
+  // The worker camera can be a copy. Use the real seat and compute
+  // progress once per pass, outside the texture loop.
+  const int progress=p->mine && valid_cell(p->aim) ? p->mine*10/cost(self(),world[p->aim]) : 0;
   const D ocean=lit(terrain_tint(textureStyle,SEA),64+day*3/4);
   for (;;) {
     int start=SDL_AtomicAdd(&nextRow, 6);
@@ -585,7 +591,7 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
             {0,0,0,1,0,3,4,0}, {0,0,3,0,0,0,0,6},
             {0,0,5,0,0,0,0,0}, {0,7,0,0,0,0,0,0}};
           int line = cracks[ty][tx];
-          if (line && line*cost(p,m) <= p->mine*10)
+          if (line && line<=progress)
             col = INK;
         }
         int fog = haze && !wet ? (int)(a.t*248/far) : (int)(a.t*a.t*215/(far*far));

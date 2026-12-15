@@ -99,7 +99,14 @@ static void rain(Player *cam) {
 #include "outingcards.h"
 #include "postcards.h"
 #include "outingview.h"
+#include "cookview.h"
 static void paint(void) {
+  if (page==COOKBOOK) {
+    D time=millis();
+    if (liveEffects) pan_present(time);
+    cook_panel(time);
+    return;
+  }
   if (page==RAIL_BOOK) { rail_guide();return; }
   if (page==OUTINGS) { outing_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==MY_PLANS) { desk_panel(); return; }
@@ -392,7 +399,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COMPANIONS || page==OUTINGS)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -444,6 +451,7 @@ static void interact(void) {
     greeting(i);
     break;
   case Y_GRAZER: grazer_open(i,false); break;
+  case Y_COOK: start_cooking(i); break;
   case Y_TANK: tide_open(-1,i); break;
   case Y_ALTAR: hunt_open(i); break;
   case Y_BOARD:
@@ -455,6 +463,7 @@ static void interact(void) {
   }
 }
 static void button(int b) {
+  if (page==COOKBOOK) { cook_button(b,millis()); return; }
   if (tram_button(b)) return;
   if (page==NAME_ENTRY) { inscription_button(b); return; }
   if (drafting_button(b)) {
@@ -527,7 +536,7 @@ static void button(int b) {
     gearRow=cur;
     outfitTurn=0;
     openpage(STYLE);
-    cur=s.outfit[me];
+    cur=style_row(s.outfit[me]);
     self()->ttl=0;
     return;
   }
@@ -1367,7 +1376,7 @@ static int game(int argc, char **argv) {
 #endif
       frames++;
     } else
-      SDL_Delay(page==PLAY || moving_finder() || client || listenfd>=0 ? 1 : 5);
+      SDL_Delay(live_scene() || client || listenfd>=0 ? 1 : 5);
   }
   int rc = crewCheck && !crew_pass ? 3 : 0;
   if (!client && savefile[0] && dirty && !savegame()) {

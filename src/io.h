@@ -14,7 +14,9 @@
 #define HARBOR_MAGIC 0x444e574cU
 #define TIDE_MAGIC 0x454e574cU
 #define HERD_MAGIC 0x464e574cU
-#define MAGIC 0x474e574cU
+#define RAIL_MAGIC 0x474e574cU
+#define MAGIC 0x484e574cU
+_Static_assert(offsetof(State,cook)==3220 && sizeof(State)==3268,"preserve v16 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
 _Static_assert(offsetof(State,herd)==2848,"preserve v14 body");
 _Static_assert(offsetof(State,tides)==2704,"preserve v13 body");
@@ -84,7 +86,8 @@ static int state_size(D magic) {
             magic==NAME_MAGIC ? offsetof(State,cloud) :
             magic==HARBOR_MAGIC ? offsetof(State,tides) :
             magic==TIDE_MAGIC ? offsetof(State,herd) :
-            magic==HERD_MAGIC ? offsetof(State,railway) : sizeof(State);
+            magic==HERD_MAGIC ? offsetof(State,railway) :
+            magic==RAIL_MAGIC ? offsetof(State,cook) : sizeof(State);
 }
 typedef int (*TerrainEncoder)(U *,const U *,int);
 static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEncoder encode) {
@@ -100,7 +103,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->railway.kind ? MAGIC : companions ? HERD_MAGIC : angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
+  D magic=dishes_served(state) ? MAGIC : state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC : angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC : fieldwork ? FIELD_MAGIC : hunt ? HUNT_MAGIC : extended ? CHARM_MAGIC : state->far.layout ? COAST_MAGIC : SKY_MAGIC;
   int bytes=state_size(magic);
   memcpy(out+16,state,bytes);
   int n=bytes+encode(out+16+bytes,blocks,volume_of(state));
@@ -211,6 +214,7 @@ static bool valid(State *t) {
     if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
   for (int i=0;i<N;i++)
     if (t->fitted[i]>3 || t->waypoint[i]>side*side || t->outfit[i]>=LEN(outfits) ||
+        (t->outfit[i]==PASTRY_CHEF && dishes_served(t)!=DISHES) ||
         (t->outfit[i]==MARINER && tide_count(t)<4) || (t->outfit[i]==CONDUCTOR && !line_complete(t)) ||
         t->jump[i].press>4 || t->jump[i].grace>4 || t->jump[i].held>1) return false;
   if ((unsigned)t->lagoon>1) return false;
@@ -269,7 +273,7 @@ static bool valid(State *t) {
       (guide->hp>FOUND_ORE || guide->pos.x!=GROVE_X+.5f ||
        guide->pos.y!=GROVE_Y || guide->pos.z<dig_stop ||
        guide->pos.z>TRAIL_HEAD+.5f || (unsigned)guide->wait>90)) return false;
-  return valid_tides(t) && valid_herd(t) && valid_railway(t);
+  return valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
@@ -366,7 +370,7 @@ static int loadfile(const char *name, State *preview) {
   if (!f)
     return errno == ENOENT ? 0 : -1;
   Head h;
-  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == HERD_MAGIC || h.magic == TIDE_MAGIC || h.magic == HARBOR_MAGIC || h.magic == NAME_MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
+  int ok = fread(&h, 1, 16, f) == 16 && (h.magic == MAGIC || h.magic == RAIL_MAGIC || h.magic == HERD_MAGIC || h.magic == TIDE_MAGIC || h.magic == HARBOR_MAGIC || h.magic == NAME_MAGIC || h.magic == FIELD_MAGIC || h.magic == HUNT_MAGIC || h.magic == CHARM_MAGIC || h.magic == COAST_MAGIC || h.magic == SKY_MAGIC || h.magic == ISLAND_MAGIC || h.magic == GLOW_MAGIC || h.magic == PREVIOUS_MAGIC) && h.type == 10 &&
            h.len <= CAP - 16 && fread(packet + sizeof h, 1, h.len, f) == h.len &&
            fgetc(f) == EOF && !ferror(f) && digest(packet + sizeof h, h.len) == h.sum &&
            decode(packet + sizeof h, h.len, preview, h.magic);
@@ -496,7 +500,7 @@ static int open_snapshot(const char *base, int slot, int mode, D seed,
 #ifndef HEADLESS
     prime_world();
 #endif
-    if (h.magic!=MAGIC && h.magic!=HERD_MAGIC && h.magic!=TIDE_MAGIC && h.magic!=HARBOR_MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
+    if (h.magic!=MAGIC && h.magic!=RAIL_MAGIC && h.magic!=HERD_MAGIC && h.magic!=TIDE_MAGIC && h.magic!=HARBOR_MAGIC && h.magic!=NAME_MAGIC && h.magic!=FIELD_MAGIC && h.magic!=HUNT_MAGIC && h.magic!=CHARM_MAGIC && h.magic!=COAST_MAGIC && h.magic!=SKY_MAGIC) {
       original.bytes=sizeof h+h.len;
       original.data=malloc(original.bytes);
       if (!original.data) { closeworld(); return -1; }
@@ -534,7 +538,7 @@ static int openworld(const char *base, int slot, int mode, D seed) {
 // extended feature, even after a plain autosave earlier in this session.
 static bool archive_upgrade(const char *path,D target) {
   Head h=committedHeader;
-  // File tags increase from ASCII 7 through 9, A through G. Earlier
+  // File tags increase from ASCII 7 through 9, A through H. Earlier
   // islands use the pre-1.8 archive retained by open_snapshot.
   if (h.magic<SKY_MAGIC || h.magic>=target) return true;
   FILE *f=fopen(path,"rb");
@@ -545,7 +549,7 @@ static bool archive_upgrade(const char *path,D target) {
           fgetc(f)==EOF && !ferror(f) && !memcmp(a.data,&h,sizeof h) &&
           digest(a.data+sizeof h,h.len)==h.sum;
   fclose(f);
-  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target>=MAGIC ? "40" : target==HERD_MAGIC ? "38" : target==TIDE_MAGIC ? "37" : target>=NAME_MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
+  snprintf(a.path,sizeof a.path,"%s.pre%s-%08x",savefile,target>=MAGIC ? "41" : target==RAIL_MAGIC ? "40" : target==HERD_MAGIC ? "38" : target==TIDE_MAGIC ? "37" : target>=NAME_MAGIC ? "35" : target==FIELD_MAGIC ? "34" : target==HUNT_MAGIC ? "33" : "31",h.sum);
   ok=ok && keep_original(a);
   free(a.data);
   return ok;
@@ -957,6 +961,14 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       if (clear_arrival(p->id)) dirty=true;
       space_arrival(p->id);
       enqueue(p, snapshot(p->id));
+      return true;
+    }
+    if (kind==SERVE_PACKET) {
+      Serving order;
+      if (n!=sizeof order) return false;
+      memcpy(&order,a,sizeof order);
+      if (!order_valid(&order)) return false;
+      serve_meal(s.p+p->id,&order);
       return true;
     }
     if (kind==PET_NAME_PACKET) {

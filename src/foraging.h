@@ -55,9 +55,13 @@ static void guide_step(Mob *m,Player *p,float distance) {
 }
 static void pick_berries(Player *p,int k) {
   if (world[k]!=RIPE) { msg(p,"WAIT FOR RED BERRIES"); return; }
-  if (p->inv[BUSH]>997) { msg(p,"MAKE ROOM FOR TWO BERRIES"); return; }
+  int berries=nourished(p-s.p,BERRY_BUN) ? 3 : 2;
+  if (p->inv[BUSH]>999-berries) {
+    msg(p,berries==3 ? "MAKE ROOM FOR THREE BERRIES" : "MAKE ROOM FOR TWO BERRIES");
+    return;
+  }
   if (nc==LEN(changes)) return;
   change(k,CANE);
-  give(p,BUSH,2);
-  msg(p,"PICKED 2 BERRIES - CANES REGROW");
+  give(p,BUSH,berries);
+  msg(p,berries==3 ? "BERRY BUN   +3 BERRIES" : "PICKED 2 BERRIES - CANES REGROW");
 }

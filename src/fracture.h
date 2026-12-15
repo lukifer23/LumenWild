@@ -17,7 +17,7 @@ static void fractures(Player *cam,Player *p,Hit h) {
   if (dot(add(l.eye,mul(center,-1)),normal)<=0) return;
   V u=h.side==0 ? v(0,0,1) : v(1,0,0);
   V w=h.side==1 ? v(0,0,1) : v(0,1,0);
-  float progress=limit((float)p->mine/cost(p,world[h.k]),0,1);
+  float progress=limit((float)p->mine/cost(self(),world[h.k]),0,1);
   for (int branch=0;branch<6;branch++) {
     D seed=hash(h.k*7+branch);
     float angle=branch*PI/3+(seed&255)*.002f;

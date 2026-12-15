@@ -4,7 +4,7 @@
 // back on the island. Read the host's rank, never the local button.
 typedef struct {
   int rank[2],pending[2];
-  D seed,last;
+  D seed,last,served[N];
   bool ready,walking;
 } TownEvents;
 static void project_music(int town,int rank) {
@@ -29,9 +29,31 @@ static void project_music(int town,int rank) {
 }
 static void town_feedback(TownEvents *e) {
   bool playing=page==PLAY && !s.loss && !down(me) && !sky.active && !training;
-  bool listening=playing || page==TALK || (page==BOOK && tradeReturn>=0);
+  bool listening=playing || page==COOKBOOK || page==TALK || (page==BOOK && tradeReturn>=0);
   bool fresh=listening && e->ready && s.seed==e->seed;
   bool ambient=playing && e->walking && fresh && e->last!=s.tick && s.tick-e->last<10;
+  // A menu confirmation by a guest can fail at the host. The steam,
+  // clink and star shower follow a real serving in the island snapshot.
+  for(int i=0;i<N;i++) {
+    Cook *c=s.cook+i;
+    bool ate=fresh && c->served>e->served[i] && c->left && s.p[i].active;
+    e->served[i]=c->served;
+    if (!ate || (!playing && i!=me)) continue;
+    V pos=add(s.p[i].pos,v(0,1.34f,0));
+    float volume=i==me ? 1 : limit(1-dist(eyes(self()),pos)/9,0,1);
+    if (volume<.08f) continue;
+    cue(FXRustle,.48f*volume,1.14f,0);
+    chime(CHIME_SPOON,.4f*volume,.85f,90);
+    chime(CHIME_OVEN,.51f*volume,1+.16f*c->stars,213);
+    if (i==me && c->stars==FLIPS) chime(CHIME_GLINT,.39f,1.4f,348);
+    for(int j=0;j<15;j++) {
+      float a=j*2.4f;
+      V velocity=v(.051f*cosf(a),.061f+.012f*(j%5),.051f*sinf(a));
+      V q=add(pos,v(.47f*cosf(a),0,.47f*sinf(a)));
+      D color=j%3 ? dishes[c->meal-1].color : GOLD;
+      motes[emitted++%LEN(motes)]=(Mote){q,velocity,s.tick,color,true};
+    }
+  }
   for(int town=0;town<2;town++) {
     int rank=s.trust[town];
     if (!fresh || rank<e->rank[town]) e->pending[town]=0;

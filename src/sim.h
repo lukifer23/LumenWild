@@ -142,7 +142,8 @@ static int cost(Player *p, int m) {
           : m == LOG                                                       ? 14
                                                                            : 7;
   if (p->inv[PICK]) c=max(3,c/3);
-  return boon(ECHO) ? max(2,2*c/3) : c;
+  if (boon(ECHO)) c=max(2,2*c/3);
+  return nourished(p-s.p,SUN_TOAST) ? max(2,3*c/4) : c;
 }
 static int nearby(Player *p, int a) {
   for (int x = -3; x <= 3; x++)
@@ -195,7 +196,7 @@ static void command(Player *p, int op, int a) {
   if (op==REGATTA) { start_channel(p); return; }
   if (op==FERRY) { ferry(p,a); return; }
   if (op==DRESS) {
-    if (!outfit_ready(a)) { msg(p,a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
+    if (!outfit_ready(a)) { msg(p,a==PASTRY_CHEF ? "SERVE ALL FOUR OVEN DISHES" : a==CONDUCTOR ? "FINISH A LANTERN LINE MAIL RUN" : a==MARINER ? "LOG FOUR KINDS IN THE TIDE LOG" : "TAKE THE MATCHING SEAL"); return; }
     s.outfit[p-s.p]=a;
     msg(p,"OUTFIT EQUIPPED");
     milestone=true;
@@ -374,6 +375,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "harvest.h"
 #include "fishing.h"
 #include "quickuse.h"
+#include "cook.h"
 #include "foraging.h"
 #include "companions.h"
 static void open_parcel(Player *p,int k) {
@@ -533,7 +535,8 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
   if (m == FRUIT) {
     if (nc==LEN(changes)) return;
     bool pollinated=bee_garden(k);
-    int yield=3+boon(WEIR)+pollinated;
+    bool bonus=nourished(p-s.p,BERRY_BUN);
+    int yield=3+boon(WEIR)+pollinated+2*bonus;
     if (s.mode != 2 && (p->inv[FRUIT] > 999-yield || p->inv[BEAN] == 999)) {
       msg(p, "MAKE ROOM FOR FRUIT AND SEED");
       return;
@@ -541,7 +544,11 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     change(k, AIR);
     give(p, FRUIT, yield);
     give(p, BEAN, 1);
-    msg(p,pollinated ? "BELLBEE HARVEST   +1 SUNFRUIT" : "SUNFRUIT HARVEST");
+    if (bonus) {
+      char bonusNote[44];
+      snprintf(bonusNote,sizeof bonusNote,"BERRY BUN   +%d SUNFRUIT   +1 SEED",yield);
+      msg(p,bonusNote);
+    } else msg(p,pollinated ? "BELLBEE HARVEST   +1 SUNFRUIT" : "SUNFRUIT HARVEST");
     deed(1);
     return;
   }
@@ -808,6 +815,7 @@ static void walk_or_swim(Player *p,Cmd c) {
   bool fins=water && (s.fitted[p-s.p]&FINS) && !p->fly && !stair;
   if (fins) { dx*=1.4f; dz*=1.4f; }
   int seat=p-s.p;
+  if (water && !p->fly && nourished(seat,REEF_POT)) { dx*=1.22f; dz*=1.22f; }
   if (s.cloud.won && !aloft(seat)) {
     if (p->ground || p->fly || water || stair) s.cloud.gust[seat]=0;
     else if ((c.bits&WINDSTEP) && !s.cloud.spent[seat]) {
@@ -903,12 +911,15 @@ static void survival(Player *p) {
   Angler *angler=s.anglers+(p-s.p);
   if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL)) angler->airUsed=0;
   else if (s.mode==0 || s.mode==3) {
-    if (angler->airUsed<AIR_TICKS) { if (!boon(PEARL) || s.tick%2) angler->airUsed++; }
+    int interval=(boon(PEARL) ? 2 : 1)*(nourished(p-s.p,REEF_POT) ? 2 : 1);
+    if (angler->airUsed<AIR_TICKS) {
+      if ((s.tick+1)%interval==0) angler->airUsed++;
+    }
     else if (s.tick%60==0) damage(p,1,DROWN);
   }
   if (!p->hp) return;
   if (s.mode == 0 || s.mode == 3) {
-    if (storm() && s.tick%300==0 && !p->inv[COAT] &&
+    if (storm() && s.tick%300==0 && !p->inv[COAT] && !nourished(p-s.p,MOON_TART) &&
         outdoors(idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
       p->food=max(0,p->food-1);
       msg(p,"COLD - FIND COVER OR WEAR A CLOAK");
@@ -1224,6 +1235,7 @@ static void step(void) {
       Cmd c=in[j];
       c.bits |= (c.bits & TAP_MASK) >> TAP_SHIFT;
       player(s.p + j, c);
+      if (s.cook[j].left && !down(j)) cook_tick(j);
       in[j].bits &= ~(USE | ACT | FLY | PING | WINDSTEP | SKATE_KEYS | BUILD_MASK | TAP_MASK);
       if (!(in[j].bits&DIG)) in[j].bits&=~CONTACT_MASK;
       in[j].op = 0;

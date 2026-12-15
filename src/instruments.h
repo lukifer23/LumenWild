@@ -134,7 +134,16 @@ static void side_readout(void) {
     plate(246,32,69,13,0x425973);
     text(251,35,GOLD,1,"%s",right);
   }
-  if (sprintOn && !training && !writer.thread && !diskFault) {
+  const Cook *c=s.cook+me;
+  if (c->left && !training && !writer.thread && !diskFault) {
+    D color=dishes[c->meal-1].color;
+    int secs=(c->left+29)/30;
+    plate(5,32,68,13,color);
+    if (sprintOn) for(int n=0;n<2;n++) for(int j=-3;j<=3;j++)
+      box(11+4*n-abs(j),38+j,2,1,TEAL);
+    text(sprintOn ? 18 : 10,35,color,1,"%s",((const char *[]){"GROW","MINE","SWIM","GLOW"})[c->meal-1]);
+    text(44,35,secs<=15 ? PINK : WHITE,1,"%d:%02d",secs/60,secs%60);
+  } else if (sprintOn && !training && !writer.thread && !diskFault) {
     int x=6;
     plate(x,32,27,13,0x358888);
     text(x+5,35,TEAL,1,"RUN");

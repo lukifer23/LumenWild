@@ -373,6 +373,16 @@ typedef struct {
   RailLog log[N];
 } Railway;
 _Static_assert(sizeof(Cart)==24 && sizeof(RailLog)==8 && sizeof(Railway)==132,"railway save layout");
+// A dish is charged only when served. An interrupted recipe leaves no
+// unfinished work in a save, only a record of meals actually made.
+enum { BERRY_BUN, SUN_TOAST, REEF_POT, MOON_TART, DISHES };
+typedef struct {
+  D served;
+  U best[DISHES]; // zero is untried, otherwise one plus the star count
+  uint16_t left;
+  U meal,stars;
+} Cook;
+_Static_assert(sizeof(Cook)==12,"cook save layout");
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -400,8 +410,17 @@ typedef struct {
   Tides tides;
   Bond herd[HERD];
   Railway railway;
+  Cook cook[N];
 } State;
 static State s;
+static bool nourished(int id,int dish) {
+  return s.cook[id].meal==dish+1 && s.cook[id].left;
+}
+static int dishes_served(const State *t) {
+  int count=0;
+  for(int d=0;d<DISHES;d++) for(int i=0;i<N;i++) if (t->cook[i].best[d]) { count++; break; }
+  return count;
+}
 static bool riding(int id) { return s.railway.cart[id].tie!=0; }
 static void stow_cart(int id) { s.railway.cart[id]=(Cart){0}; }
 static bool harbors(void) { return s.cloud.site[0]!=0; }

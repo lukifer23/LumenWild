@@ -131,7 +131,7 @@ static void reticle(Player *p,Hit h,int target,bool cast,AimPixel at) {
   }
   if (h.k>=0 || target>=0) box(at.x,at.y,1,1,c);
   if (p->mine && h.k>=0) {
-    int length=min(32,p->mine*32/max(1,cost(p,world[h.k])));
+    int length=min(32,p->mine*32/max(1,cost(self(),world[h.k])));
     box(at.x-17,at.y+9,34,4,INK);
     box(at.x-16,at.y+10,length,2,length>=28 ? TEAL : GOLD);
   }

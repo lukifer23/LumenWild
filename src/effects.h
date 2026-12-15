@@ -20,7 +20,7 @@ static void soundtrack(void) {
   int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
   bool atCamp = page==RAIL_BOOK || page==OUTINGS || page==COMPANIONS || page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
                 (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
-                page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page == MAP ||
+                page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page==COOKBOOK || page == MAP ||
                 (page == OPTIONS && returnto == PAUSED);
   int level = playingWorld ? music : (atCamp || page == TITLE || page==SKY_MAP) ? (music+1)/2 : 0;
   int dark = sun() < .36f;

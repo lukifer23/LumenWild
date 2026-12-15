@@ -19,7 +19,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
@@ -395,7 +395,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page==TALK) { talk_menu(dy,ok,back,tab); return; }
   if (page==STYLE) {
     if (back) { openpage(GEAR); cur=gearRow; }
-    else if (ok) sendop(DRESS,cur);
+    else if (ok) sendop(DRESS,style_id(cur));
     else if (dy || dx) { cur=nav(dy ? dy : dx); self()->ttl=0; }
     return;
   }
@@ -808,7 +808,7 @@ static void hud(Player *cam,bool external) {
   } else if (!a.timer && !challenging(me) && stroke.intent && target<0 && !p->cool && h.k>=0 && !dig_limit(p,h.k)) {
     box(71,actionY,178,12,INK);
     text(-1,actionY+2,TEAL,1,"RELEASE R2 THEN HOLD TO MINE");
-  } else if (showAction && cast && use.action!=Y_TANK) {
+  } else if (showAction && cast && use.action!=Y_TANK && use.action!=Y_COOK) {
     int kind=water_kind(water%W,water/W%W,sun()<.36f);
     char line[44];
     snprintf(line,sizeof line,"%s   %s%s",shoal[kind].name,
@@ -865,7 +865,7 @@ static void hud(Player *cam,bool external) {
       if (a==VEIN) label="R2 BREAK SALT FOR GLASS";
       if (a==PRISM || a==GLEAM) label="L2 FLIP WITH NEIGHBORS";
       if (a==CHEST) label="L2 OPEN VAULT   B AND L2 BUILD";
-      if (a==FRUIT) label=bee_garden(h.k) ? "L2 HARVEST   BEE BONUS +1" : "L2 HARVEST SUNFRUIT";
+      if (a==FRUIT) label=nourished(me,BERRY_BUN) ? "L2 HARVEST   BUN BONUS +2" : bee_garden(h.k) ? "L2 HARVEST   BEE BONUS +1" : "L2 HARVEST SUNFRUIT";
       if (a==STAR && !p->inv[PICK]) label="SUNSTONE - NEED A DRILL";
       if (a==HEART) label=s.seals<3 ? "FIND 3 SEALS - SELECT THEN LEFT" :
         p->inv[CORE] ? "L2 RESTORE DAWN" : "DOWN - CRAFT STAR CORE";
@@ -880,6 +880,11 @@ static void hud(Player *cam,bool external) {
         if (s.anglers[me].fish && p->belt[p->slot]==BEAN) {
           snprintf(action,sizeof action,"L2 COOK %d PIES   1 %s%s",count,shoal[supper(me)].name,
                    s.mode==2 ? "" : " + 1 PLANK");
+          label=action;
+        }
+        if (use.action==Y_COOK) {
+          bool fish=s.anglers[me].fish && p->belt[p->slot]==BEAN;
+          snprintf(action,sizeof action,"Y COOK   L2 3 PIES   %s + PLANK",fish ? shoal[supper(me)].name : "FRUIT");
           label=action;
         }
       }
@@ -902,7 +907,7 @@ static void hud(Player *cam,bool external) {
       label=tracking==TRACK_PLACE+HERD_ROUTE+target ? verb : action;
     }
     else if (target<0 && h.k>=0 && bramble(world[h.k]))
-      label=world[h.k]==RIPE ? "L2 PICK 2 BERRIES" : world[h.k]==BUD ? "BRAMBLE - FLOWERING" : "BRAMBLE - GROWING";
+      label=world[h.k]==RIPE ? (nourished(me,BERRY_BUN) ? "L2 PICK 3 BERRIES" : "L2 PICK 2 BERRIES") : world[h.k]==BUD ? "BRAMBLE - FLOWERING" : "BRAMBLE - GROWING";
     else if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
       snprintf(timer, sizeof timer, "GRAZER RESTING  %dS", (s.crit[target].wait+29)/30);
       label = timer;

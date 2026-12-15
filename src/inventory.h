@@ -230,7 +230,8 @@ static void style_panel(void) {
     pixels[y][x]=mix(0x254056,INK,y-35);
     depth[y][x]=100;
   }
-  D color=jacket(cur,me);
+  int style=style_id(cur);
+  D color=jacket(style,me);
   for(int x=-54;x<=54;x++) {
     int h=10-abs(x)*10/54;
     box(91+x,172-h,1,2*h+4,0x0c1b2d);
@@ -244,22 +245,23 @@ static void style_panel(void) {
   pose.pitch=0;
   pose.mine=0;
   pose.ground=1;
-  draw_explorer(&cam,&pose,me,cur);
-  int gap=style_count()==10 ? 16 : 17;
-  for(int i=0;i<style_count();i++) {
-    int y=35+i*gap;
-    box(176,y,131,gap-1,cur==i ? 0x28465f : INK);
-    if (cur==i) box(176,y,3,gap-1,GOLD);
+  draw_explorer(&cam,&pose,me,style);
+  int gap=min(17,156/style_count());
+  for(int row=0;row<style_count();row++) {
+    int y=35+row*gap,i=style_id(row);
+    box(176,y,131,gap-1,style==i ? 0x28465f : INK);
+    if (style==i) box(176,y,3,gap-1,GOLD);
     box(184,y+3,12,11,jacket(i,me));
     box(184,y+11,12,3,outfits[i].scarf);
-    text(202,y+5,cur==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
+    text(202,y+5,style==i ? GOLD : outfit_ready(i) ? WHITE : DIM,1,"%s",outfits[i].name);
     if (s.outfit[me]==i) text(282,y+5,TEAL,1,"ON");
     else if (!outfit_ready(i)) icon(284,y+4,RELIC,1);
   }
-  if (cur==CONDUCTOR && !outfit_ready(cur)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
-  else if (cur==MARINER && !outfit_ready(cur)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
-  else if (!outfit_ready(cur)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[cur-4]);
+  if (style==PASTRY_CHEF && !outfit_ready(style)) text(-1,198,GOLD,1,"SERVE ALL FOUR DISHES   %d/4",dishes_served(&s));
+  else if (style==CONDUCTOR && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH A MAIL RUN   START THEN LEFT");
+  else if (style==MARINER && !outfit_ready(style)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
+  else if (!outfit_ready(style)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[style-4]);
   else text(-1,198,TEAL,1,"%s",self()->ttl ? self()->note :
-            s.outfit[me]==cur ? "CURRENT OUTFIT" : "PREVIEW WITH YOUR GEAR");
+            s.outfit[me]==style ? "CURRENT OUTFIT" : "PREVIEW WITH YOUR GEAR");
   text(-1,221,WHITE,1,"UP DOWN PICK   L1 R1 TURN   A WEAR   B GEAR");
 }

@@ -171,8 +171,10 @@ static double display_hz(SDL_Window *win) {
 // schedule starts two scans apart even if SDL's vsync returns immediately
 // after an idle scan. Include both painting and presenting in the budget.
 static bool moving_finder(void);
+// Taps at the stove need the same presentation cadence as walking.
+static bool live_scene(void) { return page==PLAY || page==COOKBOOK || moving_finder(); }
 static bool frame_due(Cadence *c,Uint64 now,Uint64 freq,double hz,bool synced) {
-  int mode=(page==PLAY || moving_finder()) ? 1+frameRate : 0;
+  int mode=live_scene() ? 1+frameRate : 0;
   if (mode!=c->mode) *c=(Cadence){.mode=mode};
   if (now<c->deadline) return false;
   if (mode==1 && synced) return true;

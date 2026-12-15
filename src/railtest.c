@@ -383,7 +383,7 @@ static void rejoin_cart(void) {
   tracking=0;
   assert(openworld(basepath,slot,0,1)==1);
   restore_route(false);
-  assert(committedHeader.magic==MAGIC && riding(0) && !movedOnLoad && tracking==LINE_ROUTE);
+  assert(committedHeader.magic==RAIL_MAGIC && riding(0) && !movedOnLoad && tracking==LINE_ROUTE);
   assert(!memcmp(&old,s.railway.cart,sizeof old) && tick==s.tick && !memcmp(&who,self(),sizeof who));
 }
 static int follow_route(bool check,bool fast) {
@@ -501,7 +501,7 @@ static void rail_workshop(void) {
   assert(!builder.at && p->inv[BOARD]==16 && nc==5 && at(64,18,68)==AIR);
   button(14);act_tick((Cmd){.slot=-1});
   assert(builder.at==1 && p->inv[BOARD]==11 && nc==5);
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==RAIL_MAGIC);
   char archive[690];
   snprintf(archive,sizeof archive,"%s.pre40-%08x",savefile,before);
   State old;
@@ -613,7 +613,7 @@ static void migration(void) {
   button(0);
   assert(page==CREATE && slot==target && has_line(&info));
   launch();assert(page==PLAY && has_line(&s) && world[k]==GLASS);
-  assert(savegame() && committedHeader.magic==MAGIC && valid_line_blocks(&s,world));
+  assert(savegame() && committedHeader.magic==RAIL_MAGIC && valid_line_blocks(&s,world));
   assert(openworld(basepath,3,1,9)==1 && committedHeader.sum==saved);
   assert(!s.railway.kind && world[k]==GLASS);
   closeworld();

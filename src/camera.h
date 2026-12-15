@@ -166,6 +166,11 @@ static void draw_hand(Player *p) {
   cube(l,arm,0,.062f,.019f,.045f,.009f,.116f,lit(fabric,326));
   cube(l,arm,-.062f,.008f,.025f,.007f,.036f,.114f,lit(fabric,161));
   cube(l,arm,0,0,.052f,.132f,.132f,.014f,outfits[s.outfit[me]].scarf);
+  if (s.outfit[me]==PASTRY_CHEF) {
+    cube(l,arm,0,0,.022f,.13f,.138f,.043f,WHITE);
+    for(int i=0;i<4;i++) for(int j=0;j<2;j++)
+      cube(l,arm,(i-1.5f)*.032f,.071f,.012f+j*.021f,.032f,.006f,.021f,(i+j)%2 ? WHITE : 0xcd3842);
+  }
   cube(l,arm,0,0,.086f,.14f,.146f,.04f,0x19364a);
   cube(l,arm,0,0,.113f,.144f,.15f,.012f,0xda953e);
   Joint dial=pivot(arm,-.013f,.076f,.076f,0);

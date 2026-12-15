@@ -200,6 +200,45 @@ static void project_samples(void) {
   sound=6;
   puts("PASS 8 project flourishes under TALK, one burst each in PLAY, mill, mute and no replay");
 }
+static void supper_samples(void) {
+  generate(1701,1);
+  openpage(PLAY);
+  s.trust[0]=2;
+  Player *p=self();
+  p->pos=v(44.5f,18,66.5f);p->yaw=PI*.5f;p->pitch=-.38f;
+  p->inv[BUSH]=4;p->inv[BEAN]=2;p->inv[BOARD]=2;
+  TownEvents events={0};
+  town_feedback(&events);
+  for(int pass=0;pass<2;pass++) {
+    sound=pass ? 0 : 6;
+    unsigned initial=voiceIndex,particles=emitted;
+    start_cooking(idx(46,18,66));
+    cook_button(0,1100);
+    assert(page==COOKBOOK && kitchen.screen==AT_STOVE);
+    town_feedback(&events);
+    for(int j=0;j<FLIPS;j++) {
+      unsigned start=voiceIndex;
+      D t=kitchen.start+(j ? TOSS_MS : 0)+pan_span(j)*flip_target(&kitchen.order,j)/100;
+      pan_sound(t);pan_sound(t+1);pan_sound(t+2);
+      assert(voiceIndex==start+!pass);
+      cook_button(0,t+3);
+      render(NULL,620);
+    }
+    assert(kitchen.screen==TASTE && flip_count(&kitchen.order)==3);
+    unsigned start=voiceIndex;
+    cook_button(0,kitchen.start+TOSS_MS+1);
+    assert(page==PLAY && nourished(0,BERRY_BUN) && emitted==particles);
+    town_feedback(&events);town_feedback(&events);
+    assert(voiceIndex==start+(pass ? 0 : 4) && emitted==particles+15);
+    if (pass) assert(voiceIndex==initial);
+    render(NULL,900);
+  }
+  unsigned end=voiceIndex;
+  sound=6;openpage(TITLE);town_feedback(&events);
+  openpage(PLAY);town_feedback(&events);
+  assert(voiceIndex==end && audioPeak<32767);
+  puts("PASS one timing chime per target entry, three hits, one verified serving burst, no repeat on load and full mute");
+}
 static void combat_samples(void) {
   generate(1701,0);
   s.tick=7600;
@@ -289,6 +328,7 @@ int main(int argc,char **argv) {
   combat_samples();
   charm_samples();
   project_samples();
+  supper_samples();
   court_samples();
   harbor_samples();
   grazer_samples();
