@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "3.7"
+#define LUMENWILD_VERSION "3.8"
 #include "ui.h"
 #include "effects.h"
 #include "camera.h"
@@ -83,10 +83,14 @@ static void rain(Player *cam) {
 #include "portlog.h"
 #include "portview.h"
 #include "portaudio.h"
+#include "grazerbook.h"
+#include "pastureview.h"
 #include "tidebook.h"
 #include "catchfx.h"
+#include "pasturefx.h"
 static void paint(void) {
   if (page==MY_PLANS) { desk_panel(); return; }
+  if (page==COMPANIONS) { grazer_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==TIDE_LOG) { tide_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400); return; }
   if (page==PORT_LOG) { port_log(liveEffects ? millis()/33 : s.tick); return; }
   if (page==NAME_ENTRY) { inscription_panel(); return; }
@@ -171,7 +175,7 @@ static void paint(void) {
       }
       if (!sky.active) focus_scene(&cam,external,liveEffects ? renderFraction : 1);
       if (liveEffects && raising.n) raise_light(&cam);
-      if (liveEffects) fishing_scene(&cam);
+      if (liveEffects) { fishing_scene(&cam); grazer_scene(&cam); }
       draw_motes(&cam);
       if (draftMode && !s.loss && !down(me)) draft_scene(&cam);
       else if (!sky.active && (builder.on || guide_aim(self())<0)) preview(&cam);
@@ -364,7 +368,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COMPANIONS)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -391,6 +395,12 @@ static void sleep_controls(bool sleeping) {
   freeze=1;
   if (audio) SDL_PauseAudioDevice(audio,sleeping);
 }
+static void trigger_edge(int t) {
+  if (freeze) return;
+  if (!t && page==MAP) { atlas_herd(); return; }
+  if (page!=PLAY) return;
+  if (t) start_dig(); else next.bits|=USE;
+}
 static void button(int b) {
   if (page==NAME_ENTRY) { inscription_button(b); return; }
   if (drafting_button(b)) {
@@ -398,7 +408,7 @@ static void button(int b) {
     return;
   }
   if (port_button(b)) return;
-  if (tide_button(b)) return;
+  if (grazer_button(b) || tide_button(b)) return;
   if (b==4 && page==CREATE && occupied) {
     warn(occupied>0 ? "RENAME VIA START   R1 CREW   SELECT" : "PROTECTED SLOT");
     return;
@@ -419,7 +429,7 @@ static void button(int b) {
     return;
   }
   if (page==MAP && !cur && s.far.layout && !marking && !mineMap &&
-      (b==7 || (b==3 && (selectedPlace==CAMP || selectedPlace>=OUTLAND)))) {
+      (b==7 || (b==3 && (selectedPlace==CAMP || (selectedPlace>=OUTLAND && selectedPlace<FISH_ROUTE))))) {
     crossing_open();
     return;
   }
@@ -756,6 +766,7 @@ static void key(SDL_Scancode k) {
       next.bits |= FLY;
     break;
   case SDL_SCANCODE_R:
+    if (page==MAP) atlas_herd();
     if (page == PLAY)
       next.bits |= USE;
     break;
@@ -931,9 +942,7 @@ static int game(int argc, char **argv) {
       if (e.type==SDL_CONTROLLERAXISMOTION && e.caxis.axis>=4 && e.caxis.axis<=5 &&
           pad && e.caxis.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
         int t=e.caxis.axis-4;
-        if (latch_trigger(&trigger[t],e.caxis.value/32768.f) && page==PLAY && !freeze) {
-          if (t) start_dig(); else next.bits|=USE;
-        }
+        if (latch_trigger(&trigger[t],e.caxis.value/32768.f)) trigger_edge(t);
       }
       if (e.type == SDL_WINDOWEVENT &&
           e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -1024,9 +1033,7 @@ static int game(int argc, char **argv) {
                               page==MAP && !cur && marking);
     if (direction) button(direction);
     for (int t=0;t<2;t++)
-      if (latch_trigger(&trigger[t],axis(4+t)) && page==PLAY && !freeze) {
-        if (t) start_dig(); else next.bits|=USE;
-      }
+      if (latch_trigger(&trigger[t],axis(4+t))) trigger_edge(t);
     pump();
     if (neterr) link_interrupted();
     if (draftMode && !free_to_plan()) {
@@ -1215,6 +1222,7 @@ static int game(int argc, char **argv) {
     priorSeals=page==PLAY ? s.seals : -1;
     priorWon=s.won;
     fishing_feedback();
+    grazer_feedback();
     int glow=bonded(s.crit+WEST_MOTH) | (bonded(s.crit+EAST_MOTH)<<1);
     if (page==PLAY && priorGlow>=0 && (glow & ~priorGlow)) {
       cue(FXChink,.46f,1.17f,0);
@@ -1294,7 +1302,8 @@ static int game(int argc, char **argv) {
         if (item==BUSH && self()->inv[BUSH] && !mining) {
           Hit h=aim(self());
           int id=aimed_mob(self(),h);
-          feed=id>=0 && s.crit[id].kind==1;
+          feed=id>=0 && s.crit[id].kind==1 && !s.crit[id].wait &&
+               (!companion(id) || s.herd[id].order<SEARCHING);
         }
         offering+=((float)feed-offering)*(1-expf(-10.f*elapsed));
         if (equipDip>0) equipDip*=expf(-17.f*elapsed);

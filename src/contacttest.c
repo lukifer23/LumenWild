@@ -117,6 +117,54 @@ static void lamp_corner(void) {
   assert(m->pos.z>69.7f && !mob_blocked(m,m->pos));
   assert(!yield_path(m,8,p,1,0));
 }
+static void stair_grazers(void) {
+  Player *p=self();
+  Mob *m=s.crit;
+  for(int t=0;t<4;t++) {
+    fixture(64);
+    int side=t%2 ? 1 : -1;
+    for(int z=63;z<69;z++) {
+      for(int x=62;x<67;x++) if (z>=65) put(x,18,z,BOARD);
+      for(int y=18;y<20;y++) put(64+side,y,z,ROCK);
+    }
+    // At the lip of a high bank the animal can cover the player's
+    // next stair even though the two bodies are not yet touching.
+    p->pos=v(64.5f,18,64.72f);
+    *m=(Mob){.kind=1,.hp=3,.pos=v(64.5f+side*.25f,20,64.4f)};
+    if (t>=2) s.herd[0]=(Bond){.order=STAYING,.name="ACORN"};
+    assert(grazer_over_step(m,p) && on_paws(m));
+    assert(!blocked(p->pos) && !overlaps(p->pos,person,m->pos,body(m)));
+    for(int n=0;n<18;n++) {
+      V prev=m->pos;
+      act_tick((Cmd){.slot=5,.dz=-1});
+      assert(dist(prev,m->pos)<.11f && !mob_blocked(m,m->pos));
+      assert(!blocked(p->pos) && !overlaps(p->pos,person,m->pos,body(m)));
+    }
+    assert(p->pos.z>65.5f && fabsf(p->pos.y-19)<.002f);
+    s.herd[0]=(Bond){0};
+  }
+  fixture(64);
+  // A nearby berry used to stop gravity while descending.
+  *m=(Mob){.kind=1,.hp=3,.pos=v(64.5f,18.38f,65.75f)};
+  for(int i=0;i<9;i++) act_tick((Cmd){.slot=5});
+  assert(p->belt[p->slot]==BUSH && m->pos.y==18 && on_paws(m));
+  for(int t=0;t<2;t++) {
+    fixture(64);
+    // Falling into the raised player's path on a two-level stair.
+    put(65,18,64,ROCK);
+    p->pos=v(64.5f,18,64.72f);
+    *m=(Mob){.kind=1,.hp=3,.pos=v(65.1686f,19.76f,64.5925f)};
+    if (t) s.herd[0]=(Bond){.order=STAYING,.name="ACORN"};
+    for(int n=0;n<18;n++) {
+      act_tick((Cmd){.slot=5});
+      assert(!overlaps(p->pos,person,m->pos,body(m)));
+    }
+    assert(on_paws(m) && !mob_blocked(m,m->pos) && m->pos.y==19);
+    assert(s.herd[0].order==(t ? STAYING : WILD) && !s.herd[0].walked);
+    s.herd[0]=(Bond){0};
+  }
+  puts("PASS both stair shoulders, wild and staying grazers, clear landings over a player and beside bait");
+}
 static void visual_step(void) {
   fixture(64); Player *p=self();
   cameraTrack=(CameraTrack){0};
@@ -161,7 +209,7 @@ static void visual_step(void) {
 int main(int argc,char **argv) {
   (void)argc; (void)argv;
   generate(7739,1);
-  faces(64); walls(64); stairs(); residents(); lamp_corner(); visual_step();
+  faces(64); walls(64); stairs(); residents(); lamp_corner(); stair_grazers(); visual_step();
   generate(7302,1);
   assert(expand_world(4,0));
   faces(128); walls(128); faces(220); walls(220);

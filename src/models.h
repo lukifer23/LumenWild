@@ -581,48 +581,7 @@ static void draw_resident(Player *cam,Mob m,int id,D beat,bool portrait) {
 static void trader(Player *cam,Mob m,int id) {
   draw_resident(cam,m,id,s.tick,false);
 }
-static void grazer(Player *cam, Mob m, int id) {
-  Lens l = lens(cam);
-  Joint root = upright(m.pos,m.a);
-  bool guide=fern(id), digging=guide && m.hp==LEADING_FERN && m.pos.z<=dig_stop;
-  float paw=digging ? .5f+.5f*sinf(s.tick*.51f) : 0;
-  float cycle = guide ? (m.hp==LEADING_FERN && !m.wait ? sinf(m.pos.z*PI) : 0) :
-                m.wait>850 ? 0 : sinf((m.pos.x+m.pos.z)*5+id);
-  if (guide) root.pos.y+=.014f*sinf(s.tick*.11f)+.046f*fabsf(cycle);
-  for(int i=-1;i<=1;i+=2)
-    for(int k=-1;k<=1;k+=2) {
-      Joint hoof = pivot(root,.22f*i,.38f,.32f*k,.42f*cycle*i*k+(k==1 && i==1 ? paw*.97f : 0));
-      cube(l,hoof,0,-.17f,0,.14f,.36f,.15f,0x513138);
-    }
-  cube(l,root,0,.57f,0,.68f,.56f,1,0xf7dec1);
-  cube(l,root,0,.86f,-.02f,.58f,.12f,.79f,WHITE);
-  if (guide) {
-    cube(l,root,0,.62f,.31f,.73f,.46f,.15f,0x138f83);
-    cube(l,root,0,.43f,.43f,.18f,.18f,.12f,GOLD);
-    Joint tail=pivot(root,0,.68f,-.45f,.24f*sinf(s.tick*.24f));
-    cube(l,tail,0,.035f,-.13f,.22f,.22f,.25f,WHITE);
-  } else cube(l,root,0,.7f,-.55f,.23f,.21f,.21f,WHITE);
-  float nod = m.wait ? -.38f+.25f*sinf(s.tick*.18f) : .07f*cycle;
-  if (guide) nod=digging ? -.73f-.52f*paw :
-                 m.wait ? -.19f+.22f*sinf(s.tick*.54f) : .12f+.06f*sinf(s.tick*.12f);
-  Joint head = pivot(root,0,.78f,.42f,nod);
-  cube(l,head,0,0,.16f,.51f,.47f,.4f,0xb36446);
-  cube(l,head,0,-.105f,.38f,.36f,.17f,.16f,0xf1a369);
-  cube(l,head,0,.235f,.16f,.52f,.12f,.41f,WHITE);
-  if (guide) {
-    cube(l,head,0,-.07f,.463f,.13f,.08f,.04f,0x532035);
-    // Two green leaves tucked into the fleece, with a pale central shoot.
-    Joint sprig=pivot(head,0,.25f,.14f,.28f+.11f*sinf(s.tick*.12f));
-    cube(l,sprig,0,.1f,0,.052f,.23f,.054f,0x5b9136);
-    cube(l,sprig,-.085f,.14f,0,.16f,.082f,.12f,0x42ce8c);
-    cube(l,sprig,.082f,.22f,0,.15f,.086f,.12f,0xbbe644);
-  }
-  for (int i=-1;i<=1;i+=2) {
-    cube(l,head,i*.15f,.045f,.367f,.08f,.09f,.03f,INK);
-    cube(l,head,i*.314f,.16f+.035f*sinf(s.tick*.16f+i),.12f,.16f,.11f,.16f,0x804439);
-  }
-}
-
+#include "pasturemodel.h"
 static void glowmoth(Player *cam,Mob m,int id) {
   Lens l=lens(cam);
   Joint body=upright(add(m.pos,v(0,1,0)),m.a);

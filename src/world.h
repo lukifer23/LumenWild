@@ -336,6 +336,16 @@ typedef struct {
   D tank[TANK_LIMIT];
 } Tides;
 _Static_assert(sizeof(Tides)==144,"tide log save layout");
+enum { HERD=6, COLLARS=6, TRAIL_FULL=16*128 };
+enum { WILD, STAYING, LEADING, AT_HOME, SEARCHING, POINTING };
+typedef struct {
+  char name[ISLE_NAME];
+  D home,scent,leg;
+  uint16_t walked,finds;
+  U order,keeper,collar,gifts;
+  U retry,gait,stride,joy;
+} Bond;
+_Static_assert(sizeof(Bond)==40,"grazer record");
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -361,6 +371,7 @@ typedef struct {
   char name[ISLE_NAME];
   Harbors cloud;
   Tides tides;
+  Bond herd[HERD];
 } State;
 static State s;
 static bool harbors(void) { return s.cloud.site[0]!=0; }
@@ -738,3 +749,4 @@ static bool blocked(V a) {
   return terrain_overlap(a,person);
 }
 #include "tides.h"
+#include "herd.h"

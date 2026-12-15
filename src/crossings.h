@@ -12,7 +12,8 @@ static void sailing_tab(int id) {
 }
 static void crossing_open(void) {
   int i=coast_at(self()->pos);
-  if (selectedPlace>=FISH_ROUTE) i=catch_shore(selectedPlace-FISH_ROUTE);
+  if (selectedPlace>=HERD_ROUTE) i=coast_at(s.crit[selectedPlace-HERD_ROUTE].pos);
+  else if (selectedPlace>=FISH_ROUTE) i=catch_shore(selectedPlace-FISH_ROUTE);
   else if (selectedPlace>=LANDMARK_ROUTE) i=(selectedPlace-LANDMARK_ROUTE)/TASKS;
   else if (selectedPlace>=OUTLAND) i=selectedPlace-OUTLAND;
   if (i<0) {

@@ -96,6 +96,7 @@ static void rest_action(int ok,int back,D now) {
   D span=DAY*day_scale(),delta=span-s.tick%span+MORNING*day_scale();
   tend_night(delta);
   s.tick+=delta; s.days++;
+  herd_morning();
   s.victoryTicks=max(0,s.victoryTicks-(int)delta);
   s.pinTime=max(0,s.pinTime-(int)delta);
   for (int i=0;i<M;i++) s.crit[i].wait=max(0,s.crit[i].wait-(int)delta);

@@ -26,7 +26,11 @@ static int bench_focus(Player *p) {
 static int mine_cell(int x,int z) {
   if ((unsigned)(x-MINE_X)>=MINE_W || (unsigned)(z-MINE_Z)>=MINE_H) return -1;
   int dx=abs(x-MOUTH),dz=z-FORK_Z;
-  if ((dx<=1 && dz>=0) || (dx<=10 && abs(dz)<=1) ||
+  // The two exposed deposits in the north wall of the junction sit
+  // one tile beyond the corridor. Include their faces even in older
+  // worlds. A sparse pair of roosts has only two other sunstones.
+  if ((dz==-2 && (x==MOUTH || x==MOUTH-1)) ||
+      (dx<=1 && dz>=0) || (dx<=10 && abs(dz)<=1) ||
       (dx-10)*(dx-10)+dz*dz<=24)
     return x-MINE_X+(z-MINE_Z)*MINE_W;
   return -1;

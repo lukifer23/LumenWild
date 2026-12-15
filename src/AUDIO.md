@@ -7,6 +7,14 @@ for cedar, stone, earth, glass, copper, sunstone, sand and brick.
 The metallic, crystal and ceramic hits layer a quieter delayed sample
 over the first impact. Break sounds also vary by material family.
 
+## Trail Friends
+
+A soft bleat, a short whistle and a collar bell are generated in the
+game. Listen for the whistle when a friend sets out, then follow the
+gold dust and the bell to its find. The effects use the SFX control.
+Opening the grazer list is a local menu action. It does not replay
+a saved island's last call or treasure cue.
+
 ## Credits and source
 
 The bank uses CC0 recordings from [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds),

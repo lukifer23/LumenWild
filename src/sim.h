@@ -34,14 +34,14 @@ enum {
   WINDSTEP = 1 << 19,
   SKATE_KEYS = 15 << 20,
   PERSONAL_PLAN = 1 << 24, FLIP_PLAN = 1 << 25,
-  TAP_SHIFT = 13, // 8..12 are the building shape
+  TAP_SHIFT = 26, // 8..13 are the building shape
   TAP_MASK = (JUMP | DIG) << TAP_SHIFT,
   // A held attack must not turn into an instruction to excavate the
   // wall behind the victim if the host has already moved that victim.
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -166,12 +166,14 @@ static void way_trip(Player *p,int dest);
 static int victim(Player *p,float range);
 #include "windship.h"
 static void tend_tank(Player *p,int request);
+static void care_for(Player *p,int request);
 static void command(Player *p, int op, int a) {
   if (op==SKY_TRIP) { sail_sky(p,a); return; }
   if (aloft(p-s.p)) {
     if(op==RECALL) sail_sky(p,0);
     return;
   }
+  if (op==CARE) { care_for(p,a); return; }
   if (op==TEND_TANK) { tend_tank(p,a); return; }
   if (op==CHALLENGE) { hunt_command(p,a); return; }
   if (op==EQUIP_RELIC) { toggle_relic(p,a); return; }
@@ -361,6 +363,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 #include "harvest.h"
 #include "fishing.h"
 #include "foraging.h"
+#include "companions.h"
 static void open_parcel(Player *p,int k) {
   for(int i=0;i<4;i++) if ((int)s.parcel[i]==k && world[k]==PARCEL) {
     Parcel gift=supplies[i];
@@ -414,7 +417,10 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
     Mob *grazer=s.crit+target;
     if (guardian_id(target)) msg(p,"R2 TO STRIKE   DODGE THE WARNING");
     else if (grazer->kind==2) msg(p,"R2 ATTACK OR PLACE A LANTERN");
+    else if (companion(target) && s.herd[target].order==POINTING)
+      care_for(p,care_request(target,OPEN_CACHE,0));
     else if (a!=BUSH) msg(p,"OFFER BERRIES FOR FLEECE");
+    else if (grazer_id(target)) grazer_trade(p,target);
     else if (grazer->wait) msg(p,"GRAZER IS RESTING");
     else if (!p->inv[BUSH] || p->inv[WOOL]==999) msg(p,"NEED BERRIES AND FLEECE SPACE");
     else {
@@ -562,6 +568,7 @@ static void build_or_use(Player *p, Hit h, int pattern,int turns) {
 #ifndef HEADLESS
     if (record) placed_build(stamp);
 #endif
+    if (plan.shape==GRAZER_DEN) msg(p,"STAND ON FLEECE   Y AT GRAZER   SET MAT");
     return;
   }
   if (s.mode != 2)
@@ -606,6 +613,8 @@ static const char *dig_limit(Player *p,int k) {
   if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
   if (rune(a)) return "L2 RING THE BELL";
   if (a==PARCEL) return "L2 OPEN LOST PARCEL";
+  if (a==WOOL && bed_owner(paw_tile(k%W,k/(W*W)+1,k/W%W))>=0)
+    return "Y AT GRAZER   FREE ITS MAT FIRST";
   if (tank_block(k)) return "Y AT GLASS   REMOVE THE FISH FIRST";
   if (a==ROOT) return "BEDROCK";
   if (a==HEART || a==BEAM || a==RELIC) return "USE THE SHRINE";
@@ -626,6 +635,7 @@ static void dig_action(Player *p, Hit h, int intent) {
   if (challenging(p-s.p) && !(intent&DOWN)) intent|=WISP_ONLY;
   if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
   if ((intent&GRAZER_ONLY) && (j<0 || s.crit[j].kind!=1)) { p->mine=0; return; }
+  if (companion(j)) { p->mine=0; msg(p,"FRIEND   Y CARE"); return; }
   if (fern(j)) { p->mine=0; msg(p,fern_prompt()); return; }
   if (j>=0 && s.crit[j].kind>=TRADER) {
     p->mine=0;
@@ -987,6 +997,7 @@ static void mobs(void) {
       continue;
     }
     if (guardian_id(i)) continue;
+    if (companion(i)) { grazer_step(i); continue; }
     int bad = m->kind == 2;
     if (m->hp <= 0) {
       if (training) continue; // A cleared gate stays cleared until retry.
@@ -1034,7 +1045,14 @@ static void mobs(void) {
     if (fern(i)) { guide_step(m,p,d); continue; }
     if (m->wait > 0)
       m->wait--;
-    if (!bad && m->kind!=TRADER && d<1.55f && yield_path(m,i,p,in[p-s.p].dx,in[p-s.p].dz)) continue;
+    if (m->kind==1) {
+      // Finish landing before admiring berries or yielding. Neither
+      // behaviour should suspend a grazer halfway down a stair.
+      paw_land(m,.08f);
+      if (!on_paws(m)) continue;
+    }
+    if (!bad && m->kind!=TRADER && (d<1.55f || grazer_over_step(m,p)) &&
+        yield_path(m,i,p,in[p-s.p].dx,in[p-s.p].dz)) continue;
     if (m->kind>TRADER) { workday(m,i,p,d); continue; }
     if (m->kind==TRADER) {
       m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
@@ -1055,16 +1073,14 @@ static void mobs(void) {
       m->a += rnd() % 61 * .09f;
     if (bad) { haunt(m,i,p,d); continue; }
     float sp=.023f;
-    V drop=add(m->pos,v(0,-.08f,0));
-    if (!mob_blocked(m,drop) && get(drop)!=SEA) m->pos=drop;
     V q = add(m->pos, v(sinf(m->a) * sp, 0, -cosf(m->a) * sp));
     if (q.x < 1 || q.z < 1 || q.x >= W-1 || q.z >= W-1) {
       m->a += PI;
       continue;
     }
+    if (get(add(q,v(0,-.1f,0)))==SEA) { m->a+=PI; continue; }
     if (!solid(get(add(q, v(0,-.1f,0)))) &&
-        !solid(get(add(q, v(0,-1.1f,0)))) &&
-        solid(get(add(m->pos,v(0,-.1f,0))))) {
+        !solid(get(add(q, v(0,-1.1f,0))))) {
       m->a += 1.8f;
       continue;
     }
@@ -1074,13 +1090,25 @@ static void mobs(void) {
       // horizontal position have headroom. Never climb an entire wall.
       V lift=m->pos;
       q.y=lift.y=fl(q.y+.1f)+1.001f;
-      if (!terrain_overlap(add(m->pos,v(0,-.09f,0)),b) ||
-          mob_blocked(m,lift) || mob_blocked(m,q)) {
+      // A lantern or berry bush is solid but makes a poor perch.
+      // Do not sidestep up onto a narrow prop or tree while grazing.
+      bool perch=false;
+      for(int x=fl(q.x-b.radius);x<=last_cell(q.x+b.radius);x++)
+        for(int z=fl(q.z-b.radius);z<=last_cell(q.z+b.radius);z++) {
+          int floor=at(x,fl(q.y)-1,z);
+          if (floor==LAMP || floor==BUSH || floor==LEAF || floor==LOG) perch=true;
+        }
+      // The raised position must still have a landing. Otherwise
+      // a shoulder brushing a higher bank can strand the animal
+      // two blocks above the floor under its centre.
+      if (perch || (!solid(get(add(q,v(0,-.1f,0)))) && !solid(get(add(q,v(0,-1.1f,0))))) ||
+          !terrain_overlap(add(m->pos,v(0,-.09f,0)),b) ||
+          !paw_free(m,lift) || !paw_free(m,q)) {
         m->a+=1.8f;
         continue;
       }
     }
-    if (mob_blocked(m,q) || get(q)==SEA) {
+    if (!paw_free(m,q)) {
       m->a+=1.8f;
       continue;
     }
@@ -1099,6 +1127,7 @@ static void step(void) {
     s.victoryTicks--;
   if (s.tick % (DAY*day_scale()) == 0) {
     s.days++;
+    herd_morning();
     if (s.mode == 3 && !s.won && s.days >= 3) {
       if (s.hunt.area) hunt_end();
       s.loss = 1;

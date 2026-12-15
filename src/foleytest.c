@@ -110,6 +110,54 @@ static void harbor_samples(void) {
   }
   puts("PASS six boarding, spin, ice, steam, breath, pickup, award and windstep cues, skipped ticks and repeated frames");
 }
+#include "pasturetest.h"
+static int grazer_voices(void) {
+  unsigned start=voiceIndex;
+  grazer_feedback();
+  int n=voiceIndex-start;
+  for(int j=0;j<4;j++) grazer_feedback();
+  assert(voiceIndex==start+n);
+  if (n) {
+    int16_t pcm[22050];
+    mix_audio(NULL,(Uint8 *)pcm,sizeof pcm);
+    int peak=0,active=0;
+    for(int j=0;j<LEN(pcm);j++) {
+      peak=max(peak,abs(pcm[j]));
+      active+=abs(pcm[j])>100;
+    }
+    assert(peak>=1000 && peak<31000 && active>=500);
+  }
+  return n;
+}
+static void grazer_samples(void) {
+  generate(1701,1);
+  openpage(PLAY);
+  pasture_field();
+  memset(voices,0,sizeof voices);
+  assert(!grazer_voices());
+  button(3); assert(page==COMPANIONS && !grazer_voices());
+  int stale=care_request(0,BEFRIEND,0);
+  button(0); assert(companion(0) && grazer_voices()==3);
+  command(self(),CARE,stale);
+  assert(!grazer_voices());
+  command(self(),CARE,care_request(0,SEEK_CACHE,0));
+  assert(s.herd[0].scent && grazer_voices()==2);
+  s.crit[0].pos=paw_center(s.herd[0].scent);
+  s.tick+=4;
+  grazer_step(0);
+  assert(s.herd[0].order==POINTING && grazer_voices()==2);
+  openpage(TITLE); assert(!grazer_voices());
+  openpage(PLAY); assert(!grazer_voices()); // No replay on loading a find.
+  self()->pos=add(s.crit[0].pos,v(0,0,2));
+  face_animal(self(),0);
+  command(self(),CARE,care_request(0,OPEN_CACHE,0));
+  assert(grazer_voices()==4);
+  sound=0;
+  command(self(),CARE,care_request(0,WAIT_HERE,0));
+  assert(!grazer_voices());
+  sound=6;
+  puts("PASS grazer bond, rejected order, whistle, digging and loot audio, paused frames, reload and mute");
+}
 static void combat_samples(void) {
   generate(1701,0);
   s.tick=7600;
@@ -200,6 +248,7 @@ int main(int argc,char **argv) {
   charm_samples();
   court_samples();
   harbor_samples();
+  grazer_samples();
   assert(audioPeak>8000 && audioPeak<32767);
   // Compare the settled dive filter with dry playback at the same input.
   submerged=1;

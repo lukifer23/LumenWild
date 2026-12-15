@@ -36,7 +36,7 @@ static void reward_spirit(Player *p,Mob *m) {
 }
 static void land_blow(Player *p,int j,int points,int push,float angle) {
   Mob *m=&s.crit[j];
-  if (!visible_mob(m) || m->kind>2 || fern(j)) return;
+  if (!visible_mob(m) || m->kind>2 || fern(j) || companion(j)) return;
   if (guardian_id(j)) {
     if (!challenging(p-s.p) || !in_arena(p)) { msg(p,"JOIN FROM THE GUARDIAN JOURNAL"); return; }
     if (s.hunt.phase==WEAK) points++;

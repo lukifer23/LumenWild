@@ -13,6 +13,51 @@ sh src/build.sh desktop
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
 [Console measurements](VALIDATION.md#tide-log-37)
 
+## Trail Friends · 3.8
+
+![A grazer, a treasure hunt and a settled den in Lumenwild](measurements/trail-friends-3.8.png)
+
+[Watch a controller run with the game's sound effects](measurements/trail-friends-3.8.mp4)
+on desktop. The run starts beside a wild grazer.
+
+**Meet a friend.** In a world, press **Select → L2**. Switch grazers
+with **L1/R1** and press **X** to follow a moving marker. This leaves
+your own waypoint intact. Get close, look at the grazer and press **Y**.
+Choose **Befriend** with **A**. One berry makes a friend and earns a
+fleece unless the grazer just traded. You start with four berries.
+Fern, the grazer with the sprig, has a separate trail.
+
+- **Y** at a friend opens care. Use **Up/Down** and **A** for orders.
+  Press **X** to give your friend a name, then **Start** to finish.
+  Use **Left/Right** on **Collar** to preview six colors, **A** to wear.
+  Press **Y** again for tips. **B** closes the page.
+- **Search** is ready right away. Follow the gold dust to the
+  marker and tap **L2** on the grazer or choose **Take Find**. The
+  first cache has two copper for a drill. Walk together for another
+  16 blocks to pick up a scent. Later finds depend on the ground.
+  Try sand for glass, grass for sunfruit or snow for fleece. After one
+  find, berry trades earn double fleece. After three, future finds double.
+- **Stay Here** leaves a friend in place. **Follow Me** takes one
+  grazer along per player. Leave a path at least one block wide and
+  two high. Open the door and keep within 24 blocks. If you fly away,
+  use **Select → L2** to find your friend again.
+
+**Build a den.** On level ground, choose **Build a Den** from care or
+find the last plan under **Start → L1**. A 3 × 3 shelter costs 16
+planks, one lantern and one fleece outside Creative. Choose it with
+**A** and tap **L2** to build. Stand on the fleece in the middle,
+look at your friend, choose **Y → Set Mat** and walk out the other end.
+For a custom den, put a roof two to five blocks above the grazer's feet.
+
+Friends settle on their own mat and curl up after dark. Each dawn at
+home under cover earns a fleece. Up to three wait for **Y → Take Fleece**.
+Use **Go Home** to send a friend back from nearby, or **Free Mat**
+before taking the den apart. The mat, collar, orders, bond and unopened
+finds save with the island. Friends are safe from R2 attacks.
+
+On desktop, use **M → R** for the grazer list, **[ / ]** to browse,
+**E** to track or rename, **Q** for care and **Enter** to choose.
+
 ## Tide Log · 3.7
 
 ![Leafskip in the Tide Log, a gold catch at the pier, swapping a fish and the Mariner outfit](measurements/tide-log-3.7.png)
@@ -83,7 +128,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.7. The host saves the building with the world. Names and the rest of
+3.8. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -240,7 +285,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **32 plans** include a planted nursery, a workshed with an oven,
+The **33 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -344,7 +389,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 3.7 with wire revision 34. Use only a
+and waypoint. Keep all peers on 3.8 with wire revision 35. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -587,7 +632,10 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–14. Old baskets keep their fish as Sunfin.
+The game reads formats 4–15. The first companion uses format 15.
+An upgrade from 7–14 to 15 keeps the previous island as
+`isleN.lw.pre38-<checksum>`. Keep it with your other backups.
+Old baskets keep their fish as Sunfin.
 New fishing records, occupied aquariums and lines for species other
 than Sunfin use 14. The first upgrade from 7–13 to 14 preserves
 the last save as `isleN.lw.pre37-<checksum>`.
@@ -1265,7 +1313,7 @@ the pattern. Use this build on both the host and guests for pattern support.
 - In the workbench, A makes one batch and Y makes up to five, limited by
   ingredients and stack space. In the vault, Y withdraws even when the pack
   already holds that material. Q is the keyboard equivalent of Y.
-- A grazer follows the closest player offering berries within eight blocks.
+- A wild grazer approaches the closest player offering berries within eight blocks.
   Aim at a resting grazer to see the time until its next trade.
 
 ## Native test release 0.1 for Tekko One
@@ -1279,7 +1327,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-3.7-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-3.8-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -1301,7 +1349,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 3.7 ZIP and the existing three-game launcher, follow the
+For the 3.8 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -1331,6 +1379,9 @@ Run each command only if the last one succeeded. The wrapper verifies the manife
 | Sprint | Hold left stick click | Left Shift |
 | Attack, shear or mine | Hold R2 or D-pad right | Hold left mouse or T |
 | Place, use, harvest, open a vault | L2 or D-pad left | Right mouse or R |
+| Browse grazers, track one | Select → L2, then X | M → R, then E |
+| Care for a grazer, rename a friend | Y, then X | Q, then E |
+| Claim a find at the gold marker | Tap L2 on the grazer | Right mouse or R |
 | Tide Log | Start, then Select | Escape, then M |
 | Cast or reel with seeds selected | Tap L2 | Right mouse or R |
 | Open an aquarium, display or retrieve | Y, then A or X | Q, then Enter or E |

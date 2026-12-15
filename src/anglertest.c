@@ -62,7 +62,7 @@ static void island_route(void) {
   cast_at(SUNFIN);
   wait_line(REEL_TICKS); picture("bite-first");
   wait_line(1); picture("bite-last"); reel(1,SUNFIN,false);
-  assert(p->inv[BEAN]==1 && !s.tides.gold && savegame() && committedHeader.magic==MAGIC);
+  assert(p->inv[BEAN]==1 && !s.tides.gold && savegame() && committedHeader.magic==TIDE_MAGIC);
   char path[700];snprintf(path,sizeof path,"%s.pre37-%08x",savefile,early.sum);
   State old;
   assert(loadfile(path,&old)==1 && !tide_count(&old) && !old.anglers[0].fish);
@@ -127,7 +127,7 @@ static void outer_fish(void) {
       tracking=0;
     }
     assert(tide_count(&s)==3 && s.anglers[0].fish==3 && lure());
-    assert(savegame() && committedHeader.magic==MAGIC && openworld(basepath,slot,1,0)==1 && !badmain);
+    assert(savegame() && committedHeader.magic==TIDE_MAGIC && openworld(basepath,slot,1,0)==1 && !badmain);
     assert(tide_count(&s)==3 && valid(&s));
     closeworld();
   }
@@ -321,7 +321,7 @@ static void tank_limit(void) {
     assert(tank_fish(k)==(i<TANK_LIMIT ? SUNFIN : -1));
     assert(s.anglers[0].fish==99-min(i+1,TANK_LIMIT));
   }
-  assert(valid(&s) && valid_tanks(&s,world) && savegame() && committedHeader.magic==MAGIC);
+  assert(valid(&s) && valid_tanks(&s,world) && savegame() && committedHeader.magic==TIDE_MAGIC);
   char path[700];snprintf(path,sizeof path,"%s.pre37-%08x",savefile,old);
   State t;assert(loadfile(path,&t)==1 && basket(&t,0,SUNFIN)==99 && !t.tides.tank[0]);
   int size=snapshot(0);

@@ -2,7 +2,7 @@
 // Read the authoritative result, including when a guest receives a tick
 // after the button was released. Never synthesize a hit from intent.
 static bool fight_target(int j) {
-  return j>=0 && !fern(j) && s.crit[j].kind<=2 && visible_mob(s.crit+j);
+  return j>=0 && !fern(j) && !companion(j) && s.crit[j].kind<=2 && visible_mob(s.crit+j);
 }
 static const char *cause_tip[]={"","USE BOOTS OR GLIDE WITH A","HOLD A TO SWIM UP BEFORE AIR RUNS OUT",
   "Y EATS PIES THEN FRUIT OR BERRIES","R2 ATTACK   LANTERNS WARD OFF WISPS","DODGE THE FLASH THEN STRIKE"};
@@ -81,7 +81,7 @@ static void combat_hud(int target) {
       box(160+a*i,120+b*i,2,2,GOLD);
     target=h.target-1;
   }
-  if (!hit && !fight_target(target)) return;
+  if (!hit && (!fight_target(target) || (grazer_id(target) && !p->cool && !stroke.following))) return;
   if (guardian_id(target)) {
     if (hit && s.hunt.points[me]) {
       box(172,107,20,11,INK);

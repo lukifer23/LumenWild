@@ -100,6 +100,8 @@ static const char *check_history(Player *p,Stamp *r,bool redo) {
           return "SOMEONE IS STANDING ON THE BUILD";
       }
       if (in_cell(add(p->pos,v(0,-.12f,0)),traveler(0),x,y,z)) return "STEP OFF THE BUILD FIRST";
+      if (r->after[i]==WOOL && bed_owner(paw_tile(x,y+1,z))>=0)
+        return "FREE THE GRAZER MAT FIRST";
       if (r->after[i]==BED && p->homeX==x && p->homeY==y+1 && p->homeZ==z)
         return "THIS COT IS YOUR RESPAWN POINT";
     }

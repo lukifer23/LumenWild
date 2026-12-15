@@ -1,7 +1,7 @@
 #pragma once
 // All selection and bearings stay local. Only a committed pin or a journey
 // is sent to the host. Keep map controls independent of the journal tabs.
-enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, PLACES=FISH_ROUTE+FISH_KINDS };
+enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, PLACES=HERD_ROUTE+HERD };
 typedef struct { int x,z; D color; const char *name; } Place;
 static int selectedPlace, markX, markZ;
 static bool marking, mineMap, chartZoom;
@@ -66,7 +66,13 @@ static Place fishing_spot(int kind) {
   return pt;
 }
 static Place place(int n) {
-  if (n>=FISH_ROUTE && n<PLACES) return fishing_spot(n-FISH_ROUTE);
+  if (n>=HERD_ROUTE && n<PLACES) {
+    int i=n-HERD_ROUTE;
+    if (!grazer_id(i)) return (Place){0};
+    V q=s.crit[i].pos;
+    return (Place){fl(q.x),fl(q.z),companion(i) ? ribbons[s.herd[i].collar] : 0xffc288,grazer_name(i)};
+  }
+  if (n>=FISH_ROUTE && n<HERD_ROUTE) return fishing_spot(n-FISH_ROUTE);
   if (s.far.layout && n>=OUTLAND && n<FISH_ROUTE) {
     if (n<LANDMARK_ROUTE) return shore_place(n-OUTLAND,-1);
     int k=n-LANDMARK_ROUTE;
@@ -104,12 +110,18 @@ static Place place(int n) {
   return (Place){0};
 }
 static void change_place(int dir) {
-  if (selectedPlace>=FISH_ROUTE) {
+  // The ordinary destinations wrap straight into live animals. Trials
+  // and fishing locations are still reached through their own books.
+  if (selectedPlace>=HERD_ROUTE) selectedPlace=LANDMARK_ROUTE+selectedPlace-HERD_ROUTE;
+  else if (selectedPlace>=FISH_ROUTE) {
     int id=catch_shore(selectedPlace-FISH_ROUTE);
     selectedPlace=id>=0 ? OUTLAND+id : PIER;
   } else if (selectedPlace>=LANDMARK_ROUTE) selectedPlace=OUTLAND+(selectedPlace-LANDMARK_ROUTE)/TASKS;
-  do selectedPlace=(selectedPlace+dir+LANDMARK_ROUTE)%LANDMARK_ROUTE;
-  while (!place(selectedPlace).name);
+  int n=selectedPlace;
+  do {
+    n=(n+dir+LANDMARK_ROUTE+HERD)%(LANDMARK_ROUTE+HERD);
+    selectedPlace=n<LANDMARK_ROUTE ? n : HERD_ROUTE+n-LANDMARK_ROUTE;
+  } while (!place(selectedPlace).name);
 }
 static void open_chart(void) {
   marking=chartZoom=false;
@@ -253,7 +265,15 @@ static void chart(void) {
   text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
-  if (!marking && (selectedPlace==PIER || selectedPlace>=FISH_ROUTE)) {
+  if (!marking && selectedPlace>=HERD_ROUTE) {
+    int i=selectedPlace-HERD_ROUTE;
+    const Bond *b=s.herd+i;
+    text(161,89,GOLD,1,"GRAZER   %s   Y%d",grazer_order(b),fl(s.crit[i].pos.y));
+    text(161,102,WHITE,1,"%s",!b->order ? "Y NEARBY WITH A BERRY" : b->order==POINTING ?
+         "L2 AT THE DIG SITE" : b->gifts ? "FLEECE READY" :
+         b->walked==TRAIL_FULL ? "SCENT READY" : "WALK TOGETHER");
+    text(161,119,TEAL,1,"Y VIEW GRAZER");
+  } else if (!marking && (selectedPlace==PIER || selectedPlace>=FISH_ROUTE)) {
     int kind=selectedPlace==PIER ? -1 : selectedPlace-FISH_ROUTE;
     text(161,89,GOLD,1,"TIDE LOG   %d/%d",tide_count(&s),s.far.layout ? 7 : 4);
     text(161,102,WHITE,1,"%s",kind<0 ? "EQUIP SEEDS TO FISH" :
@@ -301,7 +321,9 @@ static void chart(void) {
   } else {
     text(-1,183,TEAL,1,"X %s    A PLACE WAYPOINT    B BACK",
          tracking==TRACK_PLACE+selectedPlace ? "UNTRACK" : "TRACK");
-    text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    UP DOWN PICK");
+    bool animals=false;
+    for(int i=0;i<HERD;i++) animals|=grazer_id(i);
+    text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    %s",animals ? "L2 GRAZERS" : "UP DOWN PICK");
     text(-1,218,DIM,1,"%s",s.far.layout ? "L3 FAR SHORES   FERRIES AND LIGHTHOUSES" : fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
          "GOLD SEALS    PINK CAMP    WHITE YOU");
   }
@@ -314,7 +336,10 @@ static void bearing(Player *p,Place t) {
   int d=(int)hypotf(dx,dz);
   const char *turn=d<3 ? "HERE" : fabsf(angle)<.18f ? "AHEAD" : angle<0 ? "LEFT" : "RIGHT";
   int kind=tracking-TRACK_PLACE-FISH_ROUTE;
-  if ((unsigned)kind<FISH_KINDS && !in_season(kind))
+  int pet=tracking-TRACK_PLACE-HERD_ROUTE;
+  if (grazer_id(pet))
+    route_line(t.color,"%s  %s %dM   Y%d",t.name,turn,d,fl(s.crit[pet].pos.y));
+  else if ((unsigned)kind<FISH_KINDS && !in_season(kind))
     route_line(t.color,"%s  %s  %dM",t.name,kind==MOON_EEL ? "NIGHT" : "DAY",d);
   else if (hudStyle!=HUD_TEXT && d>=3) {
     if (tracking==TRACK_PLACE+LAST_FALL) route_line(t.color,"%s  %dM   Y%d",t.name,d,s.lastFall[me].y);

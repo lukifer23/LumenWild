@@ -650,6 +650,7 @@ static void view(Player *p) {
   fair_lanterns(p);
   dock_people(p);
   bell_lights(p);
+  meadow_mats(p);
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];
     if (!visible_mob(s.crit+i))
@@ -687,7 +688,9 @@ static void view(Player *p) {
     }
     if (m.kind == 1 && z > .45f && z < (finder ? farclip : min(15,farclip)) &&
         fabsf(dot(relative,rt)) < view_span(z)+1) {
+      actorStep=!hd && ahead<3.9f ? 2 : 0;
       grazer(p,m,i);
+      actorStep=0;
       continue;
     }
     if (finder) continue;

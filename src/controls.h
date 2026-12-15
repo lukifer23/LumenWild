@@ -89,7 +89,8 @@ static void guide_strike(Player *p,Cmd *c,int j,bool farWisp,bool padHeld) {
       stroke.intent=WISP_ONLY;
       if (j<0 && s.hunt.age<60 && altar_focus(aim(p))==s.hunt.area-1)
         stroke.target=GUARDIAN+1;
-    } else if (farWisp || (j>=0 && s.crit[j].kind==2)) stroke.intent=WISP_ONLY;
+    } else if (companion(j)) stroke.intent=CONTACT_MASK; // Protect the whole hold, including the ground behind it.
+    else if (farWisp || (j>=0 && s.crit[j].kind==2)) stroke.intent=WISP_ONLY;
     else if (fight_target(j)) stroke.intent=GRAZER_ONLY;
   }
   c->bits|=stroke.intent;

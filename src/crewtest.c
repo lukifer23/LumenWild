@@ -194,6 +194,7 @@ static void host_process(const char *out) {
   puts("PASS saved solo, hosted in place, guest built, host confirmed disk write, guest rejoined, host closed and reopened");
   puts("PASS guest kept independent host copy with both packs, outfit, gear, fish, vault, waypoint, fall site and wall");
 }
+#include "pasturelink.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<550 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
@@ -204,4 +205,5 @@ int main(int argc,char **argv) {
   snprintf(group,sizeof group,"%s/large",argv[1]);
   wide=true;
   host_process(group);
+  farm_link(argv[1]);
 }

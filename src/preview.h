@@ -29,7 +29,7 @@ static void preview(Player *cam) {
   Angler ang=s.anglers[me];
   if (p->mine && !s.loss) { fractures(cam,p,aim(p)); return; }
   if (ang.timer) return;
-  if (s.mode!=2 && !p->inv[p->belt[p->slot]] && pattern==SINGLE) return;
+  if (s.mode!=2 && !p->inv[p->belt[p->slot]] && (!builder.on || pattern==SINGLE)) return;
   if (p->mine || s.loss || p->cool || stroke.intent)
     return;
   Hit h = build_hit(p,aim(p),pattern);
@@ -40,6 +40,13 @@ static void preview(Player *cam) {
   if (!plan.n && h.k>=0 && world[h.k]==STEPS && plan.shape>=GARDEN) return;
   if (!plan.n && !plan.error)
     return;
+  // After a plan lands, the same aim often sees the ground through
+  // its doorway. A completed footprint is not a new failed placement.
+  if (plan.error && plan.n && plan.shape>=GARDEN) {
+    int same=0;
+    while(same<plan.n && world[plan.cells[same]]==plan.blocks[same]) same++;
+    if (same==plan.n) return;
+  }
   // A close wall is still a valid mining target. A red preview of
   // a block inside our own body would suggest that R2 is blocked too.
   // L2 still checks the plan and reports the obstruction on use.

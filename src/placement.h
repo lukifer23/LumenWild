@@ -3,10 +3,10 @@
 enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDGE,
        CLOCKWORK, CHIMES, GARDEN, BAKEHOUSE, INN, PAVILION, GREENHOUSE, ARBOR,
        TRAIL_POST, LOOKOUT, WHARF, WAYGATE, NURSERY, WORKSHED, BANDSTAND, PORTICO, SPIRAL,
-       JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, PLAN_COUNT };
-enum { SHAPE_SHIFT = 8, SHAPE_MASK = 31 << SHAPE_SHIFT,
+       JAY_ROOST, APIARY, TIDE_HUT, STAR_LOFT, GRAZER_DEN, PLAN_COUNT };
+enum { SHAPE_SHIFT = 8, SHAPE_MASK = 63 << SHAPE_SHIFT,
        TURN_SHIFT = 17, TURN_MASK = 3 << TURN_SHIFT, BUILD_MASK = SHAPE_MASK | TURN_MASK | PERSONAL_PLAN | FLIP_PLAN };
-_Static_assert(PLAN_COUNT<=32,"plan id on the wire");
+_Static_assert(PLAN_COUNT<=64,"plan id on the wire");
 _Static_assert(!(BUILD_MASK & (TAP_MASK|CONTACT_MASK)),"plan and attack bits");
 static int plan_bits(int shape,int turns) {
   return (shape<<SHAPE_SHIFT) | ((turns&3)<<TURN_SHIFT);
@@ -70,7 +70,17 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
-  if (shape==WAYGATE) {
+  if (shape==GRAZER_DEN) {
+    // Low eaves on four legs. Both ends stay open. The ridge has a
+    // full two blocks of headroom above the raised fleece mat.
+    for(int x=-1;x<=1;x+=2) {
+      for(int z=0;z<=2;z+=2)
+        for(int y=0;y<2;y++) component(&b,x,y,z,BOARD);
+      for(int z=0;z<3;z++) component(&b,x,2,z,BOARD);
+    }
+    for(int z=0;z<3;z++) component(&b,0,3,z,z ? BOARD : LAMP);
+    component(&b,0,0,1,WOOL);
+  } else if (shape==WAYGATE) {
     component(&b,0,0,0,STAR);
     for (int i=-1;i<=1;i+=2) {
       component(&b,i,0,0,BLOCK);
@@ -258,6 +268,7 @@ static bool dive_well(int x,int z) {
 }
 static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static bool unlocked(int shape) {
+  if (shape==GRAZER_DEN) return true;
   if (shape>=JAY_ROOST) return shape<PLAN_COUNT && (s.mode==2 || studied(&s.book)>=research_cost(shape));
   return shape<GARDEN || shape>INN || s.mode==2 || max(s.trust[0],s.trust[1])>=shape-GARDEN+1;
 }
@@ -275,7 +286,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   int dx=south ? 0 : sign,dz=south ? sign : 0;
   turn_plan(&dx,&dz,turns);
   int high=shape==GARDEN || shape==NURSERY ? 1 : shape==STAR_LOFT ? 6 : shape==LOOKOUT ? 5 : shape==SPIRAL ? 9 :
-           (shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
+           (shape==GRAZER_DEN || shape==INN || shape==TIDE_HUT || shape==GREENHOUSE || shape==WAYGATE || shape==BANDSTAND || shape==PORTICO) ? 3 : 2;
   int half=shape==TRAIL_POST ? 0 : 1, length=(shape==TRAIL_POST || shape==WAYGATE) ? 1 : shape==WHARF ? 5 : 3;
   // Reserve the whole site including the space above a ladder or deck.
   for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {

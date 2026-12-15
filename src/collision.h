@@ -183,6 +183,22 @@ static V spawn_position(Player *p) {
   return v(64.5f,H-1.9f,66.5f);
 }
 
+// A grazer standing on the edge of a high bank can block the top of
+// an auto-step without touching the player on the lower stair. Check
+// the same raised body as the player solver. A solid ceiling between
+// the two floors still separates the travellers.
+static bool grazer_over_step(const Mob *m,const Player *p) {
+  if (m->kind!=1 || !p->ground || m->pos.y-p->pos.y<1.5f ||
+      m->pos.y-p->pos.y>=2.75f) return false;
+  V up=p->pos;
+  up.y=fl(up.y+.12f)+1.001f;
+  return overlaps(up,person,m->pos,body(m)) && !blocked(up);
+}
+static bool lane_support(Mob *m,V q,bool edge) {
+  if (mob_blocked(m,q) || get(q)!=AIR) return false;
+  q.y-=.1f;
+  return solid(get(q)) || (edge && terrain_overlap(q,body(m)));
+}
 // When a traveller actually walks towards a resident, clear a narrow
 // lane across their path. Never shove a villager through a wall or into
 // water, another actor, a trench or an unwalkable part of the gardens.
@@ -191,7 +207,11 @@ static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
   float vx=cs*dx+sn*dz,vz=sn*dx-cs*dz;
   float x=m->pos.x-p->pos.x,z=m->pos.z-p->pos.z;
   if (fabsf(vx)+fabsf(vz)<.05f) return false;
-  if (x*vx+z*vz<-.01f) {
+  bool high=grazer_over_step(m,p);
+  // A grazer that already straddles a stair may slide back to
+  // safety on its planted hooves. Do not push one off flat ground.
+  bool edge=high || (m->kind==1 && !solid(get(add(m->pos,v(0,-.1f,0)))));
+  if (!high && x*vx+z*vz<-.01f) {
     // At a corner the shoulder can still be touching ours after its
     // centre is behind us. Check a slide on either axis, as the player
     // solver would, before deciding that we have passed one another.
@@ -213,7 +233,7 @@ static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
       q=m->pos;
       if (across) q.x+=step*n;
       else q.z+=step*n;
-      if (mob_blocked(m,q) || get(q)!=AIR || !solid(get(add(q,v(0,-.1f,0))))) { clear=false; break; }
+      if (!lane_support(m,q,edge)) { clear=false; break; }
       if (fabsf(d+step*n)>.79f) break;
     }
     if (!clear) continue;
@@ -221,7 +241,7 @@ static bool yield_path(Mob *m,int id,Player *p,float dx,float dz) {
     if (across) q.x+=step;
     else q.z+=step;
     if (m->kind>=TRADER && (fabsf(q.x-lane_x(id)-.5f)>2 || q.z<62.5f || q.z>71.5f)) continue;
-    if (mob_blocked(m,q) || get(q)!=AIR || !solid(get(add(q,v(0,-.1f,0))))) continue;
+    if (!lane_support(m,q,edge)) continue;
     m->a=atan2f(-x,z);
     m->pos=q;
     return true;

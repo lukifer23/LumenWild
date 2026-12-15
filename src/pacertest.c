@@ -97,6 +97,76 @@ static void tide_setup(int scene) {
   refresh_sky();
   assert(valid(&s) && valid_tanks(&s,world) && !blocked(p->pos));
 }
+// Set up a repeatable path near camp on a full 256-wide world. The
+// second player and the sealed pen intentionally force two failed
+// route searches at once. The den uses the actual construction plan.
+static void pasture_setup(int scene) {
+  if(page!=PLAY) openpage(PLAY);
+  close_builder();
+  draftMode=HAND_FREE;
+  third=false;
+  generate(1701,1);
+  assert(expand_world(1,0));
+  if(scene==7) return;
+  for(int x=43;x<=59;x++) for(int z=61;z<=89;z++)
+    for(int y=17;y<H;y++) put(x,y,z,y==17 ? GRASS : AIR);
+  Player *p=self();
+  p->pos=v(51.5f,18,72.5f);
+  p->pitch=-.32f; p->yaw=0;
+  for (int i=0;i<3;i++) {
+    Mob *m=s.crit+i;
+    m->a=PI;
+    m->pos=v(51.5f+(i==2 ? -3 : i*3),18,70.5f);
+    Bond *b=s.herd+i;
+    *b=(Bond){.order=STAYING,.collar=2+i,.walked=TRAIL_FULL};
+    snprintf(b->name,sizeof b->name,"%s",i==2 ? "MISO" : i ? "BISCUIT" : "BEE");
+  }
+  if(!scene) { p->pos.z=71.85f; p->pitch=-.61f; }
+  if(scene==1) {
+    start_leading(0,0);
+    s.herd[0].walked=0;
+    in[0].dz=-.94f;
+  }
+  if(scene==2) {
+    p->pos.z=73.5f; p->pitch=-.305f;
+    // Make a real search command from three blocks away.
+    assert(paw_focus(p)==0);
+    care_for(p,care_request(0,SEEK_CACHE,0));
+    assert(s.herd[0].order==SEARCHING);
+  }
+  if(scene==3 || scene==4) {
+    p->pos.z=75.5f;p->pitch=.026f;
+    Blueprint den=blueprint(GRAZER_DEN);
+    for(int i=0;i<3;i++) {
+      Mob *m=s.crit+i;
+      int x=fl(m->pos.x);
+      for(int k=0;k<den.n;k++)
+        put(x+den.parts[k].x,18+den.parts[k].y,71-den.parts[k].z,den.parts[k].block);
+      m->pos.y=19;
+      s.herd[i].order=AT_HOME;
+      s.herd[i].home=paw_under(m->pos);
+      s.herd[i].gifts=i;
+      assert(sheltered_grazer(i));
+    }
+  }
+  if(scene==5) {
+    p->pos.z=74.5f;
+    p->pitch=-.23f;
+    s.p[1]=*p;s.p[1].pos.x+=3;
+    for(int x=50;x<=55;x++) for(int z=73;z<=75;z++) if(z!=74 || x==50 || x==55)
+      for(int y=18;y<21;y++) put(x,y,z,GLASS);
+    for(int i=0;i<2;i++) {
+      start_leading(i,i);
+      assert(!paw_route(s.crit+i,LEADING,s.p[i].pos,false));
+    }
+  }
+  if(scene==6) {
+    assert(paw_focus(p)==0);
+    grazer_open(0,false);
+  }
+  refresh_sky();
+  assert(!blocked(p->pos) && valid(&s));
+}
 int main(int argc,char **argv) {
   setvbuf(stdout,NULL,_IONBF,0);
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));
@@ -112,11 +182,12 @@ int main(int argc,char **argv) {
   SDL_Texture *t=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB888,SDL_TEXTUREACCESS_STREAMING,SW,SH);
   assert(t);
   // All tests stay quiet. Harbor routes also execute the full score.
-  bool fishing=getenv("LW_TIDE_TEST")!=NULL;
+  bool pasture=getenv("LW_HERD_TEST")!=NULL;
+  bool fishing=!pasture && getenv("LW_TIDE_TEST")!=NULL;
   // Occupied and empty glass walls at noon and after dark isolate
   // terrain, lighting and model costs. Also cover dense closeups.
-  bool displays=getenv("LW_TANK_TEST")!=NULL && !fishing;
-  bool ports=fishing || displays || getenv("LW_PORT_TEST")!=NULL;
+  bool displays=getenv("LW_TANK_TEST")!=NULL && !fishing && !pasture;
+  bool ports=pasture || fishing || displays || getenv("LW_PORT_TEST")!=NULL;
   music=ports ? 7 : 0; sound=ports ? 6 : 0;
   if(ports) tune_samples();
   tune();
@@ -155,18 +226,20 @@ int main(int argc,char **argv) {
     test[0]=pair ? "pair" : "crew"; test[1]="fen"; test[2]="frost"; test[3]="channel";
     liveEffects=true;
   }
+  const char *friends[]={"close","trail","search","dens","rest","pen","care","pass"};
   const char *decks[]={"pilot","loom","lilies","ice","maze","mill","pool","pass"};
   const char *waters[]={"cast","lagoon","shoal","tanks","log","pool","draft","pass"};
   const char *cases[]={"tanks","moon","empty","lamps","close","night","far","pass"};
   const char *target[]={"native","half"};
   int nframes=90;
   for(int scene=0;scene<(ports ? LEN(decks) : LEN(test));scene++) {
-    const char *place=displays ? cases[scene] : fishing ? waters[scene] : ports ? decks[scene] : test[scene];
+    const char *place=pasture ? friends[scene] : displays ? cases[scene] : fishing ? waters[scene] : ports ? decks[scene] : test[scene];
     int route=ports ? 4 : scene;
     Player *p=self();
     if(ports) {
       for (int j=0;j<N;j++) in[j]=(Cmd){.slot=-1};
-      if (displays && scene<7) {
+      if(pasture) pasture_setup(scene);
+      else if (displays && scene<7) {
         tide_setup(3);
         if (scene==2 || scene==3) memset(&s.tides,0,sizeof s.tides);
         if (scene==4 || scene==5) { p->pos.z=68.9f; p->pitch=.03f; }
@@ -211,6 +284,7 @@ int main(int argc,char **argv) {
       Uint64 start=SDL_GetPerformanceCounter();
       D epoch=route==1 ? rain_start()+350 : 1800;
       if (displays && scene<7 && (scene&1)) epoch=DAY*3/4;
+      if (pasture && scene==4) epoch=DAY*3/4;
       if (large) s.tick=epoch;
       for(;;) {
         SDL_Event e;
@@ -224,6 +298,14 @@ int main(int argc,char **argv) {
         double turn=(n-warm)*(2*PI/total);
         p->yaw=ports && scene==0 ? PI+.53f*sinf(turn) : (float)turn;
         if (displays && scene<7) p->yaw=.16f*sinf(turn);
+        if (pasture && scene<7) {
+          p->yaw=(scene==1 ? .08f : .31f)*sinf(turn);
+          if(scene==2) {
+            V d=add(s.crit[0].pos,mul(p->pos,-1));
+            p->yaw=atan2f(d.x,-d.z);
+            p->pitch=atan2f(-.93f,hypotf(d.x,d.z));
+          }
+        }
         if (fishing && scene<7) {
           if (!scene) p->yaw=1.973f;
           else if (scene==1) p->yaw=PI+.79f*sinf(turn);
@@ -260,6 +342,7 @@ int main(int argc,char **argv) {
         if(ports) {
           port_feedback(true);
           fishing_feedback();
+          if(pasture) grazer_feedback();
           renderFraction=fmod((now-start)*30./freq,1.);
         }
         soundtrack();
@@ -271,6 +354,11 @@ int main(int argc,char **argv) {
         if(n>warm+total) break;
       }
       assert(finish_write(true)>=0);
+      if(pasture) {
+        if(scene==1) assert(s.crit[0].pos.z>76 && s.herd[0].walked>5*128);
+        if(scene==2) assert(s.herd[0].order==POINTING);
+        if(scene==5) assert(s.crit[0].pos.z<72 && s.crit[1].pos.z<72);
+      }
       int gaps[5]={0}; double sum=0;
       for(int j=9;j<n;j++) {
         Sample f=samples[j],prev=samples[j-1];

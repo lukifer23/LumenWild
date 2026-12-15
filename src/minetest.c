@@ -112,5 +112,12 @@ int main(int argc,char **argv) {
   textures();
   for (int i=0;i<12;i++) follow(1701+i,i ? NULL : argv[1]);
   puts("PASS twelve guided descents, nine mined deposits, two crafts, chart, exit and no deaths");
+  // These islands have just two exposed roost sunstones or a grazer
+  // straddling an exit stair. Use the same input and inventory rules.
+  static const D sparse[]={1009,1094,1194,1231,1309,1456,1628,3322};
+  for(int i=0;i<LEN(sparse);i++) follow(sparse[i],NULL);
+  assert(mine_cell(MOUTH,FORK_Z-2)>=0 && mine_cell(MOUTH-1,FORK_Z-2)>=0);
+  assert(mine_cell(MOUTH+1,FORK_Z-2)<0 && mine_cell(MOUTH,FORK_Z-3)<0);
+  puts("PASS sparse roosts, exposed fork deposits, eight full climbs past wild grazers");
   obstacles();
 }

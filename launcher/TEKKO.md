@@ -1,4 +1,4 @@
-# Lumenwild 3.7 for Tekko One
+# Lumenwild 3.8 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -82,6 +82,30 @@ To add harbors to an older four-island world, use **X** on its slot,
 choose an empty destination and press **X** to add Sky Ports to the
 copy. Confirm with **A**. Keep the original slot for rollback.
 
+## Find a grazer and build a den
+
+* **Select → L2** shows grazers in your world. Use **L1 / R1** to
+  browse and **X** to track one on the compass. Find it in person
+  to give orders. Fern has a sprig and a story of her own.
+* Face a wild grazer and press **Y → A** to make friends for a berry.
+  You receive a fleece unless the grazer is resting after a trade.
+  **Y** opens care. Use **Up / Down** and **A** to choose, **B** to
+  leave, **X** to rename and **Y** again for tips. On **Collar**,
+  **Left / Right** preview colors. **A** confirms.
+* Choose **Search** and follow the gold dust. Tap **L2** on the
+  grazer at the gold marker for two copper. Walk 16 blocks together
+  to search again. After one find, berry trades give two fleece.
+  After three, future treasure doubles. Leave a clear, dry path
+  and stay within 24 blocks. Each player can lead one friend.
+* Choose **Build a Den** in care. The last plan under **Start → L1**
+  also works. Press **A**, aim at flat ground and tap **L2**.
+  Allow 3 × 3 blocks, 16 planks, one lantern and one fleece.
+* Stand on the middle mat and aim at your grazer. Choose **Y → Set Mat**,
+  then leave by the other end. A friend at home with a roof two to five
+  blocks overhead earns a fleece each dawn, up to three. **Y → Take
+  Fleece** collects it. **Go Home** sends a nearby grazer back.
+  Use **Free Mat** before mining or undoing an assigned mat.
+
 ## Fish at the pier
 
 **Start → Select** opens the Tide Log. Use **Left/Right** to browse,
@@ -146,7 +170,7 @@ fight or **Y** on a completed entry to stow or wear your relic.
 ## Build a base
 
 Press **Start → R3** on a solo island. Choose a block with the D-pad.
-**Y** shows its recipe or where to find it. **X** opens the 32 plans.
+**Y** shows its recipe or where to find it. **X** opens the 33 plans.
 Choose one with **A**. Walk while holding **L2** to place a line of
 single blocks on the same plane. For a plan, tap **Y** to rotate it.
 **Left / Right** undo and redo unchanged placements. **X** reopens the
@@ -184,13 +208,13 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-3.7. The host saves the building with the world. Names and the rest of
+3.8. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **3.7**.
+* Start **Games → Lumenwild**. The title should show **3.8**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **X** at the title to practice. Hold **R2** with the first violet
@@ -278,8 +302,11 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 3.7 on the host and every guest. Shared checkpoints use wire revision
-34. The game reads formats 4–14. Islands without Tide Log records, journal entries,
+Use 3.8 on the host and every guest. Shared checkpoints use wire revision
+35. The game reads formats 4–15. The first companion uses format 15.
+An upgrade from formats 7–14 to 15 saves the prior island as
+`isleN.lw.pre38-<checksum>`. Keep that archive with the profile.
+Islands without companions, Tide Log records, journal entries,
 charms or guardian progress can still use compact format 7 or expanded format 8. Charms
 use format 9. Starting a guardian challenge upgrades a slot to format
 10. Recording a subject uses format 11. The first journal upgrade keeps
@@ -302,7 +329,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 3.7 profile
+save. To roll back, close the game, archive the current 3.8 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 3.7.
+the backup. Keep the new profile for later use with 3.8.

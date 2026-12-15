@@ -5,6 +5,7 @@ static bool settle_mob(Mob *m,int x,int z) {
   if ((unsigned)x>=(unsigned)W || (unsigned)z>=(unsigned)W) return false;
   V q=v(x+.5f,top(x,z)+.001f,z+.5f);
   if (get(q)!=AIR || mob_blocked(m,q) || hearth_shelter(q)) return false;
+  if (m->kind==1 && !natural_floor(paw_floor(paw_under(q)))) return false;
   m->pos=q;
   return true;
 }
@@ -15,12 +16,35 @@ static bool relocate(Mob *m,int x,int z) {
   }
   return false;
 }
+// At generation time the original terrain heights are still available.
+// Search outwards from each grazing ground, below high cedar crowns.
+// Keep an open route to the first player's path. None of this consumes
+// the simulation RNG, moves a saved animal or modifies the landscape.
+static bool meadow_start(Mob *m) {
+  V from=m->pos;
+  int a=fl(from.x),b=fl(from.z);
+  for(int d=0;d<=8;d++) for(int dz=d;dz>=-d;dz--)
+    for(int dx=-d;dx<=d;dx++) {
+      if (max(abs(dx),abs(dz))!=d) continue;
+      int x=a+dx,z=b+dz;
+      if (!inside(x,0,z)) continue;
+      int y=ground[x+z*W];
+      V q=v(x+.5f,y,z+.5f);
+      if (dist(s.p[0].pos,q)>17 || hearth_shelter(q) || get(q)!=AIR ||
+          !natural_floor(at(x,y-1,z)) || !paw_free(m,q)) continue;
+      m->pos=q;
+      if (paw_route(m,LEADING,s.p[0].pos,false)) return true;
+    }
+  m->pos=from;
+  return false;
+}
 // Resolve seed-dependent overlaps after all fixed characters have homes.
 // A lake bed is solid, but its first open voxel can be underwater.
 static void settle_wildlife(void) {
   for (int i=0;i<M;i++) {
     Mob *m=&s.crit[i];
     if (m->kind>2 || fern(i)) continue;
+    if (i<3 && m->kind==1 && meadow_start(m)) continue;
     if (get(m->pos)!=SEA && !mob_blocked(m,m->pos)) continue;
     if (!relocate(m,fl(m->pos.x),fl(m->pos.z))) { m->hp=0; m->wait=60; }
   }

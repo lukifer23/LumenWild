@@ -26,6 +26,27 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#starry-courts-18)
 
+## What to try in 3.8
+
+On a new Haven island, press **Select → L2 → X** and follow the
+moving marker. Approach the grazer and use **Y → A**. Give your
+friend a name and a collar color. Try **Search** and follow the gold
+dust. Take the copper, lead your friend across a bridge and check
+the next find on a different surface. Go back for a friend that gets
+left behind a shut door.
+
+Try a **Grazer Den** near camp with your starter supplies and first
+fleece. Set its mat, step out, visit after dark and return at dawn.
+Save and reload with a gift waiting. Check that a second dawn adds a
+fleece, that taking the gift leaves the mat intact and that **Free Mat**
+lets you remodel the den. In a shared world, try handing off a friend
+with **Stay Here** and **Follow Me** from different players.
+
+The Glowdeep guide also recognizes the exposed copper and sunstone
+at the fork. Take the two roost trails and walk out past the grazing
+grounds with berries in hand. The animals should yield even at the
+edge of a step.
+
 ## What to try in 3.7
 
 * Start a Haven island. Walk south along the boardwalk and open

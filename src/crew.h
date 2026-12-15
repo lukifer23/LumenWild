@@ -10,6 +10,11 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(p);
   TRADE_SEATS(anglers);
   TRADE_SEATS(tides.bag);
+  for(int i=0;i<HERD;i++) {
+    U *leader=&t->herd[i].keeper;
+    if (*leader==1) *leader=id+1;
+    else if (*leader==id+1) *leader=1;
+  }
   TRADE_SEATS(fitted);
   TRADE_SEATS(impact);
   int owner=pin_column(t,0),guestPin=pin_column(t,id);

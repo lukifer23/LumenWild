@@ -99,7 +99,7 @@ static bool tide_button(int b) {
     return true;
   }
   if (page==MAP && cur==0 && b==3 && !marking && !mineMap &&
-      (selectedPlace==PIER || selectedPlace>=FISH_ROUTE)) {
+      (selectedPlace==PIER || (selectedPlace>=FISH_ROUTE && selectedPlace<HERD_ROUTE))) {
     tide_open(selectedPlace==PIER ? SUNFIN : selectedPlace-FISH_ROUTE,-1);
     return true;
   }

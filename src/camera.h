@@ -56,6 +56,27 @@ static bool shoulder_view(Player *camera, const Player *player) {
 #include "handblock.h"
 // Camera-local geometry for the sleeve, cuff, glove and selected material.
 static V lineTip;
+// Leave the middle of the screen clear when a grazer looks up at
+// the player. Fade by distance and angle instead of snapping when
+// the reticle crosses a shoulder. Walls still hide the animal.
+static float hand_clearance(Player *p) {
+  V eye=eyes(p),forward={0};
+  float best=0;
+  bool seen=false;
+  for(int i=0;i<HERD;i++) if (grazer_id(i)) {
+    V d=add(add(s.crit[i].pos,v(0,.72f,0)),mul(eye,-1));
+    float range=dot(d,d);
+    if (range>15) continue;
+    if (!seen) { forward=dir(p); seen=true; }
+    float z=dot(d,forward);
+    if (z<=0 || z*z<range*.72f) continue;
+    float face=limit((z*z/range-.72f)*5,0,1);
+    float near=limit((15-range)*.128f,0,1);
+    float weight=near*face;
+    if (weight>best && trace(eye,d,1,BODY_RAY).k<0) best=weight;
+  }
+  return best*best*(3-2*best);
+}
 static void draw_hand(Player *p) {
   lineTip=v(0,0,0);
   Lens l = {v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,1),NULL};
@@ -86,10 +107,14 @@ static void draw_hand(Player *p) {
                  -.221f+bob+.073f*swing-.04f*lift,.275f+.068f*swing-.052f*windup+recoil),
                v(.936f,0,.352f),v(0,1,0),v(-.352f,0,.936f)};
   arm = pivot(arm,0,0,0,.23f+(mining ? .06f : .28f)*swing+.22f*windup);
+  if (!dive && !mining && !builder.on && !draftMode && !aloft(me) && !s.anglers[me].timer) {
+    float lower=hand_clearance(p)*(1-swing);
+    arm.pos=add(arm.pos,v(.058f*lower,-.058f*lower,0));
+  }
   if (!dive && !mining && p->belt[p->slot]==BUSH) {
     // Bring the berry bunch forward in the palm as the grazer approaches.
     float extend=offering*(1-swing);
-    arm.pos=add(arm.pos,v(-.089f*extend,.047f*extend,.096f*extend));
+    arm.pos=add(arm.pos,v(-.029f*extend,.008f*extend,.092f*extend));
   }
   float roll=arc*(.31f*windup-.28f*swing-.39f*followThrough);
   if (dive && !mining) roll+=.40f*cosf(stroke);

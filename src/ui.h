@@ -1,7 +1,7 @@
 #pragma once
 #include "draw.h"
 #include "copy.h"
-enum { GUIDE_PAGES=17 };
+enum { GUIDE_PAGES=18 };
 enum {
   TITLE,
   CREATE,
@@ -19,13 +19,13 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS
 };
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
   "BOOKSHELF", "OVEN", "ARCH", "BRIDGE", "CLOCK", "MUSIC BOX", "GARDEN", "BAKEHOUSE",
   "LODGE", "PAVILION", "GREENHOUSE", "BERRY ARBOR", "TRAIL POST", "LOOKOUT", "LIGHT PIER",
   "WAYGATE", "NURSERY", "WORKSHED", "BANDSTAND", "PORCH", "SPIRAL",
-  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT"};
+  "JAY ROOST", "APIARY", "TIDE HUT", "STAR LOFT", "GRAZER DEN"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot;
@@ -172,6 +172,7 @@ static void front(void) {
   reset_flight();
   training=false;
   memset(motion,0,sizeof motion);
+  memset(pawPoses,0,sizeof pawPoses);
   swing=windup=followThrough=equipDip=offering=0;
   struck=placed=0;
   mining=false;
@@ -840,6 +841,16 @@ static void hud(bool external) {
     }
     char timer[36];
     if (fern(target)) label=fern_prompt();
+    else if (grazer_id(target) && !builder.on && !training && !aloft(me) && !s.far.sailing[me]) {
+      const Bond *b=s.herd+target;
+      const char *verb=!b->order ? (p->belt[p->slot]==BUSH && !s.crit[target].wait ?
+          "Y BEFRIEND   L2 TRADE" : "Y BEFRIEND   R2 SHEAR") :
+          b->order==POINTING ? "L2 CACHE   Y CARE" :
+          b->gifts ? "Y COLLECT FLEECE" : b->order==SEARCHING ? "SEARCHING   Y CARE" :
+          b->walked==TRAIL_FULL ? "Y CARE AND SEARCH" : "Y CARE";
+      snprintf(action,sizeof action,"%s   %s",grazer_name(target),verb);
+      label=tracking==TRACK_PLACE+HERD_ROUTE+target ? verb : action;
+    }
     else if (target<0 && h.k>=0 && bramble(world[h.k]))
       label=world[h.k]==RIPE ? "L2 PICK 2 BERRIES" : world[h.k]==BUD ? "BRAMBLE - FLOWERING" : "BRAMBLE - GROWING";
     else if (target >= 0 && s.crit[target].kind == 1 && s.crit[target].wait > 0) {
@@ -847,7 +858,8 @@ static void hud(bool external) {
       label = timer;
     }
     bool hurt=s.impact[me].cause && s.tick-s.impact[me].hurtTick<30;
-    int y=fern(target) && !hurt && !external ? 164 : actionY;
+    int y=grazer_id(target) && !hurt && !external ? 69 :
+          fern(target) && !hurt && !external ? 164 : actionY;
     if (busy || label!=generic) caption(y,fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
@@ -866,7 +878,12 @@ static void hud(bool external) {
     note=s.hunt.phase==WEAK ? "R2 BONUS DAMAGE" : "R2 STRIKE   1 DAMAGE THROUGH GUARD";
   if (training && !arena.ticks) note=focusBook[ringLoadout].action;
   else if (training && !p->ttl) note="LEFT STICK MOVE   RIGHT STICK AIM";
-  if (busy || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
+  // Keep a close-up clear for the face and collar. The selected
+  // item still has a label, aligned with the left end of the belt.
+  if (busy && !external && grazer_id(target) && note==names[p->belt[p->slot]]) {
+    plate(40,185,14+6*(int)strlen(note),13,0x445a70);
+    text(47,188,WHITE,1,"%s",note);
+  } else if (busy || s.far.sailing[me] || (s.far.layout && get(p->pos)==SEA && !p->fly))
     caption(185,p->ttl ? TEAL : WHITE,note);
   if (!s.loss && sun()<.36f && (s.mode==0 || s.mode==3) && hearth_shelter(p->pos)) {
     box(94,168,132,13,INK);
@@ -995,7 +1012,13 @@ static void guide(void) {
        "DAY   WEST LEAFSKIP   EAST GLASS RAY","SUNFIN IN THE MIDDLE   MOON EEL AT NIGHT",
        "CATCH TWO KINDS FOR AN EASIER BONUS","THREE FOR FREE BAIT   FOUR FOR A COAT",
        "EACH OUTER ISLAND HAS ITS OWN SPECIES","SEEDS AT OVEN   PLANK AND FISH MAKE PIES",
-       "GLASS ON LANTERN   Y AT GLASS FOR TANK"}};
+       "GLASS ON LANTERN   Y AT GLASS FOR TANK"},
+      {"GRAZERS   SELECT MAP THEN L2 TO FIND","X TRACK   Y VIEW   CARRY ONE BERRY",
+       "Y AT A GRAZER   A TO MAKE FRIENDS","ONE FOLLOWER EACH   X NAME   B BACK",
+       "Y THEN SEARCH   FOLLOW THE GOLD DUST","L2 CLAIM   WALK 16 BLOCKS TO REFILL",
+       "ONE FIND DOUBLES FLEECE FROM TRADE","THREE FINDS DOUBLE FUTURE REWARDS",
+       "STAND ON FLEECE   Y SET MAT   STEP OFF","ADD A ROOF TWO TO FIVE BLOCKS ABOVE",
+       "A GRAZER AT HOME GIVES FLEECE AT DAWN"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   text(-1,197,GOLD,1,"%d / %d",cur+1,LEN(lines));
   for (int i = 0; i < 11; i++)
