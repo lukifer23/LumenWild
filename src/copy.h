@@ -1,6 +1,7 @@
 #pragma once
 #include "restore.h"
 #include "vaultcopy.h"
+#include "mooncopy.h"
 enum { ISLAND_ROWS=9, SLOT_GROUP=2*ISLAND_ROWS, SLOTS=5*SLOT_GROUP };
 // Preserve left/right wrap and the +9 shortcut within each 18-slot group.
 static int adjacent_slot(int id,int delta) {
@@ -87,8 +88,8 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
-  if(projects&~ADD_HALLS) {
-    error=restore_trails(&preview,work,projects&~ADD_HALLS,NULL);
+  if(projects&~(ADD_HALLS|ADD_HOLLOWS)) {
+    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS),NULL);
     if(error) goto end;
   }
   if(line) {
@@ -99,9 +100,14 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
     error=restore_halls(&preview,work);
     if(error) goto end;
   }
+  if(projects&ADD_HOLLOWS) {
+    error=restore_hollows(&preview,work);
+    if(error) goto end;
+  }
   if (layout) {
     error="CANNOT EXPAND THIS WORLD";
     if (layout!=COPY_PORTS && !expand_terrain(&preview,work,layout,0)) goto end;
+    if(layout!=COPY_PORTS) carve_hollows(&preview,work);
     error="PORT NEEDS OPEN SKY AND A CLEAR PIER";
     if (!raise_ports(&preview,work) || !valid(&preview)) goto end;
   }
@@ -110,7 +116,7 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
     if (!valid(&preview) || !valid_line_blocks(&preview,work) || !valid_hall_blocks(&preview,work) ||
         !valid_tanks(&preview,work) || !valid_rooms(&preview,(BlockRead){.blocks=work}) ||
         !valid_run_tiles(&preview,(BlockRead){.blocks=work}) || !valid_coves(&preview,(BlockRead){.blocks=work}) ||
-        !valid_post_sites(&preview,(BlockRead){.blocks=work}) ||
+        !valid_post_sites(&preview,(BlockRead){.blocks=work}) || !valid_hollows(&preview,work) ||
         !checkpoint_bytes(packet,&preview,work)) goto end;
     memcpy(&h,packet,sizeof h);
   }

@@ -1,6 +1,6 @@
 #pragma once
 static int ticket,carryRoute;
-static bool hintPrism;
+static bool hintPrism,seekMoon;
 static int task_route(int i,int task) { return LANDMARK_ROUTE+i*TASKS+task; }
 static bool task_complete(int i,int task) {
   return task==TOWER ? (s.far.lights&(1<<i))!=0 : (s.far.trials[i]&(1<<task))!=0;
@@ -9,7 +9,7 @@ static void sailing_tab(int id) {
   carryRoute=0;
   ticket=(id+SHORES+1)%(SHORES+1);
   cur=ticket ? next_lens(ticket-1) : 0;
-  hintPrism=false;
+  hintPrism=seekMoon=false;
 }
 static void crossing_open(void) {
   int trip=ferry_for(selectedPlace,place(selectedPlace));
@@ -18,6 +18,7 @@ static void crossing_open(void) {
     sailing_tab(trip);
     if(trip && selectedPlace>=LANDMARK_ROUTE && selectedPlace<FISH_ROUTE)
       cur=(selectedPlace-LANDMARK_ROUTE)%TASKS;
+    if(trip && cur==SALT && tracking==HOLLOW_ROUTE+trip-1) seekMoon=true;
     if(tracking && tracking!=3 && chart_destination()==selectedPlace)
       carryRoute=tracking;
     return;
@@ -51,7 +52,7 @@ static void crossing_button(int b) {
   if (ticket && (b==11 || b==12)) {
     carryRoute=0;
     cur=(cur+TASKS+(b==11 ? -1 : 1))%TASKS;
-    hintPrism=false;
+    hintPrism=seekMoon=false;
     return;
   }
   if (b==3 && !ticket) {
@@ -62,6 +63,10 @@ static void crossing_button(int b) {
     freeze=1;
     return;
   }
+  if (b==3 && ticket && cur==SALT && s.hollow.built) {
+    seekMoon=!seekMoon; carryRoute=0; notice[0]=0;
+    return;
+  }
   if (b==3 && cur==PRISMS) { hintPrism=!hintPrism; return; }
   if (b==2 && !can_call_ferry(self())) {
     warn(s.cloud.won==7 ? "STAND ON DRY GROUND UNDER OPEN SKY" : "BOARD AT CAMP, A DOCK OR A LIGHTHOUSE");
@@ -69,8 +74,9 @@ static void crossing_button(int b) {
   }
   if (b==0 || b==2) {
     int goal=ticket ? task_route(ticket-1,cur) : CAMP;
+    tracking=b==2 && carryRoute ? carryRoute : ticket && cur==SALT && seekMoon && s.hollow.built ?
+             HOLLOW_ROUTE+ticket-1 : TRACK_PLACE+goal;
     openpage(PLAY);
-    tracking=b==2 && carryRoute ? carryRoute : TRACK_PLACE+goal;
     if (b==2) sendop(FERRY,ticket);
     freeze=1;
   }
@@ -101,16 +107,21 @@ static void crossing_panel(void) {
          s.far.lights&(1<<i) ? "LIT" : s.far.visits&(1<<i) ? "VISITED" : "NEW");
     for(int j=0;j<TASKS;j++) {
       int y=84+j*21;
-      bool complete=task_complete(i,j);
+      bool moon=j==SALT && seekMoon && s.hollow.built;
+      bool complete=moon ? moon_stars(&s,i)==3 : task_complete(i,j);
       if (cur==j) {
         box(132,y,176,18,0x23435c);
         box(132,y,3,18,GOLD);
       }
       icon(140,y+1,complete ? SUNLIT : j==TOWER ? LIGHTHOUSE : j==PRISMS ? PRISM : LENS,2);
-      text(163,y+5,complete ? TEAL : cur==j ? GOLD : WHITE,1,"%s",taskName[j]);
-      if (complete) text(277,y+5,TEAL,1,"DONE");
+      text(163,y+5,complete ? TEAL : cur==j ? GOLD : WHITE,1,"%s",moon ? "MOONWING HOLLOW" : taskName[j]);
+      if(moon) text(277,y+5,moonHue[i],1,"%d/3",moon_stars(&s,i));
+      else if (complete) text(277,y+5,TEAL,1,"DONE");
     }
-    text(-1,176,GOLD,1,"%s",task_complete(i,cur) ? "COMPLETE FOR THE WHOLE CREW" :
+    text(-1,176,GOLD,1,"%s",cur==SALT && seekMoon ?
+      !task_complete(i,cur) ? "L2 TAKE THE SUN LENS INSIDE THE SALT MINE" :
+      moon_stars(&s,i)==3 ? "THREE STARS   MOONWING FREED" : "PAST THE LENS   Y OPENS EACH FLOOR MAP" :
+      task_complete(i,cur) ? "COMPLETE FOR THE WHOLE CREW" :
       cur==CLIMB ? "FOLLOW THE BLUE TILES UP   L2 TAKE LENS" :
       cur==SALT ? "DESCEND THE RAMP   R2 THROUGH THE SALT" :
       cur==PRISMS ? "L2 FLIPS NEIGHBORS   LIGHT ALL THREE" :
@@ -128,7 +139,9 @@ static void crossing_panel(void) {
     else text(136,163,WHITE,1,"14 GATES   A DASH");
     text(-1,176,TEAL,1,"RETURN TO CAMP WITHOUT CHANGING YOUR COT");
   }
-  if (i>=0 && cur==PRISMS && !task_complete(i,cur)) {
+  if(i>=0 && cur==SALT && s.hollow.built) {
+    text(-1,190,moonHue[i],1,"Y %s   %d/3 STARS   %d/3 WINGS",seekMoon ? "SALT MINE" : "MOONWING HOLLOW",moon_stars(&s,i),wings(&s));
+  } else if (i>=0 && cur==PRISMS && !task_complete(i,cur)) {
     int key=prism_hint(s.far.drums[i]);
     if (hintPrism && key>=0) {
       int x=shore_x(i,97+3*key,64),z=shore_z(i,97+3*key,64);
@@ -147,6 +160,23 @@ static void crossing_panel(void) {
 }
 static bool coast_bearing(Player *p) {
   int id=coast_at(p->pos);
+  if (tracks_hollow(tracking) && s.hollow.built) {
+    int i=tracking-HOLLOW_ROUTE;
+    if(id==i && near_moon(p->pos)>=0) {
+      int floor=near_moon(p->pos);
+      if(!moon_ready(&s,floor)) route_line(GOLD,"BACK UP THE STAIRS   L2 TAKE THE LENS");
+      else if(moon_stars(&s,i)==3) route_line(moonHue[i],"MOONWING FREE   THREE STARS");
+      else if(!s.hollow.game[floor].best) {
+        const MoonMap *a=moonMaps+floor;
+        MoonGame b=s.hollow.game[floor];
+        const char *goal=b.petals==a->flowers ? "STOP ON STAR" :
+                         a->flowers==3 && !b.petals ? "CROSS BOTH FLOWERS" : "CROSS PINK FLOWER";
+        route_line(moonHue[i],"%s   %s",a->name,goal);
+      }
+      else bearing(p,shore_place(i,SALT));
+    } else bearing(p,shore_place(i,SALT));
+    return true;
+  }
   if (tracking>=TRACK_PLACE+LANDMARK_ROUTE && tracking<TRACK_PLACE+FISH_ROUTE) {
     int k=tracking-TRACK_PLACE-LANDMARK_ROUTE,i=k/TASKS,task=k%TASKS;
     if (task_complete(i,task)) {

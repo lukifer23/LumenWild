@@ -11,8 +11,9 @@
 #include "reefstress.h"
 #include "poststress.h"
 #include "watchstress.h"
+#include "moonstage.h"
 
-enum { CAMP_BOX, MELODY_GRID, RECORDS, BEAMS, VERANDA, COAT_VIEW, RACE_FIRST, RACE_CHASE, GATHER_VIEW, BILL_VIEW, COVE_FIRST, SIGN_FIRST=COVE_FIRST+REEF_VIEWS, LAMP_FIRST=SIGN_FIRST+SIGN_VIEWS, ROOM_SAMPLES=240 };
+enum { CAMP_BOX, MELODY_GRID, RECORDS, BEAMS, VERANDA, COAT_VIEW, RACE_FIRST, RACE_CHASE, GATHER_VIEW, BILL_VIEW, COVE_FIRST, SIGN_FIRST=COVE_FIRST+REEF_VIEWS, LAMP_FIRST=SIGN_FIRST+SIGN_VIEWS, GLASS_FIRST=LAMP_FIRST+LAMP_VIEWS, ROOM_SAMPLES=240 };
 typedef struct {
   Uint64 start,painted,end;
   struct drm_crtc_get_sequence scan;
@@ -46,6 +47,8 @@ static void prepare_room(int scene) {
     }
     studio.mode=PIANO_CASE;
     studio_play(true);
+  } else if(scene>=GLASS_FIRST) {
+    stage_hollow(scene-GLASS_FIRST);
   } else if(scene>=LAMP_FIRST) {
     watch_setup(scene-LAMP_FIRST);
   } else if(scene>=SIGN_FIRST) {
@@ -84,7 +87,8 @@ static void room_turn(int scene,int i) {
     if(!(i%60)) music_button(10);
   } else if(scene==RECORDS) {
     if(!(i%30)) { music_button(12);music_button(2); }
-  } else if(scene>=LAMP_FIRST) watch_turn(scene-LAMP_FIRST,a);
+  } else if(scene>=GLASS_FIRST) hollow_turn(scene-GLASS_FIRST,a);
+  else if(scene>=LAMP_FIRST) watch_turn(scene-LAMP_FIRST,a);
   else if(scene>=SIGN_FIRST) waymark_turn(scene-SIGN_FIRST,a,i);
   else if(scene>=COVE_FIRST) reef_turn(scene-COVE_FIRST,a,i);
   else if(scene>=GATHER_VIEW) supply_turn(a,i);
@@ -124,8 +128,8 @@ int main(int argc,char **argv) {
   char path[650];snprintf(path,sizeof path,"%s/frames.csv",argv[1]);
   FILE *out=fopen(path,"w");assert(out);
   fputs("scene,rate,frame,interval_ms,paint_ms,flip_ms,scans,scan_ms,tick_delta,phase_ms\n",out);
-  const char *labels[]={"music-box","editor","record-case","projectors","lodge","innkeeper","bell-run","skyrunner","gather","receipt",REEF_LABELS,SIGN_LABELS,LAMP_LABELS};
-  _Static_assert(LEN(labels)==LAMP_FIRST+LAMP_VIEWS,"one label per room");
+  const char *labels[]={"music-box","editor","record-case","projectors","lodge","innkeeper","bell-run","skyrunner","gather","receipt",REEF_LABELS,SIGN_LABELS,LAMP_LABELS,GLASS_LABELS};
+  _Static_assert(LEN(labels)==GLASS_FIRST+GLASS_VIEWS,"one label per room");
   for(int scene=0;scene<LEN(labels);scene++) {
     prepare_room(scene);
     D tick=s.tick;
@@ -142,6 +146,8 @@ int main(int argc,char **argv) {
         while(s.tick<desired) step();
         if(i==35) assert(begin_autosave());
         assert(finish_write(false)>=0);
+      } else if(scene>=GLASS_FIRST) {
+        s.tick=desired;
       } else if(scene>=LAMP_FIRST) {
         while(s.tick<desired && !watch_over()) {
           Cmd c={.slot=-1};

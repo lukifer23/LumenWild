@@ -179,6 +179,42 @@ static void textures(void) {
                 (i==RUNE || i==AWAKENED) ? mix(INK,tint[i],118) : INK;
             break;
           }
+          case MOON_WALL:
+          case MOON_RIM: {
+            int u=min(x,7-x),v=min(y,7-y);
+            if(i==MOON_RIM) {
+              col=u==0 ? 0x372842 : u==1 ? 0xd07d5a : 0x914363;
+              if(u>=2 && u+v==4) col=0xf7b965;
+              if(v==0 && u==1) col=0xffcb86;
+            } else {
+              col=((x+4*(y/4))%8==0 || y%4==0) ? 0x231d39 :
+                  y%4==1 ? 0x725382 : r<20 ? 0x59345e : 0x503765;
+            }
+            break;
+          }
+          case MOON_LAMP: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=u+v>=5 ? 0xfffee5 : u+v>=3 ? 0x65edce :
+                u+v==2 ? 0x26828a : u+v==1 ? 0xf49a55 : 0x393047;
+            break;
+          }
+          case MOON_STAR: case MOON_FLOWER: case MOON_STOP: case MOON_PATH: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=(!u || !v) ? 0x162741 : (x+y)%5==0 ? 0x245375 : 0x245e76;
+            if(u+v==0) col=0x769bb1;
+            if(i==MOON_STOP) {
+              col=!u || !v ? 0x171228 : min(u,v)==1 ? 0x805986 : 0x472f57;
+              if(u+v==2) col=0xc68385;
+            } else if(i==MOON_STAR) {
+              if(max(u,v)==3 || u+v>4) col=u+v>4 ? 0xfffac7 : GOLD;
+              else if(u+v==2) col=0xee8c33;
+            } else if(i==MOON_FLOWER) {
+              if(u+v==4 || u+v==5) col=0xff96bf;
+              if(u+v==6) col=WHITE;
+            }
+            b=240+r/3;
+            break;
+          }
           case TIDAL_PLANK: {
             // Dyed cedar on top. A copper lip with a double wave below
             // makes a raised platform easy to pick out at eye level.

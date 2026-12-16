@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT, TURTLE_CALL };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT, TURTLE_CALL, MOON_PLAY };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -115,6 +115,7 @@ static bool edit_cell(int k,int m,bool automatic) {
   if (!valid_cell(k) || nc == LEN(changes))
     return false;
   if(automatic && resting_material(m)!=resting_material(world[k])) return false;
+  if(moon_tile(m) || inside_hollow(&s,k)) return false;
   if(!hall_change(k,world[k],m)) return false;
   if(m!=world[k] && post_guard(k)) return false;
   if(light_part(m) && !light_part(world[k]) && lightGrid.count>=LIGHT_LIMIT) return false;
@@ -165,6 +166,7 @@ static int cost(Player *p, int m) {
                                                                            : 7;
   if (p->inv[PICK]) c=max(3,c/3);
   if (boon(ECHO)) c=max(2,2*c/3);
+  if ((m==ROCK || m==COPPER || m==STAR || m==CHAR) && wings(&s)==3) c=max(2,(c+1)/2);
   return nourished(p-s.p,SUN_TOAST) ? max(2,3*c/4) : c;
 }
 static int nearby(Player *p, int a) {
@@ -425,6 +427,7 @@ static void place_design(Player *p,Hit h,const Cmd *c) {
 }
 #include "harvest.h"
 #include "fishing.h"
+#include "moonplay.h"
 #include "quickuse.h"
 #include "cook.h"
 #include "tunebox.h"
@@ -503,6 +506,12 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
       grazer->wait=900;
       msg(p,"GRAZER GIFT - FLEECE");
     }
+    return;
+  }
+  if(moon_tile(m)) {
+    int id=moon_focus(p,h);
+    if(id>=0) moon_turn(p,moon_order(id,1+moon_heading(p,id)));
+    else msg(p,"STEP INSIDE A ROOM   Y FOR MAP");
     return;
   }
   if(m==RUN_CLOCK) {
@@ -719,6 +728,7 @@ static int victim(Player *p, float limitD) {
 // protected foundations, occupied stands and tool requirements.
 static const char *dig_limit(Player *p,int k) {
   int a=world[k];
+  if (inside_hollow(&s,k)) return "MOONWING HOLLOW   Y PUZZLE";
   if(in_halls(k%W,k/(W*W),k/W%W)) return "PRISM VAULTS   L2 TURN THE CRYSTALS";
   if (training && a!=BOARD) return on_watch() ? "R2 BREAKS PLANKS   L2 BUILD COVER" : "RING FLOOR - L2 PLACE PLANKS";
   if (port_of(&s,k%W,k/(W*W),k/W%W)>=0) return "SKY PORT - PROTECTED";
@@ -1117,8 +1127,11 @@ static void player(Player *p, Cmd c) {
   p->cool = max(0, p->cool - 1);
   p->yaw = remainderf(p->yaw + limit(c.yaw, -1, 1), 2 * PI);
   p->pitch = limit(p->pitch + c.pit, -1.54f, 1.54f);
-  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG || c.op==HOST_VISIT || c.op==PREPARE_KIT ? 0 : c.bits);
-  if(c.op==PREPARE_KIT) {
+  brace_tick(p,c.op==WEAR_BELT || c.op==WRITE_SONG || c.op==HOST_VISIT || c.op==PREPARE_KIT || c.op==MOON_PLAY ? 0 : c.bits);
+  if(c.op==MOON_PLAY) {
+    moon_turn(p,c);
+    c=(Cmd){.slot=-1};
+  } else if(c.op==PREPARE_KIT) {
     prepare_kit(p,c);
     c=(Cmd){.slot=-1};
   } else if(c.op==HOST_VISIT) {

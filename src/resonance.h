@@ -9,7 +9,7 @@ enum { CHIME_SWEEP, CHIME_CAST, CHIME_BURST, CHIME_SURF, CHIME_READY, CHIME_FIT,
        CHIME_PUMP, CHIME_DROP, CHIME_OVEN, CHIME_SPOON, CHIME_TRAIL,
        CHIME_TURN, CHIME_LINK, CHIME_FADE, CHIME_RISE, CHIME_GONG, CHIME_SPRING, CHIME_CATCH,
        CHIME_HATCH, CHIME_WAVE, CHIME_PEARL,
-       CHIME_GATE, CHIME_CRACK, CHIME_MEND, CHIME_COUNT };
+       CHIME_GATE, CHIME_CRACK, CHIME_MEND, CHIME_ROLL, CHIME_PETAL, CHIME_WING, CHIME_COUNT };
 enum { CHIME_HZ=22050, CHIME_SAMPLES=CHIME_HZ/2 };
 static int16_t chimes[CHIME_COUNT][CHIME_SAMPLES];
 static void tune_samples(void) {
@@ -123,7 +123,16 @@ static void tune_samples(void) {
       a*expf(-6*t)*(.62f*sinf((363-287*t)*u)+.31f*sinf((614-471*t)*u))+
         crisp*(.22f*grain+.26f*sinf((828-553*t)*u)),
       tin*(.49f*sinf(493.88f*u)+.29f*sinf(996*u))+
-        limit(answer*150,0,1)*expf(-9*fabsf(answer))*(.63f*sinf(739.99f*u)+.14f*sinf(1484*u))
+        limit(answer*150,0,1)*expf(-9*fabsf(answer))*(.63f*sinf(739.99f*u)+.14f*sinf(1484*u)),
+      // A wooden bead under glass. The taps slow and separate as it rolls.
+      tin*(.57f*sinf((236-84*t)*u)+.21f*sinf(628*u))+
+        lift*(.54f+.38f*sinf((27-20*t)*u))*(.37f*grain+.36f*sinf((292+160*t)*u)),
+      // The flower has a bright porcelain attack and a slower octave.
+      tin*(.68f*sinf(587.33f*u)+.18f*sinf(1774*u))+
+        .32f*lift*sinf(1174.66f*u)*expf(-3*t),
+      // Two short fluttering phrases, with a falling tail.
+      crisp*(.24f*grain+.5f*sinf(923*u))+
+        lift*(.38f+.19f*cosf(13*u))*sinf((650+660*t-1030*t*t)*u+.7f*sinf(18*u))
     };
     for(int n=0;n<CHIME_COUNT;n++)
       chimes[n][i]=(int16_t)(notes[n]*(14800*release));

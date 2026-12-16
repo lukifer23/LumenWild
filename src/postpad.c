@@ -170,7 +170,7 @@ int main(int argc,char **argv) {
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==62);
   write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==POST_MAGIC);
   assert(self()->inv[BOARD]==12 && self()->inv[LAMP]==1 && self()->hp==10 && post_total()==2);
   assert(!strcmp(s.posts[0].name,"MOON CAMP") && !strcmp(s.posts[1].name,"WOODLAND"));
   assert(post_guard(idx(64,19,69)) && post_guard(idx(61,20,68)));

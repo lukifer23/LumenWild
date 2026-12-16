@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.2"
+#define LUMENWILD_VERSION "5.3"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -35,6 +35,8 @@ static float axis(int n) {
 #include "channelview.h"
 #include "charmfx.h"
 #include "watchlight.h"
+#include "moonview.h"
+#include "orewing.h"
 #include "huntfx.h"
 #include "gatefx.h"
 #include "dawn.h"
@@ -89,6 +91,7 @@ static void rain(Player *cam) {
 #include "harbor.h"
 #include "register.h"
 #include "postdesk.h"
+#include "moondesk.h"
 #include "postview.h"
 #include "beltpage.h"
 #include "beltview.h"
@@ -120,6 +123,12 @@ static void rain(Player *cam) {
 static void paint(void) {
   houseBeat.live=false;
   if(kitDesk.open) { kit_panel();return; }
+  if(page==MOON_BOARD) {
+    // This early panel bypasses the first-person camera. Interpolate
+    // from this frame's simulation clock, even while the camera rests.
+    poseFraction=liveEffects ? limit(renderFraction,0,1) : 1;
+    moon_panel(liveEffects ? millis() : s.tick*33u);return;
+  }
   if(page==POST_DESK) { sign_panel();return; }
   if(page==COVE_LOG) { covelog_panel(liveEffects ? (millis()%2880000)/33.3333f : s.tick%86400);return; }
   if(page==COURSE_CARD) { clock_panel();return; }
@@ -229,7 +238,7 @@ static void paint(void) {
       beacon_light(&cam);
       if (sky.active) flight_scene(&cam);
       else if (!training && !s.loss && !down(me)) {
-        if (s.far.layout) voyage_scene(&cam);
+        if (s.far.layout) { voyage_scene(&cam);hollow_scene(lens(&cam));wing_scout(lens(&cam)); }
         if(liveEffects && flags.count) post_flourish(lens(&cam),renderFraction);
         pilot_marker(&cam);
         windwake(&cam);
@@ -448,7 +457,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==MOON_BOARD || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -487,6 +496,12 @@ static void trigger_edge(int t) {
   if(page==PLANS) {
     switch_plans(t ? 1 : -1);
     cue(FXTurn,.46f,t ? 1.15f : .9f,0);
+    return;
+  }
+  if(page==COPY_SLOT && !t && info.far.layout && !info.hollow.built) {
+    copyHollows=!copyHollows;
+    notice[0]=0;
+    cue(FXPack,.42f,copyHollows ? 1.2f : .83f,0);
     return;
   }
   if(page==COPY_SLOT && t && hall_choice()) {
@@ -529,6 +544,7 @@ static void interact(void) {
     list_deals();
     greeting(i);
     break;
+  case Y_MOON: moon_open(i);break;
   case Y_SHELL: shell_interact(i);break;
   case Y_POST: begin_sign(i);break;
   case Y_GRAZER: grazer_open(i,false); break;
@@ -555,6 +571,7 @@ static void button(int b) {
   if(b==7 && (page==PLANS || inventory_page() || (page==MY_PLANS && desk.screen==BROWSE_PLANS))) {
     open_kit();return;
   }
+  if(page==MOON_BOARD) { moon_button(b);return; }
   if(page==POST_DESK) { sign_button(b);return; }
   if(page==MAP && !cur && !marking && !mineMap && b==3 && !s.loss && !down(me) &&
      selectedPlace>=POST_ROUTE && selectedPlace<PLACES) {
@@ -886,7 +903,7 @@ static void key(SDL_Scancode k) {
     if(kitDesk.open) { button(8);break; }
     if (page==PLAY && !client && listenfd<0 && !training && !sky.active && !s.loss) {
       if (builder.on) leave_build(); else open_palette();
-    } else if (page==TIDE_LOG || page==COVE_LOG || page==POST_DESK || page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
+    } else if (page==TIDE_LOG || page==COVE_LOG || page==MOON_BOARD || page==POST_DESK || page==PAUSED || page==FIELD_LENS || page==PLANS || page==PALETTE || page==MY_PLANS || page==BELTS) button(8);
     break;
   case SDL_SCANCODE_Z:
   case SDL_SCANCODE_Y:
@@ -951,7 +968,7 @@ static void key(SDL_Scancode k) {
       next.bits |= FLY;
     break;
   case SDL_SCANCODE_R:
-    if (page==PLANS || page==PAUSED || page==STUDIO || kitDesk.open) trigger_edge(0);
+    if (page==PLANS || page==PAUSED || page==STUDIO || page==COPY_SLOT || kitDesk.open) trigger_edge(0);
     if (page==MAP) atlas_herd();
     if (page == PLAY)
       next.bits |= USE;
@@ -1282,7 +1299,7 @@ static int game(int argc, char **argv) {
         next=(Cmd){.slot=-1};
         continue;
       }
-      if (!client && listenfd < 0 && (page != PLAY ||
+      if (!client && listenfd < 0 && ((page != PLAY && !(page==MOON_BOARD && board_live())) ||
           (down(me) && next.op!=RESPAWN && !s.loss))) continue;
       Cmd c = next;
       next = (Cmd){.slot = -1};
@@ -1333,6 +1350,7 @@ static int game(int argc, char **argv) {
       if(!practice_input(&c)) continue;
       if (page==PLAY && draftMode) draft_action(p,&c);
       cart_controls(&c,trigger[0] || k[SDL_SCANCODE_R] || (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK));
+      if(c.op==MOON_PLAY) c=(Cmd){.op=MOON_PLAY,.item=c.item,.slot=-1,.surface=c.surface};
       if(c.op==PREPARE_KIT)
         c=(Cmd){.op=PREPARE_KIT,.item=c.item,.slot=-1,.surface=c.surface,.design=c.design};
       if(c.op==HOST_VISIT)
@@ -1462,6 +1480,7 @@ static int game(int argc, char **argv) {
     port_feedback(page==PLAY || client || listenfd>=0);
     gate_feedback(page==PLAY || client || listenfd>=0);
     combat_feedback(page==PLAY || client || listenfd>=0);
+    floor_feedback();
     if(page==STUDIO) studio_reply(now);
     if(page==GUESTBOOK) room_reply(now);
     soundtrack();

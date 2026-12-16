@@ -140,7 +140,10 @@ static void copy_panel(void) {
   text(154,37,occupied==PRIMARY ? DIM : PINK,1,"%02d %s    DAY %d",slot,slot_state(),min(info.days,99999)+1);
   panel(9,49,134,134);
   for(int y=0;y<128;y++) memcpy(&pixels[y+52][12],slotMap[y],sizeof slotMap[y]);
-  text(12,190,DIM,1,"SOURCE   %s",modes[info.mode]);
+  if(info.far.layout && !info.hollow.built)
+    harbor_button(10,189,"L2",copyHollows ? "ADD HOLLOWS   ON" : "ADD HOLLOWS  OFF",copyHollows ? TEAL : GOLD);
+  else if(info.hollow.built || (copyLayout && !info.far.layout)) text(12,191,TEAL,1,"HOLLOWS INCLUDED");
+  else text(12,190,DIM,1,"SOURCE   %s",modes[info.mode]);
   box(150,49,160,34,0x25455a);
   box(150,49,3,34,free ? TEAL : PINK);
   text(159,55,GOLD,1,"COPY TO SLOT");

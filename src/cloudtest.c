@@ -6,7 +6,7 @@
 static void old_coast(void) {
   slot=1;
   assert(!openworld(basepath,slot,0,905411));
-  assert(expand_world_kind(1,LONG_DAYS,false));
+  assert(expand_world_kind(1,LONG_DAYS,false,false));
   assert(!harbors() && W==256);
   strcpy(s.name,"SKYWATCH");
   s.p[1].inv[BRICK]=83;

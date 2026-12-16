@@ -91,7 +91,7 @@ static void setup_panel(void) {
   static const char *normal[]={"COMPACT","NATURAL","6 MIN","STANDARD","NORMAL","A"};
   static const char *option[]={"","CLEAR","12 MIN","BUILDER","FIERCE","A"};
   static const char *tip[]={
-    "THREE NEW ISLANDS AND NINE LIGHT TRIALS",
+    "THREE ISLANDS   NINE TRIALS   NINE PUZZLES",
     "CLEAR SKIES DISABLE STORMS AND FOG",
     "SLOW THE SUN AND MARKET CLOCK",
     "START WITH A DRILL, PIE, PLANKS AND LAMPS",

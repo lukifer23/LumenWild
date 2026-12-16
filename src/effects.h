@@ -52,7 +52,7 @@ static Arrangement song_source(int track) {
 }
 static void soundtrack(void) {
   static int last = -1, night = -1, playing = -1;
-  int playingWorld = page == PLAY && !(sky.active && (sky.paused || sky.over));
+  int playingWorld = (page == PLAY || page==MOON_BOARD) && !(sky.active && (sky.paused || sky.over));
   bool atCamp = page==RAIL_BOOK || page==OUTINGS || page==COMPANIONS || page==TIDE_LOG || page==PORT_LOG || page==PLANS || page==PALETTE || page==MY_PLANS ||
                 (page==NAME_ENTRY && savefile[0]) || page==FIELD_LENS || page == PAUSED || page==REST || page==GUARDIANS || page == BAG || page == BOOK ||
                 page == VAULT || page == GEAR || page==CHARMS || page == STYLE || page == TALK || page==COOKBOOK || page == MAP ||
@@ -88,6 +88,14 @@ static void soundtrack(void) {
       wind=sound*(kind==GLACIER ? 7 : 4);
     } else if (s.cloud.gust[me]) wind+=sound*6;
     if (showers() && pos.y+1.57f<24) drops=sound*(outside ? (storm()?3:2) : 1);
+  }
+  if(playingWorld && s.hollow.built && inside_hollow(&s,idx(fl(p->pos.x),fl(p->pos.y),fl(p->pos.z)))) {
+    int i=shore_id(fl(p->pos.x),fl(p->pos.z));
+    place=CAVERN;
+    track=moon_stars(&s,i)==3 ? MOON_CHORUS : MOON_HALL;
+    wind=drops=0;
+    volume=sound/2;
+    activeBox=-1;
   }
   bool dive=playingWorld && get(eyes(self()))==SEA;
   if (dive) { volume=0; wind=0; drops=0; }
@@ -635,7 +643,9 @@ static void garden_calls(void) {
 // Adopt saved/host state before accepting input. The last swing, hit
 // and hurt indicators can still be visible without replaying their sound
 // or carrying particles across islands with the same world clock.
+#include "moonfx.h"
 static void resume_combat(void) {
+  hush_hollows();
   memset(motes,0,sizeof motes);
   memset(wispPoses,0,sizeof wispPoses);
   watch_wisps(true);

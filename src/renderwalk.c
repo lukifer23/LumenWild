@@ -14,17 +14,18 @@ static int render_entry(int,char **) __attribute__((unused));
 #include "reefstress.h"
 #include "poststress.h"
 #include "watchstress.h"
+#include "moonstage.h"
 
 enum { ROTATE, MARKET, DOWNSTAIRS, UPSTAIRS, HEARTH, LAGOON_VIEW, STORM_VIEW, RIDGE_VIEW,
        TANKS, TANK_NIGHT, TANK_NEAR, TANK_FAR, BUILDER, FACADE, DEN_VIEW, PIER_VIEW,
        CLOUD_VIEW, MAIL_DRIVER, MAIL_CHASE, MAIL_PAIR, MAIL_SURFACE, MAIL_SKY_PAIR,
        YARD_FIRST, TRAIL_ROAD=YARD_FIRST+YARD_GAME, TRAIL_BELL, TRAIL_SEARCH, LIGHT_DOOR, LIGHT_LIMIT_VIEW,
-       HALL_SURFACE, HALL_AMBER, HALL_TIDE, HALL_LOOM, LODGE_CAST, LODGE_COAT, RUN_FIRST, RUN_CHASE, GATHER_VIEW, BILL_VIEW, COVE_FIRST, SIGN_FIRST=COVE_FIRST+REEF_VIEWS, LAMP_FIRST=SIGN_FIRST+SIGN_VIEWS, VIEW_COUNT=LAMP_FIRST+LAMP_VIEWS, FRAMES=64 };
+       HALL_SURFACE, HALL_AMBER, HALL_TIDE, HALL_LOOM, LODGE_CAST, LODGE_COAT, RUN_FIRST, RUN_CHASE, GATHER_VIEW, BILL_VIEW, COVE_FIRST, SIGN_FIRST=COVE_FIRST+REEF_VIEWS, LAMP_FIRST=SIGN_FIRST+SIGN_VIEWS, GLASS_FIRST=LAMP_FIRST+LAMP_VIEWS, VIEW_COUNT=GLASS_FIRST+GLASS_VIEWS, FRAMES=64 };
 static const char *cases[]={
   "camp","market","descent","ascent","dusk","reef","storm","flight",
   "glass","night","near","far","wide","plan","den","pier","harbor","driver","chase","pair","viaduct","sky-pair",
   "plain","pump","rain","festival","tray","bank","mills","stages","face","lights","notes","detour","sun-arch","192-lamps",
-  "vault-surface","amber","twin-tide","star-loom","lodge","innkeeper","bell-run","skyrunner","gather","receipt",REEF_LABELS,SIGN_LABELS,LAMP_LABELS};
+  "vault-surface","amber","twin-tide","star-loom","lodge","innkeeper","bell-run","skyrunner","gather","receipt",REEF_LABELS,SIGN_LABELS,LAMP_LABELS,GLASS_LABELS};
 _Static_assert(LEN(cases)==VIEW_COUNT,"one label per scene");
 
 static void enter_scene(int i) {
@@ -36,7 +37,8 @@ static void enter_scene(int i) {
   third=i==MARKET || i==STORM_VIEW || i==RIDGE_VIEW;
   pattern=SINGLE;tracking=0;walkRoute.state=WALK_IDLE;
   kitPin=(BuildPin){0};
-  if(i>=LAMP_FIRST) watch_setup(i-LAMP_FIRST);
+  if(i>=GLASS_FIRST) stage_hollow(i-GLASS_FIRST);
+  else if(i>=LAMP_FIRST) watch_setup(i-LAMP_FIRST);
   else if(i>=SIGN_FIRST) waymark_setup(i-SIGN_FIRST);
   else if(i>=COVE_FIRST) reef_setup(i-COVE_FIRST);
   else if(i>=GATHER_VIEW) supply_setup(i==BILL_VIEW);
@@ -99,6 +101,11 @@ static void enter_scene(int i) {
   }
 }
 static void move_camera(int scene,int frame) {
+  if(scene>=GLASS_FIRST) {
+    s.tick=galleryTick+frame*30/55;
+    hollow_turn(scene-GLASS_FIRST,2*PI*frame/FRAMES);
+    return;
+  }
   if(scene>=LAMP_FIRST) {
     s.tick=6600+frame*30/55;
     watch_turn(scene-LAMP_FIRST,2*PI*frame/FRAMES);
@@ -333,5 +340,5 @@ int main(int argc,char **argv) {
   if(check)closeups();
   stop_worker();
   SDL_Quit();
-  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights, prism vaults, all four Lodge guests, eight race bells, gathering, bulk review, the cove, underwater dash, Cove Log, signed posts, lettering, directory and all four Lantern Watch courts\n",VIEW_COUNT*FRAMES);
+  if(check)printf("PASS %d views including stairs, flight, storm, aquariums, plans, railways and kitchens, matching color and depth with trail lights, prism vaults, all four Lodge guests, eight race bells, gathering, bulk review, the cove, underwater dash, Cove Log, signed posts, lettering, directory, four Lantern Watch courts, the Moonwing Hollows and ore scout\n",VIEW_COUNT*FRAMES);
 }

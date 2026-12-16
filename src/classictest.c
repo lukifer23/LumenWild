@@ -37,7 +37,7 @@ static void prove_routes(int runs) {
     D seed=pass==0 ? 1702 : hash(pass)%1000000;
     int stage=pass%6,features=(int[]){0,1,3,7,15,15}[stage];
     fixture_world(seed,features,stage==5,stage==5);
-    if(pass&1) assert(expand_world(1+pass%GEOLOGIES,0));
+    if(pass&1) assert(expand_world_kind(1+pass%GEOLOGIES,0,true,false));
     State t=s;
     memcpy(work,world,SZ);
     assert(!restore_trails(&t,work,available_trails(&s),NULL) && valid(&t));
@@ -182,7 +182,7 @@ static void progress(void) {
   put(40,18,66,READY);
   put(54,GROVE_Y,DIG_Z,AIR);
   put(px[0],21,56,WOOL);
-  assert(expand_world(2,0));
+  assert(expand_world_kind(2,0,true,false));
   put(241,44,174,JADE);
   s.p[1].inv[WOOL]=17;
   s.p[2].pos=v(247.5f,30,167.5f);
@@ -210,9 +210,9 @@ static void classic_photo(const char *name) {
 }
 static void saved_generations(void) {
   static const int expected[]={2008,2016,2084,2196,2260,2388,2488,2500,2516,2704,
-                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416};
+                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564};
   _Static_assert(LEN(expected)==LEN(save_formats),"check every saved prefix");
-  const char *tags="456789ABCDEFGHIJKLMNOP";
+  const char *tags="456789ABCDEFGHIJKLMNOPQ";
   for(int i=0;i<LEN(expected);i++) {
     D magic=((D)tags[i]<<24)|0x004e574cU;
     assert(magic==save_formats[i].magic && state_size(magic)==expected[i]);
@@ -226,7 +226,7 @@ static void saved_generations(void) {
     if(magic>=BRACE_MAGIC) s.brace[0].worn=1;
     if(magic==RUN_MAGIC) s.runs.built=1;
     if(magic>=REEF_MAGIC) { assert(settle_cove(0));s.reef.home=1;s.reef.site[0][0]=0; }
-    if(magic==MAGIC) {
+    if(magic>=POST_MAGIC) {
       put(66,24,70,BOARD);put(66,25,70,BOARD);put(66,26,70,LAMP);
       s.posts[11]=(TrailPost){paw_tile(66,24,70),3,"OLD QUAY",7,8,4,2};
     }
@@ -236,6 +236,7 @@ static void saved_generations(void) {
       set_pitch(s.songs+PLANK_SONG,REED_LEAD,31,7);
     }
     if(magic>=LIGHT_MAGIC) { s.lightworks=HAS_LIGHTWORKS;put(73,20,69,BEND_S); }
+    if(magic==MAGIC) assert(expand_world(1,0));
     s.p[1].inv[ICE]=31;
     s.vault[WOOL]=55;
     D sum=fixture_file(i+30,PRIMARY,magic),before=digest(world,SZ);
@@ -299,7 +300,7 @@ static void controller_copy(void) {
   assert(sky==skyRevision && revision==terrainRevision);
   classic_photo("independent-copy");
   button(0);
-  assert(page==PLAY && W==256 && committedHeader.magic==TRAIL_MAGIC && !movedOnLoad);
+  assert(page==PLAY && W==256 && s.hollow.built && committedHeader.magic==MAGIC && !movedOnLoad);
   assert(s.trails==(ALL_TRAILS^ADD_LAGOON) && !s.lagoon && at(64,18,71)==GLASS);
   assert(s.p[1].inv[STAR]==20 && s.vault[ROSE]==43 && s.court[3] && has_line(&s));
   assert(terrain_style(&s)==VALE && valid_tanks(&s,world) && valid_line_blocks(&s,world));

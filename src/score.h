@@ -4,7 +4,7 @@
 enum { EIGHTH = 6615, TABLE = 2048 };
 static float waveTable[TABLE];
 static D tuning[96];
-enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, RAIL_SONG=HARBOR_SONG+THEMES, WATCH_BUILD, WATCH_PATROL, WATCH_DANGER, REGIONS };
+enum { ISLES, WEST, EAST, CAVERN, COAST, RIDGE, CARILLON, FESTIVAL, COURT_SONG, HARBOR_SONG, RAIL_SONG=HARBOR_SONG+THEMES, WATCH_BUILD, WATCH_PATROL, WATCH_DANGER, MOON_HALL, MOON_CHORUS, REGIONS };
 static int region;
 static int scoreLevel, afterDark, inWorld;
 static int scorePeak, fxPeak;
@@ -56,6 +56,29 @@ static void play_beat(int step) {
   // letting sustained notes from the last bar decay through the same room.
   static int scene;
   if (!beat) scene=region;
+  // "Glass Garden". Alternating plucked notes and a low sustained
+  // fifth. The colony takes the high part after the third floor lights.
+  if(scene==MOON_HALL || scene==MOON_CHORUS) {
+    static const U rootNote[]={38,38,43,43,35,35,33,33,38,38,42,42,43,40,33,38};
+    static const U notes[][8]={
+      {74,0,0,76,78,0,0,69}, {71,0,0,0,67,0,69,0},
+      {66,0,71,0,0,74,0,0}, {76,0,0,69,0,64,0,0},
+      {78,0,76,0,74,0,0,0}, {73,0,0,69,71,0,69,0},
+      {67,0,71,0,76,0,0,74}, {0,73,0,69,74,0,0,0}
+    };
+    int root=rootNote[bar],key=notes[(bar/2+4*reprise)%8][second ? 7-beat : beat];
+    bool chorus=scene==MOON_CHORUS;
+    if(!beat) {
+      note(0,root+12,8*EIGHTH,2240,2200,0);
+      note(1,root+19,8*EIGHTH,2550,1320,0);
+    }
+    if(!(beat&3)) note(2,root+(beat ? 7 : 0),4*EIGHTH,477,1820,1);
+    if(key) note(3+beat%4,key,4*EIGHTH,160,3260,5);
+    if(beat==2 || beat==6) note(7,root+(beat==2 ? 24 : 19),2*EIGHTH,115,1920,3);
+    if(chorus && key) note(8+beat%3,key+12,3*EIGHTH,820,2070,6);
+    if(chorus && (beat==1 || beat==5 || beat==7)) note(11,root+31,EIGHTH,108,1220,3);
+    return;
+  }
   // "Keep the Fire". A hollow fifth answers the struck brass motif.
   // Share one harmony and clock so the preparation, chase and last
   // two lights can change orchestration on any bar without a restart.

@@ -20,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -42,7 +42,8 @@ static int pattern, tracking, crewCheck, lastShownDeath=-1;
 // Reserve the top half of a local route byte for the moving targets.
 // The beacon keeps its original code so its Atlas toggle is shared.
 enum { LINE_ROUTE=127, TRIP_ROUTE=128, VISIT_ROUTE=LINE_ROUTE-DISHES, VAULT_ROUTE=VISIT_ROUTE-HALLS,
-       SHELL_ROUTE=VAULT_ROUTE-COVES*(YOUNG+1) };
+       SHELL_ROUTE=VAULT_ROUTE-COVES*(YOUNG+1), HOLLOW_ROUTE=SHELL_ROUTE-SHORES };
+static bool tracks_hollow(int n) { return (unsigned)(n-HOLLOW_ROUTE)<SHORES; }
 static bool shell_route(int n) { return (unsigned)(n-SHELL_ROUTE)<COVES*(YOUNG+1); }
 static int family_route(int n) { return (n-SHELL_ROUTE)/(YOUNG+1); }
 static int tracked_shell(int n) { return (n-SHELL_ROUTE)%(YOUNG+1); }
@@ -112,7 +113,7 @@ static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
 static D copyTrails;
-static bool copyHalls;
+static bool copyHalls,copyHollows;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -176,7 +177,7 @@ static void openpage(int i) {
   // A quick tab change or return to play must not discard a queued co-op action.
   bool preserve=(client || listenfd>=0) && ((page>=BAG && page<=VAULT) || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==BELTS) &&
                 (i==PLAY || i==GEAR || i==CHARMS || i==STYLE || i==PLANS || i==BELTS || (i>=BAG && i<=VAULT));
-  if((client || listenfd>=0) && (next.op==PREPARE_KIT || next.op==TURTLE_CALL) && i!=TITLE && i!=LOST_LINK) preserve=true;
+  if((client || listenfd>=0) && (next.op==PREPARE_KIT || next.op==TURTLE_CALL || next.op==MOON_PLAY) && i!=TITLE && i!=LOST_LINK) preserve=true;
   page = i;
   cur = i==BAG ? max(0,self()->belt[self()->slot]-1) :
         i==BOOK ? bench_focus(self()) : 0;
@@ -590,7 +591,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      D add=copyTrails|(copyHalls ? ADD_HALLS : 0);
+      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0);
       const char *error = add ?
         copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,add) : copyLine ?
         copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
@@ -610,7 +611,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -868,7 +869,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   if (!builder.on && !s.loss && !training && !challenging(me)) {
     if(pinnedRecipe>=0) recipe_hud(p,pinnedRecipe);
     else if(kitPin.kit.count && !s.runs.run[me].mode && !kit_interrupted() && target<0 && hello<0 &&
-            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM && use.action!=Y_POST && use.action!=Y_SHELL)
+            !s.anglers[me].timer && !cast && use.action!=Y_PILOT && use.action!=Y_ROOM && use.action!=Y_POST && use.action!=Y_SHELL && use.action!=Y_MOON)
       collecting=kit_hud(p,h);
   }
   if (diskFault || writer.thread) {
@@ -953,6 +954,17 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   }
   int pilot=use.action==Y_PILOT ? use.target : -1;
   if (showAction && use.action==Y_SHELL) shell_prompt(p,use.target,cursor.y>=135 ? closeY : 158);
+  else if(use.action==Y_MOON) {
+    int id=use.target;
+    char line[50];
+    MoonGame b=s.hollow.game[id];
+    static const char *way[]={"UP","RIGHT","DOWN","LEFT"};
+    if(!moon_ready(&s,id)) strcpy(line,"L2 TAKE THE LENS UPSTAIRS");
+    else if(moon_done(moonMaps+id,b)) strcpy(line,"STAR LIT   Y FLOOR MAP");
+    else if(moon_focus(p,h)!=id) strcpy(line,"Y FLOOR MAP   LOOK DOWN FOR L2");
+    else snprintf(line,sizeof line,"L2 SLIDE %s   Y FLOOR MAP",way[moon_heading(p,id)]);
+    caption(actionY,moonHue[id/3],line);
+  }
   else if (use.action==Y_ROOM) {
     int i=cot_owner(use.target);
     char line[48];
@@ -1518,7 +1530,31 @@ static void guide(void) {
        "THE LAMP LOSES TWO LIGHTS PER HIT","R2 HIT AN EMBER BEFORE IT REACHES HOME",
        "GOLD   NO DAMAGE TO THE LAMP","SILVER   KEEP AT LEAST FOUR LIGHTS",
        "BRONZE   KEEP THE LAMP LIT","BEST RESULTS STAY HERE FOR EACH CHARM",
-       "WATCH ROUNDS LEAVE ISLAND SAVES ALONE"}};
+       "WATCH ROUNDS LEAVE ISLAND SAVES ALONE"},
+      {"A GOLD STONE SLIDES UNDER THE GLASS","LOOK ALONG THE FLOOR   L2 SLIDE",
+       "Y OPENS THE FLOOR MAP","UP ALWAYS POINTS AWAY FROM THE ENTRANCE",
+       "USE THE PAD OR LEFT STICK TO AIM","A SENDS THE STONE ALL THE WAY TO A STOP",
+       "CROSS EVERY PINK FLOWER TO LIGHT IT","FINISH ON THE STAR   SLATE BLOCKS A SLIDE",
+       "X TAKES BACK ONE SLIDE   Y SHOWS A HINT","START THEN A TO RESET   B TO LEAVE",
+       "GOLD AT PAR   X TO TRACK THE NEXT FLOOR"},
+      {"THREE MOONWINGS LIVE ON THE FAR SHORES","R1 AT THE TITLE FOR A NEW WIDE WORLD",
+       "SELECT THEN L3 FOR FAR SHORES","LEFT RIGHT PICK AN ISLAND   DOWN TO SALT",
+       "Y SWITCH TO THE HOLLOW   X TAKE FERRY","FOLLOW THE ROAD TO THE MINE RAMP",
+       "R2 CUT A PATH THROUGH BOTH SALT WALLS","L2 TAKE THE LENS ON THE PEDESTAL",
+       "CONTINUE DOWN THE STAIRS BEHIND IT","FIND THE THREE DOORS   Y ON A FLOOR",
+       "THREE STARS   X GUIDES YOU TO THE FERRY"},
+      {"FREE A MOONWING BY LIGHTING THREE STARS","EACH ISLAND HAS THREE FLOORS OF ITS OWN",
+       "THE FIRST WING FINDS EXPOSED COPPER","THE SECOND ALSO FINDS SUNSTONE",
+       "LOOK BELOW Y15 FOR A FLUTTERING SCOUT","CHECK THE ORE NEXT TO ITS BRIGHT TAIL",
+       "GLASS AND STONE HIDE A VEIN","EQUIP A DRILL TO MINE SUNSTONE",
+       "THREE WINGS CUT STONE AND ORE FASTER","YOUR WHOLE CREW SHARES THESE REWARDS",
+       "R2 ON THE SURFACE ATLAS TO HIDE LIGHTS"},
+      {"NEW WIDE ISLANDS HAVE ALL NINE FLOORS","YOU CAN ADD THEM TO A COPY OF AN OLD SAVE",
+       "HIGHLIGHT THE WORLD IN WORLD SELECT","X COPY   CHOOSE AN EMPTY SLOT",
+       "COMPACT ISLAND   X CHOOSE AN ARCHIPELAGO","WIDE ISLAND   L2 TURN ADD HOLLOWS ON",
+       "A MAKES THE COPY   THE ORIGINAL STAYS","THE MINE SITES ARE CHECKED FIRST",
+       "A BUILD OR DIG IN THE WAY CANCELS IT","KEEP YOUR WORK AND TRY ANOTHER ISLAND",
+       "OPEN THE NEW SLOT AND VISIT FAR SHORES"}};
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   if(indexCursor>=0) { guide_index(cur);return; }
   guide_title(contents+guide_position(cur));

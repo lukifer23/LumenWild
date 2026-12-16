@@ -155,6 +155,39 @@ static void pass_an_actor(void) {
   assert(solve(origin,goal)==WALK_READY && walkRoute.count==8);
   puts("PASS guided detour for a visiting player and a farmer, single-file waiting and release");
 }
+// Begin at the landing with offset cuts in the salt. Exercise both
+// directions with real stick and use commands, no movement shortcuts.
+static void hollow_pilot(int i) {
+  Player *p=self();
+  tracking=HOLLOW_ROUTE+i;
+  assert(chart_destination()==task_route(i,SALT));
+  follow_path(test_goal(chart_destination()));
+  Hit h=look_at(v(shore_x(i,64,100)+.5f,10.5f,shore_z(i,64,100)+.5f));
+  assert(h.k==shore_cell(i,64,10,100) && world[h.k]==LENS);
+  act_tick((Cmd){.slot=-1,.bits=USE});
+  assert(moon_ready(&s,i*3));
+  for(int id=i*3;id<i*3+3;id++) {
+    assert(tracking==HOLLOW_ROUTE+i && next_floor(i)==id);
+    WalkGoal goal=test_goal(chart_destination());
+    assert(goal.y==6 && goal.x==shore_x(i,moon_center(id),113) &&
+           goal.z==shore_z(i,moon_center(id),113));
+    follow_path(goal);
+    assert(near_moon(p->pos)==id);
+    freeze=0;button(3);assert(page==MOON_BOARD);
+    for(int m=0;m<moonMaps[id].par;m++) {
+      button(3);button(0);
+      assert(next.op==MOON_PLAY);
+      act_tick(next);next=(Cmd){.slot=-1};
+      for(int j=0;j<MOON_SLIDE_TICKS;j++) act_tick((Cmd){.slot=-1});
+    }
+    assert(s.hollow.game[id].best==moonMaps[id].par);
+    button(2);assert(page==PLAY);
+  }
+  assert(wings(&s)==i+1 && tracking==TRACK_PLACE+CAMP);
+  follow_path(boarding_goal(p->pos));
+  assert(!p->deaths && p->hp==10 && can_call_ferry(p));
+  tracking=0;
+}
 static void outer_isles(void) {
   for(int n=0;n<GEOLOGIES;n++) {
     fresh_path(10495+hash(n)%100000);
@@ -177,10 +210,12 @@ static void outer_isles(void) {
       WalkGoal lens=test_goal(task_route(i,SALT));
       assert(lens.x==shore_x(i,64,100) && lens.z==shore_z(i,64,100));
       assert(solve(q,lens)==WALK_READY);
+      hollow_pilot(i);
       if(!n) follow_path(test_goal(task_route(i,CLIMB)));
       if(!n) follow_path(test_goal(task_route(i,TOWER)));
     }
   }
+  puts("PASS 54 gold floors using actual route lights, 18 lens pickups, each offset salt tunnel climbed back to the ferry");
   puts("PASS all six layouts, three orientations, upper spiral, open and sealed mines, shore casts and docks");
 }
 // Follow each transition as a player would. A direct needle is only a

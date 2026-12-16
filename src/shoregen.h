@@ -318,6 +318,9 @@ static void salt_mine(const Plot *g) {
   put_plot(g,64,9,100,QUAY);
   put_plot(g,64,10,100,LENS);
 }
+#include "moonpath.h"
+#include "moonwall.h"
+#include "moonrules.h"
 static void draw_shore(State *t,U *data,int i) {
   Plot g={data,i,coast_kind(t->far.layout,i),hash(t->seed+157*i+319*t->far.layout)};
   int bits=t->far.drums[i]=1+hash(g.seed)%6;
@@ -371,13 +374,14 @@ static bool expand_terrain(State *t,U *data,int layout,int rules) {
   for (int j=0;j<SHORES;j++) draw_shore(t,data,j);
   return true;
 }
-static bool expand_world_kind(int layout,int rules,bool ports) {
+static bool expand_world_kind(int layout,int rules,bool ports,bool hollows) {
   if (!expand_terrain(&s,world,layout,rules)) return false;
+  if(hollows) carve_hollows(&s,world);
   W=side_of(&s);
   bool ok=!ports || raise_ports(&s,world);
   refresh_sky();
   return ok;
 }
 static bool expand_world(int layout,int rules) {
-  return expand_world_kind(layout,rules,true);
+  return expand_world_kind(layout,rules,true,true);
 }

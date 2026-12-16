@@ -18,6 +18,12 @@ static void switch_owner(State *t,int id) {
   TRADE_SEATS(reef.lead);
   TRADE_SEATS(reef.glide);
   TRADE_SEATS(reef.rest);
+  for(int i=0;i<MOON_BOARDS;i++) {
+    MoonGame *b=t->hollow.game+i;
+    if(!b->revision) continue;
+    if(b->author==id) b->author=0;
+    else if(!b->author) b->author=id;
+  }
   for(int j=0;j<N;j++) if(t->runs.run[j].mode) t->runs.run[j].lap.seat=j+1;
   for(int j=0;j<RUN_RECORDS;j++) {
     U *seat=&t->runs.best[j].seat;

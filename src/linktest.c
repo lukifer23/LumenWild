@@ -52,6 +52,14 @@ int main(int argc,char **argv) {
   signal(SIGPIPE,SIG_IGN);
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures(); front();
+  // A different seed mirrors the floor puzzles. Send a complete,
+  // independently generated host so rejection tests world identity.
+  generate(3713,1);
+  assert(expand_world(4,FAIR_SKIES));
+  s.p[1].active=1;
+  int otherBytes=snapshot(1);
+  U *other=malloc(otherBytes);assert(other);
+  memcpy(other,packet,otherBytes);
   generate(3701,1);
   assert(expand_world(4,FAIR_SKIES));
   s.p[1].active=1;
@@ -90,12 +98,8 @@ int main(int argc,char **argv) {
   write_data((U *)&swap,16); write_data(good+16,bytes-16);
   offline(); close(fd);
   button(0); accept_guest();
-  memcpy(packet,good,bytes);
-  State other=held;
-  other.seed+=12;
-  memcpy(packet+16,&other,sizeof other);
-  assert(wrap(11,bytes-16)==bytes);
-  write_data(packet,bytes);
+  write_data(other,otherBytes);
+  free(other);
   offline(); assert(wrongWorld && strstr(notice,"DIFFERENT WORLD")); close(fd);
   show("other-host");
   button(0); accept_guest(); arrive();

@@ -42,6 +42,11 @@ static void control_tests(void) {
       for(int i=0;i<60000;i+=10) frames+=frame_due(&c,i,60000,60,true);
       assert(frames==30);
     }
+    openpage(MOON_BOARD);
+    c=(Cadence){0};
+    frames=0;
+    for(int i=0;i<550;i++) frames+=frame_due(&c,1+i*1000,55000,55,true);
+    assert(frames==(half ? 275 : 550));
     openpage(OPTIONS);
     for(int synced=0;synced<2;synced++) {
       // A quiet menu paints at 20 Hz. Even a one-tick press arriving
@@ -68,7 +73,7 @@ static void control_tests(void) {
     }
     openpage(PLAY);
   }
-  puts("PASS quiet menus at 20 Hz, taps wake on next eligible scan, burst limit at native and half sync");
+  puts("PASS quiet menus at 20 Hz, taps wake on next eligible scan, Moonwing map and burst limit at native and half sync");
   frameRate=FPS_NATIVE;
   openpage(OPTIONS);
   cur=7; button(13);

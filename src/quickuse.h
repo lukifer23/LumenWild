@@ -41,6 +41,14 @@ static D use_quote(Player *p,Hit h) {
       return (D)PLACE_TAP<<28 | (D)held<<22 | (D)h.prev;
     return 0;
   }
+  if (moon_tile(a)) {
+    int id=moon_focus(p,h);
+    // A floor tap addresses the stone rather than a particular square.
+    // Bit 23 is above the largest cell. The revision covers over 14
+    // hours of continuous rolls, even at the maximum input rate.
+    if(id>=0) return (D)MOON_PATH<<24 | (1u<<23) | (D)moon_heading(p,id)<<21 |
+                     (D)id<<17 | (s.hollow.game[id].revision&0x1ffff);
+  }
   if (a==FRUIT) return 0xd0000000u | (D)h.k | (D)self_sown(h.k)<<22;
   if(prism(a) && vault_at(h.k)==2) {
     VaultMap m=vault_map(s.seed,2);

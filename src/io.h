@@ -23,7 +23,8 @@
 #define LODGE_MAGIC 0x4d4e574cU
 #define RUN_MAGIC 0x4e4e574cU
 #define REEF_MAGIC 0x4f4e574cU
-#define MAGIC 0x504e574cU
+#define POST_MAGIC 0x504e574cU
+#define MAGIC 0x514e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -44,8 +45,9 @@ _Static_assert(offsetof(State,guests)==3616,"v21 song book");
 _Static_assert(offsetof(State,runs)==3696,"v22 lodge register");
 _Static_assert(offsetof(State,reef)==4004,"v23 bell courses");
 _Static_assert(offsetof(State,posts)==4080,"v24 turtle coves");
-_Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && sizeof(State)==4416,"v25 signed posts");
-#define WIRE_REV 48
+_Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && offsetof(State,hollow)==4416,"v25 signed posts");
+_Static_assert(sizeof(MoonGame)==16 && sizeof(State)==4564,"v26 Moonwing Hollows");
+#define WIRE_REV 49
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -121,7 +123,8 @@ static const SaveFormat save_formats[]={
   {LODGE_MAGIC,   offsetof(State,runs),"47"},
   {RUN_MAGIC,     offsetof(State,reef),"48"},
   {REEF_MAGIC,    offsetof(State,posts),"50"},
-  {MAGIC,         sizeof(State),"51"}
+  {POST_MAGIC,    offsetof(State,hollow),"51"},
+  {MAGIC,         sizeof(State),"53"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -146,7 +149,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=have_posts(state) ? MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
+  D magic=state->hollow.built ? MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
           state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
@@ -341,7 +344,7 @@ static bool valid(State *t) {
       (guide->hp>FOUND_ORE || guide->pos.x!=GROVE_X+.5f ||
        guide->pos.y!=GROVE_Y || guide->pos.z<dig_stop ||
        guide->pos.z>TRAIL_HEAD+.5f || (unsigned)guide->wait>90)) return false;
-  return valid_posts(t) && valid_families(t) && valid_run_book(t) && valid_lodgers(t) && valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
+  return valid_moons(t) && valid_posts(t) && valid_families(t) && valid_run_book(t) && valid_lodgers(t) && valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};
@@ -352,11 +355,13 @@ static bool decode(U *a, int n, State *preview, D magic) {
   int cells=volume_of(&t);
   if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work) || !valid_hall_blocks(&t,work) ||
       !valid_rooms(&t,(BlockRead){.blocks=work}) || !valid_run_tiles(&t,(BlockRead){.blocks=work}) ||
-      !valid_coves(&t,(BlockRead){.blocks=work}) || !valid_post_sites(&t,(BlockRead){.blocks=work}))
+      !valid_coves(&t,(BlockRead){.blocks=work}) || !valid_post_sites(&t,(BlockRead){.blocks=work}) ||
+      !valid_hollows(&t,work))
     return false;
   int devices=0;
   for (int i = 0; i < cells; i++)
-    if ((track_block(work[i]) && !t.runs.built) ||
+    if ((moon_tile(work[i]) && !inside_hollow(&t,i)) ||
+        (track_block(work[i]) && !t.runs.built) ||
         ((work[i]==LIGHT_CACHE || work[i]==EMPTY_CACHE) && (!has_halls(&t) || (i!=vault_prize(0,side_of(&t)) &&
           i!=vault_prize(1,side_of(&t)) && i!=vault_prize(2,side_of(&t))))) ||
         (light_part(work[i]) && (!(t.lightworks&HAS_LIGHTWORKS) || ++devices>LIGHT_LIMIT)) ||
@@ -974,8 +979,8 @@ static bool join(const char *ip, int port, int id) {
 static void merge(Cmd *d, Cmd c) {
   // A visit, batch of supplies or score is one transaction. A queued aim, use or release cannot
   // replace its contents or move its target in the same tick.
-  if(c.op==WRITE_SONG || c.op==HOST_VISIT || c.op==PREPARE_KIT) { *d=c;return; }
-  if(d->op==WRITE_SONG || d->op==HOST_VISIT || d->op==PREPARE_KIT) return;
+  if(c.op==WRITE_SONG || c.op==HOST_VISIT || c.op==PREPARE_KIT || c.op==MOON_PLAY) { *d=c;return; }
+  if(d->op==WRITE_SONG || d->op==HOST_VISIT || d->op==PREPARE_KIT || d->op==MOON_PLAY) return;
   // A release must retain the shortcuts. A second hand action in
   // the same tick cannot reinterpret a layout as a personal build.
   if(c.op==WEAR_BELT || (!c.op && d->op==WEAR_BELT)) {
@@ -1148,6 +1153,9 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     if(c.op==TURTLE_CALL) {
       if(n!=BASIC_CMD || !shell_request(c.item) ||
          (c.bits&SHELL_HANDS)) return false;
+    } else if(c.op==MOON_PLAY) {
+      if(n!=QUOTED_CMD || c.slot!=-1 || c.bits || c.dx || c.dz || c.yaw || c.pit ||
+         !valid_moon_order(c)) return false;
     } else if(c.op==PREPARE_KIT) {
       if(n!=(personal_kit(kit_from(c.item)) ? (int)sizeof c : QUOTED_CMD) ||
          c.slot!=-1 || c.bits || c.dx || c.dz || c.yaw || c.pit ||
@@ -1237,6 +1245,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     if (indexes[i]>=(D)SZ || !valid_block(a[5*i+4]) || (rail(a[5*i+4]) && !t.railway.kind)) return false;
     int k=indexes[i];
     int after=a[5*i+4],before=world[k];
+    if(moon_tile(after) || inside_hollow(&s,k)) return false;
     if(!hall_change(k,before,after)) return false;
     if(vault_at(k)>=0) hallEdits=true;
     if(track_block(after) && !t.runs.built) return false;
@@ -1269,7 +1278,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     }
   }
   if((s.runs.built && !t.runs.built) || (s.runs.medals&~t.runs.medals) || !valid_run_tiles(&t,pending) ||
-     !posts_continue(&t) || !valid_post_sites(&t,pending) ||
+     !moons_continue(&t) || !posts_continue(&t) || !valid_post_sites(&t,pending) ||
      !family_continues(&t) || !valid_coves(&t,pending) ||
      !valid_carriages(&t,pending) || !valid_rooms(&t,pending)) return false;
   for (int j=0;j<TANK_LIMIT;j++) if (t.tides.tank[j]) {
@@ -1367,7 +1376,7 @@ static void pump(void) {
 static void transmit(Cmd c) {
   if (!joined)
     return;
-  int bytes=c.op==PREPARE_KIT ? (personal_kit(kit_from(c.item)) ? (int)sizeof c : QUOTED_CMD) :
+  int bytes=c.op==MOON_PLAY ? QUOTED_CMD : c.op==PREPARE_KIT ? (personal_kit(kit_from(c.item)) ? (int)sizeof c : QUOTED_CMD) :
             c.op==HOST_VISIT ? VISIT_CMD : c.op==WRITE_SONG ? SONG_CMD : c.op==WEAR_BELT ? BELT_CMD :
             c.bits&PERSONAL_PLAN ? (int)sizeof c : c.bits&QUOTED_USE ? QUOTED_CMD : BASIC_CMD;
   memcpy(packet+16,&c,bytes);

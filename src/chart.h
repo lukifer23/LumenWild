@@ -3,7 +3,7 @@
 // is sent to the host. Keep map controls independent of the journal tabs.
 enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, POST_ROUTE=GUEST_ROUTE+LODGERS, PLACES=POST_ROUTE+POSTS };
 typedef struct { int x,z; D color; const char *name; } Place;
-_Static_assert(TRACK_PLACE+PLACES<=SHELL_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
+_Static_assert(TRACK_PLACE+PLACES<=HOLLOW_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
 static bool marking, mineMap, chartZoom;
 static int chartX,chartZ,chartScale=1;
@@ -26,7 +26,19 @@ static int next_parcel(void) {
   }
   return id;
 }
+static int next_floor(int i) {
+  for(int j=0;j<3;j++) if(!s.hollow.game[i*3+j].best) return i*3+j;
+  return i*3;
+}
+static bool active_hollow(int n) {
+  return tracks_hollow(tracking) && s.hollow.built &&
+         n==LANDMARK_ROUTE+(tracking-HOLLOW_ROUTE)*TASKS+SALT;
+}
 static Place shore_place(int i,int task) {
+  if(task==SALT && tracking==HOLLOW_ROUTE+i && moon_ready(&s,3*i)) {
+    int floor=next_floor(i),u=moon_center(floor);
+    return (Place){shore_x(i,u,113),shore_z(i,u,113),moonHue[i],moonMaps[floor].name};
+  }
   int u=task==CLIMB ? 28 : task==PRISMS ? 100 : 64;
   int d=task==SALT ? 100 : task<0 ? 12 : 64;
   Coast coast=coasts[coast_kind(s.far.layout,i)];
@@ -158,8 +170,8 @@ static WalkGoal atlas_goal(int n,Place pt) {
     int i=shore_id(pt.x,pt.z);
     int u=shore_u(i,pt.x,pt.z),d=shore_d(i,pt.x,pt.z);
     WalkGoal wall;
-    if(d==100 && salt_barrier(i,&wall)) return wall;
-    y=d==12 ? 16 : d==100 ? 9 : u==28 ? 35 : 20;
+    if ((d==100 || d==113) && salt_barrier(i,&wall)) return wall;
+    y=d==12 ? 16 : d==100 ? 9 : d==113 ? 6 : u==28 ? 35 : 20;
   } else switch(n) {
     case LAST_FALL: y=s.lastFall[me].y;break;
     case PARCELS:
@@ -194,6 +206,7 @@ static WalkGoal boarding_goal(V q) {
   return (WalkGoal){shore_x(i,64,d),pier ? 16 : 20,shore_z(i,64,d),1};
 }
 static int chart_destination(void) {
+  if(tracks_hollow(tracking)) return LANDMARK_ROUTE+(tracking-HOLLOW_ROUTE)*TASKS+SALT;
   if(shell_route(tracking)) { int c=family_route(tracking);return c ? OUTLAND+c-1 : PIER; }
   if(visit_route(tracking)) return (tracking-VISIT_ROUTE)/2 ? EAST_TOWN : WEST_TOWN;
   if(tracking==LINE_ROUTE || vault_route(tracking)) return CAVES;
@@ -301,7 +314,7 @@ static void chart_input(int dy,int dx,int ok,int back,int tab) {
     markX=pt.x; markZ=pt.z;
     marking=true;
   } else if (tab) {
-    tracking=tracking==TRACK_PLACE+selectedPlace ? 0 : TRACK_PLACE+selectedPlace;
+    tracking=tracking==TRACK_PLACE+selectedPlace || active_hollow(selectedPlace) ? 0 : TRACK_PLACE+selectedPlace;
   } else if (dy) change_place(dy);
 }
 static void chart_special(int b) {
@@ -420,7 +433,7 @@ static void chart(void) {
     box(u,w-(b>0 ? 2 : 0),1,3,WHITE);
   }
   text(161,38,DIM,1,"L1 R1  DESTINATION");
-  text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : pt.name);
+  text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : active_hollow(selectedPlace) ? "MOONWING HOLLOW" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
   if(!marking && selectedPlace>=POST_ROUTE) {
@@ -454,7 +467,11 @@ static void chart(void) {
           selectedPlace-OUTLAND : (selectedPlace-LANDMARK_ROUTE)/TASKS;
     text(161,89,GOLD,1,"%s",i<0 ? isles[s.far.layout-1] : coasts[coast_kind(s.far.layout,i)].name);
     if (i<0) text(161,102,WHITE,1,"LIGHTHOUSES  %d/3",three_count(s.far.lights));
-    else text(161,102,WHITE,1,"LENSES %d/3   %s",three_count(s.far.trials[i]),
+    else if(active_hollow(selectedPlace)) {
+      if(!moon_ready(&s,3*i)) text(161,102,WHITE,1,"FIRST  SALT MINE LENS");
+      else if(moon_stars(&s,i)==3) text(161,102,moonHue[i],1,"MOONWING FREED");
+      else text(161,102,moonHue[i],1,"%s   %d/3",pt.name,moon_stars(&s,i));
+    } else text(161,102,WHITE,1,"LENSES %d/3   %s",three_count(s.far.trials[i]),
          s.far.lights&(1<<i) ? "LIT" : "UNLIT");
     text(161,119,TEAL,1,"Y FERRIES AND TRIALS");
   } else if (!marking && selectedPlace==LAST_FALL) {
@@ -491,7 +508,7 @@ static void chart(void) {
       "ONE PERSONAL WAYPOINT PER ISLAND");
   } else {
     text(-1,183,TEAL,1,"X %s    A PLACE WAYPOINT    B BACK",
-         tracking==TRACK_PLACE+selectedPlace ? "UNTRACK" : "TRACK");
+         tracking==TRACK_PLACE+selectedPlace || active_hollow(selectedPlace) ? "UNTRACK" : "TRACK");
     bool animals=false;
     for(int i=0;i<HERD;i++) animals|=grazer_id(i);
     text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    %s",animals ? "L2 GRAZERS" : "UP DOWN PICK");
@@ -501,7 +518,7 @@ static void chart(void) {
 }
 static void bearing(Player *p,Place t) {
   if (!t.name) return;
-  WalkGoal goal=atlas_goal(tracking==LINE_ROUTE ? CAVES : tracking-TRACK_PLACE,t);
+  WalkGoal goal=atlas_goal(tracks_hollow(tracking) ? chart_destination() : tracking==LINE_ROUTE ? CAVES : tracking-TRACK_PLACE,t);
   bool salt=goal.x!=t.x || goal.z!=t.z;
   WalkCue cue=walk_toward(p,v(goal.x+.5f,goal.y,goal.z+.5f),goal.reach);
   float angle=cue.turn;

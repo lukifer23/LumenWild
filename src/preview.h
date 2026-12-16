@@ -33,6 +33,7 @@ static void preview(Player *cam) {
   if (p->mine || s.loss || p->cool || stroke.intent)
     return;
   Hit h = build_hit(p,aim(p),pattern);
+  if(!builder.on && inside_hollow(&s,h.k)) return;
   if(!builder.on && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W)) return;
   if (!builder.on && h.k>=0 && line_reservation(h.k%W,h.k/(W*W),h.k/W%W)) return;
   if (cast_cell(p,h)>=0 || attack_target(p,h)>=0 || (mining && punch)) return;

@@ -69,7 +69,7 @@ static void sign_haven(void) {
   assert(signDesk.mode==POST_ERASE);
   post_shot("c-erase");
   button(1);button(1);assert(page==PLAY && s.posts[0].base==signBase);
-  assert(savegame() && committedHeader.magic==MAGIC && remember_route());
+  assert(savegame() && committedHeader.magic==POST_MAGIC && remember_route());
   closeworld();
   assert(openworld(basepath,1,1,1701)==1 && !badmain);
   restore_route(false);openpage(PLAY);
@@ -161,7 +161,7 @@ static void sign_changes(void) {
   button(3);button(8);button(0);
   assert(!post_guard(k) && change(k,AIR));
   assert(!sign_post(p,&edit));
-  assert(savegame() && committedHeader.magic==MAGIC);
+  assert(savegame() && committedHeader.magic==POST_MAGIC);
   closeworld();
   assert(openworld(basepath,1,1,0)==1 && !post_total() && s.posts->revision==5);
   closeworld();
@@ -232,7 +232,7 @@ static void old_checkpoint(void) {
   for(int large=0;large<=1;large++) {
     front();slot=3+large;
     assert(!open_snapshot(basepath,slot,1,1701,0,0,true));
-    if(large) assert(expand_world(2,0));
+    if(large) assert(expand_world_kind(2,0,true,false));
     openpage(PLAY);await_ground();
     signBase=build_post(64,69);
     assert(settle_cove(0));
@@ -248,7 +248,7 @@ static void old_checkpoint(void) {
     f=fopen(archive,"r");assert(f);
     char word[10]={0};assert(fread(word,1,9,f)==8 && !strcmp(word,"separate") && !fclose(f));
     assert(!unlink(archive));
-    assert(begin_autosave() && finish_write(true)==1 && !diskFault && committedHeader.magic==MAGIC);
+    assert(begin_autosave() && finish_write(true)==1 && !diskFault && committedHeader.magic==POST_MAGIC);
     assert(loadfile(archive,&onDisk)==1 && !memcmp(&prior,packet,sizeof prior) && !have_posts(&onDisk));
     closeworld();
     assert(openworld(basepath,slot,1,0)==1 && W==(large ? 256 : 128) && s.reef.visited && post_total()==1);

@@ -150,7 +150,7 @@ static void rescue_midway(void) {
   assert(t.reef.lead[0].child==11 && t.reef.lead[1].child==3 && valid(&t));
   switch_owner(&t,1);
   assert(!memcmp(&t.reef,&s.reef,sizeof reef));
-  assert(savegame() && committedHeader.magic==REEF_MAGIC);
+  assert(savegame() && s.hollow.built && committedHeader.magic==MAGIC);
   reef=s.reef;
   closeworld();
   assert(openworld(basepath,2,1,0)==1 && !s.p[1].active && !movedOnLoad);
@@ -499,7 +499,7 @@ static void rescue_archive(void) {
     front();slot=4+large;
     assert(!open_snapshot(basepath,slot,0,20637,0,0,true));
     openpage(PLAY);
-    if(large) assert(expand_world(3,0));
+    if(large) assert(expand_world_kind(3,0,true,false));
     s.runs.built=1;
     assert(valid(&s) && savegame() && committedHeader.magic==RUN_MAGIC);
     Head prior=committedHeader;

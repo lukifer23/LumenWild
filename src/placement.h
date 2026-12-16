@@ -94,6 +94,7 @@ static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
   return NULL;
 }
 static const char *reserved_site(int x,int y,int z) {
+  if(s.hollow.built && inside(x,y,z) && inside_hollow(&s,idx(x,y,z))) return "MOONWING HOLLOW   KEEP CLEAR";
   if(in_halls(x,y,z)) return "PRISM VAULTS   KEEP CLEAR";
   if (port_of(&s,x,y,z)>=0) return "SKY PORT - KEEP CLEAR";
   if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
@@ -633,7 +634,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   return plan;
 }
 static bool build_surface(int face) {
-  return !(face==RUN_CLOCK || face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
+  return !(moon_tile(face) || face==RUN_CLOCK || face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
 }
 static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock) {
   int a = p->belt[p->slot];

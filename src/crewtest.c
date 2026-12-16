@@ -216,6 +216,7 @@ static void host_process(const char *out) {
 #include "kitlink.h"
 #include "shelllink.h"
 #include "postlink.h"
+#include "mooncrew.h"
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<550 && !mkdir(argv[1],0700));
   for(int j=0;j<N;j++) peers[j].fd=-1;
@@ -240,4 +241,5 @@ int main(int argc,char **argv) {
   kit_link(argv[1]);
   cove_link(argv[1]);
   post_link(argv[1]);
+  hollow_link(argv[1]);
 }
