@@ -11,15 +11,78 @@ sh src/build.sh desktop
 
 [Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
 [Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#lantern-watch-52) ·
-[Console measurements](VALIDATION.md#lantern-watch-on-tekko)
+[Release checks](VALIDATION.md#moonwing-hollows-53) ·
+[Console measurements](VALIDATION.md#moonwing-hollows-on-tekko)
+
+## Moonwing Hollows · 5.3
+
+![The salt mine, three puzzles and a freed Moonwing](measurements/moonwing-hollows-5.3.png)
+
+[Watch the round trip with sound](measurements/moonwing-hollows-5.3.mp4) ·
+[See the checks](VALIDATION.md#moonwing-hollows-53)
+
+A Moonwing waits in the mine under each Far Shore. Bring its
+three stars to life and it will scout for ore on the way home. The
+first floor takes two slides at par. The last takes eleven.
+
+1. Press **R1 at the title** for an empty slot with Far Shores selected.
+   Choose Haven for a quiet first visit. In World Select you can also
+   press **X**, choose any 256 × 256 layout and press **X** to apply.
+2. At camp press **Select**, then **L3** for Far Shores. Choose East,
+   Far or South with Left and Right. Move down to Salt Mine. Press
+   **Y** to switch to Moonwing Hollow and **X** to take the ferry.
+   **A** tracks the route on foot.
+3. Follow the road past the lighthouse and down the ramp. Use **R2** to
+   cut a three-block-high doorway in each of the two salt walls. Aim at
+   the sun lens on the pedestal and tap **L2**. Walk around the pedestal
+   and down the lit steps behind it. The center door leads to the first
+   floor. The other two lead to the longer puzzles.
+4. Inside, press **Y** for the floor map. Up points away from the
+   doorway. Aim with the pad or left stick. The dotted line and
+   brackets show the stop. Press **A** to send the golden stone all the
+   way to the edge or the next slate block. Cross the pink flowers in
+   either order, then **stop on the star**. Passing over it keeps the
+   stone moving. Outside the map, aim at this room's tiles and tap
+   **L2** to slide in the direction you're facing.
+5. **Y** on the map finds a shortest next move from where you are now.
+   **X** takes back the last slide. **Start**, then **A**, restarts
+   the floor. **B** cancels a restart or returns to the mine. After
+   a clear, **X** guides you to the next dark star or back to the
+   ferry. At the lighthouse press **Select**, **L3**, **X** for home.
+
+Match par for gold. One or two extra slides earn silver. Longer
+runs earn bronze. All three count. Each floor awards 100
+score once. Your best stays on the island across retries.
+
+The first freed Moonwing hovers beside exposed copper underground.
+The second finds sunstone too. You still need a drill for sunstone.
+Look below Y15, within eight blocks, with open air in front of the ore.
+Glass and solid rock block the scout's view. **R2 on the surface
+atlas** toggles the guide lights and scout. Free all three to cut the
+time for stone, basalt, copper and sunstone roughly in half outside
+Creative. You still collect one drop per block.
+
+### Bring a saved island
+
+In World Select, highlight your slot. Press **X** to copy and choose
+an empty destination. On an older 256 × 256 island tap **L2** to turn
+**Add Hollows** on. For a compact island press **X** and choose a
+wide layout. **A** makes the copy. An existing salt lens stays collected.
+The game checks all three proposed sites. An edit or an occupant in
+the way cancels the copy and leaves the destination available.
+An existing wide world keeps its current mines until you opt in.
+
+The floor map pauses solo play between moves. A hosted island keeps
+running. Players in the same room share the stone, best runs and
+colony rewards. When two players try the same turn, the host accepts
+one move. Use the same release on both devices.
 
 ## Lantern Watch · 5.2
 
 ![Holding the lamp in standard play and Eclipse](measurements/lantern-watch-5.2.png)
 
 [Watch both runs with sound](measurements/lantern-watch-5.2.mp4) ·
-[Read the Tekko measurements](VALIDATION.md#lantern-watch-on-tekko)
+[Read the Tekko measurements](VALIDATION.md#moonwing-hollows-on-tekko)
 
 Press **X** at the title, then **Y** before your first attack. Keep the
 courtyard lamp burning through three waves. You have two minutes,
@@ -974,7 +1037,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-5.2. The host saves the building with the world. Names and the rest of
+5.3. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -1235,7 +1298,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.2 with wire revision 48. Use only a
+and waypoint. Keep all peers on 5.3 with wire revision 49. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1478,8 +1541,11 @@ records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–25. Your first signed Trail Post uses format
-25. For an upgrade in place from 7–24, the prior checkpoint is kept
+The game reads formats 4–26. Islands with Moonwing Hollows use
+format 26. New wide worlds and copies expanded to a wide layout include
+the Hollows. Older wide worlds receive them only on a separate copy.
+An island without the Hollows can still use its earlier format.
+On those islands your first signed Trail Post uses format 25. For an upgrade in place from 7–24, the prior checkpoint is kept
 as `isleN.lw.pre51-<checksum>`. Keep this file with the whole profile.
 Browsing posts or placing an unsigned stack does not require format
 25. Clearing all the signs keeps the edit history for rejoining players.
@@ -2214,7 +2280,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.2-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.3-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
@@ -2254,7 +2320,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.2 ZIP and the existing three-game launcher, follow the
+For the 5.3 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

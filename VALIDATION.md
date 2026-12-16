@@ -3696,3 +3696,93 @@ reported a mismatch. A fresh per-file comparison and a repeat of the
 original check both matched all 547 expected files, including the
 rollback. No files needed replacement. All 15 profile files matched
 the pre-install checksums after removal of the temporary test tools.
+
+## Moonwing Hollows 5.3
+
+[See six scenes on the handheld](measurements/moonwing-hollows-5.3.png) ·
+[Watch the trip with game audio](measurements/moonwing-hollows-5.3.mp4) ·
+[Find the controls](README.md#moonwing-hollows--53)
+
+Two builds produced the same `Lumenwild-5.3-Tekko.zip` with SHA-256
+`17a26b15a33abf04467809c295f5ec04ba0ad5aa12298c3b01677e4d14f21da5`.
+The desktop suite printed 560 lines beginning with `PASS`. All 77
+programs in the main test batch passed syntax checks with warnings
+treated as errors. AddressSanitizer and UndefinedBehaviorSanitizer covered
+33 programs with 215 passing checks. A first emulation run reached a test
+whose ARM executable was still compiling. Once the build finished, all
+26 Cortex-A7 programs ran under QEMU with 161 passing checks. The
+packaged game passed 24 more.
+
+### Nine rooms and three colonies
+
+* For all nine rooms, the route solver reached the goal from 400 possible
+  stops with flower states. The test independently followed every move
+  for four orientations, covering 1,600 solutions and 10,588 slides.
+  Further runs earned nine gold medals, used undo, canceled resets and
+  saved and reopened progress. The scout tests checked lines of sight,
+  drill requirements and one drop for each of 13 timed harvests.
+* A traveler followed route lights to all 18 mines in six archipelagos,
+  cut through salt at different offsets, took the lenses, earned 54
+  gold medals and walked back up each tunnel to the ferry.
+* Old wide worlds gained rooms in separate slots. The original checksums
+  stayed intact. Tests checked edits around the sites, offline crew,
+  protected terrain and recovery. The two Cortex-A7 releases each opened
+  copies of 11 profiles. The restored states and subsequent island bytes
+  matched, with zero adjusted arrivals. The library test filled all 90
+  slots and confirmed 2,238 durable checkpoints.
+* Two processes over local TCP shared the puzzle, passed control,
+  disconnected and rejoined. A stale turn failed and a repeated win
+  paid once. Both owners kept independent copies. A separate stress run
+  exercised four simulated seats on 1,024 islands over 14,848,000 ticks.
+  Two physical consoles were not tested.
+
+### Moonwing Hollows on Tekko
+
+The GA36-MB ran KMSDRM, GLES2 and ALSA at 55.13 Hz. Automated SDL
+events used the game input path with the native controller open.
+These measurements do not assess physical button travel or thumb comfort.
+
+* The first 63-stage run exposed a board idling at menu speed. After
+  switching to the gameplay cadence and drawing the current rolling
+  position, all 216 slide intervals and all 57 board intervals stayed
+  within 1.5 display scans. The longest slide interval was 19.479 ms.
+  Across 3,886 intervals including world transitions, six exceeded that
+  threshold. The trip started in a new Haven, crossed by ferry, mined
+  both walls, opened the lens, used undo, won three gold medals, saved,
+  reopened and sailed home. The mixed audio peaked at 20,671.
+* A timed repeat found a 369 ms interval on wide-world creation, 197 ms
+  entering the slot preview and 206 ms reloading the island. Among 3,956
+  consecutive in-world intervals, four exceeded 1.5 scans. The longest
+  was 37.641 ms.
+* [Display timing](measurements/display-5.3.csv) covered 31 controlled
+  scenes. Of 7,440 intervals, 7,438 took one display scan. All 1,200 in
+  the five new scenes took one. The highest paint cost there was 16.830 ms.
+* [Moving views](measurements/paint-5.3.csv) matched color and depth
+  between one and two terrain threads on each machine over 4,288 frames
+  and 200 resident close-ups. All 62 returning scenes retained the
+  handheld's 5.2 checksums. The desktop and handheld differed in 201
+  color pixels across 25 frames out of 329,318,400 pixels total. For 126
+  pixels the largest channel change was one level. All five new color
+  checksums matched. Floating-point depth checksums differ between CPUs.
+* [Packaged route](measurements/tekko-5.3.csv) matched 21 desktop captures
+  byte for byte and recorded 27,908 KiB peak RSS. Village paint at range
+  36 reached 14.143 ms at p95. Standard detail measured 18 ms median and
+  19 ms p95. High detail measured 32 ms median and 39 ms p95.
+  [Menu input](measurements/menu-5.3.csv) preserved all 128 selections
+  in order. Press to presentation reached 19.394 ms p95 on the title
+  screen and 21.677 ms p95 in Settings.
+* The package passed live placement and damaged-save fallback. Handheld
+  controller runs also passed Lantern Watch, Waymarks, Turtle Cove,
+  Build Lists, Bell Run, Lantern Lodge and Music Room. The installer
+  passed 15 rehearsals, including occupied, interrupted and damaged
+  installations.
+
+A private recovery archive preserved the 547 files from 5.2 and a
+separate copy of all 15 profile files. With only the launcher active,
+the update retained the previous release under `pre-5.3`. The installed
+game opened the title with a disposable profile, detected the GA36-MB
+controller and ALSA, then exited cleanly to the launcher. The launch,
+five-second title check and exit took 7.0 seconds together. All 555
+library files matched their expected hashes, including the rollback
+copy, and the 15 original profile files remained byte-for-byte intact.
+The temporary test folder was removed.

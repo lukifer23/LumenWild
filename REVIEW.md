@@ -26,6 +26,31 @@ The island browser still handles copying and all 90 slots.
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#build-lists-49)
 
+## What to try in 5.3
+
+[Walk to the first colony](measurements/moonwing-hollows-5.3.mp4) ·
+[See the rooms](measurements/moonwing-hollows-5.3.png) ·
+[Read the controls](README.md#moonwing-hollows--53)
+
+* Start a **Far Shores Haven**. At camp press **Select → L3**. Choose
+  the eastern Salt Mine, **Y** for Moonwing Hollow and **X** to sail.
+  Cut both salt walls and take the lens. Check that the guide turns
+  past the pedestal, down the stairs and into the center room.
+* Stand inside the door with the camera level. **Y** should show the
+  same floor and orientation you see when you face away from the door.
+  Aim, tap **A**, undo with **X**, then press **Y** for a hint. Try a
+  shot with **L2** in the room. A blocked move leaves the score alone.
+* Finish First Rise, Rose Bend and Firefall. Each earns a star, even if
+  you exceed par. Leave and resume after one slide on a later floor.
+  Check the stone, lit flowers, medals, map destination and mine walls.
+  After the third star, **X** on the solved map guides you to the ferry.
+* At Glowdeep, look for a moth by exposed copper below Y15. Step behind
+  rock or glass. The glow should disappear. After the third colony,
+  compare time spent holding **R2** and the count of ore in your pack.
+* Keep a signed world intact while adding the rooms to a separate copy.
+  With a second player, try the same slide together, then save on the
+  host and open an independent copy on the visiting device.
+
 ## What to try in 5.2
 
 [Follow the two runs](measurements/lantern-watch-5.2.mp4) ·
@@ -578,7 +603,10 @@ the world running. A stalled guest stops moving after 250 ms of silence.
 Back up the installed game and the whole profile before updating.
 Lantern Watch keeps independent profile records in `watch-a.lwc` and
 `watch-b.lwc`. It leaves the island format and wire revision unchanged.
-The 90-slot library reads formats 4–25. Signing a Trail Post uses format
+Use wire revision 49 for the Hollows. The 90-slot library reads formats
+4–26. New four-island worlds use format 26, as do copies made with
+Add Hollows. Existing islands keep their layout until you choose to
+expand a copy. On those earlier islands, signing a Trail Post uses format
 25 and keeps the previous checkpoint for rollback. On other islands,
 the first hatchling call or edit to a
 cove's water or headroom saves the family's positions in format 24
