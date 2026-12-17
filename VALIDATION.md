@@ -3850,7 +3850,7 @@ over a pseudo-terminal. Two-console co-op remains untested.
 
 ## 2026-12-17 · Lumenwild 5.4 · Learn to Play and Tekko controls
 
-The hardware was disconnected. This pass covers Linux desktop SDL,
+The initial build pass ran without the handheld. It covers Linux desktop SDL,
 loopback networking and the ARM build. The title shows **5.4** and
 **L1 Learn to Play**. Previous hardware results apply to their recorded
 versions.
@@ -3902,16 +3902,41 @@ contains two offline guides and 15 screenshots.
   and `/home/player/.local/lumenwild-learn` for isolated testing. Its
   manifest and ZIP integrity passed. No console files were changed.
 
-### Next handheld pass
+<a id="handheld-54"></a>
 
-Check the idle device identity and supervisor, then run verify and single
-before play. Use Settings → Y → Y to check the printed button labels
-and triggers one at a time. Press Y to finish and check both stick centers. Check that tapping Select opens the atlas once,
-holding it shows the shoulder actions, and neither shortcut moves a belt
-slot. Release Select before L1 during a sprint and reverse the order on
-the next attempt. Check the lens and palette from pause, and the ferry
-and zoom from the atlas. Try short presses between frames and suspend
-while holding Select. Save and Leave partway through the lessons, cold
-start, then finish them. Compare frame times and memory at camp and over
-water with the previous native run. Physical comfort, sound, frame pacing
-and real serial co-op remain unverified for this build.
+### 2026-12-17 · Tekko 5.4 preview on GA36-MB A23
+
+The installed 5.3 game files matched the previous ZIP before testing.
+All seven passed their manifest again after the preview launched. The
+5.4 game binary matched the package hash above. The preview used
+`/home/player/lumenwild-learn` and a separate writable profile under
+`/home/player/.local/lumenwild-learn`. The normal launcher entry remains
+on 5.3.
+
+Both runs returned to the launcher and passed menu crafting and equipment
+checks. All 21 BMPs matched the desktop 5.4 render by SHA-256 in each run.
+Times below are frame intervals in milliseconds over 180 presentations
+per detail setting. The linked files cover the separate 16-scene route.
+
+| Terrain threads | Standard median / p95 | High median / p95 | Peak route RSS |
+| --- | --- | --- | --- |
+| [Two](measurements/tekko-5.4.csv) | 18 / 19 | 32 / 37 | 28,416 KiB |
+| [One](measurements/tekko-5.4-single.csv) | 18 / 20 | 55 / 68 | 28,700 KiB |
+
+Keep two terrain threads and standard detail for the 55.13 Hz display.
+SDL used KMSDRM, OpenGL ES 2 and ALSA. The GA36-MB Gamepad had zero
+missing required bindings. SDL reports stick buttons even though a
+physical right-stick click is unavailable.
+
+The ARM build of `lessonpad.c` with `LW_EVENT_PAD` drove the tutorial
+through SDL in a disposable profile. All 22 steps passed, including
+the Camp Tools photo route, and the test reopened the saved inventory
+and photo. The normal 5.4 game then launched with the detected gamepad.
+
+### Remaining hands-on checks
+
+Use Settings → Y → Y to compare the printed buttons with Last Press.
+Try releasing Select before L1 and in the opposite order while sprinting.
+Check that neither shortcut changes belt slots. Test suspend while
+holding Select and resume a lesson after a cold start. Physical comfort,
+speaker quality and two-console co-op still need a hands-on session.

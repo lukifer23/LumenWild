@@ -13,8 +13,8 @@ complete six journal deeds to fly over what you built.
 
 Version 5.4 adds playable camp lessons, a controller test and a Camp Tools
 menu. The [Tekko update guide](launcher/TEKKO.md#before-updating) covers
-installing over an existing three-game setup. The latest physical console
-measurements are from 5.3.
+installing over an existing three-game setup. The [5.4 handheld checks](VALIDATION.md#handheld-54) cover rendering,
+controller detection and a complete automated tutorial on the GA36-MB.
 
 [Watch the camp tutorial](measurements/camp-lessons.mp4) · **First time here?** Press **L1 → A** at the title for Learn to Play.
 This starts a guided Haven on an empty island slot. The 22 lessons use
