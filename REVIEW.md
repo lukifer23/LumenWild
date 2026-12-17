@@ -24,7 +24,19 @@ The island browser still handles copying and all 90 slots.
 [See damage and respawn](measurements/duel-1.8.mp4) ·
 [Play an island](README.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
-[Validation record](VALIDATION.md#build-lists-49)
+[Validation record](VALIDATION.md#tekko-release-recheck)
+
+## Stopping point for 5.3
+
+The single-console release covers a fresh island through dawn, a saved
+loss and retry, and continued play after victory. The [device recheck](VALIDATION.md#tekko-release-recheck)
+covers those paths on the GA36-MB. Use standard detail for smooth motion.
+High detail took nearly two display refreshes per frame in the same run.
+
+Before widening the release, prioritize a sustained handheld session for
+readability, button feel, speaker output, heat and battery life. Test wired
+co-op with a second physical console before claiming that setup works.
+Keep the 90-slot profile and rollback copies intact during those checks.
 
 ## What to try in 5.3
 

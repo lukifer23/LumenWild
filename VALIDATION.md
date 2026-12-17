@@ -3786,3 +3786,47 @@ five-second title check and exit took 7.0 seconds together. All 555
 library files matched their expected hashes, including the rollback
 copy, and the 15 original profile files remained byte-for-byte intact.
 The temporary test folder was removed.
+
+### Tekko release recheck
+
+On 2026-12-17 the sibling Barrelwing checkout had advanced to `61728d5`.
+Its new launcher failed the previous source checksum. Packaging now reads
+the compatible launcher sources and assets from `378e415`. A clean build
+and an in-place build both reproduced the 5.3 ZIP hash above. A mismatched
+guide version failed packaging and left the last good ZIP intact.
+
+All seven installed files matched the rebuilt manifest on the GA36-MB.
+The existing installation was retained. The supervisor returned to the
+launcher after each of these runs using disposable directories.
+
+* The [16 rendering checks](measurements/tekko-5.3-recheck.csv) produced
+  21 captures matching the desktop reference by SHA-256. Standard detail
+  measured 18 ms median and 19 ms p95. High detail measured 32 ms median
+  and 37 ms p95. Village at range 24 had the slowest p95 interval at
+  20.774 ms. Peak recorded RSS was 28,396 KiB.
+* The packaged playtest drove SDL events through placement, mining,
+  rebuilding, crafting, storage, copy conflicts, damaged saves and reload.
+  The motion run recorded three ore breaks, audio output and a successful
+  reload. The controller was detected. These events do not test button feel.
+* The installed game passed `--expedition` and `--lifecycle`, including
+  both mines, the vault, three seals, dawn, six deeds, flight, a saved
+  Dusk Rush loss, same-seed retry, victory and continued play on day four.
+
+The sorted file checksums of all 15 profile files matched before and
+after the tests. After cleanup the normal launch opened 5.3 with KMSDRM,
+OpenGL ES 2, ALSA and the GA36-MB gamepad at 55.13 Hz.
+
+### Illustrated 5.3 package
+
+Adding the [first island guide](launcher/FIRST-ISLAND.md) and refreshing
+the Tekko instructions changed the ZIP hash to
+`afacea40c0d29143942422ef436d565f11d463cae89800650ce6b4d43a5ec711`.
+All seven files under `lumenwild-v2` and their checksum manifest retained
+the original bytes and file modes. An existing installation matching
+that manifest needs no transfer. The guides and ten linked PNGs stay
+outside the device folder.
+
+All eleven repository screenshots matched the decoded RGB pixels of
+the original 320 × 240 BMPs. Six came from the desktop verification
+route that matched the handheld. The four Hollow scenes came from
+`moonpad` and the Copperwood view in the README came from `polishtest`.

@@ -6,7 +6,7 @@ export BW_ROOT="${BW_ROOT:-$(realpath ../Barellwing)}"
 export ZIG="${ZIG:-$BW_ROOT/artifacts/tekko-tools/python/ziglang/zig}"
 export SDL_HEADERS="${SDL_HEADERS:-$PWD/src/build/SDL2-2.32.10/include}"
 : "${TEKKO_SDK:?Set TEKKO_SDK to the private ARM SDL2 and zlib directory}"
-echo "47159647ee38a32bf55cd0d8e6c25048b51e10dadd02db94ec52ac11192a8685  $BW_ROOT/handheld/tekko/launcher.sh" | sha256sum -c -
+export HOME_BUILD_OUT="$PWD/src/build/home3"
 bash launcher/build.sh
 cd src
 export OUT=build/next
@@ -23,13 +23,18 @@ tar czf ../../../v2.tgz "${files[@]}" SHA256SUMS
 cat SHA256SUMS
 sha256sum -c SHA256SUMS
 # The update archive mirrors the installed game folder. Only include
-# the managed files above and a short field guide beside the folder.
+# the managed files above and the offline guides and their screenshots beside the folder.
 python3 - "${files[@]}" SHA256SUMS <<'PY'
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
-import os, sys, time
+import hashlib, os, re, sys, time
 build = Path.cwd().parents[2]
-dest = build / 'Lumenwild-5.3-Tekko.zip'
+version = re.search(r'^#define LUMENWILD_VERSION "([0-9.]+)"$',
+                    (build.parent / 'game.h').read_text(), re.M)[1]
+guide = build.parents[1] / 'launcher/TEKKO.md'
+if guide.read_text().splitlines()[0] != f'# Lumenwild {version} for Tekko One':
+    raise SystemExit('Update the Tekko guide to match the game version')
+dest = build / f'Lumenwild-{version}-Tekko.zip'
 temp = dest.with_suffix('.zip.new')
 with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
     # Explicit modes and one UTC timestamp keep the ZIP independent
@@ -42,13 +47,23 @@ with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
         entry.external_attr = (0o100000 | mode) << 16
         package.writestr(entry, Path(path).read_bytes(),
                          compress_type=ZIP_DEFLATED, compresslevel=9)
-    add(build.parents[1] / 'launcher/TEKKO.md', 'TEKKO.md', 0o644)
+    add(guide, 'TEKKO.md', 0o644)
+    first = guide.with_name('FIRST-ISLAND.md')
+    add(first, first.name, 0o644)
+    for name in sorted(set(re.findall(r'!\[[^\]]*\]\((screens/[a-z0-9-]+\.png)\)', first.read_text()))):
+        add(guide.parent / name, name, 0o644)
     for item in sys.argv[1:]:
         mode = 0o644 if item == 'SHA256SUMS' else 0o755
         add(item, 'lumenwild-v2/' + item, mode)
 with ZipFile(temp, 'r') as package:
     if package.testzip() is not None:
         raise SystemExit('Archive verification failed')
+    # Verify the bytes a player will extract against the shipped manifest.
+    prefix = 'lumenwild-v2/'
+    manifest = ''.join(hashlib.sha256(package.read(prefix + item)).hexdigest()
+                       + '  ' + item + '\n' for item in sys.argv[1:-1])
+    if package.read(prefix + 'SHA256SUMS') != manifest.encode():
+        raise SystemExit('Packaged files do not match SHA256SUMS')
 temp.replace(dest)
 print(dest)
 PY

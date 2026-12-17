@@ -1,18 +1,33 @@
 # Lumenwild • The Lantern Isles
 
-An original SDL2 voxel sandbox for desktop and Tekko One. To play on a
-desktop with a C compiler, pkg-config and SDL2 development files installed,
-run these commands from the repository root.
+![Title screen at sunset](launcher/screens/title.png) ![The autumn canopy of Copperwood](launcher/screens/wood-air.png) ![A freed Moonwing in the salt mine](launcher/screens/resume.png)
+
+Build a home, mine beneath the islands and restore dawn in this original
+voxel sandbox for **Tekko One and desktop**. After victory, your village,
+farms and trails stay open. Finish the fourth court for fast travel or
+complete six journal deeds to fly over what you built.
+
+[Illustrated first island](launcher/FIRST-ISLAND.md) · [Tekko setup](launcher/TEKKO.md#before-updating) · [Controls](#field-guide) · [Court walkthrough](#play-an-island) · [Build and test](#local-development) · [Device results](VALIDATION.md#tekko-release-recheck)
+
+## Start playing 5.3
+
+On Tekko One, open **Lumenwild**. Press **R1** for a new island or
+**Start → A** to resume. For a short session, **X** opens combat
+practice and **Y** opens Sky Trails. Neither uses an island slot.
+
+| First trip | How to start |
+| --- | --- |
+| Feed two cave moths | Choose **Haven**. At camp press **Start**, then **Right**. Choose **Twin Lights** and press **X**. |
+| Restore dawn | Choose **Expedition**. Follow the guide to Glowdeep and gather three copper for a drill. |
+| Solve a sliding puzzle | Choose a four-island map. Use **Select → L3** to find the [Moonwing ferry](#moonwing-hollows--53). |
+
+On desktop, install a C compiler, pkg-config and SDL2 development files.
+Run these commands from the repository root.
 
 ```sh
 sh src/build.sh desktop
 ./src/build/lumenwild --play "$PWD/saves"
 ```
-
-[Tekko setup](launcher/TEKKO.md) · [Controls](#field-guide) ·
-[Island walkthrough](#play-an-island) · [Build and test](#local-development) ·
-[Release checks](VALIDATION.md#moonwing-hollows-53) ·
-[Console measurements](VALIDATION.md#moonwing-hollows-on-tekko)
 
 ## Moonwing Hollows · 5.3
 
@@ -2282,6 +2297,15 @@ See [the development record](VALIDATION.md) for verified builds and remaining ha
 * For the existing three-game launcher, `bash launcher/package.sh`
   builds `src/build/Lumenwild-5.3-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
+  Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
+  `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
+  directory if it is outside `src/build/SDL2-2.32.10/include`.
+  The launcher uses the sibling `../Barellwing` checkout (override with
+  `BW_ROOT`) and its local tools, including Zig 0.14.1. The build reads
+  the launcher, icon and fonts from commit `378e415` without changing
+  that checkout. A source export of that revision also works with the
+  same toolchain. See the [5.3 recheck](VALIDATION.md#tekko-release-recheck)
+  for the tested ZIP and device results.
 * The standalone `sh src/build.sh tekko` target builds
   `src/build/HOME/lumenwild`. Both configurations use the same save
   directory on the console. Back it up before first play.

@@ -3,8 +3,21 @@
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
 had the 0.1.0 supervisor. It already supplied ARM hard-float SDL2.
-The ZIP contains the game folder and this guide. It does not include
+The ZIP contains the game folder, both guides and screenshots. It does not include
 a system image, saves or an SDK.
+
+## Start here
+
+* **Already installed?** Open Lumenwild and look for **5.3** at the
+  bottom of the title screen. Press **Start → A** to resume. Press
+  **R1** for an empty slot. The [illustrated first island](FIRST-ISLAND.md)
+  covers your first outing, saving and the ferry.
+* **Updating?** Read [Before updating](#before-updating) first. Only
+  `lumenwild-v2` contains game files. Keep both Markdown guides and the
+  `screens` folder together on your computer for offline use.
+* **Checking performance?** Start with standard detail. On the GA36-MB,
+  standard detail took 18 ms per frame at the median and high detail
+  took 32 ms. Use **Settings → Y** to check buttons, sticks and sound.
 
 ## Game Library
 
