@@ -4,15 +4,24 @@
 // it actually opened, supply normalized axes to this test's poll and queue
 // both edges inside SDL. Nothing is sent to the OS or the launcher.
 static SDL_Joystick *stick;
-static void tap(int b) {
-  SDL_Event e={.type=SDL_CONTROLLERBUTTONDOWN};
+static void pad_press_edge(int b,bool downEdge) {
+  SDL_Event e={0};
   e.cbutton.which=SDL_JoystickInstanceID(stick);
   e.cbutton.button=b;
-  e.cbutton.state=SDL_PRESSED;
+  e.type=downEdge ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP;
+  e.cbutton.state=downEdge ? SDL_PRESSED : SDL_RELEASED;
   assert(SDL_PushEvent(&e)==1);
-  e.type=SDL_CONTROLLERBUTTONUP;
-  e.cbutton.state=SDL_RELEASED;
-  assert(SDL_PushEvent(&e)==1);
+}
+// Run the event routes with only controls available on the handheld.
+static void tap(int b) {
+  bool modified=b==SDL_CONTROLLER_BUTTON_LEFTSTICK || b==SDL_CONTROLLER_BUTTON_RIGHTSTICK;
+  if(modified) {
+    pad_press_edge(SDL_CONTROLLER_BUTTON_BACK,true);
+    b=b==SDL_CONTROLLER_BUTTON_LEFTSTICK ? SDL_CONTROLLER_BUTTON_LEFTSHOULDER : SDL_CONTROLLER_BUTTON_RIGHTSHOULDER;
+  }
+  pad_press_edge(b,true);
+  pad_press_edge(b,false);
+  if(modified) pad_press_edge(SDL_CONTROLLER_BUTTON_BACK,false);
 }
 static void test_axis(SDL_GameControllerAxis n,Sint16 value) {
 #ifdef LW_EVENT_PAD

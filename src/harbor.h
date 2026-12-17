@@ -300,6 +300,8 @@ static void harbor_menu(D ms) {
   harbor_island(t);
   harbor_trail(t);
   island_logo(14,15);
+  plate(266,9,45,15,0x445a70);
+  text(278,13,DIM,1,LUMENWILD_VERSION);
   plate(13,68,131,123,0x7197a3);
   static const uint16_t symbols[][9]={
     {16,56,124,254,511,238,238,238,238},         // Cabin
@@ -333,5 +335,5 @@ static void harbor_menu(D ms) {
   }
   harbor_button(12,224,"X","RING + WATCH",0x86c6ff);
   harbor_button(120,224,"Y","SKY TRAILS",GOLD);
-  text(208,226,DIM,1,"LUMENWILD  " LUMENWILD_VERSION);
+  harbor_button(207,224,"L1","LEARN TO PLAY",TEAL);
 }

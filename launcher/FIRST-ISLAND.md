@@ -2,11 +2,50 @@
 
 [Install or update](TEKKO.md#before-updating) · [Find an outing](TEKKO.md#try-an-outing) · [Free a Moonwing](TEKKO.md#moonwing-hollows)
 
-![Lumenwild 5.3 title menu at sunset](screens/title.png) ![World Select showing a one-island Expedition](screens/world.png)
+![Lumenwild 5.4 title menu at sunset](screens/title.png) ![World Select showing a one-island Expedition](screens/world.png)
+
+## Learn to Play
+
+**L1** at the title finds an empty slot and selects Haven. Press **A**
+to keep this island or **B** to cancel. If all slots are full, open a
+solo Haven and use **Start → Field Guide → Y** on the Controls page.
+
+![First steps at camp](screens/walk.png) ![Placing a plank during the lesson](screens/place.png)
+
+1. Walk out of camp, turn and jump. Hold **B** to move carefully near
+   edges. For a sprint, hold **Select**, press and hold **L1**, then
+   release Select. Keep L1 down as you steer.
+2. Use **R1** and **L1** to change slots. Aim at open ground a few
+   steps away. Tap **L2** to place a plank. Aim at it, hold **Select**
+   and press **R1** to match it. Hold **R2** to mine it back.
+3. Try the pack and gear screens. Craft a ladder with two planks, then
+   equip it. Follow the next prompts to explore the atlas, plans and
+   camera, talk to a resident and track a longer outing.
+4. To stop or resume, open **Start → Field Guide** and press **Y** on
+   Controls. During lessons, use **L1/R1** on that page to repeat or skip
+   a step. Use **Save and Leave** to keep your progress. Resume from the
+   title with **Start → A**.
+
+**SEL+R1** means hold Select and press R1. **Select → Select+L1**
+means tap and release Select, then hold it again and press L1.
+
+Release Start before pressing Select. Pressing them together exits the game.
+
+![Controls page](screens/guide.png) ![Camp Tools during the photo lesson](screens/tools.png)
+
+For your first photo, press **Start**, release it, then press **R2**.
+In Camp Tools, press **A** on Field Lens. Aim with the right stick, tap
+**A** to save the photo and press **Start** to return to your island.
+
+If any button behaves differently than expected, open Settings and
+press **Y** twice. Press one button at a time and check Last Press.
+Press **Y** to end the test and **B** to go back.
+
+![Controller test with Select and R1 on a desktop SDL pad](screens/buttons.png)
 
 ## Pick a starting point
 
-Press **R1** at the title for an empty slot. Confirm **New World**.
+Press **R1** at the title for an empty slot without lessons.
 The shortcut starts with four islands selected. The World Select example
 above shows the smaller map. Press **X** on an empty slot to change the
 size and **X** again to apply it.
@@ -57,7 +96,7 @@ fast travel. Your island stays playable after victory.
 
 ![Nori at the Jade Rise dock with the salt vein marked ahead](screens/dock.png) ![First Rise with the star across the puzzle floor](screens/garden.png)
 
-On a four-island world, press **Select → L3**, choose a shore and move
+On a four-island world, press **Select → Select+L1**, choose a shore and move
 down to **Salt Mine**. Toggle to **Moonwing Hollow** with **Y** and
 press **X** for the ferry. Follow the route to the mine. Hold **R2**
 to cut through the salt. Use **L2** to take the lens.
@@ -72,7 +111,7 @@ Moonwing. Any medal counts.
 
 ---
 
-These are native 320 × 240 captures from Lumenwild 5.3. The title,
-World Select, camp, atlas, village and pause images matched the Tekko
-verification captures byte for byte before conversion to PNG. The
-Moonwing sequence comes from the desktop controller run.
+The title, lessons, atlas and pause menu are desktop captures of the
+tutorial build at 320 × 240. World Select, camp and village are from the
+earlier 5.3 verification run. The Moonwing sequence comes from a desktop
+controller run.

@@ -290,7 +290,7 @@ static void index_controls(void) {
   button(11);assert(cur==DECK_TILE);button(0);
   assert(cur==DECK_TILE && catalogOrigin<0 && previewTurns==1);
   openpage(TITLE);
-  printf("PASS plan index, %d sets and %d previews, hints and L3 on every row, cancel, triggers, confirm and rotation\n",LEN(planSets),visits);
+  printf("PASS plan index, %d sets and %d previews, hints and SEL+L1 on every row, cancel, triggers, confirm and rotation\n",LEN(planSets),visits);
 }
 static void kit_pages(void) {
   front();slot=3;

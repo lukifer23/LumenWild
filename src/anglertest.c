@@ -132,7 +132,7 @@ static void outer_fish(void) {
     closeworld();
   }
   assert(seen==(1<<THEMES)-1);
-  puts("PASS all 18 ferries, 6 remote species across shuffled layouts, active compass, Atlas L3, gold and reload");
+  puts("PASS all 18 ferries, 6 remote species across shuffled layouts, active compass, Atlas SEL+L1, gold and reload");
 }
 static void tank_trip(void) {
   front();

@@ -82,7 +82,7 @@ static void lookout_walk(void) {
   button(6); button(0);
   assert(page==PLAY && digest(world,SZ)==before && p->pos.y>=21.99f && !movedOnLoad);
   leave_island();
-  puts("PASS harvest, supplies, plan angle, build, R3, climb four rungs and resume on the lookout");
+  puts("PASS harvest, supplies, plan angle, build, SEL+R1, climb four rungs and resume on the lookout");
 }
 static void pier_walkthrough(void) {
   fresh_island();
@@ -291,7 +291,7 @@ static void picking(void) {
   button(10); assert(planItem==GLASS);
   button(2); button(0);
   assert(pattern==WALL && buildTurns==1 && p->belt[p->slot]==GLASS);
-  puts("PASS R3 selects existing slots, finds missing recipe, respects front glass, NPC and protected heart, keeps crew rally");
+  puts("PASS SEL+R1 selects existing slots, finds missing recipe, respects front glass, NPC and protected heart, keeps crew rally");
 }
 int main(int argc,char **argv) {
   assert(argc==2 && strlen(argv[1])<560 && !mkdir(argv[1],0700));

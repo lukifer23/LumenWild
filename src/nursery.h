@@ -93,7 +93,7 @@ static void reward_family(int id) {
   char line[44];
   if(n==YOUNG) {
     int full=swimmer_count(&s);
-    if(full==1) allmsg("EARNED SHELLBACK AND L3 WAVE DASH");
+    if(full==1) allmsg("EARNED SHELLBACK AND SEL+L1 WAVE DASH");
     else if(full==COVES) allmsg("ALL TWELVE HOME   A SEA OF STARS");
     else {
       snprintf(line,sizeof line,"%s FAMILY HOME   FASTER WAVE DASH",kin(c,0));

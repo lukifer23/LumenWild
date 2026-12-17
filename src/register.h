@@ -207,6 +207,7 @@ static void world_select(void) {
   } else text(155,152,PINK,1,"CHOOSE A DIFFERENT SLOT");
   box(0,204,SW,36,0x112941);
   if (notice[0]) text(-1,210,!strcmp(notice,"COPIED - ORIGINAL UNCHANGED") ? TEAL : PINK,1,"%s",notice);
+  else if (fresh && coach.pending && mode==1) text(-1,210,GOLD,1,"LEARN TO PLAY   A ON PLAY STARTS THE LESSONS");
   else if (fresh) text(-1,210,GOLD,1,"SELECT NAME / SEED   Y ISLANDS");
   else text(-1,210,GOLD,1,"%s",saved ? available_trails(&info) ? "Y ISLANDS   X COPY AND ADD TRAILS" :
        !has_halls(&info) && info.crit[WEST_MOTH].kind==MOTH ? "Y ISLANDS   X COPY   R2 ADD VAULTS" : "Y ISLANDS   X COPY   RENAME IN CREW" : "Y BROWSE ISLANDS");

@@ -1,4 +1,4 @@
-# Lumenwild 5.3 for Tekko One
+# Lumenwild 5.4 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -8,16 +8,39 @@ a system image, saves or an SDK.
 
 ## Start here
 
-* **Already installed?** Open Lumenwild and look for **5.3** at the
-  bottom of the title screen. Press **Start → A** to resume. Press
+Press **L1** for Learn to Play, then **A** at the
+title for a guided Haven in an empty slot. See the [first lessons](FIRST-ISLAND.md#learn-to-play).
+
+**SEL** means **Select**. Tap and release Select for the atlas. A **+**
+means hold Select first and press the other button while holding it.
+An arrow means release the first button before pressing the next.
+For example, **Select → Select+L1** means open the atlas, then hold
+Select and press L1 for Far Shores. No stick clicks are required.
+
+**Camp Tools** opens with **Start → R2** while exploring on foot.
+Release Start first. The [system shortcut](https://github.com/CodeZombie/goodluckOS/blob/0.1.0/README.md#controls)
+for Start and Select together exits the game. Use Up or Down to choose a
+tool, A to open it and B to go back. In solo play the first row is the
+Field Lens. Builder and Field Lens are unavailable in co-op.
+
+**Check the buttons** from Settings. Press **Y** for Controller and **Y**
+again for the test. Press each button separately and check Last Press.
+Press **Y** to finish testing, then **B** to return to Settings.
+
+* **Already installed?** Open Lumenwild and look for **5.4** on the
+  title screen. Press **Start → A** to resume. Press
   **R1** for an empty slot. The [illustrated first island](FIRST-ISLAND.md)
   covers your first outing, saving and the ferry.
 * **Updating?** Read [Before updating](#before-updating) first. Only
   `lumenwild-v2` contains game files. Keep both Markdown guides and the
   `screens` folder together on your computer for offline use.
-* **Checking performance?** Start with standard detail. On the GA36-MB,
+* **Checking performance?** Start with standard detail. In the 5.3 GA36-MB test,
   standard detail took 18 ms per frame at the median and high detail
   took 32 ms. Use **Settings → Y** to check buttons, sticks and sound.
+
+**Keep lesson progress** by backing up the entire profile. Each island
+has its own lesson bookmark. Save and Leave before switching versions.
+The 5.4 controls still need a physical button check on the handheld.
 
 ## Game Library
 
@@ -77,7 +100,7 @@ first floor takes two slides at par. The last takes eleven.
 1. Press **R1 at the title** for an empty slot with Far Shores selected.
    Choose Haven for a quiet first visit. In World Select you can also
    press **X**, choose any 256 × 256 layout and press **X** to apply.
-2. At camp press **Select**, then **L3** for Far Shores. Choose East,
+2. At camp press **Select**, then **Select+L1** for Far Shores. Choose East,
    Far or South with Left and Right. Move down to Salt Mine. Press
    **Y** to switch to Moonwing Hollow and **X** to take the ferry.
    **A** tracks the route on foot.
@@ -97,7 +120,7 @@ first floor takes two slides at par. The last takes eleven.
    **X** takes back the last slide. **Start**, then **A**, restarts
    the floor. **B** cancels a restart or returns to the mine. After
    a clear, **X** guides you to the next dark star or back to the
-   ferry. At the lighthouse press **Select**, **L3**, **X** for home.
+   ferry. At the lighthouse press **Select**, **Select+L1**, **X** for home.
 
 Match par for gold. One or two extra slides earn silver. Longer
 runs earn bronze. All three count. Each floor awards 100
@@ -167,7 +190,7 @@ only last for the session. Leave and return to the selector to check.
 For a first rescue, choose **Haven**. Walk south from camp to the end
 of Sunfin Pier. Look left for Nori, the large turtle with the gold
 cross on her shell. Aim at her and press **Y** to open the Cove Log.
-You can also open it anywhere with **Start → Select → R3**.
+You can also open it anywhere with **Start → R2 → Tide Log → A → Select+R1**.
 
 1. Highlight Pippa, Kelp or Bubble with **Up/Down**. Press **X** to
    switch between the portrait and the depth chart. Pink shows your
@@ -187,7 +210,7 @@ You can also open it anywhere with **Start → Select → R3**.
    choose **Y Wait** in the log. It finishes its stroke and waits
    there. You can save during a rescue and keep swimming after reload.
 
-Reunite a family to unlock **Wave Dash** for the crew. Click **L3**
+Reunite a family to unlock **Wave Dash** for the crew. Press **Select+L1**
 in water and steer with the left stick. Watch the turquoise recharge
 line above the belt. **X → X → Y** opens Outfits. Choose **Shellback**
 and press **A** for the diving mask, snorkel and shell pack. Each
@@ -213,7 +236,7 @@ A shared world copy keeps the escorts with their players.
 **Build your first racetrack on Haven.** Start with **Start → L1**.
 Press **Start** again for the Plan Index. From Basics, press Left
 for Bell Run and go down three rows to Bell Yard. **A** shows the
-finished shape. **L3** opens its build list from either view.
+finished shape. **Select+L1** opens its build list from either view.
 
 1. You need 15 planks, a lantern and three cut stone. Haven gives
    you the wood and lantern. Press **A** to see the shortfall. One
@@ -221,7 +244,7 @@ finished shape. **L3** opens its build list from either view.
 2. Press **Y** to pin this list and **Start** to resume. Aim at a
    stone you can mine. Gold brackets and a counter show what it adds.
    Hold **R2** to gather. Listen for the chime after the third stone.
-3. Press **Down → L3**. **A** opens the review. Read the ingredients
+3. Press **Down → Select+L1**. **A** opens the review. Read the ingredients
    under **Use**, the batch output under **Make** and what will remain
    in the Pack under **End**. **B** cancels. **A** confirms the order.
 4. **A** equips the plan. Stand a few steps back from level ground
@@ -250,8 +273,8 @@ unlock hint. In Creative all materials are free.
 - **Y** pins one list in place of a pinned recipe. Gathering and
   preparing supplies leave them in your ordinary Pack. Each **L2**
   placement spends only the parts for that build.
-- For a personal design, press **R3** in Build Plans, select a saved
-  drawing, turn or mirror it, then press **L3**. Renaming the drawing
+- For a personal design, press **Select+R1** in Build Plans, select a saved
+  drawing, turn or mirror it, then press **Select+L1**. Renaming the drawing
   keeps the pin. Replacing its geometry clears the old pin.
 
 **X in the Field Guide** opens the index. Use Left/Right to change
@@ -311,7 +334,7 @@ Use two to eight bells within ten tiles of the clock on each horizontal
 axis, up to ten blocks higher or six lower. Leave two clear spaces above
 each landing and more above a mat. The first sixteen mats get map markers.
 **B + L2** places against a clock. **R2** recovers the parts when your
-pack has room. **R3** picks a matching plan in build mode. You can copy
+pack has room. **Select+R1** picks a matching plan in build mode. You can copy
 a whole starter course using My Plans.
 
 A clock keeps a separate best for each arrangement of bells and mats.
@@ -431,8 +454,8 @@ plank selected. Items come from the current island's Pack.
 editor, **L1 / R1** change slots. Pick an item with the D-pad, then
 press **A** to pin it and advance. **Select** marks the starting
 slot. **X** opens the keyboard. Apply the name with **Start**. **Y**
-changes the destination slot and **Start** saves. Click the right
-stick on the shelf to remove a layout. **Start** confirms removal or
+changes the destination slot and **Start** saves. Press **Select+R1**
+on the shelf to remove a layout. **Start** confirms removal or
 replacement. **B** goes back.
 
 If the camera drifts, try **Settings → Y → X**. **L1 / R1** select
@@ -507,7 +530,7 @@ for this device. The route follows dry ground, stairs and open doors.
 A winged light marks turns. A double note sounds on approach.
 If the map shows **Compass**, check for water, a steep drop or a
 blocked passage. For a tracked destination across the sea, head to a
-ferry and use **Select → L3 → X** to ride and keep the route.
+ferry and use **Select → Select+L1 → X** to ride and keep the route.
 
 **Try Cedar Weir in Haven.** Select the court, track it with **X**,
 then use **B** to play. With planks selected and the Single plan,
@@ -524,7 +547,7 @@ for a space. **L1/R1** switch to the seed. **Left/Right** select a digit,
 **Play World** to begin. To rename an island later, its owner can press
 **Start → R1 → Select** in the world.
 
-From camp press **Select → L3**, choose an outer shore, then **R3** for
+From camp press **Select → Select+L1**, choose an outer shore, then **Select+R1** for
 its pilot and **X** for the ferry. At the pier use **Y → A** to board.
 Dawntide has a mirror puzzle, lily pad jumps and an ice maze. Wild Bloom
 has diving, a hedge maze and timed vents. Four other charts mix them.
@@ -534,7 +557,7 @@ resumes, **X** restarts and **A** returns to the pier. **Start** lets
 you save in the middle of a run. The Dusk Rush clock keeps ticking
 during courses. For a relaxed first visit try Haven or Expedition.
 
-The first clear unlocks an air dash. Jump then tap **L3**. Clear a
+The first clear unlocks an air dash. Jump then tap **Select+L1**. Clear a
 second course to land safely from any height. Clear all three to use
 the ferry outdoors on dry land.
 
@@ -588,7 +611,7 @@ the next step. A tracked recipe opens first in the cookbook.
    Check **Set** against **Mail Route** if you take a wrong turn.
 4. **X** stops and reverses, **Y** sounds the whistle and **B** steps
    off, ending an unfinished run. Use the right stick to look around
-   and **R3** to center. Try **Start → X** for the chase camera.
+   and **Select+R1** to center. Try **Start → X** for the chase camera.
    **Select** on the rails opens the map. **Y** turns the page.
 5. After finishing, look for the Conductor outfit and your medal.
    To walk back up, step off with **B**, stand on the line and press
@@ -657,7 +680,7 @@ or **Start** to play. You earn stamps even with tracking off.
 
 ## Fish at the pier
 
-**Start → Select** opens the Tide Log. Use **Left/Right** to browse,
+**Start → R2 → Tide Log → A** opens the Tide Log. Use **Left/Right** to browse,
 **X** to track a fishing spot, **A** to equip seeds and **Y** for tips.
 A route leads to open water and leaves your saved waypoint alone.
 You can also press **Y** on Sunfin Pier in the atlas.
@@ -691,9 +714,9 @@ You can also press **Y** on Sunfin Pier in the atlas.
 
 ## Explore with the Field Lens
 
-In a local world, press **Start → L3**. Aim with the right stick and
-fine-tune with the left. **L1/R1** zoom, **L3** turns the lens toward you
-and **R3** resets. The D-pad changes brightness vertically and color
+In a local world, press **Start → R2 → A**. Aim with the right stick and
+fine-tune with the left. **L1/R1** zoom, **Select+L1** turns the lens toward you
+and **Select+R1** resets. The D-pad changes brightness vertically and color
 horizontally. **Select** hides the guides. **A** saves, **X** opens
 the album and **Y** shows habitat hints. **Start** resumes play.
 
@@ -718,7 +741,7 @@ fight or **Y** on a completed entry to stow or wear your relic.
 
 ## Build a base
 
-Press **Start → R3** on a solo island. Choose a block with the D-pad.
+Press **Start → R2 → Builder → A** on a solo island. Choose a block with the D-pad.
 **Y** shows its recipe or where to find it. **X** opens the 58 plans.
 Choose one with **A**. Walk while holding **L2** to place a line of
 single blocks on the same plane. For a plan, tap **Y** to rotate it.
@@ -732,19 +755,19 @@ the map. **A** travels and **X** marks the destination for later.
 
 ## Keep your own plans
 
-Press **Start → L1 → R3** in a world. My Plans has 16 slots on your device.
+Press **Start → L1 → Select+R1** in a world. My Plans has 16 slots on your device.
 You can design in Creative and take the plan to a different island.
 
 1. Pick a slot with **Left/Right**. Press **X** to capture a build.
    Aim at one corner and tap **L2**, then tap **L2** at the opposite corner.
    To select empty air, adjust the second point with the **D-pad** and
-   lower or raise it with **L1/R1**. **R3** starts the box again.
+   lower or raise it with **L1/R1**. **Select+R1** starts the box again.
    Hold **R2** to widen your view while marking or building.
 2. Press **Y** to review. **Up/Down** scrolls the materials.
    **Y** names it, **Start** accepts the name and **A** saves.
    Replacing an occupied slot requires a separate **Start** confirmation.
 3. On a saved plan, press **A**. Aim at the top of a solid block.
-   The gold square anchors the build. **Y** turns it, **R3** mirrors it.
+   The gold square anchors the build. **Y** turns it, **Select+R1** mirrors it.
    A pink preview explains what's missing or in the way.
    Tap **L2** once to place. **X** returns to My Plans and
    **Select** exits. In solo play **Left/Right** undo and redo.
@@ -757,7 +780,7 @@ A copied vault requires a vault and uses the destination island's storage.
 
 Outside Creative, the builder pays from their own pack. In co-op the
 host checks the aim, site, occupants and materials. Both devices need
-5.3. The host saves the building with the world. Names and the rest of
+5.4. The host saves the building with the world. Names and the rest of
 the library stay local. Back up both `plans-a.lwp` and `plans-b.lwp`
 with the profile when present.
 
@@ -779,12 +802,12 @@ a garden or the way back to a home you built. You can share up to
    **Start** applies the text to the draft. **Down** moves between
    name, crest, dye and compass direction. Press **A** to save.
 4. Put a second post near the woods. Open **Start → L2** again and
-   use **Up/Down** to select your first post. Press **R3** to zoom in
+   use **Up/Down** to select your first post. Press **Select+R1** to zoom in
    on a 32 × 32 area. **X** shows the selected post on the Atlas.
    **Y** there returns to the list. **A** in the list tracks the post.
    Look for the compass and trail lights on the walk back.
 
-You can edit a sign in person with **Y**. To remove it, click **R3**
+You can edit a sign in person with **Y**. To remove it, press **Select+R1**
 in the editor and confirm with **A**. The structure stays in place
 and can now be mined. The sign protects its three blocks until cleared.
 If a crew member changes the sign while you have it open, press **B**
@@ -793,9 +816,10 @@ their own waypoint separately.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **5.3**.
+* Start **Games → Lumenwild**. The title should show **5.4**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
+* Press **L1 → A** to learn the controls on a new island.
 * Press **X** at the title to practice. Hold **R2** with the first violet
   wisp in the reticle. Its three health bars should disappear one hit at
   a time. **L2** places plank cover on a clear tile. **Y** eats a snack.
@@ -831,15 +855,15 @@ their own waypoint separately.
   an offer completes the trade.
 * **Start → L1** opens the building plans. **X** turns a plan,
   **L1/R1** change basic materials and **Y** finds supplies. Press
-  **A** to select, then **L2** to build. In solo play, click the right
-  stick to match a block. In co-op that click rallies your crew.
+  **A** to select, then **L2** to build. In solo play, press
+  **Select+R1** to match a block. In co-op that shortcut rallies your crew.
 * The default is **160×120**, range **36**, **Native Sync**. This follows
   the panel at about 55 frames per second. **Half Sync** targets one
   frame every two display refreshes. World time stays at 30 ticks per
   second. For extra headroom on high peaks, set the range to **24**.
 * After targeting a wisp, hold **R2** for gentle aim assistance. The
   right stick overrides it. Release R2 before mining behind the target.
-  Settings includes manual aim, L3 sprint toggle and solo idle pause.
+  Settings includes manual aim, Select+L1 sprint toggle and solo idle pause.
 * Solo worlds pause after 45 seconds without input by default, and
   when the screen turns off. **A** resumes play. Co-op stays live.
   The power button only blanks the panel. Save and leave the world,
@@ -873,7 +897,7 @@ For an existing compact world, **X** opens Copy. Choose an empty slot,
 press **X** again to pick the extra islands, apply with **X** and
 confirm with **A**. This leaves the original slot unchanged.
 
-Press **Select → L3** for the ferry and shared trials. **R3** zooms the
+Press **Select → Select+L1** for the ferry and shared trials. **Select+R1** zooms the
 home atlas or previews an outer shore's pilot. At camp, an outer dock or a tower, choose your destination and
 press **X** to take the ferry. Use **A** to track on foot. Restore all
 three towers for flight. At the water surface press **Up** to sail,
@@ -882,7 +906,7 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 5.3 on the host and every guest. Shared checkpoints use wire revision
+Use 5.4 on the host and every guest. Shared checkpoints use wire revision
 49. The game reads formats 4–26. Islands with Moonwing Hollows use
 format 26. New wide worlds and copies expanded to a wide layout include
 the Hollows. Older wide worlds receive them only on a separate copy.
@@ -953,7 +977,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 5.3 profile
+save. To roll back, close the game, archive the current 5.4 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 5.3.
+the backup. Keep the new profile for later use with 5.4.

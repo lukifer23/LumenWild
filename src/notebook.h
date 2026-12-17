@@ -32,6 +32,7 @@ static bool profile_write(const char *leaf,const void *data,size_t size) {
   }
   return sync_folder(basepath);
 }
+#include "lessonbook.h"
 enum { NOTEBOOK_VERSION=0x314b424e };
 typedef struct { D seed; U mode,route,recipe,used; } Bookmark;
 typedef struct { D version,last; Bookmark island[SLOTS]; D hash; } Notebook;
@@ -64,6 +65,7 @@ static void find_recent(void) {
   }
 }
 static void restore_route(bool fresh) {
+  lesson_restore(fresh);
   Player *p=self();
   memset(&journal,0,sizeof journal);
   pinnedRecipe=-1;
@@ -101,6 +103,7 @@ static bool remember_route(void) {
   char active[650];
   snprintf(active,sizeof active,"%s/isle%d.lw",basepath,slot);
   if (strcmp(active,savefile)) return true;
+  if (!lesson_store()) return false;
   Notebook book;
   bool valid=read_notebook(&book);
   lastIsland=slot;

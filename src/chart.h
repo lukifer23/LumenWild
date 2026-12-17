@@ -220,7 +220,7 @@ static bool ferry_bearing(Player *p) {
   int trip=ferry_for(id,place(id));
   if(trip<0) return false;
   if(can_call_ferry(p)) {
-    route_line(TEAL,"SELECT L3   X FERRY TO %s",((const char*[]){"HOME","EAST","FAR","SOUTH"})[trip]);
+    route_line(TEAL,"ATLAS SEL+L1   X FERRY TO %s",((const char*[]){"HOME","EAST","FAR","SOUTH"})[trip]);
   } else {
     WalkGoal leg=boarding_goal(p->pos);
     WalkCue cue=walk_toward(p,v(leg.x+.5f,leg.y,leg.z+.5f),leg.reach);
@@ -254,7 +254,7 @@ static int atlas_trail(Player *p,WalkGoal goal) {
 }
 static void trail_caption(Player *p,WalkGoal goal,int status,bool crossing,bool salt) {
   if(hideLights) text(161,130,DIM,1,"R2 TRAIL LIGHTS   OFF");
-  else if(crossing && can_call_ferry(p)) text(161,130,TEAL,1,"R2 LIGHTS ON   L3 FERRY");
+  else if(crossing && can_call_ferry(p)) text(161,130,TEAL,1,"R2 LIGHTS  SEL+L1 FERRY");
   else if(status==WALK_READY) {
     int d=walk_length(p->pos,v(goal.x+.5f,goal.y,goal.z+.5f));
     text(161,130,GOLD,1,"R2 LIGHTS ON  %dM %s",d,crossing ? "BOAT" : salt ? "VEIN" : "WALK");
@@ -323,7 +323,10 @@ static void chart_special(int b) {
     return;
   }
   if (mineMap) return;
-  if (b==8) { if (s.far.layout) chartZoom=!chartZoom; return; }
+  if (b==8) {
+    if (s.far.layout) { chartZoom=!chartZoom;lesson_pass(ZOOM_LESSON); }
+    return;
+  }
   if (b==9 || b==10) {
     if (marking) markX=max(0,min(W-1,markX+(b==9 ? -8 : 8)));
     else change_place(b==9 ? -1 : 1);
@@ -498,21 +501,23 @@ static void chart(void) {
   }
   trail_caption(p,goal,status,crossing,salt);
   text(161,142,DIM,1,"YOU  X%d Y%d Z%d",fl(p->pos.x),fl(p->pos.y),fl(p->pos.z));
-  if (s.far.layout) text(161,155,DIM,1,"R3 %s   DEATHS %d",chartZoom ? "ALL" : "ZOOM",p->deaths);
+  if (s.far.layout) text(161,155,DIM,1,"SEL+R1 %s  DEATHS %d",chartZoom ? "ALL" : "ZOOM",p->deaths);
   else text(161,155,DIM,1,"DEATHS %d",p->deaths);
   box(12,179,296,15,0x21354d);
   if (marking) {
     text(-1,183,PINK,1,"ARROWS MOVE   L1 R1 SKIP 8   X CENTER ON ME");
     text(-1,201,WHITE,1,"A SAVE WAYPOINT AND TRACK    B CANCEL");
-    text(-1,218,DIM,1,s.far.layout ? "R3 ZOOM   ONE PERSONAL WAYPOINT PER WORLD" :
+    text(-1,218,DIM,1,s.far.layout ? "SEL+R1 ZOOM   ONE PERSONAL WAYPOINT PER WORLD" :
       "ONE PERSONAL WAYPOINT PER ISLAND");
   } else {
     text(-1,183,TEAL,1,"X %s    A PLACE WAYPOINT    B BACK",
          tracking==TRACK_PLACE+selectedPlace || active_hollow(selectedPlace) ? "UNTRACK" : "TRACK");
     bool animals=false;
     for(int i=0;i<HERD;i++) animals|=grazer_id(i);
-    text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    %s",animals ? "L2 GRAZERS" : "UP DOWN PICK");
-    text(-1,218,DIM,1,"%s",crossing ? "L3 FAR SHORES   X RIDE THE FERRY" : s.far.layout ? "L3 FAR SHORES   FERRIES AND LIGHTHOUSES" : fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
+    if (coach.active && coach.stage==ZOOM_LESSON) text(-1,201,GOLD,1,"LESSON   HOLD SELECT AND TAP R1 TO ZOOM");
+    else if (coach.active && coach.stage==JOURNAL_LESSON) text(-1,201,GOLD,1,"LESSON   PRESS RIGHT FOR YOUR CREW JOURNAL");
+    else text(-1,201,WHITE,1,"LEFT BEACON    RIGHT JOURNAL    %s",animals ? "L2 GRAZERS" : "UP DOWN PICK");
+    text(-1,218,DIM,1,"%s",crossing ? "SEL+L1 FAR SHORES   X RIDE THE FERRY" : s.far.layout ? "SEL+L1 FAR SHORES   FERRIES AND LIGHTHOUSES" : fall.cause ? "ORANGE X LAST FALL   PINK CAMP   WHITE YOU" :
          "GOLD SEALS    PINK CAMP    WHITE YOU");
   }
 }

@@ -181,11 +181,11 @@ static void drafting_hud(Player *p) {
   plate(7,193,306,43,0x577991);
   if(draftMode==STAMP_PLAN) {
     text(15,199,GOLD,1,"%02d  %s",personalSlot+1,drawing_title(&desk.copy));
-    text(173,199,TEAL,1,"Y TURN   R3 MIRROR");
+    text(173,199,TEAL,1,"Y TURN   SEL+R1 MIRROR");
     text(-1,211,WHITE,1,"%s",builder.on ? "LEFT UNDO   RIGHT REDO   X MY PLANS" : "X MY PLANS   SPENDS YOUR OWN MATERIALS");
     text(-1,224,DIM,1,"L2 PLACE   HOLD R2 WIDE   SELECT EXIT");
   } else if (draftMode==BOX_MARK) {
-    text(-1,199,GOLD,1,"L2 OTHER CORNER   R3 RESET   Y REVIEW");
+    text(-1,199,GOLD,1,"L2 OTHER CORNER   SEL+R1 RESET   Y REVIEW");
     text(-1,211,WHITE,1,"D-PAD ADJUST   L1 LOWER   R1 RAISE");
     text(-1,224,DIM,1,"X MY PLANS   HOLD R2 WIDE   SELECT EXIT");
   } else {

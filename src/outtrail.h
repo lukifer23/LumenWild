@@ -155,7 +155,7 @@ static void trip_fish(Player *p) {
   if (trip_recipe(TRIP_FISH,p)>=0) {
     if (p->inv[BUSH]) trip_craft(material_recipe(BEAN));
     else route_line(GOLD,"R2 MINE A BERRY BUSH FOR SEEDS");
-  } else if (p->belt[p->slot]!=BEAN) route_line(TEAL,"SELECT SEEDS   START SELECT A");
+  } else if (p->belt[p->slot]!=BEAN) route_line(TEAL,"PAUSE R2   TIDE LOG   A FOR SEEDS");
   else if (cast_cell(p,aim(p))>=0) route_line(TEAL,"L2 CAST   TAP AGAIN AT THE BITE");
   else {
     Place t=place(s.lagoon ? PIER : FISH_ROUTE+SUNFIN);
@@ -200,8 +200,8 @@ static bool outing_bearing(Player *p) {
   else if (trip==TRIP_LENS) {
     int i=trip_subject();
     if (!lens_ready()) route_line(TEAL,"LOAD THIS ISLAND IN LOCAL PLAY");
-    else if (i<0) route_line(GOLD,"START L3   A PHOTO OF A NEW SUBJECT");
-    else trip_point(p,s.crit[i].pos,TEAL,subject_label(i),"START L3   A SAVE PHOTO");
+    else if (i<0) route_line(GOLD,"PAUSE R2 A   A PHOTO OF A NEW SUBJECT");
+    else trip_point(p,s.crit[i].pos,TEAL,subject_label(i),"PAUSE R2 A   A SAVE PHOTO");
   } else if (trip==TRIP_VILLAGE && s.crit[6].kind==FARMER) {
     int i=trip_farmer();
     if (recipe>=0) {

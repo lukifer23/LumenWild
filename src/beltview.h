@@ -51,7 +51,7 @@ static void belt_shelf(void) {
     text(146,164,DIM,1,"LEFT RIGHT   START SLOT");
   }
   text(-1,189,notice[0] ? GOLD : DIM,1,"%s",notice[0] ? notice :
-      personal_belt() && !empty ? "R3 REMOVE   ONLY THE LAYOUT IS SAVED" :
+      personal_belt() && !empty ? "SEL+R1 REMOVE   ONLY THE LAYOUT IS SAVED" :
       "PINK DOT   NO STOCK     TEAL   DEFAULT SLOT");
   text(-1,206,TEAL,1,"UP DOWN CHOOSE   A %s   B PACK",empty ? "CREATE" : "EQUIP");
   text(-1,222,WHITE,1,"X COPY CURRENT BELT   Y EDIT LAYOUT");

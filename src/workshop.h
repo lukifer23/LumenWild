@@ -59,7 +59,7 @@ static void plan_lock(bool track) {
   }
   if (!gift_plan(cur)) {
     warn(stamp_cost(cur) ? "START RIGHT   EARN OUTING STAMPS" :
-         cur>=JAY_ROOST ? "START   L3   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE");
+         cur>=JAY_ROOST ? "PAUSE R2 A   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE");
     return;
   }
   int d=cur-MOSS_MILL;
@@ -186,7 +186,7 @@ static void plans_panel(void) {
   text(12,10,GOLD,2,"BUILD PLANS");
   text(156,14,TEAL,1,"%s",planSets[set_of_plan(cur)].label);
   plate(216,9,94,17,TEAL);
-  text(230,14,GOLD,1,"R3 MY PLANS");
+  text(218,14,GOLD,1,"SEL+R1 MY PLANS");
   panel(9,34,111,168);
   int first=min(PLAN_COUNT-9,max(0,cur-4));
   for (int i=first;i<first+9;i++) {
@@ -238,5 +238,5 @@ static void plans_panel(void) {
             !client && listenfd<0 ? "SELECT BUILD" : "< > SKIP 4");
   if(gift) text(-1,225,WHITE,1,"Y %s   A HINT   X TURN   B BACK",tracking==VISIT_ROUTE+cur-MOSS_MILL ? "UNTRACK" : "TRACK GIFT");
   else text(-1,225,WHITE,1,"%s",unlocked(cur) ?
-            "A USE   X TURN   Y SUPPLIES   L3 LIST   B BACK" : "A HINT   X TURN   Y HINT   B BACK");
+            "A USE   X TURN   Y SUPPLIES   SEL+L1 LIST   B BACK" : "A HINT   X TURN   Y HINT   B BACK");
 }

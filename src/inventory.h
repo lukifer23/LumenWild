@@ -117,7 +117,7 @@ static void inventory_panel(void) {
   text(174,35,DIM,1,"< > TABS");
   bool kitShortcut=kitPin.kit.count || (page==BOOK && planReturn>=0);
   if(kitShortcut || page!=BOOK || (tradeReturn<0 && paletteReturn<0))
-    text(244,35,kitShortcut ? GOLD : TEAL,1,"L3 %s",kitShortcut ? "LIST" : "PLANS");
+    text(236,35,kitShortcut ? GOLD : TEAL,1,"SEL+L1 %s",kitShortcut ? "LIST" : "PLANS");
   int start=max(0,min(n-7,selected-3));
   for (int i=start;i<min(n,start+7);i++) {
     int y=51+13*(i-start), id=rows[i], t=page==BOOK ? recipes[id].out : id+1;
@@ -176,7 +176,13 @@ static void inventory_panel(void) {
     }
   }
   belt_strip(p);
-  text(-1,187,p->ttl ? GOLD : WHITE,1,"%s",p->ttl ? p->note :
+  if (coach.active && page==BOOK && coach.stage==CRAFT_LESSON && self()->inv[BOARD]>=2)
+    text(-1,187,GOLD,1,"%s",recipes[cur].out==STEPS ? "LESSON   TAP A TO CRAFT THE LADDER" : "LESSON   UP DOWN TO LADDER   A TO CRAFT");
+  else if (coach.active && page==BAG && coach.stage==EQUIP_LESSON)
+    text(-1,187,GOLD,1,"LESSON   UP DOWN TO LADDER   A TO EQUIP");
+  else if (coach.active && page==BAG && coach.stage==GEAR_LESSON)
+    text(-1,187,GOLD,1,"LESSON   PRESS X AGAIN TO CHECK YOUR GEAR");
+  else text(-1,187,p->ttl ? GOLD : WHITE,1,"%s",p->ttl ? p->note :
        page==BOOK ? (n ? recipe_hint(p,cur) : "SELECT TO CLEAR THE FILTER") :
        page==VAULT ? "TEAL PACK    GOLD SHARED VAULT" : "X GEAR    GOLD FRAME IS ACTIVE SLOT");
   text(-1,204,TEAL,1,"%s",page==BAG ? "L1 R1 SLOT   A PIN   Y NEXT STOCK   R2 BELTS" :
@@ -278,7 +284,7 @@ static void style_panel(void) {
   else if(style==SKYRUNNER && !outfit_ready(style)) text(-1,198,GOLD,1,"EARN 3 RIBBONS   Y AT THE RUN CLOCK");
   else if (style==INNKEEPER && !outfit_ready(style)) text(-1,198,GOLD,1,"FINISH 3 WISHES EACH   %d / 4 FRIENDS",friends_home(&s));
   else if (style==DAYBREAK && !outfit_ready(style)) text(-1,198,GOLD,1,"CATCH %d MORE WISPS   B ON FLASH",SUN_GOAL-sunrise_count(&s));
-  else if (style==MARINER && !outfit_ready(style)) text(-1,198,GOLD,1,"LOG 4 SPECIES    START THEN SELECT");
+  else if (style==MARINER && !outfit_ready(style)) text(-1,198,GOLD,1,"LOG 4 SPECIES   PAUSE R2   TIDE LOG");
   else if (!outfit_ready(style)) text(-1,198,GOLD,1,"EARN THE SEAL AT %s",courts[style-4]);
   else text(-1,198,TEAL,1,"%s",self()->ttl ? self()->note :
             s.outfit[me]==style ? "CURRENT OUTFIT" : "PREVIEW WITH YOUR GEAR");

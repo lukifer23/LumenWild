@@ -156,7 +156,7 @@ static void crossing_panel(void) {
     port && carryRoute ? "X FERRY AND KEEP ROUTE   A TRACK NEW   B BACK" :
     port ? "X TAKE FERRY   A TRACK ON FOOT   B ATLAS" : "A TRACK   FERRIES AT CAMP, DOCKS AND TOWERS");
   text(-1,226,DIM,1,"%s",ticket && harbors() ?
-       "LEFT RIGHT ISLAND    UP DOWN TRIAL    R3 PORTS" : "LEFT RIGHT ISLAND   UP DOWN TRIAL");
+       "LEFT RIGHT ISLAND    UP DOWN TRIAL    SEL+R1 PORTS" : "LEFT RIGHT ISLAND   UP DOWN TRIAL");
 }
 static bool coast_bearing(Player *p) {
   int id=coast_at(p->pos);
@@ -200,7 +200,7 @@ static bool coast_bearing(Player *p) {
   }
   if (id<0 || tracking!=3) return false;
   Coast c=coasts[coast_kind(s.far.layout,id)];
-  route_line(c.color,"%s   SELECT L3 TRIALS",c.name);
+  route_line(c.color,"%s   ATLAS SEL+L1 TRIALS",c.name);
   return true;
 }
 static void channel_hud(Player *p) {

@@ -57,7 +57,7 @@ static void begin_sign(D base) {
   if(!existing) id=vacant_post();
   if(id<0) {
     post_directory(-1);
-    warn("FULL   Y AT A SIGN THEN R3 TO CLEAR");
+    warn("FULL   Y AT A SIGN THEN SEL+R1 TO CLEAR");
     return;
   }
   openpage(POST_DESK);

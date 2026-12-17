@@ -71,6 +71,7 @@ static void outing_toggle(int i) {
   } else {
     if (!outing_allowed(i)) return;
     select_outing(i);
+    lesson_pass(TRIP_LESSON);
   }
   openpage(PLAY);
   freeze=1;

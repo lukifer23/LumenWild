@@ -205,7 +205,7 @@ static void rail_guide(void) {
          "FOLLOW GLOWDEEP STEPS   Y BOARD AT THE DEPOT");
     text(-1,186,TEAL,1,"%s",aboard ? "A GO   R2 FAST   L2 BRAKE   X REVERSE   B OFF" :
          "A GO   VISIT ALL THREE   RETURN IN ONE RUN");
-    text(-1,200,DIM,1,"%s",aboard ? "Y WHISTLE   R3 CENTER   START X CAMERA" :
+    text(-1,200,DIM,1,"%s",aboard ? "Y WHISTLE   SEL+R1 CENTER   START X CAMERA" :
          "L1 OR R1 CHOOSES THE NEXT SWITCH IN ADVANCE");
   } else {
     panel(11,42,298,96);

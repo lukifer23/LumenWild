@@ -99,7 +99,25 @@ static void duel_frame(double hz) {
     case 0: case 1: assert(page==TITLE);tap(11);break;
     case 2: tap(0);break;
     case 3: assert(page==OPTIONS);tap(3);break;
-    case 4: assert(page==PAD && !padEdit.open);tap(2);break;
+    case 4: {
+      static int check;
+      assert(page==PAD && !padEdit.open);
+      if (!check) tap(3);
+      else if (check==1) {
+        assert(padEdit.checking);
+        tap(1);tap(2);tap(6);
+      } else if (check==2) {
+        assert(padEdit.checking && padLast && !strcmp(padLast,"START"));
+        tap(8);
+      } else if (check==3) {
+        assert(padLast && !strcmp(padLast,"SELECT + R1   MATCH"));
+        grab(basepath,"check");tap(3);
+      } else {
+        assert(!padEdit.checking);
+        tap(2);break;
+      }
+      check++;wait=now;return;
+    }
     case 5:
       assert(padEdit.open && padEdit.which==1);
       test_axis(SDL_CONTROLLER_AXIS_LEFTX,31200);

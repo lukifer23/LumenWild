@@ -1,6 +1,6 @@
 #pragma once
 // Preserve the preview behind the catalog. Browsing doesn't spend stock
-// or equip anything. L3 can open a list on top of either view.
+// or equip anything. SEL+L1 can open a list on top of either view.
 static int set_end(int i) {
   return i+1==LEN(planSets) ? PLAN_COUNT : planSets[i+1].start;
 }
@@ -61,5 +61,5 @@ static void plan_index(void) {
   text(147,187,DIM,1,"%s",s.mode==2 ? "CREATIVE   FREE SUPPLIES" : "ONE COPY FROM YOUR PACK");
   if(notice[0]) text(-1,207,PINK,1,"%s",notice);
   else text(-1,207,DIM,1,"< > SET    UP DOWN PLAN    * EQUIPPED");
-  text(-1,223,WHITE,1,"%s",unlocked(cur) ? "A PREVIEW    L3 BUILD LIST    B BACK" : "A PREVIEW AND UNLOCK HINT    B BACK");
+  text(-1,223,WHITE,1,"%s",unlocked(cur) ? "A PREVIEW    SEL+L1 BUILD LIST    B BACK" : "A PREVIEW AND UNLOCK HINT    B BACK");
 }

@@ -116,10 +116,12 @@ static int play_session(void *user) {
       for (int j=INN;j<LEN(shapes);j++) press(12);
       press(0);
       SDL_Delay(320);
-      // R1 switches to dirt. R3 must match the plank in the crosshair
+      // R1 switches to dirt. SEL+R1 must match the plank in the crosshair
       // before mining it, or the rebuilt wall below will be wrong.
       press(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-      press(SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+      pad_event(4,true);
+      press(10);
+      pad_event(4,false);
       pad_event(14,true);
       wait_edit(2);
       pad_event(14,false);
@@ -135,6 +137,7 @@ static int play_session(void *user) {
       SDL_Delay(700);
     }
     SDL_Event e = {.type = SDL_CONTROLLERBUTTONDOWN};
+    if (keys[i]==4) { press(4); continue; }
     e.cbutton.button = keys[i];
     SDL_PushEvent(&e);
     SDL_Delay(130);
@@ -290,7 +293,7 @@ int main(int argc, char **argv) {
   slotinfo();
   assert(occupied == -1);
   printf("PASS live placement, %u particles, %u sounds, verified backup preview and corruption warning\n", emitted, voiceIndex);
-  puts("PASS SDL button events, map and journal, pack, workbench, R3 plank "
+  puts("PASS SDL button events, map and journal, pack, workbench, SEL+R1 plank "
        "match, save, reopen and leave");
   return 0;
 }

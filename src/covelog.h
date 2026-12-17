@@ -157,13 +157,13 @@ static void covelog_panel(float t) {
   else if(known) text(12,156,WHITE,1,"%s   X%d Z%d   %dM DOWN",kin(c,j),fl(q.x),fl(q.z),pool_top(c)-fl(q.y));
   else text(12,156,PINK,1,"OPEN WATER NEEDED BY THE PIER");
   text(259,156,tint,1,"%d/3 HOME",n);
-  const char *tip=n==YOUNG ? "SWIM TO THE NEST FOR AIR   L3 WAVE DASH" :
+  const char *tip=n==YOUNG ? "SWIM TO THE NEST FOR AIR   SEL+L1 WAVE DASH" :
     s.reef.lead[id].child ? "STAY CLOSE AND SWIM TOWARD THE NEST" :
     j && reunited(c,j) ? "THIS HATCHLING IS SAFE AT THE NEST" :
     "Y CALL A HATCHLING   SWIM BACK TO ITS NEST";
   text(12,172,tint,1,"%s",tip);
   text(12,188,DIM,1,"%s",n==YOUNG ? !s.far.layout || swimmer_count(&s)==SHORES+!!s.lagoon ? "X PACK   X GEAR   Y SHELLBACK OUTFIT" : "MORE FAMILIES RECHARGE YOUR DASH FASTER" :
-       "A SWIM UP   B DIVE   THREE HOME EARN L3 DASH");
+       "A SWIM UP   B DIVE   THREE HOME EARN SEL+L1 DASH");
   box(10,206,300,1,0x365872);
   text(-1,219,WHITE,1,"A %s   X %s%s   B BACK",
        tracking==to_shell(c,j) ? "UNTRACK" : "TRACK",covelog.map ? "VIEW" : "MAP",

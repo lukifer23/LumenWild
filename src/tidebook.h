@@ -239,7 +239,7 @@ static void tide_panel(float beat) {
          s.lagoon ? "CAST FROM SUNFIN PIER" : "HOME ISLAND",pt.x,pt.z);
   }
   if (tank) text(-1,220,WHITE,1,"A %s    X TAKE    Y TIPS    B BACK",tide.old<0 ? "DISPLAY" : "SWAP");
-  else if(s.lagoon || s.far.layout) text(-1,220,WHITE,1,"A BAIT  X %s  Y TIPS  R3 COVE LOG  B BACK",
+  else if(s.lagoon || s.far.layout) text(-1,220,WHITE,1,"A BAIT  X %s  Y TIPS  SEL+R1 COVE LOG  B BACK",
             tracking==TRACK_PLACE+FISH_ROUTE+kind ? "UNTRACK" : "TRACK");
   else text(-1,220,WHITE,1,"A EQUIP SEEDS   X %s   Y TIPS   B BACK",
             tracking==TRACK_PLACE+FISH_ROUTE+kind ? "UNTRACK" : "TRACK");

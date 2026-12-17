@@ -20,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD, CAMP_TOOLS
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -142,7 +142,10 @@ static const char *slot_state(void) {
 #include "lightview.h"
 #include "mineguide.h"
 static void open_chart(void);
+#include "lessons.h"
 static void openpage(int i) {
+  lesson_page(i);
+  if (i==TITLE) memset(&coach,0,sizeof coach);
   kitDesk.open=false;
   stroke=(Stroke){0};
   sprintOn=false;
@@ -307,7 +310,7 @@ static void launch(void) {
   }
   restore_route(!r);
   resume_combat();
-  if (!movedOnLoad) msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
+  if (!movedOnLoad && (!coach.active || r || badmain || occupied==PENDING)) msg(self(), occupied==PENDING ? "RECOVERED INTERRUPTED SAVE" : badmain ? "RECOVERED BACKUP"
               : r     ? "WELCOME BACK"
               : s.far.layout ? "SELECT ATLAS   START R1 CREW SAVES"
                       : "SELECT MAP   DOWN CRAFT   X PACK");
@@ -320,7 +323,10 @@ static int nav(int delta) { return (cur + delta + entries()) % entries(); }
 static void sendop(int op, int item) {
   if (!client && listenfd < 0 && op != RECALL) {
     if (!s.loss) {
+      int ladders=self()->inv[STEPS];
       command(self(), op, item);
+      if (op==EQUIP && item==STEPS && self()->belt[self()->slot]==STEPS) lesson_pass(EQUIP_LESSON);
+      if ((op==CRAFT || op==CRAFT_FIVE) && self()->inv[STEPS]>ladders) lesson_pass(CRAFT_LESSON);
       dirty = true;
     }
     return;
@@ -481,6 +487,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     int pages=page==HELP ? GUIDE_PAGES : 4;
     if (dx || dy || tab)
       cur = (cur + (dx<0 || dy<0 ? pages-1 : 1)) % pages;
+    if (page==MAP && cur==1) lesson_pass(JOURNAL_LESSON);
     if(ok || back) {
       bool book=page==HELP;
       openpage(returnto);
@@ -1035,7 +1042,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     if (target<0 && h.k>=0 && !dig_limit(p,h.k)) {
       bool pick=!training && !client && listenfd<0 && !p->mine && construction(world[h.k]) &&
                 (pattern!=SINGLE || p->belt[p->slot]!=world[h.k]);
-      snprintf(action,sizeof action,"R2 MINE %s%s",names[world[h.k]],pick ? "   R3 PICK" : "");
+      snprintf(action,sizeof action,"R2 MINE %s%s",names[world[h.k]],pick ? "   SEL+R1 MATCH" : "");
       label=action;
     }
     const char *generic=target<0 ? label : NULL;
@@ -1193,14 +1200,14 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
       caption(y,signId>=0 ? postHue[s.posts[signId].color] : fern(target) ? GOLD : WHITE,label);
   }
   const char *note = a.timer ? (a.timer>REEL_TICKS ? "SWITCH ITEM TO CUT LINE" : "REEL IN GOLD FOR DOUBLE POINTS") : p->ttl ? p->note : names[p->belt[p->slot]];
-  bool intro=s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
+  bool intro=!coach.active && s.tick<1380 && !s.loss && !s.won && !p->mine && !a.timer && target<0 && !p->ttl;
   if (builder.on && !p->ttl && !a.timer) note=pattern ?
-    "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   R3 PICK   SELECT END";
+    "LEFT UNDO   RIGHT REDO   SELECT END" : "HOLD L2 FOR A LINE   SEL+R1 MATCH   SELECT END";
   if (!builder.on && intro) note=s.tick>=420 && s.tick%600>=420 ?
       "START THEN RIGHT   PICK AN OUTING" : hello>=0 ? "LEFT STICK MOVE   RIGHT STICK LOOK   A JUMP" :
       "R2 ATTACK / MINE    L2 USE / PLACE";
   if (!p->ttl && !a.timer && s.cloud.won && !p->ground && !p->fly && get(p->pos)==AIR && !s.far.sailing[me] && !builder.on)
-    note=s.cloud.gust[me] ? "WINDSTEP" : s.cloud.spent[me] ? "WINDSTEP RECHARGING" : "L3 WINDSTEP";
+    note=s.cloud.gust[me] ? "WINDSTEP" : s.cloud.spent[me] ? "WINDSTEP RECHARGING" : "SEL+L1 WINDSTEP";
   if (!p->ttl && !a.timer && s.far.layout && s.far.sailing[me])
     note=s.far.boosts[me] ? "DASH RECHARGING   B HOP OFF" : "SKIFF   A DASH   B HOP OFF";
   else if (!p->ttl && !a.timer && s.far.layout && get(p->pos)==SEA && get(eyes(p))!=SEA && !p->fly)
@@ -1209,7 +1216,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
       !s.far.sailing[me] && !p->fly && get(p->pos)==SEA && !riding(me)) {
     bool escort=s.reef.lead[me].child!=0;
     if(a.airUsed>=AIR_TICKS-90) note="LOW AIR   HOLD A TO SURFACE";
-    else if(wave_ready(me)) note=s.reef.rest[me] ? "WAVE RECHARGING   A UP   B DIVE" : "L3 WAVE DASH   A UP   B DIVE";
+    else if(wave_ready(me)) note=s.reef.rest[me] ? "WAVE RECHARGING   A UP   B DIVE" : "SEL+L1 WAVE DASH   A UP   B DIVE";
     else if(escort || use.action==Y_SHELL || shell_route(tracking)) note="A SWIM UP   B DIVE   Y AT A TURTLE";
   }
   if (guardian_id(target) && challenging(me) && !p->ttl)
@@ -1250,6 +1257,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     combat_hud(target,cursor);
   }
   if (training) { ring_hud(); return; }
+  lesson_hud();
   if (s.won && s.victoryTicks > 0) {
     panel(36, 65, 248, 63);
     text(-1, 75, GOLD, 2, "DAWN RESTORED");
@@ -1265,14 +1273,34 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     text(-1, 153, WHITE, 1, "%s",client ? "START LEAVE WORLD" : "START SAVE RESULT AND LEAVE");
   }
 }
+#include "guideplay.h"
+static void control_guide(void) {
+  static const char *const keys[][4]={
+    {"L STICK","WALK","R STICK","LOOK"},
+    {"A","JUMP / SWIM UP","B","GUARD / DIVE"},
+    {"X","PACK / GEAR","Y","TALK / EAT"},
+    {"L2","USE / PLACE","R2","MINE / ATTACK"},
+    {"L1 R1","BELT SLOT","DOWN","CRAFT"},
+    {"LEFT","USE","RIGHT","ATTACK"},
+    {"SELECT","ATLAS","UP","FLY IF EARNED"},
+    {"START","PAUSE","THEN R2","CAMP TOOLS"}
+  };
+  for(int i=0;i<LEN(keys);i++) {
+    int y=40+i*15;
+    if (!(i%2)) box(8,y-4,304,15,0x14243a);
+    for(int j=0;j<2;j++) {
+      text(13+151*j,y,TEAL,1,"%s",keys[i][j*2]);
+      text(61+151*j,y,WHITE,1,"%s",keys[i][j*2+1]);
+    }
+  }
+  text(-1,165,GOLD,1,"SEL+ MEANS HOLD SELECT FIRST");
+  text(-1,179,WHITE,1,"%s",client || listenfd>=0 ?
+       "SEL+L1 SPRINT     SEL+R1 RALLY CREW" : "SEL+L1 SPRINT     SEL+R1 MATCH BLOCK");
+  text(-1,196,PINK,1,"RELEASE START BEFORE PRESSING SELECT");
+}
 static void guide(void) {
   static const char *lines[][11] = {
-      {"MOVE   LEFT STICK / WASD", "LOOK   RIGHT STICK / ARROWS",
-       "R2     HOLD TO ATTACK OR MINE", "L2     USE / PLACE / HARVEST",
-       "L1 R1  CHANGE BELT SLOT", "A      JUMP / SWIM UP",
-       "B      LEDGE GUARD / DIVE / BACK", "X PACK   X AGAIN GEAR   Y TALK / EAT",
-       "SELECT ATLAS    START PAUSE", "DOWN CRAFT   UP FLY   L3 SPRINT",
-       "START THEN X   CHANGE CAMERA"},
+      [1] =
       {"RESTORE THE FALLEN DAWN", "FIND 3 GOLD SEALS ON YOUR MAP",
        "RING THE BELL THEN L2 THE GOLD CUBE", "DIG COPPER AND GATHER WOOD",
        "MAKE A DRILL IN WORKBENCH", "SELECT IN CAVE   X GUIDE   A EXIT",
@@ -1318,12 +1346,12 @@ static void guide(void) {
       {"START L1 PLANS   START AGAIN FOR INDEX","UP DOWN CHOOSE   L2 R2 SWITCH SETS",
        "L1 R1   CHANGE MATERIAL ON BASIC PLANS","X ROTATE   A SELECT   B BACK",
        "Y FIND A MISSING RECIPE   B TO RETURN","TEAL OUTLINE READY   PINK BLOCKED",
-       "R3 MATCH BLOCK SOLO   R3 RALLY ONLINE","L2 PLACE   R2 MINE TO CHANGE IT",
+       "SEL+R1 MATCH BLOCK SOLO   SEL+R1 RALLY ONLINE","L2 PLACE   R2 MINE TO CHANGE IT",
        "LOOKOUT   HOLD A ON THE LADDER","LIGHT PIER   AIM AT OPEN WATER",
-       "L3 BUILD LIST   R3 MY PLANS IN THIS MENU"},
-      {"SOLO BUILDER   START THEN R3","A EQUIP BLOCK   Y RECIPE OR SOURCE",
+       "SEL+L1 BUILD LIST   SEL+R1 MY PLANS IN THIS MENU"},
+      {"SOLO BUILDER   PAUSE R2   BUILDER","A EQUIP BLOCK   Y RECIPE OR SOURCE",
        "X PLANS   A SELECT   Y TURN WHILE BUILDING","TAP L2 PLACE   HOLD L2 AND STRAFE FOR ROWS",
-       "R3 MATCH   LEFT UNDO   RIGHT REDO","X BLOCKS   SELECT RETURN TO NORMAL",
+       "SEL+R1 MATCH   LEFT UNDO   RIGHT REDO","X BLOCKS   SELECT RETURN TO NORMAL",
        "UNDO ONLY WORKS UNTIL A BUILD CHANGES","MEADOW   CRAFT WITH EARTH AND SEEDS",
        "BUILD TWO WAYGATES ON LEVEL GROUND","L2 ON A GATE   PICK A ROUTE   A TRAVEL",
        "KEEP THE OPENING AND ONE EXIT CLEAR"},
@@ -1345,25 +1373,25 @@ static void guide(void) {
        "ATLAS   X TRACK   R2 TRAIL LIGHTS","FOLLOW THE LIGHTS AROUND CORNERS",
        "SETTINGS   HUD   TEXT FOR NUMBERS","QUIET STOWS YOUR BELT AFTER 3 SECONDS",
        "L1 OR R1 TO BRING IT BACK"},
-      {"FIELD LENS   SOLO ONLY","START THEN L3 TO PAUSE FOR A PHOTO",
-       "RIGHT STICK PAN   LEFT FOR FINE AIM","L1 R1 ZOOM   L3 PORTRAIT   R3 RESET",
+      {"FIELD LENS   SOLO ONLY","PAUSE   R2 CAMP TOOLS   A FIELD LENS",
+       "RIGHT STICK PAN   LEFT FOR FINE AIM","L1 R1 ZOOM   SEL+L1 PORTRAIT   SEL+R1 RESET",
        "LEFT RIGHT TINT   UP DOWN LIGHT","SELECT CLEAN VIEW   A SAVE   X ALBUM",
        "Y JOURNAL   D PAD FOR HABITAT HINTS","FIND 2 4 6 8 SUBJECTS FOR BUILD PLANS",
        "SCORES REWARD SIZE AND CENTERING","KEEP ALL OF THE SUBJECT IN THE FRAME",
        "B BACK TO CAMP MENU   START RESUME"},
       {"CLOUD HARBORS   256 WORLDS","THREE COURSES PER CHART   SIX IN ALL",
-       "SELECT THEN L3   PICK AN OUTER ISLAND","R3 PREVIEW   X TAKE FERRY TO THE PIER",
+       "ATLAS THEN SEL+L1   PICK AN OUTER ISLAND","SEL+R1 PREVIEW   X TAKE FERRY TO THE PIER",
        "FACE THE GUIDE   Y TALK   A BOARD","GOLD LIGHTS ARE GOALS   TEAL IS DONE",
        "SELECT DURING PLAY FOR RETRY OR RETURN","RUNNING A COURSE COSTS NO FOOD OR LIFE",
-       "ONE WIN   L3 IN MIDAIR TO DASH","TWO   LAND ANY FALL WITHOUT DAMAGE",
+       "ONE WIN   SEL+L1 IN MIDAIR TO DASH","TWO   LAND ANY FALL WITHOUT DAMAGE",
        "THREE   CALL A FERRY ON OPEN DRY LAND"},
-      {"MY PLANS   START THEN L1 THEN R3","LEFT RIGHT SLOT   X CAPTURE A BUILD",
+      {"MY PLANS   START THEN L1 THEN SEL+R1","LEFT RIGHT SLOT   X CAPTURE A BUILD",
        "L2 MARK EACH CORNER   HOLD R2 WIDE","D PAD MOVE END   L1 LOWER R1 RAISE",
        "MAX 8 PER SIDE   60 BLOCKS   Y REVIEW","Y NAME   START APPLY   A SAVE",
-       "A BUILD   Y TURN   R3 MIRROR","L2 ON TOP OF A BLOCK   GOLD IS PIVOT",
+       "A BUILD   Y TURN   SEL+R1 MIRROR","L2 ON TOP OF A BLOCK   GOLD IS PIVOT",
        "SOLO   LEFT UNDO   RIGHT REDO","SELECT EXIT   USE ON ANY WORLD",
        "CREW MEMBERS PAY FROM THEIR OWN PACK"},
-      {"TIDE LOG   START THEN SELECT","A EQUIP SEEDS   X TRACK FISHING WATER",
+      {"PAUSE   R2 CAMP TOOLS   CHOOSE TIDE LOG","A EQUIP SEEDS   X TRACK FISHING WATER",
        "FACE DEEP WATER   L2 CAST ONE SEED","AT THE BITE TAP L2   GOLD FOR A BONUS",
        "DAY   WEST LEAFSKIP   EAST GLASS RAY","SUNFIN IN THE MIDDLE   MOON EEL AT NIGHT",
        "CATCH TWO KINDS FOR AN EASIER BONUS","THREE FOR FREE BAIT   FOUR FOR A COAT",
@@ -1415,7 +1443,7 @@ static void guide(void) {
        "LEFT RIGHT CHOOSE THE STARTING ITEM", "A EQUIP   PINK DOT MEANS OUT OF STOCK",
        "X COPY CURRENT   Y EDIT THE HIGHLIGHT", "D PAD PICK ITEM   L1 R1 PICK SLOT",
        "A PIN   SELECT CHOOSE STARTING SLOT", "X NAME   Y CHOOSE SAVE DESTINATION",
-       "START SAVE   B CANCEL   R3 REMOVE", "BELTS WORK ACROSS ALL YOUR WORLDS",
+       "START SAVE   B CANCEL   SEL+R1 REMOVE", "BELTS WORK ACROSS ALL YOUR WORLDS",
        "ONLY SHORTCUTS TRAVEL BETWEEN ISLANDS"},
       {"TUNE STICKS   SETTINGS THEN Y THEN X", "L1 R1   LEFT MOVE OR RIGHT LOOK",
        "RELEASE THE STICK AND TAP Y TO CENTER", "GOLD INPUT   TEAL GAME MOVEMENT",
@@ -1447,12 +1475,12 @@ static void guide(void) {
        "A LEAP FROM RED MATS   HOLD B TO LAND","RETURN TO THE CLOCK WITHIN 120 SECONDS",
        "L2 CANCEL   B AND L2 BUILD ON THE CLOCK","RING FOUR   TRY A TWO BLOCK CLIMB",
        "EARN THREE RIBBONS FOR THE SKYRUNNER"},
-      {"START L1   PICK A PLAN   L3 LIST","R3 MY PLANS   L3 ON A SAVED DRAWING",
+      {"START L1   PICK A PLAN   SEL+L1 LIST","SEL+R1 MY PLANS   SEL+L1 ON A SAVED DRAWING",
        "L1 R1   COUNT UP TO NINE COPIES","L2 R2   CHANGE MATERIAL ON BASIC PLANS",
        "GOLD EDGE FOR FINISHED PARTS","BLUE EDGE FOR RECIPE INGREDIENTS",
        "PINK NUMBERS SHOW WHAT TO GATHER","A TO CHECK EACH MISSING ITEM",
        "Y PIN THE LIST   START TO PLAY","LOOK FOR A GOLD CROSSHAIR AS YOU MINE",
-       "DOWN THEN L3 TO SEE YOUR LIST AGAIN"},
+       "DOWN THEN SEL+L1 TO SEE YOUR LIST AGAIN"},
       {"THE LIST CHECKS YOUR PACK FIRST","BY A VAULT   X TO INCLUDE SHARED ITEMS",
        "LEFT RIGHT   CHANGE AN OVEN RECIPE","OVEN BATCHES NEED AN IDLE OVEN NEARBY",
        "A REVIEW   UP DOWN TO CHECK EACH LINE","TAKE FROM VAULT   USE IN RECIPES",
@@ -1460,7 +1488,7 @@ static void guide(void) {
        "EXTRA PARTS STAY IN YOUR PACK","A EQUIP THE PLAN   L2 PLACE ONE COPY",
        "CREATIVE   EQUIP FREE WITHOUT CRAFTING"},
       {"TURTLE COVE   WALK SOUTH FROM CAMP","AT THE END OF THE PIER LOOK TO THE LEFT",
-       "FACE NORI AND PRESS Y FOR THE COVE LOG","OR PRESS START THEN SELECT THEN R3",
+       "FACE NORI AND PRESS Y FOR THE COVE LOG","OR USE SEL+R1 IN THE TIDE LOG",
        "PICK A NAME   A TRACK   X VIEW LOCAL MAP","FOLLOW THE COMPASS TO THE BUBBLES",
        "B DIVE   FACE THE HATCHLING   Y CALL","SWIM TO THE NEST   STAY CLOSE",
        "LEAVE ROOM FOR THE LITTLE ONE TO SWIM IN","Y AT YOUR HATCHLING TO ASK IT TO WAIT",
@@ -1468,10 +1496,10 @@ static void guide(void) {
       {"SWIMMING   A TO RISE   B TO DIVE","SURFACE FOR AIR BEFORE THE BLUE BAR EMPTIES",
        "FIT FINS IN GEAR TO SWIM FASTER","REEF POT SLOWS AIR USE AND ADDS SPEED",
        "BRING THREE HATCHLINGS TO ONE NEST","THE NEST NOW REFILLS AIR FOR EVERYONE",
-       "LOOK FOR SHELLBACK IN YOUR OUTFITS","TAP L3 FOR A WAVE DASH IN WATER",
+       "LOOK FOR SHELLBACK IN YOUR OUTFITS","TAP SEL+L1 FOR A WAVE DASH IN WATER",
        "STEER THE DASH WITH THE LEFT STICK","L1 R1 AT THE COVE LOG TO CHANGE ISLAND",
        "OTHER FAMILIES HELP THE DASH REFILL FASTER"},
-      {"AT SEA   EXPAND A COPY FOR MORE ISLANDS","SELECT THEN L3 OPENS CROSSINGS",
+      {"AT SEA   EXPAND A COPY FOR MORE ISLANDS","ATLAS THEN SEL+L1 OPENS CROSSINGS",
        "CHOOSE AN ISLAND WITH LEFT OR RIGHT","X FERRY FROM CAMP OR A DOCK OR LIGHTHOUSE",
        "SWIM OUT AND SURFACE IN OPEN WATER","UP LAUNCH SKIFF   A DASH   B STEP OFF",
        "AT CROSSINGS PICK HOME   Y CHANNEL RUN","PASS FOURTEEN GATES TO SET A RECORD",
@@ -1499,7 +1527,7 @@ static void guide(void) {
        "AIM AT ANY OF THE THREE BLOCKS AND TAP Y","LEFT RIGHT PICK A PRESET   X TYPE A NAME",
        "START APPLIES THE NAME   A SAVES THE SIGN","DOWN TO CHOOSE A CREST THEN DYE THEN ARROW",
        "ALL PLAYERS CAN SEE AND EDIT THE SIGN","START L2   CHOOSE A POST   A TRACK IT",
-       "R3 ZOOMS IN IF TWO POSTS ARE CLOSE","TO REMOVE A SIGN   Y AT THE POST THEN R3",
+       "SEL+R1 ZOOMS IN IF TWO POSTS ARE CLOSE","TO REMOVE A SIGN   Y AT THE POST THEN SEL+R1",
        "A TO CLEAR   B TO CANCEL   R2 MINES BARE POSTS"},
       {"SOLO OR HOST   START FOR THE CAMP MENU","SAVE WORLD KEEPS YOU IN THE GAME",
        "SAVE AND LEAVE RETURNS TO THE TITLE","WAIT FOR THE TITLE BEFORE POWERING OFF",
@@ -1538,7 +1566,7 @@ static void guide(void) {
        "X TAKES BACK ONE SLIDE   Y SHOWS A HINT","START THEN A TO RESET   B TO LEAVE",
        "GOLD AT PAR   X TO TRACK THE NEXT FLOOR"},
       {"THREE MOONWINGS LIVE ON THE FAR SHORES","R1 AT THE TITLE FOR A NEW WIDE WORLD",
-       "SELECT THEN L3 FOR FAR SHORES","LEFT RIGHT PICK AN ISLAND   DOWN TO SALT",
+       "ATLAS THEN SEL+L1 FOR FAR SHORES","LEFT RIGHT PICK AN ISLAND   DOWN TO SALT",
        "Y SWITCH TO THE HOLLOW   X TAKE FERRY","FOLLOW THE ROAD TO THE MINE RAMP",
        "R2 CUT A PATH THROUGH BOTH SALT WALLS","L2 TAKE THE LENS ON THE PEDESTAL",
        "CONTINUE DOWN THE STAIRS BEHIND IT","FIND THE THREE DOORS   Y ON A FLOOR",
@@ -1558,9 +1586,15 @@ static void guide(void) {
   _Static_assert(LEN(lines)==GUIDE_PAGES,"guide navigation");
   if(indexCursor>=0) { guide_index(cur);return; }
   guide_title(contents+guide_position(cur));
-  for(int i=0;i<11;i++)
+  if (!cur) control_guide();
+  else for(int i=0;i<11;i++)
     text(-1,43+i*15,i%2 ? WHITE : TEAL,1,"%s",lines[cur][i]);
-  text(-1,222,WHITE,1,"< > PAGE     X INDEX     B CLOSE");
+  GuideLink link=guide_link(cur);
+  if (link.label) text(-1,222,GOLD,1,"Y %s   X INDEX   < > PAGE   B BACK",link.label);
+  else if (!cur && can_learn())
+    text(-1,222,GOLD,1,"%s",coach.active ? "Y PAUSE LESSONS   L1 R1 STEP   X INDEX   B BACK" :
+         "Y CAMP LESSONS   X INDEX   < > PAGE   B BACK");
+  else text(-1,222,WHITE,1,"< > PAGE     X INDEX     B CLOSE");
 }
 static void atlas(void) {
   if (cur==3) { beacon_journal(); return; }
@@ -1657,16 +1691,14 @@ static void menuart(void) {
     for (int i = 0; i < entries(); i++)
       row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" :
           i==1 && riding(me) ? "RAIL GUIDE" : i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
-          i==1 && riding(me) ? "SELECT" : i==2 && !aloft(me) && !riding(me) ? "LEFT RAILS" :
-          !i && !aloft(me) && !riding(me) && !client && listenfd<0 ? "L3 FIELD LENS" :
-          i==1 && !aloft(me) && !riding(me) ? "SELECT TIDE LOG" :
-          i==3 && !aloft(me) && !riding(me) && !s.loss && !down(me) ? "L2 POSTS" : "");
+          i==1 && riding(me) ? "SELECT" :
+          !i && !aloft(me) && !riding(me) ? "R2 CAMP TOOLS" :
+          i==2 && coach.active ? "Y IN GUIDE TO PAUSE" :
+          i==3 ? "Y IN SETTINGS FOR PAD" : "");
     if (riding(me)) text(-1,184,GOLD,1,"LANTERN LINE   R1 CREW   X CAMERA");
     else if (aloft(me))
       text(-1,184,TEAL,1,"IN COURSE   SELECT TO RETRY OR RETURN");
-    else if (!client && listenfd<0)
-      text(-1,184,TEAL,1,"R3 %s   Y %s   R1 CREW",builder.on ? "EXIT" : "BUILD",shapes[pattern]);
-    else text(-1,184,TEAL,1,"Y CYCLE  < %s >    R1 CREW",shapes[pattern]);
+    else text(-1,184,TEAL,1,"Y NEXT SHAPE   %s   R1 CREW",shapes[pattern]);
     text(-1, 195, DIM, 1, "%s",
          riding(me) ? "SAVE TO KEEP YOUR CART AND DELIVERY TIME" :
          aloft(me) ? "SAVE TO KEEP YOUR TIME AND PROGRESS" :
@@ -1705,7 +1737,7 @@ static void menuart(void) {
       row(i, 44 + (i-first)*15,
           ((const char *[]){"DETAIL", "VIEW BLOCKS", "LOOK SPEED", "SFX",
                             "SHOW FPS", "CAMERA", "MUSIC", "FRAME RATE", "INVERT LOOK", "MOTION",
-                            "WISP AIM", "L3 SPRINT", "IDLE PAUSE", "HUD", "RETURN"})[i],
+                            "WISP AIM", "SEL+L1 SPRINT", "IDLE PAUSE", "HUD", "RETURN"})[i],
           i == 0   ? (hd ? "320X240" : "160X120")
           : i == 4 ? (showfps ? "ON" : "OFF")
           : i == 5 ? (third ? "THIRD PERSON" : "FIRST PERSON")
@@ -1737,6 +1769,9 @@ static void menuart(void) {
        notice[0]      ? notice
        : page==PAUSED && riding(me) ? "LEFT RAIL MAP    X CAMERA    B RESUME"
        : page==PAUSED && aloft(me) ? "X CAMERA   B RESUME"
+       : page==PAUSED && coach.active && coach.stage==PLAN_LESSON ? "LESSON   PRESS L1 FOR BUILD PLANS"
+       : page==PAUSED && coach.active && (coach.stage==LENS_LESSON || coach.stage==PHOTO_LESSON) ? "LESSON   R2 TOOLS THEN A FOR LENS"
+       : page==PAUSED && coach.active && coach.stage==TRIP_LESSON ? "LESSON   PRESS RIGHT FOR OUTINGS"
        : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"

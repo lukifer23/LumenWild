@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.3"
+#define LUMENWILD_VERSION "5.4"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
@@ -120,6 +120,8 @@ static void rain(Player *cam) {
 #include "outingview.h"
 #include "cookview.h"
 #include "kitmenu.h"
+#include "shortcutview.h"
+static void tools_panel(void);
 static void paint(void) {
   houseBeat.live=false;
   if(kitDesk.open) { kit_panel();return; }
@@ -165,6 +167,7 @@ static void paint(void) {
   if (page==SKY_MAP) { sky_chart(); return; }
   if (page==PLANS) { plans_panel(); return; }
   if (page==PAD) { pad_panel(); return; }
+  if (page==CAMP_TOOLS) { tools_panel();return; }
   if (page==ISLANDS) { island_library(); return; }
   if (page==MAP && !cur) { chart(); return; }
   poseFraction=page==PLAY && liveEffects && !rawCamera ? limit(renderFraction,0,1) : 1;
@@ -485,10 +488,14 @@ static void sleep_controls(bool sleeping) {
   if (audio) SDL_PauseAudioDevice(audio,sleeping);
 }
 #include "railinput.h"
+#include "camptools.h"
 static void trigger_edge(int t) {
   if (freeze) return;
+  consume_select();
+  if (page==PAD && !padEdit.open) pad_feedback(15+t,-1);
   if(kitDesk.open) { kit_button(t ? 16 : 15);return; }
   if(page==STUDIO) { studio_history(t);return; }
+  if (page==PAUSED && t && tools_available()) { tools_open();return; }
   if(page==PAUSED && !t && !training && !sky.active && !aloft(me) && !riding(me) && !down(me) && !s.loss) {
     post_directory(-1);return;
   }
@@ -562,7 +569,26 @@ static void interact(void) {
   case Y_SNACK: next.bits|=ACT; break;
   }
 }
+#include "guideaction.h"
 static void button(int b) {
+  if (page==CAMP_TOOLS) { tools_button(b);return; }
+  if (page==TITLE && b==9) { learn_world();return; }
+  if (page==HELP && indexCursor<0 && b==3) {
+    GuideLink link=guide_link(cur);
+    if (link.label) { guide_action(link,cur);return; }
+  }
+  if (page==HELP && !cur && indexCursor<0 && can_learn()) {
+    if (b==3 || (coach.active && (b==9 || b==10))) {
+      int n=coach.stage;
+      if (b==3 && n==LESSON_COUNT) n=0;
+      if (b!=3) n=max(0,min(LESSON_COUNT-1,n+(b==9 ? -1 : 1)));
+      lesson_set(n,b!=3 || !coach.active);
+      openpage(PLAY);
+      freeze=1;
+      if (!coach.active) msg(self(),"LESSONS PAUSED   FIELD GUIDE Y TO RESUME");
+      return;
+    }
+  }
   if(kitDesk.open) { kit_button(b);return; }
   if(page==PLANS && (b==6 || (catalogOrigin>=0 && b!=7))) {
     if(plan_index_button(b)) cue(b==0 ? FXPack : b==1 ? FXBack : FXTurn,.42f,1,0);
@@ -677,12 +703,15 @@ static void button(int b) {
   }
   if (page==OPTIONS && b==3) {
     memset(&padEdit,0,sizeof padEdit);
+    padLast=NULL;
     padReturn=cur;
     openpage(PAD);
     return;
   }
   if (page==PAD) {
     if(padEdit.open) { tune_button(b);return; }
+    if (b==3) { padEdit.checking=!padEdit.checking; padEdit.note=NULL; padLast=NULL; return; }
+    if (padEdit.checking) return;
     if(b==2) { edit_sticks();return; }
     if (b==6 || b==1) { openpage(OPTIONS); cur=padReturn; freeze=1; }
     if (b==0) hurt_sound(false,false);
@@ -854,7 +883,10 @@ static void button(int b) {
     break;
   case 8:
     if (client || listenfd>=0) next.bits |= PING;
-    else if (match_block()) cue(FXClick,.52f,1.3f,0);
+    else if (match_block()) {
+      lesson_pass(PICK_LESSON);
+      cue(FXClick,.52f,1.3f,0);
+    }
     else cue(FXBack,.35f,.8f,0);
     break;
   case 13:
@@ -1133,6 +1165,7 @@ static int game(int argc, char **argv) {
       bool off=panel_asleep(brightness);
       if (off!=sleeping) {
         sleeping=off;
+        selectKey=(SelectKey){0};
         sleep_controls(off);
         trigger[0]=trigger[1]=digging=false;
         cadence=(Cadence){0};
@@ -1158,12 +1191,14 @@ static int game(int argc, char **argv) {
       if (e.type == SDL_WINDOWEVENT &&
           e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
         if(padEdit.sampling) center_cancel("CENTER CHECK PAUSED   Y RETRY");
+        selectKey=(SelectKey){0};
         escapePlay();
         freeze = 1;
       }
       if (e.type == SDL_CONTROLLERDEVICEREMOVED && pad &&
           SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) ==
               e.cdevice.which) {
+        selectKey=(SelectKey){0};
         escapePlay();
         attach();
       }
@@ -1184,9 +1219,12 @@ static int game(int argc, char **argv) {
         if (e.key.keysym.scancode == SDL_SCANCODE_A) strafeLeft = held;
         if (e.key.keysym.scancode == SDL_SCANCODE_D) strafeRight = held;
       }
-      if (e.type == SDL_CONTROLLERBUTTONDOWN && !freeze) {
+      if (e.type==SDL_CONTROLLERBUTTONDOWN || e.type==SDL_CONTROLLERBUTTONUP) {
+        int action=pad_edge(e.cbutton.button,e.type==SDL_CONTROLLERBUTTONDOWN);
+        if (page==PAD && !padEdit.open && !freeze && e.type==SDL_CONTROLLERBUTTONDOWN)
+          pad_feedback(e.cbutton.button,action);
         cadence.changed=true;
-        button(e.cbutton.button);
+        if (action>=0) button(action);
       }
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !freeze) {
         cadence.changed=true;
@@ -1227,7 +1265,7 @@ static int game(int argc, char **argv) {
     const U *k = SDL_GetKeyboardState(NULL);
     if(freeze) for(int t=0;t<2;t++)
       gated_trigger(&trigger[t],&blockedTrigger[t],axis(4+t),true);
-    if (freeze && !sleeping && !btn(0) && !btn(1) && !btn(2) && !btn(3) && !btn(6) &&
+    if (freeze && !sleeping && !btn(0) && !btn(1) && !btn(2) && !btn(3) && !btn(4) && !btn(6) &&
         !btn(9) && !btn(10) && !btn(13) && !btn(14) && !k[SDL_SCANCODE_T] && !k[SDL_SCANCODE_R] &&
         !k[SDL_SCANCODE_SPACE] && !k[SDL_SCANCODE_LCTRL] &&
         !k[SDL_SCANCODE_LEFTBRACKET] && !k[SDL_SCANCODE_RIGHTBRACKET] &&
@@ -1262,6 +1300,7 @@ static int game(int argc, char **argv) {
                               page==MAP && !cur && marking);
     if (direction) {
       cadence.changed=true;
+      consume_select();
       button(direction);
     }
     for (int t=0;t<2;t++) {
@@ -1338,8 +1377,8 @@ static int game(int argc, char **argv) {
         if (freeze) continue;
         if (trigger[0] || btn(13) || k[SDL_SCANCODE_R] ||
             (SDL_GetMouseState(NULL,NULL)&SDL_BUTTON_RMASK)) c.bits|=USE;
-        if (btn(10) || k[SDL_SCANCODE_RIGHTBRACKET]) c.bits|=JUMP;
-        if (btn(9) || k[SDL_SCANCODE_LEFTBRACKET]) c.bits|=DOWN;
+        if ((btn(10) && !selectKey.held) || k[SDL_SCANCODE_RIGHTBRACKET]) c.bits|=JUMP;
+        if ((btn(9) && !selectKey.held) || k[SDL_SCANCODE_LEFTBRACKET]) c.bits|=DOWN;
         if (idle_pause(now,c)) continue;
         digging=false;
         int events=flight_tick(c);
@@ -1454,8 +1493,10 @@ static int game(int argc, char **argv) {
       else {
         in[0] = c;
         unsigned strokes=builder.strokes;
-        int cooldown=p->cool;
+        int cooldown=p->cool,oldSlot=p->slot;
+        V before=p->pos;
         step();
+        if (coach.active) lesson_tick(c,before,oldSlot);
         // Stick input and follow assistance can put the target on the
         // ray within this very tick. A newly started attack then needs
         // its own swing, even before a travelling spark hits anything.
@@ -1577,6 +1618,7 @@ static int game(int argc, char **argv) {
       renderFraction=(now-last)*.03f;
       if (page!=PLAY) cameraTrack.ready=false;
       paint();
+      if (selectKey.held && !selectKey.used && selectKey.origin==page) shortcut_hint();
 #ifdef LW_PAD_TEST
       capture_view();
 #endif

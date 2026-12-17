@@ -1,8 +1,18 @@
 # Lumenwild engineering notes
 
+## Handheld controls in 5.4
+
+SDL may list a binding for a button the player cannot physically press.
+The Tekko controls use Select with L1 or R1 for the two stick-click actions.
+A Select tap resolves on release. A shoulder press consumes that tap and
+keeps the belt slot unchanged. The same gesture can zoom the atlas or
+reset the camera, so the HUD shows the action for the current screen.
+The [5.4 checks](VALIDATION.md#controls-54) separate SDL input coverage
+from the pending test of physical button labels and comfort.
+
 ## Evidence and tradeoffs
 
-* [Barrelwing hardware log, c5f8f9d](https://github.com/lukifer23/Barrelwing-The-Great-Sky-Heist/blob/c5f8f9d/docs/TEKKO_ONE.md) and [native launcher](https://github.com/lukifer23/Barrelwing-The-Great-Sky-Heist/blob/c5f8f9d/handheld/tekko/launcher.sh) describe the A23 Panel 2 development unit, goodluckOS 0.1.0, SDL2, the existing appctl handoff and a 640 by 480 panel measured near 55.13 Hz. The earlier 2D game timings are useful display context only. The [hardware log](VALIDATION.md#hardware-status) records goodluckOS 0.0.1 on the development console and a supervisor matching 0.1.0. See [the 1.7 device pass](VALIDATION.md#tekko-one) and [current 1.9 checks](VALIDATION.md#tekko-one-and-native-sync-19).
+* [Barrelwing hardware log, c5f8f9d](https://github.com/lukifer23/Barrelwing-The-Great-Sky-Heist/blob/c5f8f9d/docs/TEKKO_ONE.md) and [native launcher](https://github.com/lukifer23/Barrelwing-The-Great-Sky-Heist/blob/c5f8f9d/handheld/tekko/launcher.sh) describe the A23 Panel 2 development unit, goodluckOS 0.1.0, SDL2, the existing appctl handoff and a 640 by 480 panel measured near 55.13 Hz. The earlier 2D game timings are useful display context only. The [hardware log](VALIDATION.md#hardware-status) records goodluckOS 0.0.1 on the development console and a supervisor matching 0.1.0. See [the 1.7 device pass](VALIDATION.md#tekko-one) and [1.9 checks](VALIDATION.md#tekko-one-and-native-sync-19).
 * [Release device tree](https://github.com/CodeZombie/goodluckOS/blob/0.1.0/kernel/dts/ga36mb.dtsi) declares 0x20000000 bytes of memory, or 512 MiB. Available memory varies. Record /proc/meminfo after launch. The [release gadget script](https://github.com/CodeZombie/goodluckOS/blob/0.1.0/rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget) selects ACM and MTP. The [newer upstream networking guide](https://github.com/CodeZombie/goodluckOS#usb-network) describes switching MTP off for networking. Its default addresses can overlap when connecting several devices. A serial bridge keeps separate device paths without modifying the OS. [GA36 port guide](https://ga36.genserek.net/help/) recommends USB-A or a hub and warns about direct C-to-C.
 * [Luanti handheld port, af006e1](https://github.com/alvesmaicon/luanti/blob/af006e1/goodluckos/README.md) is the strongest evidence that a richer voxel game can run on this family. The author reports 20 FPS in a forest and 10–11 across water at 640 by 480. It provides a much deeper ecosystem. The handheld menu removes network entries and its distribution assumes an App Installer. A separate Luanti experiment makes sense if content breadth outweighs predictable resource use. Check licenses for the engine, game, mods and each asset separately before distributing any fork.
 * [Craft](https://github.com/fogleman/Craft) illustrates a compact C renderer and a Python multiplayer server. Its desktop OpenGL path would require adaptation. This implementation uses original code, procedural art, glyphs, synthesized music and a bank of [credited CC0 sounds](src/AUDIO.md). The update includes no ROM, firmware, SDK or SDL shared object.
@@ -31,7 +41,7 @@ For a Tekko rebuild use Zig 0.14.1 as in Barrelwing. Set ZIG to its executable, 
 
 ## Original 0.1 test record
 
-For the current release, see [Native Sync](VALIDATION.md#tekko-one-and-native-sync-19).
+For the current build, see [5.4 validation](VALIDATION.md#controls-54).
 
 * Linux desktop and ARM under QEMU user mode passed deterministic generation, collision, block placement and recovery, crafting, shrine and beacon rules, journal unlocks, corrupted primary save fallback, plus three simulated day cycles per mode. The quest-rule tests supply materials and shrine coordinates directly. No end-to-end human playthrough has been performed.
 * The shipped ARM executable under QEMU completed 180 presentations at each detail level using SDL 2.32.10 dummy video and software rendering. It exercised menu actions. The shots folder holds scripted framebuffer captures enlarged 2×. Some scenes force camera, time of day or victory state. Host one-thread and two-thread captures matched byte-for-byte. Address and undefined behavior sanitizers passed on the host simulation and capture paths, with leak detection disabled because this runtime blocks it. SDL button events exercised a desktop save and reopen session.

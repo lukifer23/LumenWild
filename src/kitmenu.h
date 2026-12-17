@@ -58,12 +58,12 @@ static bool kit_hud(Player *p,Hit h) {
   Bill b=kit_bill(p,k,&kitPin.copy.form);
   const char *what=kitPin.drawing ? drawing_title(&kitPin.copy) : shapes[k.shape];
   char line[64];
-  if(b.full) snprintf(line,sizeof line,"%.15s   STACK LIMIT   DOWN L3",what);
+  if(b.full) snprintf(line,sizeof line,"%.15s   STACK LIMIT   DOWN SEL+L1",what);
   else if(b.missing) {
     int hit=kit_target(p,&b,h);
     int t=hit ? hit : b.first,goal=b.need[t],have=goal-b.lack[t];
     int gap=goal>=1000 ? 1 : 2;
-    snprintf(line,sizeof line,"%.15s%*s%.10s %d/%d%*sDOWN L3",what,gap,"",names[t],have,goal,gap,"");
+    snprintf(line,sizeof line,"%.11s%*s%.10s %d/%d%*sDOWN SEL+L1",what,gap,"",names[t],have,goal,gap,"");
     int w=27+6*(int)strlen(line),x=(SW-w)/2;
     D ink=hit ? GOLD : 0x537799;
     plate(x,67,w,14,ink);
@@ -75,7 +75,7 @@ static bool kit_hud(Player *p,Hit h) {
   } else {
     const char *step=kit_ready(&b) ? "EQUIP" : b.pulls && !nearby(p,CHEST) ? "FIND VAULT" :
                      b.kiln && !nearby(p,OVEN) ? "FIND OVEN" : "PREPARE";
-    snprintf(line,sizeof line,"%.15s X%d   %s   DOWN L3",what,k.count,step);
+    snprintf(line,sizeof line,"%.13s X%d   %s   DOWN SEL+L1",what,k.count,step);
   }
   caption(67,b.full || (gathering.lit && ((s.tick-gathering.ready)/8)%2==0) ? GOLD : TEAL,line);
   return false;
@@ -268,7 +268,7 @@ static void kit_button(int b) {
     else {
       kitPin=kitDesk.shown;
       pinnedRecipe=-1;
-      kit_message("PINNED   START TO PLAY   DOWN L3 TO REOPEN");
+      kit_message("PINNED   START TO PLAY   DOWN SEL+L1 TO REOPEN");
     }
     cue(FXPack,.46f,showing_pin() ? 1.18f : .85f,0);return;
   } else if(b==13 || b==14) {
@@ -329,7 +329,7 @@ static void kit_panel(void) {
   box(20,4,7,4,trim);
   text(32,8,WHITE,2,"%s",review ? "REVIEW" : "BUILD LIST");
   const char *title=kitDesk.shown.drawing ? drawing_title(&kitDesk.shown.copy) : shapes[k.shape];
-  text(159,12,GOLD,1,"%.15s X%d",title,k.count);
+  text(159,12,GOLD,1,"%.13s X%d",title,k.count);
   text(273,12,trim,1,"%s",review ? "CHECK" : showing_pin() ? "PINNED" : "");
   panel(8,34,304,110);
   text(18,41,DIM,1,"ITEM %02d/%02d",current+1,n);
@@ -375,7 +375,7 @@ static void kit_panel(void) {
                    ready ? (!personal_kit(k) && !required_material(k.shape) ? "L2 R2 MATERIAL   INCLUDING OUT OF STOCK" : "ALL PARTS READY   L2 BUILDS AFTER EQUIPPING") :
                    !personal_kit(k) && !required_material(k.shape) ? "L2 R2 MATERIAL   INCLUDING OUT OF STOCK" :
                    bill.full ? why :
-                   bill.missing ? "FIND THE PINK AMOUNTS   Y PIN   DOWN L3 LIST" :
+                   bill.missing ? "FIND THE PINK AMOUNTS   Y PIN   DOWN SEL+L1 LIST" :
                    why ? why : bill.pulls ? "READY TO REVIEW   INCLUDES SHARED STOCK" : "READY TO REVIEW   YOUR PACK ONLY";
   text(-1,182,!ready && why && !kitDesk.hint[0] ? GOLD : TEAL,1,"%s",hint);
   box(9,197,302,1,0x304968);

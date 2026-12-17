@@ -155,6 +155,7 @@ static void develop_print(int id,bool replace) {
     cue(FXBack,.42f,.68f,0);
     return;
   }
+  lesson_pass(PHOTO_LESSON);
   film.cell=id;
   bool improved=record_subject(album[id].data);
   int n=studied(&s.book);
@@ -174,7 +175,7 @@ static void develop_print(int id,bool replace) {
 static void snap_lens(void) {
   if (film.preview) film.valid=film.preview=false;
   develop_photo();
-  if (film.blocked) { film_notice("NEED ROOM   L3 FOR FIRST PERSON"); return; }
+  if (film.blocked) { film_notice("NEED ROOM   SEL+L1 FOR FIRST PERSON"); return; }
   int empty=first_empty_print();
   if (empty<0) {
     film.screen=PICK_PRINT;

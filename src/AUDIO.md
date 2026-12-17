@@ -1,5 +1,10 @@
 # Isles audio
 
+[Hear the 5.4 camp lessons](../measurements/camp-lessons.mp4) with the in-game mix.
+To check the handheld speaker, open Settings, press **Y** for Controller
+and press **A** for the hurt sound. If button testing is active, press
+**Y** to end it first. Check the SFX level if the cue is silent.
+
 [Listen to the effects in isolation](../measurements/forge-foley.mp3). The first
 five sequences are footsteps on grass, planks, stone, snow and water. Starting
 at 10.3 seconds, each sequence plays three strikes, a break and a placement

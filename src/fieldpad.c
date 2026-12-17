@@ -1,4 +1,4 @@
-// Exercise the same Start, L3, stick, shutter, album and resume events
+// Exercise the same Start, SEL+L1, stick, shutter, album and resume events
 // that a player uses. The island and its photographs are disposable.
 #define LW_DUEL_TEST
 #define LW_PAD_TEST

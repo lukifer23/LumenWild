@@ -267,7 +267,7 @@ static void moon_panel(D time) {
       harbor_button(238,198,"B","LEAVE",PINK);
     } else text(-1,202,hue,1,"%s",!ready ? "B   BACK TO THE MINE" :
                 "A   START AGAIN      B   KEEP PLAYING");
-    text(-1,222,DIM,1,"%s",done && count==3 ? "SELECT THEN L3 AT THE LIGHTHOUSE   X TO SAIL" :
+    text(-1,222,DIM,1,"%s",done && count==3 ? "AT LIGHTHOUSE   ATLAS THEN SEL+L1   X TO SAIL" :
          "ONE STAR PER FLOOR   THREE TO FREE A MOONWING");
   } else {
     harbor_button(12,197,"PAD","AIM",hue);

@@ -2,7 +2,7 @@
 // The simulations share a sky island but each participant owns their clock,
 // collected marks, lenses and position. No animation frame awards a win.
 static const char *port_gift[]={"WINDSTEP","FEATHERFALL","POCKET FERRY"};
-static const char *port_power[]={"TAP L3 IN MIDAIR TO DASH","LAND ANY FALL WITHOUT DAMAGE","CALL A FERRY OUTSIDE ON DRY LAND"};
+static const char *port_power[]={"TAP SEL+L1 IN MIDAIR TO DASH","LAND ANY FALL WITHOUT DAMAGE","CALL A FERRY OUTSIDE ON DRY LAND"};
 static int ports_won(void) { return three_count(s.cloud.won); }
 static void dock_routine(void) {
   for(int i=0;i<SHORES;i++) {

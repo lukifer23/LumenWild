@@ -197,6 +197,6 @@ int main(int argc,char **argv) {
   assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==REEF_MAGIC);
   assert(s.reef.home==7 && s.reef.visited==1 && s.outfit[0]==SHELLBACK && self()->hp==10);
   assert(fxPeak>500 && audioPeak<32767 && audibleSamples>22050);
-  printf("PASS SDL Tide Log, cove chart, fresh Haven, three reunited hatchlings, Shellback, L3 dash, reopen and PCM peak %d, %d of %d late\n",audioPeak,timing[SWIM_SPAN].late,timing[SWIM_SPAN].count);
+  printf("PASS SDL Tide Log, cove chart, fresh Haven, three reunited hatchlings, Shellback, SEL+L1 dash, reopen and PCM peak %d, %d of %d late\n",audioPeak,timing[SWIM_SPAN].late,timing[SWIM_SPAN].count);
   closeworld();
 }

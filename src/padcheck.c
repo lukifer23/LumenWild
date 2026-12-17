@@ -21,7 +21,8 @@ int main(int argc,char **argv) {
   SDL_free(mapping);
   int missing=0;
   for(int i=SDL_CONTROLLER_BUTTON_A;i<=SDL_CONTROLLER_BUTTON_DPAD_RIGHT;i++) {
-    if(i==SDL_CONTROLLER_BUTTON_GUIDE) continue;
+    if(i==SDL_CONTROLLER_BUTTON_GUIDE || i==SDL_CONTROLLER_BUTTON_LEFTSTICK ||
+       i==SDL_CONTROLLER_BUTTON_RIGHTSTICK) continue;
     if(SDL_GameControllerGetBindForButton(pad,i).bindType==SDL_CONTROLLER_BINDTYPE_NONE) {
       printf("Missing %s\n",SDL_GameControllerGetStringForButton(i));
       missing++;

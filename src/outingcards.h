@@ -68,7 +68,7 @@ static TripCard trip_card(int trip) {
         "FIELD LENS IS SOLO ONLY","SAVE AND OPEN THIS ISLAND","IN LOCAL WORLD"},min(studied(&s.book),3),3};
       return (TripCard){"PHOTO SUBJECTS",{
         finished ? "MEET THE OTHER SPECIES" : "FIND THREE DIFFERENT KINDS",
-        "START L3   CENTER ONE","A SAVE   Y FIELD JOURNAL"},min(studied(&s.book),3),3};
+        "PAUSE R2 A   CENTER ONE","A SAVE   Y FIELD JOURNAL"},min(studied(&s.book),3),3};
     default:
       if (finished) return (TripCard){"BEACON LIT",{
         "THE ISLAND IS SAFE","FINISH SIX CREW DEEDS","FOR THE POWER OF FLIGHT"},1,1};

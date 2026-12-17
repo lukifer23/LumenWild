@@ -309,7 +309,7 @@ static void dash(void) {
   survival(p);assert(!s.anglers[0].airUsed);
   put(66,17,85,GLASS);
   assert(!shelter_air(p));
-  puts("PASS L3 water dash, repeated taps respect recharge, collision against walls and guest, open-water air refill");
+  puts("PASS SEL+L1 water dash, repeated taps respect recharge, collision against walls and guest, open-water air refill");
 }
 static void rescue_sounds(void) {
   front();generate_world(1701,1,true);openpage(PLAY);

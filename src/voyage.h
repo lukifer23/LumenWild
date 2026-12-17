@@ -77,7 +77,7 @@ static void discover_shore(Player *p) {
   if (u<10 || u>117 || d<9 || d>117 || (!p->ground && !p->fly)) return;
   s.far.visits|=1<<i;
   char a[44];
-  snprintf(a,sizeof a,"%s FOUND   SELECT THEN L3",coasts[coast_kind(s.far.layout,i)].name);
+  snprintf(a,sizeof a,"%s FOUND   ATLAS THEN SEL+L1",coasts[coast_kind(s.far.layout,i)].name);
   allmsg(a);
   milestone=true;
 }
@@ -144,7 +144,7 @@ static void use_landmark(Player *p,int k) {
   if (i<0 || !s.far.layout) return;
   int u=shore_u(i,x,z),d=shore_d(i,x,z),y=k/(W*W),m=world[k];
   if (m==LIGHTHOUSE && u==64 && d==64 && y==21) light_tower(p,i,k);
-  else if (m==SUNLIT) msg(p,"DOCK OPEN   SELECT THEN L3");
+  else if (m==SUNLIT) msg(p,"DOCK OPEN   ATLAS THEN SEL+L1");
   else if (m==SOCKET) msg(p,"LENS ALREADY COLLECTED");
   else if (m==LENS) {
     int task=u==28 && d==64 && y==36 ? CLIMB : u==64 && d==100 && y==10 ? SALT : -1;

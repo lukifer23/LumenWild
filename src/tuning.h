@@ -4,7 +4,7 @@
 static struct {
   PadProfile edit;
   int which,row;
-  bool open,sampling;
+  bool open,sampling,checking;
   D began;
   struct { int lo,hi; int64_t sum; } range[2];
   int n;

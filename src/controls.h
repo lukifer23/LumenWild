@@ -140,9 +140,10 @@ static void guide_strike(Player *p,Cmd *c,int j,bool farWisp,bool padHeld) {
   c->yaw=limit(.34f*yaw,-.041f,.041f);
   c->pit=limit(.30f*pitch,-.035f,.035f);
 }
+#include "shortcuts.h"
 static bool sprintMoved;
 static bool sprinting(Stick stick) {
-  if (!toggleSprint) return btn(7);
+  if (!toggleSprint) return btn(7) || selectKey.left;
   if (sprintOn) {
     if (stick.x || stick.y) sprintMoved=true;
     else if (sprintMoved) sprintOn=false;
@@ -255,8 +256,8 @@ static void pad_panel(void) {
     box(u-2+21*rx,v-2+21*ry,5,5,move.x || move.y ? TEAL : WHITE);
     text(x+67,y+27,WHITE,1,"X %4d%%",(int)roundf(rx*100));
     text(x+67,y+40,WHITE,1,"Y %4d%%",(int)roundf(ry*100));
-    text(x+67,y+57,btn(j+7) ? GOLD : DIM,1,"%s",j ?
-         (client || listenfd>=0 ? "R3 RALLY" : "R3 PICK") : "L3 SPRINT");
+    text(x+67,y+57,(btn(j+7) || (selectKey.held && btn(j+9))) ? GOLD : DIM,1,"%s",j ?
+         (client || listenfd>=0 ? "SEL+R1 RALLY" : "SEL+R1 MATCH") : "SEL+L1 SPRINT");
     float fire=limit(axis(4+j),0,1);
     D c=fire>=.44f ? GOLD : TEAL;
     text(x+2,126,WHITE,1,"%s",j ? "R2 ATTACK / MINE" : "L2 USE / PLACE");
@@ -268,15 +269,17 @@ static void pad_panel(void) {
     box(x+63,137,1,10,WHITE);
   }
   const int buttons[]={0,1,2,3,9,10,4,11,12,13,14,6};
-  const char *names[]={"A JUMP","B DIVE","X PACK","Y TALK","L1 PREV","R1 NEXT","SELECT MAP",
-                       "UP FLY","DOWN MAKE","LEFT USE","RIGHT HIT","START"};
+  const char *names[]={"A JUMP","B GUARD","X PACK","Y TALK","L1 PREV","R1 NEXT","SELECT MAP",
+                       "UP FLY","DOWN CRAFT","LEFT USE","RIGHT MINE","START MENU"};
   for (int i=0;i<LEN(buttons);i++) {
     int x=12+i%4*75,y=154+i/4*15;
     bool on=btn(buttons[i]);
     box(x,y,70,13,on ? TEAL : 0x203850);
     text(x+4,y+3,on ? INK : WHITE,1,"%s",names[i]);
   }
-  text(-1,205,padEdit.note ? GOLD : DIM,1,"%s",padEdit.note ? padEdit.note : "WHITE MARK IS THE TRIGGER POINT");
-  text(-1,222,!audio || !sound ? PINK : TEAL,1,"%s",!audio ? "X TUNE STICKS   AUDIO UNAVAILABLE   B BACK" :
-       !sound ? "X TUNE STICKS   SFX MUTED   B BACK" : "X TUNE STICKS   A HURT SOUND   B BACK");
+  if (padLast && !padEdit.note) text(-1,205,GOLD,1,"LAST PRESS   %s",padLast);
+  else text(-1,205,padEdit.note ? GOLD : DIM,1,"%s",padEdit.note ? padEdit.note : "HOLD SELECT THEN PRESS L1 OR R1");
+  if (padEdit.checking) text(-1,222,TEAL,1,"PRESS ONE BUTTON AT A TIME   Y END TEST");
+  else text(-1,222,!audio || !sound ? PINK : TEAL,1,"Y TEST   X TUNE STICKS   %s   B BACK",
+            !audio ? "NO AUDIO" : !sound ? "SFX MUTED" : "A SOUND");
 }

@@ -22,7 +22,7 @@ static void viewfinder_page(void) {
   }
   if (film.blocked) {
     caption(102,PINK,"PORTRAIT BLOCKED   ROTATE OR MOVE AWAY");
-    caption(121,WHITE,"L3 FIRST PERSON   START RESUME");
+    caption(121,WHITE,"SEL+L1 FIRST PERSON   START RESUME");
   }
   if (film.plain) { print_notice(); return; }
   Sighting a=film.sight;
@@ -46,7 +46,8 @@ static void viewfinder_page(void) {
   if (!print_notice()) {
     if (film.blocked) caption(199,DIM,"CHECK WALLS AND HEADROOM");
     else if (first_empty_print()<0) caption(199,GOLD,"ALBUM FULL   A CHOOSE A FRAME TO REPLACE");
-    else caption(199,TEAL,"A SAVE   X ALBUM   Y JOURNAL   L3 TURN");
+    else if (coach.active && coach.stage==PHOTO_LESSON) caption(199,GOLD,"LESSON   A SAVE PHOTO   START RESUME");
+    else caption(199,TEAL,"A SAVE   X ALBUM   Y JOURNAL   SEL+L1 TURN");
   }
   caption(217,WHITE,"UP DOWN LIGHT   SELECT CLEAN   B BACK");
 }

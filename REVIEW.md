@@ -5,7 +5,26 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
-**Start with X at the title.** Hold R2 on the first violet wisp. Watch
+## What to try in 5.4
+
+[Watch the camp lessons](measurements/camp-lessons.mp4) ·
+[See the controls](launcher/FIRST-ISLAND.md#learn-to-play) ·
+[Check the build](VALIDATION.md#controls-54)
+
+1. Open Settings and press **Y** twice. Try B, X and Start separately.
+   Check the last button shown and compare it with the printed label.
+   Press Y to finish and B to back out.
+2. At the title press **L1 → A**. Walk, turn and jump. Hold Select,
+   hold L1 and release Select. Keep sprinting as you steer. The belt
+   should stay on the same slot. Match your plank with **Select+R1**.
+3. Save and Leave halfway through. Use **Start → A** at the title.
+   Finish the lessons, including a photo with **Start → R2 → A** to
+   open the Field Lens and **A** to save the shot.
+4. Open the Field Guide and use **X** for its index. Pick a topic and
+   follow the **Y** action. Check that the opened activity matches the
+   one described on the page.
+
+**For combat practice, press X at the title.** Hold R2 on the first violet wisp. Watch
 the three segments above it, listen for three impacts and use L2 to
 place cover. This is the quickest check of combat on the actual console.
 Practice has three waves, a 90-second clock and no save slot. The clock
@@ -44,7 +63,7 @@ Keep the 90-slot profile and rollback copies intact during those checks.
 [See the rooms](measurements/moonwing-hollows-5.3.png) ·
 [Read the controls](README.md#moonwing-hollows--53)
 
-* Start a **Far Shores Haven**. At camp press **Select → L3**. Choose
+* Start a **Far Shores Haven**. At camp press **Select → Select+L1**. Choose
   the eastern Salt Mine, **Y** for Moonwing Hollow and **X** to sail.
   Cut both salt walls and take the lens. Check that the guide turns
   past the pedestal, down the stairs and into the center room.
@@ -98,10 +117,10 @@ Keep the 90-slot profile and rollback copies intact during those checks.
   Check all four sides in sunlight and at dusk. The lower edge moves.
   Saving plays a short chime and sends stitches down the cloth.
 * Build a second post nearby. Select the first with **Start → L2**.
-  Compare the whole map with the **R3** close view. **A** starts or
+  Compare the whole map with the **Select+R1** close view. **A** starts or
   stops tracking. Walk away, save and leave. After reopening the world,
   the route and lettering should still be there.
-* Try **R2** on a named post. Check the explanation, then use **Y → R3**.
+* Try **R2** on a named post. Check the explanation, then use **Y → Select+R1**.
   Cancel once. Return and confirm with **A**. The map entry should
   disappear and the planks and lamp should be available to mine.
 
@@ -121,7 +140,7 @@ Keep the 90-slot profile and rollback copies intact during those checks.
   submerged opening and watch how the swimmer negotiates the gap.
 * **After the third rescue** dive under Nori to see Nest Air. Swim
   out of the pocket in Expedition to see the air meter start again.
-  Try L3 toward a solid wall, then beside it. Watch the hands push
+  Try Select+L1 toward a solid wall, then beside it. Watch the hands push
   forward and the bubbles pass at the edges. Try the shoulder view
   with the Shellback outfit.
 * **With a friend** claim different hatchlings. Save separate copies
@@ -136,12 +155,12 @@ Keep the 90-slot profile and rollback copies intact during those checks.
 [Read the controls](README.md#build-lists--49)
 
 1. In a new Haven on seed **1701**, open **Start → L1 → Start**.
-   Move left to Bell Run. Highlight Bell Yard and press **L3**.
+   Move left to Bell Run. Highlight Bell Yard and press **Select+L1**.
    Its three missing cut stone should lead to a request for three
    stone. Pin with **Y** and press **Start**.
 2. Stand beside the grass at X 60, Z 66 to 68. Dig through the dirt
    and collect one stone from each hole. Refill the holes and press
-   **Down → L3 → A**. Back out. You should still have all three
+   **Down → Select+L1 → A**. Back out. You should still have all three
    stone and no cut stone. Review again and confirm.
 3. Equip with **A**, place the clock at X 65, Z 67 facing south and
    run the course. Check for one cut stone, a plank and two lanterns
@@ -402,7 +421,7 @@ edge of a step.
 ## What to try in 3.7
 
 * Start a Haven island. Walk south along the boardwalk and open
-  **Start → Select**. Pick Sunfin, use **A** to equip seeds, then
+  **Start → R2 → Tide Log → A**. Pick Sunfin, use **A** to equip seeds, then
   look down beyond the last plank. Tap **L2**, let go and listen for
   the bite. Tap again on gold. A second kind widens the gold window.
   At dusk, watch for the Moon Eel.
@@ -426,7 +445,7 @@ edge of a step.
    dealt. The right stick overrides follow assistance. Hold B before R2
    to dig. A closed door provides cover in both directions. Open doors
    allow attacks, walking and projectile travel.
-3. Use Start and R3 for solo building. Try a nursery and a cot.
+3. Use Start → R2 → Builder → A for solo building. Try a nursery and a cot.
    Once you set your home, rest at night to advance the garden and
    the oven. Link two gates or make a far-shores copy and sail from it.
 4. Save in a quiet spot or halfway through a guardian warning. Reopen
@@ -485,8 +504,10 @@ without opening a menu.
 
 | Control | In the world | Elsewhere |
 | --- | --- | --- |
-| Left stick and click | Move and sprint | Navigate menus |
-| Right stick and click | Aim, then match a block solo or rally the crew online | Check travel on the Controller page |
+| Left stick | Move | Navigate menus |
+| Right stick | Aim | Check travel on the Controller page |
+| Hold Select, press L1 | Sprint while L1 stays down | Lens in pause, ferries on the wide atlas |
+| Hold Select, press R1 | Match blocks solo or rally online | Builder in solo pause, zoom on the wide atlas |
 | R2 / L2 | Attack or mine / use, pick up or place | R2 opens Tool Belts from Pack |
 | L1 / R1 | Previous / next belt slot | Cycle locations, turn an outfit or move one vault item |
 | A / B | Jump and swim up / tap to catch with Sunbrace, hold to guard ledges and dive | Confirm / back |

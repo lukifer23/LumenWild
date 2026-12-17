@@ -3845,3 +3845,73 @@ build after comparing the C sources, headers, scripts and sound bank
 against the checkout. The runs included all 90 slots, 2,238 durable
 checkpoints, failed writes, recovery, local TCP and a serial bridge
 over a pseudo-terminal. Two-console co-op remains untested.
+
+<a id="controls-54"></a>
+
+## 2026-12-17 · Lumenwild 5.4 · Learn to Play and Tekko controls
+
+The hardware was disconnected. This pass covers Linux desktop SDL,
+loopback networking and the ARM build. The title shows **5.4** and
+**L1 Learn to Play**. Previous hardware results apply to their recorded
+versions.
+
+### Tekko package
+
+Built with `bash launcher/package.sh` from an export of the staged game
+and launcher sources. The desktop launcher check passed eight screens,
+selection, library, tools and power with an empty library. The extracted
+package passed all seven manifest checks and shell syntax checks. It
+contains two offline guides and 15 screenshots.
+
+| File | SHA-256 |
+| --- | --- |
+| `Lumenwild-5.4-Tekko.zip` | `a398cfb0fd014fcd7c509150495c88406933c4f6e68cf6800eef045eca10be62` |
+| `lumenwild-v2/lumenwild` | `37373ace9f366406c6569cbe9abccd14b7907e02cf267cb1a27d374c24073076` |
+
+### Controller and game checks
+
+* `lessontest.c` exercises the 22 steps on a new wide Haven, verifies a
+  mid-lesson save and resume, tests replay and pause, and checks that a
+  compact Haven skips zoom in both directions. It follows 51 article
+  links across the title and pause menus, including the floor puzzle
+  ferry, build supplies, fishing, combat practice and Sky Trails.
+  Opening an island link must leave the voxel checksum intact.
+  The same check covers each of the eight Camp Tools destinations.
+  A second shoulder press during the same Select hold must leave the
+  zoomed atlas open.
+* The SDL controller test in `sticktest.c` checks that B, X and Start stay
+  on the button test screen. It verifies the latched Start label and
+  Select + R1 match label before returning to calibration. `padcheck.c`
+  now requires the twelve gameplay buttons and six axes. Stick clicks
+  and the system button are optional.
+* `lessonpad.c` runs the actual SDL game loop with a virtual controller
+  from the title to Save and Leave. It moves and aims with both sticks,
+  places and recovers a plank with the triggers, matches the material,
+  crafts and equips ladders, takes a photo and starts an outing.
+  The test reopens the island and reads back the inventory and photo.
+  [Watch the host run](measurements/camp-lessons.mp4).
+* Targeted controller runs passed for the pack, belts, plans, building
+  lists, atlas, camera and save recovery. The controller scripts send
+  Select and shoulder edges through SDL. The desktop verification runs
+  matched on all 21 BMP files with one and two terrain threads.
+  The host integration test passed with three peers, including two
+  pseudo-terminal links. This was a targeted run of the regression suite.
+* The ARMv7 hard-float standalone build used Zig 0.14.1 and SDL 2.32.10.
+  The loader is `/lib/ld-linux-armhf.so.3`. The executable needs SDL2,
+  libm and libc. The local preview ZIP uses `/home/player/lumenwild-learn`
+  and `/home/player/.local/lumenwild-learn` for isolated testing. Its
+  manifest and ZIP integrity passed. No console files were changed.
+
+### Next handheld pass
+
+Check the idle device identity and supervisor, then run verify and single
+before play. Use Settings → Y → Y to check the printed button labels
+and triggers one at a time. Press Y to finish and check both stick centers. Check that tapping Select opens the atlas once,
+holding it shows the shoulder actions, and neither shortcut moves a belt
+slot. Release Select before L1 during a sprint and reverse the order on
+the next attempt. Check the lens and palette from pause, and the ferry
+and zoom from the atlas. Try short presses between frames and suspend
+while holding Select. Save and Leave partway through the lessons, cold
+start, then finish them. Compare frame times and memory at camp and over
+water with the previous native run. Physical comfort, sound, frame pacing
+and real serial co-op remain unverified for this build.

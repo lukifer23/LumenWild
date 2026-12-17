@@ -131,7 +131,7 @@ static void post_list_panel(void) {
   text(15,188,postHue[m->color],1,"%s   %dM AWAY",postWay[m->arrow],(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   if(notice[0]) text(-1,203,PINK,1,"%s",notice);
   else text(-1,203,DIM,1,"%s   %s",total>8 ? "WHITE DOT IS YOU" : "UP DOWN SELECT",
-            signDesk.zoom ? "R3 FULL MAP" : "R3 ZOOM IN");
+            signDesk.zoom ? "SEL+R1 FULL MAP" : "SEL+R1 ZOOM IN");
   harbor_button(12,219,"A",tracking==TRACK_PLACE+POST_ROUTE+id ? "UNTRACK" : "TRACK",TEAL);
   harbor_button(92,219,"X","ATLAS",GOLD);
   harbor_button(170,219,"Y","PLAN",0x98c5ff);
@@ -175,7 +175,7 @@ static void sign_panel(void) {
        notice[0] ? notice : !cur ? "LEFT RIGHT PRESETS   X WRITE YOUR OWN NAME" :
        cur==1 ? "LEFT RIGHT CHOOSE A SYMBOL FOR THE MAP" :
        cur==2 ? "LEFT RIGHT CHOOSE A BANNER COLOR" : "LEFT RIGHT ADD A COMPASS DIRECTION");
-  text(-1,199,DIM,1,"%s",signDesk.existing ? "R3 CLEAR SIGN    CHANGES APPLY TO ALL PLAYERS" :
+  text(-1,199,DIM,1,"%s",signDesk.existing ? "SEL+R1 CLEAR SIGN    CHANGES APPLY TO ALL PLAYERS" :
        "SHARED ON THIS ISLAND   START THEN L2 FOR POSTS");
   harbor_button(12,218,"A","SAVE",TEAL);
   harbor_button(111,218,"X","NAME",GOLD);
