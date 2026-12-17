@@ -3830,3 +3830,18 @@ All eleven repository screenshots matched the decoded RGB pixels of
 the original 320 × 240 BMPs. Six came from the desktop verification
 route that matched the handheld. The four Hollow scenes came from
 `moonpad` and the Copperwood view in the README came from `polishtest`.
+
+### Host regression rerun
+
+The December 17 run produced 560 lines beginning with `PASS` across
+two segments. The first process received SIGTERM during `hallpad`.
+The second started with that entire test on a fresh profile and ran
+through the final single-thread and dual-thread comparison. All 21
+fresh desktop captures matched the Tekko BMP checksums.
+
+The desktop game, server and tether were rebuilt. To avoid recompiling
+every controller program, the run reused test binaries from the 5.3
+build after comparing the C sources, headers, scripts and sound bank
+against the checkout. The runs included all 90 slots, 2,238 durable
+checkpoints, failed writes, recovery, local TCP and a serial bridge
+over a pseudo-terminal. Two-console co-op remains untested.
