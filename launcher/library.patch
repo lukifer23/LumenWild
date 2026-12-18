@@ -115,14 +115,18 @@
 +    puts("8 home screens, library, selection, tools and power passed");
      return 0;
  }
-@@ -206,4 +226,6 @@
+@@ -206,4 +226,10 @@
      native=argc>=2 && !strcmp(argv[argc-1],"--native");
      bool verify=argc==2 && !strcmp(argv[1],"--verify");
 +    if (verify && getenv("TEKKO_TEST_ROMS")) romRoot=getenv("TEKKO_TEST_ROMS");
++    if(argc==2 && !strcmp(argv[1],"--doom")) return runDoom(NULL);
++    if(argc==3 && !strcmp(argv[1],"--doom-demo") &&
++       (!strcmp(argv[2],"demo1") || !strcmp(argv[2],"demo2") || !strcmp(argv[2],"demo3")))
++        return runDoom(argv[2]);
 +reopen:
      if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)) return 1;
      SDL_ShowCursor(SDL_DISABLE);
-@@ -219,5 +241,10 @@
+@@ -219,5 +245,10 @@
      if(r) SDL_DestroyRenderer(r);
      if(w) SDL_DestroyWindow(w);
      SDL_Quit();

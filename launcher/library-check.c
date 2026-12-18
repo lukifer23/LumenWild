@@ -19,11 +19,13 @@ int main(int argc,char **argv) {
     char cmd[2048];
     for(int i=0;i<count;i++) {
         assert(makeCommand(&games[i],cmd));
-        assert(strstr(cmd,platforms[games[i].system].core));
+        bool doom=games[i].system==NATIVE_DOOM;
+        if(doom) assert(!strcmp(cmd,DOOM_LAUNCH));
+        else assert(strstr(cmd,platforms[games[i].system].core));
         assert(selected==i);
         assert(move(&p,decode(SDL_CONTROLLER_BUTTON_A))==PLAY_LIBRARY);
         assert(!strcmp(request,cmd));
-        assert(strstr(request," --appendconfig /home/player/lumenwild-v2/library.cfg -L "));
+        if(!doom) assert(strstr(request," --appendconfig /home/player/lumenwild-v2/library.cfg -L "));
         assert(p==LIBRARY && !issue);
         if(getenv("TEKKO_PRINT_REQUESTS")) puts(request);
         libraryDraw();
@@ -48,6 +50,6 @@ int main(int argc,char **argv) {
     assert(!filter);
     move(&p,BACK);
     assert(p==SHELF && !supported(1,"library-2.gba") && !supported(1,"a\nb.gba"));
-    printf("PASS %d ROMs, commands, paging, filters, wrap, return\n",total);
+    printf("PASS %d games, commands, paging, filters, wrap, return\n",total);
     free(games);
 }

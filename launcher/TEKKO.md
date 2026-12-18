@@ -69,6 +69,29 @@ navigation, drawing, filtering and command construction without
 running emulators. On the handheld, run `home --verify` through the
 supervisor while idle and check the detected count in the application log.
 
+### Native Doom
+
+Open **Game Library → Native** and select Doom. The home menu runs
+the console's own `/usr/bin/chocolate-doom` directly. The 5.4 update
+contains only launcher support. It requires the existing engine and
+an IWAD, the PC game data file.
+
+The bundled `/usr/share/games/doom/doom1.wad` provides the nine maps
+of the shareware episode. For the full campaign, copy your own PC
+`DOOM.WAD` into `HOME/roms/doom/` and press **X** in the library.
+The scanner recognizes `doom.wad`, `doomu.wad` and `doom1.wad` in
+any letter case. It prefers the four-episode Ultimate edition over
+the three-episode registered edition, then shareware. Only one row
+appears. The native filter disappears when no native game is available.
+
+The controller profile uses the left stick to move and strafe, the
+right stick to turn, **R2** to fire or confirm, **A** to use or go back,
+**X** to run, **L1/R1** to cycle weapons, **Start** for the menu and
+**Select** for the map. The actual buttons still need a handheld check.
+Use the game's Save Game and Load Game menus. Back up
+`HOME/.local/tekko-doom/` to keep the separate profiles for shareware,
+registered and Ultimate. The original Chocolate Doom profile stays intact.
+
 ## Before updating
 
 1. Save and leave the current game. Exit to the launcher. Use the normal

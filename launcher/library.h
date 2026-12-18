@@ -18,9 +18,10 @@ static const struct Platform {
     {"GBC","gbc",".gbc", "gambatte"},
     {"SNES","snes",".sfc .smc", "snes9x2005"},
     {"PSP","psp",".cso .iso .pbp", "ppsspp"},
-    {"PS1","psx",".chd .pbp .cue", "pcsx_rearmed"}
+    {"PS1","psx",".chd .pbp .cue", "pcsx_rearmed"},
+    {"NATIVE",NULL,NULL,NULL}
 };
-enum { SYSTEMS = sizeof platforms / sizeof platforms[0], ROWS=8 };
+enum { SYSTEMS = sizeof platforms / sizeof platforms[0], NATIVE_DOOM=SYSTEMS-1, ROWS=8 };
 struct Cartridge { int system; char name[256]; };
 static struct Cartridge *games;
 static size_t capacity;
@@ -50,12 +51,31 @@ static bool regular(const char *path) {
     struct stat sb;
     return !lstat(path,&sb) && S_ISREG(sb.st_mode) && sb.st_size>0;
 }
+#include "doom.h"
+static bool addGame(int system,const char *name) {
+    if((size_t)total==capacity) {
+        size_t size=capacity ? capacity*2 : 64;
+        struct Cartridge *next=realloc(games,size*sizeof(*next));
+        if(!next) { issue="OUT OF MEMORY"; return false; }
+        games=next;
+        capacity=size;
+    }
+    games[total].system=system;
+    strcpy(games[total++].name,name);
+    return true;
+}
 static void scan(int system) {
     total=selected=0;
     filter=system;
     issue=NULL;
     for(int i=1;i<SYSTEMS;i++) {
         if(filter && filter!=i) continue;
+        if(i==NATIVE_DOOM) {
+            struct DoomGame g=findDoom();
+            if(g.episodes) addGame(i,g.episodes==1 ? "Doom (Shareware)" :
+                                    g.episodes==4 ? "The Ultimate Doom" : "Doom");
+            continue;
+        }
         char dir[768];
         snprintf(dir,sizeof dir,"%s/%s",romRoot,platforms[i].dir);
         DIR *stream=opendir(dir);
@@ -66,21 +86,18 @@ static void scan(int system) {
             char path[1100];
             snprintf(path,sizeof path,"%s/%s",dir,e->d_name);
             if(!regular(path)) continue;
-            if((size_t)total==capacity) {
-                size_t size=capacity ? capacity*2 : 64;
-                struct Cartridge *next=realloc(games,size*sizeof(*next));
-                if(!next) { issue="OUT OF MEMORY"; closedir(stream); return; }
-                games=next;
-                capacity=size;
-            }
-            games[total].system=i;
-            strcpy(games[total++].name,e->d_name);
+            if(!addGame(i,e->d_name)) { closedir(stream); return; }
         }
         closedir(stream);
     }
     if(total) qsort(games,total,sizeof(*games),byName);
 }
 static bool makeCommand(const struct Cartridge *g, char cmd[2048]) {
+    if(g->system==NATIVE_DOOM) {
+        if(!findDoom().episodes) return false;
+        strcpy(cmd,DOOM_LAUNCH);
+        return true;
+    }
     const struct Platform *p=&platforms[g->system];
     char path[1100];
     if(!supported(g->system,g->name) ||
@@ -191,7 +208,7 @@ static void libraryDraw(void) {
         label(35,y+7,111,platforms[games[i].system].label,mint);
         char title[256];
         strcpy(title,games[i].name);
-        *strrchr(title,'.')=0;
+        if(games[i].system!=NATIVE_DOOM) *strrchr(title,'.')=0;
         const char *name=title;
         if(!strncmp(title,"The Legend of Zelda - ",22)) name=title+14;
         if(!strcmp(title,"Pokemon - Yellow Version - Special Pikachu Edition"))
