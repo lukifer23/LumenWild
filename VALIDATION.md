@@ -3980,3 +3980,18 @@ library before claiming full coverage.
 The attached system exposed only loopback as a network interface and
 no USB role switch under /sys/class/usb_role. Direct OTG support remains
 undetermined. Two physical clients and the M3 Pro workflow are still open.
+
+### Physical PSP gameplay follow-up
+
+Both titles progressed past the startup logos into interactive gameplay.
+See the [PSP report and controls](launcher/PSP.md) and
+[frame submission measurements](measurements/tekko-psp.csv).
+Controller shortcuts saved and restored each test session across a fresh
+RetroArch process. Native memory-stick saves remain untested.
+
+The two title-specific override files on the GA36-MB matched the tested
+configuration. A repeat installation passed. All 16 previously recorded
+RetroArch configuration, save and state files matched their pre-install
+hashes, as did the eight files in the home menu and Lumenwild manifest.
+The ARM menu regression passed 30 entries and all four DOOM selections
+under emulation. Other titles were not replayed during this pass.
