@@ -93,6 +93,10 @@ optional and work independently of the original Doom entry.
 The launcher checks the archive directory, Freedoom marker and map
 names. These checks cannot detect every form of damage.
 
+When installed, **FreeDM** appears below Lumenwild on the home screen.
+Press **Down** three times from Barrelwing and **A** to play, or **Right**
+to reach Game Library. The tile uses the same file and saves as the library.
+
 **FreeDM** uses the separate `freedm.wad` from the same upstream release.
 Place it in `HOME/roms/doom/` with its license and credits. It contains
 32 deathmatch arenas. Launching it alone lets you explore the maps.
