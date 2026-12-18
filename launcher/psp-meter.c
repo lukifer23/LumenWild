@@ -1,0 +1,78 @@
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <time.h>
+static uint32_t (*vb)(void), (*flip)(void), (*vc)(void);
+static int ready;
+static int (*freq)(void);
+static void init(void) {
+  void *h =
+      dlopen("/usr/lib/libretro/ppsspp_libretro.so", RTLD_LAZY | RTLD_NOLOAD);
+  if (!h)
+    return;
+  freq = dlsym(h, "_ZN10CoreTiming19GetClockFrequencyHzEv");
+  vb = dlsym(h, "_Z22__DisplayGetNumVblanksv");
+  vc = dlsym(h, "_Z18__DisplayGetVCountv");
+  flip = dlsym(h, "_Z21__DisplayGetFlipCountv");
+  struct info {
+    const char *name, *ver, *extensions;
+    _Bool full, block;
+  } i = {0};
+  void (*info)(struct info *) = dlsym(h, "retro_get_system_info");
+  if (info) {
+    info(&i);
+    fprintf(stderr, "Core identity %s %s\n", i.name, i.ver);
+  }
+  ready = 1;
+  dlclose(h);
+}
+int drmModePageFlip(int fd, uint32_t c, uint32_t fb, uint32_t flags, void *u) {
+  static int (*next)(int, uint32_t, uint32_t, uint32_t, void *);
+  static FILE *f;
+  if (!next)
+    next = dlsym(RTLD_NEXT, "drmModePageFlip");
+  int ret = next(fd, c, fb, flags, u);
+  if (!f)
+    f = fopen("/tmp/kt54/session/flips", "a");
+  if (!ready)
+    init();
+  if (f && !ret) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    fprintf(f, "%ld.%06ld %u %u %u %d\n", (long)t.tv_sec, t.tv_nsec / 1000,
+            vb ? vb() : 0, vc ? vc() : 0, flip ? flip() : 0, freq ? freq() : 0);
+    fflush(f);
+  }
+  return ret;
+}
+#include <unistd.h>
+unsigned eglSwapBuffers(void *d, void *s) {
+  static unsigned (*next)(void *, void *);
+  if (!next)
+    next = dlsym(RTLD_NEXT, "eglSwapBuffers");
+  if (!access("/tmp/kt54/session/read", F_OK)) {
+    void (*readpix)(int, int, int, int, unsigned, unsigned, void *) =
+        dlsym(RTLD_DEFAULT, "glReadPixels");
+    if (!readpix) {
+      void *l = dlopen("libGLESv2.so.2", RTLD_LAZY);
+      readpix = dlsym(l, "glReadPixels");
+    }
+    if (readpix) {
+      static unsigned char rgb[480][640][4], buf[240][320][3];
+      readpix(0, 0, 640, 480, 0x1908, 0x1401, rgb);
+      for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 320; x++)
+          for (int i = 0; i < 3; i++)
+            buf[y][x][i] = rgb[479 - 2 * y][x * 2][i];
+      FILE *fp = fopen("/tmp/kt54/session/view.ppm", "wb");
+      if (fp) {
+        fprintf(fp, "P6\n320 240\n255\n");
+        fwrite(buf, 1, sizeof buf, fp);
+        fclose(fp);
+      }
+    }
+    unlink("/tmp/kt54/session/read");
+  }
+  return next(d, s);
+}
