@@ -11,6 +11,7 @@ static uint32_t (*vb)(void), (*flip)(void), (*vc)(void);
 #ifdef TEKKO_TRACE
 #include <stdatomic.h>
 _Atomic uint32_t jit_start, jit_base;
+static void (*pixels)(uint32_t *);
 static void (*traffic)(uint32_t *);
 static void (*trace)(uint32_t *);
 #endif
@@ -23,6 +24,7 @@ static void init(void) {
     return;
 #ifdef TEKKO_TRACE
   trace = dlsym(h, "tekko_trace");
+  pixels = dlsym(h, "tekko_pixels");
   traffic = dlsym(h, "tekko_traffic");
 #endif
   freq = dlsym(h, "_ZN10CoreTiming19GetClockFrequencyHzEv");
@@ -57,6 +59,20 @@ int drmModePageFlip(int fd, uint32_t c, uint32_t fb, uint32_t flags, void *u) {
     fprintf(f, "%ld.%06ld %u %u %u %d\n", (long)t.tv_sec, t.tv_nsec / 1000,
             vb ? vb() : 0, vc ? vc() : 0, flip ? flip() : 0, freq ? freq() : 0);
 #ifdef TEKKO_TRACE
+    if (pixels) {
+      static FILE *bytes;
+      if (!bytes)
+        bytes = fopen("/tmp/kt54/session/pixels", "w");
+      if (bytes) {
+        uint32_t values[20];
+        pixels(values);
+        fprintf(bytes, "%ld.%06ld", (long)t.tv_sec, t.tv_nsec / 1000);
+        for (int i = 0; i < 20; i++)
+          fprintf(bytes, " %u", values[i]);
+        fputc('\n', bytes);
+        fflush(bytes);
+      }
+    }
     if (traffic) {
       static FILE *bytes;
       if (!bytes)

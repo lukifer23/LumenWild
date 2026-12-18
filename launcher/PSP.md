@@ -494,3 +494,136 @@ matched. Some tutorial frames repeat. Other counts were unpaired and
 these checks cannot rule out errors in other scenes. The installed core
 hash, shared options and launcher manifest passed verification. The
 temporary QA profile and test binaries were removed with the menu active.
+
+### GLES2 shader and framebuffer trials
+
+The physical GA36-MB ran the same private combat and motorcycle snapshots.
+[Timings](../measurements/tekko-psp-pixel-speed.csv) use game flips and
+guest vcounts. [Command counts](../measurements/tekko-psp-pixels.csv)
+are deltas across the same timed submissions. The refgpu rows used the
+previous rotation build without command counters. Shade added the counters.
+An early refgpund sample overlapped a USB transfer and was rerun alone.
+
+The combat control submitted 4,914 render passes across 78 core flips.
+A separate trace of one combat frame identified six raster copies for
+sampling the current target and 21 block transfers through DrawPixels.
+On the motorcycle route 38,797 of 39,537 draws had blending enabled
+and 33,521 used fog shaders. These counts describe submitted work.
+A blended draw can be occluded or cover very few pixels. The counters
+cannot measure fragment invocations, overdraw per pixel or GPU time.
+The Mali-400 GLES2 context did not advertise EXT_disjoint_timer_query.
+
+**Experiments and scope**
+
+* Pixel adds a separate shader key for unmasked, nonzero-reference alpha
+  comparisons without color tests. It uses the clamped nearest texel
+  index to compare against the byte reference in the shader. This removes
+  the dependent test texture read. The original lookup remains for masks
+  and combined color tests. The presence of a test sampler declaration
+  is tracked separately from an actual fetch. Specialized texture shaders
+  also stop requesting the unused texture multiplier uniform.
+* On GLES2 the command processor rejects empty scissor draws and draws
+  that cannot change color, depth or stencil. The clear path restores a
+  known scissor rectangle after a temporary change. Neither the rejected
+  draws nor partial clears occurred in the measured scenes. The measured
+  speed changes cannot be credited to either optimization.
+* Fb limits fog interpolation to RGB and replaces the self-texture raster
+  pass with glCopyTexSubImage2D for distinct, matching-scale, single-sample
+  RGBA attachments with the entire rectangle in bounds. The texture
+  binding is restored. The original route remains for scaling, clipping,
+  depth and unsupported cases. The fight dropped to 57 passes per flip.
+* Direct and tilegpu tested direct offscreen RGB565 transfers. Tilegpu
+  accounts for packed pairs in 32-bit transfers. Neither activated the
+  subimage path on the timed routes. Gcheck repeats tilegpu.
+  A trailing nd disables duplicate frames. No frameskip was added.
+
+**Physical regression checks**
+
+The pixels build includes an offscreen comparison executable. Run
+`EGL_PLATFORM=surfaceless ./alpha` in an isolated writable session.
+The test checks the GLES renderer and compares the lookup and arithmetic
+results with integer truth tables. All 393,216 cases passed for six
+comparisons across 256 alpha bytes and 256 reference bytes. This covers
+byte inputs. Interpolated values close to a rounding boundary can have
+different precision on other drivers.
+
+In separate runs, the control and tilegpu (candidate) loaded the original snapshots for
+[full-resolution comparisons](../measurements/tekko-psp-pixel-frames.csv).
+All 18 overlapping guest counts in combat and seven on the bike had
+matching RGBA hashes. The remaining samples were unpaired. All nine
+PSP autotest outputs matched the previous checksums, including the
+known extra final newline in icache and lsu.
+
+**Single-row transfer diagnosis**
+
+The linear diagnostic logged 60 transfers with a 32-bit transfer unit,
+RGB565 target, pitch of 256 RGB565 pixels, and flattened width of 1,024
+on a 512×272 attachment. A generic upload check rejected this because the
+row exceeded both pitch and target width. In the one-row case pitch is
+never used to advance to another row. The original 1:1 raster path clips
+the right edge. Row therefore converts just the visible prefix and queues
+a subimage against the offscreen color texture in draw order. It does not
+move an upload ahead of intervening draws. The code retains the raster
+fallback for a live target, multiple rows, other formats, scaling,
+multisampling, incompatible dimensions or missing staging memory.
+
+In the first row trial, 83 combat flips produced 1,328 passes, 498 copies
+and 1,743 subimage commands. That is 16 passes, six copies and 21 subimages
+per flip. This eliminates 47 of the 63 original passes. The change from
+57 to 16 passes alone made little difference to speed. Setup and draw
+time in the first row trial was 35.4 ms per flip and queued vertex/index
+upload time still occupied 42.9 ms per flip. Driver stalls can be charged
+to either call site. Further tuning needs to separate GPU backpressure
+from CPU copy costs.
+
+To rebuild the final trial, use mode `pixels` with build-ppsspp.sh and
+mode `trace` with psp-probes.sh. Store session/pixels as RUN-pixels
+alongside RUN-data for psp-pixels.py. Use psp-speed.py --timings-only for
+the corresponding speeds. These measurements are short scene samples
+with profiling enabled, fixed wall-clock input and no frame skipping.
+The earlier trials were exploratory. The pixels patch contains the final
+implementation. No changes are enabled in the default build.
+
+**Final physical results**
+
+The row and rowcheck runs used the same ARM binary (SHA-256
+`10530a5ffa92c4c2516fc53f0ce6376a02c3521e5e55916e0dac93933ab999c8`).
+A clean rebuild differed only in the embedded build time. Each cell
+shows the instrumented control followed by the final run and its repeat
+where available. Submission gaps include duplicate submissions.
+
+| Scene | Emulation speed (%) | Game flips/s | 95th percentile submission gap (ms) |
+| --- | --- | --- | --- |
+| Chains of Olympus combat | 13.85 → 14.79 / 14.88 | 8.30 → 8.87 / 8.92 | 131.0 → 119.8 / 118.1 |
+| Vice City Stories motorcycle | 47.84 → 49.27 / 48.73 | 14.34 → 14.77 / 14.61 | 60.7 → 61.2 / 63.2 |
+| Motorcycle without duplicate frames | 54.49 → 55.53 | 16.33 → 16.64 | 95.5 → 92.8 |
+
+The GTA default pacing tail grew slightly in both samples. The short
+runs cannot separate a small regression from normal scene variation.
+The shader-only trial was slower in both scenes. No single change
+explains GTA's small overall gain. The single-row path never ran there.
+Shader classification checks source strings for two-shader programs
+with GL names below 4096. These are approximate draw counts.
+
+The final build (narrow in the frame CSV) matched the control at all
+21 shared combat counts and six shared motorcycle counts, from 48
+captures per scene per build. Both games saved isolated emulator states
+after input and resumed in the expected scenes after a full emulator
+restart. This checks emulator snapshots only. The final nine standard
+test outputs again matched the recorded hashes.
+
+All four [additional graphics captures](../measurements/tekko-psp-effects.csv)
+were byte-identical between the rotation control and narrow. Overlap also
+matched the PSP reference. Fog differed from that reference on 265 lines,
+blend on 20 and blend565 on three. For example, basic fog returned the
+initial 44444444 instead of 44ffffff on both builds. This limits what the
+test can establish about fog. Investigate framebuffer readback and draw
+visibility before using this test as proof of shader correctness.
+Run `psp-check-effects.py PSPAUTOTESTS CAPTURE_DIR` with base- and
+narrow-prefixed .out captures. It reports reference differences and fails
+on a change between builds.
+
+The installed core SHA-256 remained
+`5fad612248720eee572634de2eca86f1005763722062b2c03d49d06fa7be5cbc`.
+Shared options and the launcher manifest verified. The temporary binaries
+and private profile were removed with the launcher active.

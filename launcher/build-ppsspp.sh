@@ -14,13 +14,14 @@ patches=("$here/ppsspp-stable.patch")
 case "${4:-stable}" in
     stable) ;;
     fast) patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch") ;;
-    qa|trace|armload|vertex)
+    qa|trace|armload|vertex|pixels)
         patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch" "$here/ppsspp-test-output.patch")
         if [[ $4 != qa ]]; then patches+=("$here/ppsspp-render-trace.patch"); fi
-        if [[ $4 == armload || $4 == vertex ]]; then patches+=("$here/ppsspp-arm-load.patch"); fi
-        if [[ $4 == vertex ]]; then patches+=("$here/ppsspp-vertex-stream.patch"); fi
+        if [[ $4 == armload || $4 == vertex || $4 == pixels ]]; then patches+=("$here/ppsspp-arm-load.patch"); fi
+        if [[ $4 == vertex || $4 == pixels ]]; then patches+=("$here/ppsspp-vertex-stream.patch"); fi
+        if [[ $4 == pixels ]]; then patches+=("$here/ppsspp-pixels.patch"); fi
         ;;
-    *) echo "expected stable, fast, qa, trace, armload or vertex" >&2; exit 2 ;;
+    *) echo "expected stable, fast, qa, trace, armload, vertex or pixels" >&2; exit 2 ;;
 esac
 # Later patches extend earlier edits to libretro/link.T. Validate the
 # complete sequence in a disposable index before touching the checkout.
@@ -39,6 +40,11 @@ for lib in GLESv2 EGL z; do
     readelf -h "$libs/lib$lib.so" | grep -q 'Machine:.*ARM'
 done
 cd "$src/libretro"
+if [[ ${4:-stable} == pixels ]]; then
+    # Mesa's transitive dependencies resolve against the handheld's libc.
+    "$prefix-gcc" -std=c11 -Wall -O2 -mcpu=cortex-a7 -I"$out/include" -L"$libs" \
+        -Wl,--allow-shlib-undefined "$here/psp-alpha.c" -lEGL -lGLESv2 -o "$out/alpha"
+fi
 flags="-marm -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -D__NEON_OPT -DARM_ASM -I$out/include -Wno-psabi"
 # The generic armv7 platform string misses the Makefile.common ARM JIT list.
 options=(platform=armv7-neon-hardfloat-gles TARGET_ARCH=arm
