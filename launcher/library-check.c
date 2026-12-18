@@ -16,11 +16,17 @@ int main(int argc,char **argv) {
     assert(selected==total-1);
     move(&p,DOWN);
     assert(selected==0);
+    bool nativeSeen[3]={0};
     char cmd[2048];
     for(int i=0;i<count;i++) {
         assert(makeCommand(&games[i],cmd));
         bool doom=games[i].system==NATIVE_DOOM;
-        if(doom) assert(!strcmp(cmd,DOOM_LAUNCH));
+        if(doom) {
+            int phase=games[i].phase;
+            assert(phase>=0 && phase<=2 && !nativeSeen[phase]);
+            nativeSeen[phase]=true;
+            assert(!strcmp(cmd,doomCommands[phase]));
+        }
         else assert(strstr(cmd,platforms[games[i].system].core));
         assert(selected==i);
         assert(move(&p,decode(SDL_CONTROLLER_BUTTON_A))==PLAY_LIBRARY);

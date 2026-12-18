@@ -22,7 +22,7 @@ static const struct Platform {
     {"NATIVE",NULL,NULL,NULL}
 };
 enum { SYSTEMS = sizeof platforms / sizeof platforms[0], NATIVE_DOOM=SYSTEMS-1, ROWS=8 };
-struct Cartridge { int system; char name[256]; };
+struct Cartridge { int system, phase; char name[256]; };
 static struct Cartridge *games;
 static size_t capacity;
 static int total, selected, filter;
@@ -61,6 +61,7 @@ static bool addGame(int system,const char *name) {
         capacity=size;
     }
     games[total].system=system;
+    games[total].phase=0;
     strcpy(games[total++].name,name);
     return true;
 }
@@ -71,9 +72,14 @@ static void scan(int system) {
     for(int i=1;i<SYSTEMS;i++) {
         if(filter && filter!=i) continue;
         if(i==NATIVE_DOOM) {
-            struct DoomGame g=findDoom();
+            struct DoomGame g=findDoom(0);
             if(g.episodes) addGame(i,g.episodes==1 ? "Doom (Shareware)" :
                                     g.episodes==4 ? "The Ultimate Doom" : "Doom");
+            for(int phase=1;phase<=2;phase++) {
+                if(!findDoom(phase).episodes) continue;
+                if(!addGame(i,phase==1 ? "Freedoom Phase 1" : "Freedoom Phase 2")) return;
+                games[total-1].phase=phase;
+            }
             continue;
         }
         char dir[768];
@@ -94,8 +100,8 @@ static void scan(int system) {
 }
 static bool makeCommand(const struct Cartridge *g, char cmd[2048]) {
     if(g->system==NATIVE_DOOM) {
-        if(!findDoom().episodes) return false;
-        strcpy(cmd,DOOM_LAUNCH);
+        if(!findDoom(g->phase).episodes) return false;
+        strcpy(cmd,doomCommands[g->phase]);
         return true;
     }
     const struct Platform *p=&platforms[g->system];

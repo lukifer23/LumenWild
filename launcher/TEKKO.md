@@ -84,6 +84,15 @@ any letter case. It prefers the four-episode Ultimate edition over
 the three-episode registered edition, then shareware. Only one row
 appears. The native filter disappears when no native game is available.
 
+For two independent campaigns without commercial data, extract
+`freedoom1.wad`, `freedoom2.wad` and `COPYING.txt` from the
+[Freedoom 0.13.0 release](https://github.com/freedoom/freedoom/releases/tag/v0.13.0)
+into `HOME/roms/doom/`. Phase 1 has 36 maps and Phase 2 has 32.
+Each gets one Native entry and its own save directory. Both are
+optional and work independently of the original Doom entry.
+The launcher checks the archive directory, Freedoom marker and map
+names. These checks cannot detect every form of damage.
+
 The controller profile uses the left stick to move and strafe, the
 right stick to turn, **R2** to fire or confirm, **A** to use or go back,
 **X** to run, **L1/R1** to cycle weapons, **Start** for the menu and
