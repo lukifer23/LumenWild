@@ -1,0 +1,24 @@
+diff --git c/libretro/libretro.cpp w/libretro/libretro.cpp
+index 3b2f103..05d37a0 100644
+--- c/libretro/libretro.cpp
++++ w/libretro/libretro.cpp
+@@ -1,3 +1,4 @@
++#include <unistd.h>
+ #include "ppsspp_config.h"
+ #include <cstring>
+ #include <cassert>
+@@ -2032,7 +2033,13 @@ void System_Notify(SystemNotification notification) {
+       break;
+    }
+ }
+-bool System_MakeRequest(SystemRequestType type, int requestId, const std::string &param1, const std::string &param2, int64_t param3, int64_t param4) { return false; }
++bool System_MakeRequest(SystemRequestType type, int requestId, const std::string &param1, const std::string &param2, int64_t param3, int64_t param4) {
++   // Only the isolated development runner opens descriptor 3.
++   if (type == SystemRequestType::SEND_DEBUG_OUTPUT && std::getenv("TEKKO_PSP_TEST")) {
++      return ::write(3, param1.data(), param1.size()) == (ssize_t)param1.size();
++   }
++   return false;
++}
+ void System_PostUIMessage(UIMessage message, std::string_view param) {}
+ void System_RunOnMainThread(std::function<void()>) {}
+ void NativeFrame(GraphicsContext *graphicsContext) {}

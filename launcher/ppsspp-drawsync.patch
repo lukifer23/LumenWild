@@ -1,0 +1,29 @@
+diff --git c/GPU/GPUCommon.cpp w/GPU/GPUCommon.cpp
+index 2a8b230..dc00f23 100644
+--- c/GPU/GPUCommon.cpp
++++ w/GPU/GPUCommon.cpp
+@@ -205,10 +205,22 @@ u32 GPUCommon::DrawSync(int mode) {
+ 			break;
+ 		}
+ 	}
+-	if (!top || top->state == PSP_GE_DL_STATE_COMPLETED)
++	if (!top)
+ 		return PSP_GE_LIST_COMPLETED;
+
+-	if (currentList->pc == currentList->stall)
++	// A break pauses execution even when the saved PC equals the stall
++	// address. ListSync reports BREAK, but DrawSync still reports work.
++	if (isbreak && top->state == PSP_GE_DL_STATE_PAUSED) {
++		if (top->interrupted)
++			return PSP_GE_LIST_DRAWING;
++		// EnqueueHead can replace the queue front before Continue. Its
++		// starting PC has not reached the GE yet. Preserve the actual
++		// engine stall status until this list starts executing.
++		if (!top->started)
++			return gpuState == GPUSTATE_STALL ? PSP_GE_LIST_STALLING : PSP_GE_LIST_DRAWING;
++	}
++
++	if (top->pc == top->stall)
+ 		return PSP_GE_LIST_STALLING;
+
+ 	return PSP_GE_LIST_DRAWING;

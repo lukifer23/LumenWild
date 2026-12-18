@@ -10,7 +10,14 @@ prefix=arm-none-linux-gnueabihf
 [[ $(git -C "$src/ffmpeg" rev-parse HEAD) == 1e3b4965632f60b1d85360261d1b9dd45444bc71 ]]
 git -C "$src" diff --quiet --ignore-submodules -- || exit 1
 git -C "$src" diff --cached --quiet || exit 1
-git -C "$src" apply --check "$here/ppsspp-stable.patch"
+patches=("$here/ppsspp-stable.patch")
+case "${4:-stable}" in
+    stable) ;;
+    fast) patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch") ;;
+    qa) patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch" "$here/ppsspp-test-output.patch") ;;
+    *) echo "expected stable, fast or qa" >&2; exit 2 ;;
+esac
+git -C "$src" apply --check "${patches[@]}"
 mkdir -p "$out/include"
 for dir in EGL GLES2 GLES3 KHR X11; do
     cp -R "/usr/include/$dir" "$out/include/"
@@ -29,7 +36,7 @@ options=(platform=armv7-neon-hardfloat-gles TARGET_ARCH=arm
 decoder=../GPU/Common/VertexDecoderHandwritten.o
 make -B "${options[@]}" "$decoder"
 cp "$decoder" "$out/original.o"
-git -C "$src" apply "$here/ppsspp-stable.patch"
+git -C "$src" apply "${patches[@]}"
 make -B -j"${JOBS:-8}" "${options[@]}" all
 "$prefix-strip" -o "$out/ppsspp_libretro.so" ppsspp_libretro.so
 sha256sum "$out/ppsspp_libretro.so"

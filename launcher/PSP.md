@@ -284,3 +284,68 @@ overlays, so only restart-based reloads are confirmed. Native checkpoint
 saves, audio quality and long-session stability were not validated.
 The original emulator hash, shared options and launcher manifest passed
 after testing. The temporary profile and cores were removed.
+
+## ARM JIT and graphics command experiments
+
+The fourth argument of `build-ppsspp.sh` selects a variant. The default
+`stable` preserves the version-matched decoder build. `fast` adds the
+ARM JIT, command loop and DrawSync patches. `qa` adds a test-output
+handler to fast. The physical final runs used qa, SHA-256
+`564a23116566882e97a7c546ab8145d8c1390fecfde7e79586f1c77933b4fa54`.
+Reapplying the patches to the v1.20.4 index reproduced the source and
+the incremental rebuild matched that binary byte for byte.
+
+* Linked ARM blocks branch to the timeslice exit only when the preceding
+  downcount requires it. Constant and identity operations avoid redundant
+  register work after guest cycle accounting. Block linking and register
+  allocation still honor the emulator's existing settings.
+* The graphics loop keeps its cursor local across ordinary state writes,
+  publishes it before flushes and callbacks, then rereads it so list
+  jumps and returns take effect. Repeated vertex and index address
+  commands must execute even when the command word is unchanged.
+* The control and optimized builds both returned identical incorrect
+  statuses in three DrawSync polls after a break and queue insertion.
+  A paused list's stored PC can equal its stall address, and a newly
+  inserted list may not have started. The fix distinguishes interrupted
+  work from a pending head and uses the existing engine stall state for
+  the latter. The fixed run matched all 2,529 expected bytes.
+
+### Physical regression tests
+
+Use the pspautotests submodule at 4374348477b425f48f99c8fd58a853c439f78acd.
+Run each PRX in [the test results](../measurements/tekko-psp-autotests.csv)
+with a fresh isolated RetroArch process and the qa core, ARM JIT enabled.
+Set TEKKO_PSP_TEST=1 only for these tests and redirect descriptor 3 to
+a new file named after the PRX with extension .out. The test handler
+writes the guest's debug output to this descriptor. Keep this variable
+unset during games. Compare with
+`python3 launcher/psp-check-output.py "$PPSSPP/pspautotests" "$CAPTURES"`.
+Seven tests matched exactly. The icache and lsu tests each emitted one
+extra final newline. The checker permits this only for those two tests.
+
+### Gameplay results
+
+In [the timing data](../measurements/tekko-psp-jit.csv), control used
+the stable decoder core. Jit changed only ARM compilation. Fast added
+the command loop and dormant test output handler. Final also fixed
+DrawSync. The suffixes 1 and 3 use the earlier fixed frameskip profiles.
+Each row is a single 9–11 second observation on the GA36-MB. These small
+differences do not establish a repeatable speedup.
+
+| Route | Control speed | Final speed | Final flips/s | Final p95 submission gap |
+|---|---:|---:|---:|---:|
+| Chains of Olympus combat | 13.34% | 13.75% | 8.24 | 132.0 ms |
+| Vice City Stories bike | 46.79% | 47.61% | 14.27 | 59.6 ms |
+
+The fastest GTA timing trial reached 93.23% with 6.99 flips/s and a
+191.3 ms p95 gap. The bike tipped during that route. With one frame
+skipped it reached 81.62% and 12.18 flips/s. Three skipped frames in
+combat delivered only 36.38% and 5.45 flips/s. The earlier installed
+core measurements of 13.85% and 48.71% remain slightly higher than
+the final candidate at default settings. Keep these changes in QA.
+
+Both new private snapshots loaded after stopping and relaunching RetroArch.
+The combat tutorial and mounted bike scene returned. The GTA clock advanced
+from 07:12 to 07:13. These checks cover emulator snapshots only. The
+installed core hash, shared options and launcher manifest matched after
+the run. The test profile and temporary cores were removed from the device.
