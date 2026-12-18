@@ -349,3 +349,68 @@ The combat tutorial and mounted bike scene returned. The GTA clock advanced
 from 07:12 to 07:13. These checks cover emulator snapshots only. The
 installed core hash, shared options and launcher manifest matched after
 the run. The test profile and temporary cores were removed from the device.
+
+### Physical render and ARM profiling
+
+Use the same clean source and sysroot as above. The fourth argument to
+`build-ppsspp.sh` selects `trace` (QA with timers) or `armload` (timers
+plus the ARM changes). Use `trace` as the third argument to `psp-probes.sh`
+for either core. Only preload its lean.so in the private QA session with
+the test core at /tmp/kt54/ppsspp_libretro.so. Record flips, render and ops
+as RUN-data, RUN-render and RUN-ops. Keep the ARM GNU tools on PATH and
+pass the RUN-data paths to `python3 launcher/psp-render.py`. Short sessions
+avoid wrapping the 32-bit cumulative microsecond counters.
+
+[Timing results](../measurements/tekko-psp-render-speed.csv) and
+[render scopes and instruction counts](../measurements/tekko-psp-render.csv)
+cover 16 short runs on the physical GA36-MB. Each game resumed the same
+private snapshot with scripted gamepad input for combat or motorcycle riding.
+The test used the default options unless specified below. No frameskip was
+added. Single runs and instrumentation overhead limit comparisons.
+
+| Scene | Trace speed | ARM trials | Two frames in flight | Best trial |
+|---|---:|---:|---:|---:|
+| Chains of Olympus | 13.11% | 13.52%, 13.49% | 13.28% | 13.58% orphan |
+| Vice City Stories | 46.25% | 48.24%, 47.90% | 47.92% | 54.04% streamnd |
+
+In combat the render task occupied 9.03 s of 9.29 s. Queued uploads took
+4.00 s and 24,324 draw commands including vertex setup took 3.84 s. The
+emulation thread spent 3.06 s waiting for frame reuse. On the bike these
+times were 6.61 s of 10.32 s, 2.11 s, 3.54 s and 3.91 s respectively.
+Draw and upload are nested within render, while waits overlap across threads.
+Wall time includes driver stalls and scheduling. It cannot isolate GPU cycles.
+Counts cover completed scopes, so a task can cross a measurement boundary.
+Direct GLMemory flushes are outside the upload counter. No measured readback
+or explicit flush wait occurred. The unused swap callback says nothing
+about frontend presentation cost.
+
+* Orphan allocated fresh storage before subdata. Stream replaced the live
+  buffer with one glBufferData call. Combat uploads took 4.35 and 4.11 s.
+  Both experiments were discarded.
+* Pair used the ARM candidate with two frames in flight instead of three.
+  Shortening the queue gave no speed benefit. Repeat used the ARM candidate
+  with the original queue depth.
+* Nodup and the nd suffix disable duplicate frames. On GTA this alone
+  raised core flips from 13.86 to 15.78 per second while submissions fell
+  from 27.82 to 15.78. The p95 submission gap rose from 63.9 to 97.1 ms.
+  Submission gaps include duplicates, so they cannot measure unique-frame
+  pacing across these modes.
+
+SIGPROF sampled active generated ARM code at 10 ms process CPU intervals.
+Each sample records the relative code offset and instruction word. Capture
+includes the edges around the first and last timed submission. LDR accounted
+for 40/170 and 54/274 samples respectively, including reads from r10 at
+offsets 16, 20 and 116. These counts show where execution was interrupted.
+They cannot measure instruction latency. The ARM trial folds same-register
+equality branches while retaining delay-slot rules, and avoids a new cached
+pointer for zero-offset delay-slot accesses. GTA LDR counts fell to 41/282
+and 39/286. Combat still showed 40/163 and 42/181. Neither game established
+a default speed advantage over the previously measured installed core.
+
+The ARM candidate matched the previous nine physical test outputs including
+the two known extra newlines. Keep all variants in QA.
+Both private emulator snapshots reopened after separate process restarts.
+The combat tutorial returned and the bike remained mounted at 07:13.
+This did not exercise the games' own save menus. The installed core hash,
+shared options and launcher manifest matched. Temporary profiles and
+binaries were removed and the launcher was active at cleanup.

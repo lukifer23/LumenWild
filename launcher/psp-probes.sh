@@ -13,7 +13,12 @@ echo '{ global: retro_set_environment; local: *; };' >"$out/clock.map"
 build_probe() {
     "${ZIG:-zig}" cc -O2 -target arm-linux-gnueabihf.2.36 -mcpu=cortex_a7 -s -shared -fPIC "$@" -ldl
 }
-build_probe "$src/psp-meter.c" "$src/psp-sample.c" -Wl,--version-script="$out/meter.map" -o "$out/lean.so"
+case "${3:-stock}" in
+    stock) set -- ;;
+    trace) set -- -DTEKKO_TRACE '-DPSP_METER_CORE="/tmp/kt54/ppsspp_libretro.so"' ;;
+    *) echo 'expected stock or trace' >&2; exit 2 ;;
+esac
+build_probe "$@" "$src/psp-meter.c" "$src/psp-sample.c" -Wl,--version-script="$out/meter.map" -o "$out/lean.so"
 build_probe "$src/psp-clock.c" -Wl,--no-as-needed "$core" -Wl,-rpath,/usr/lib/libretro \
     -Wl,--version-script="$out/clock.map" -o "$out/probe_libretro.so"
 test "$(nm -D --defined-only "$out/lean.so" | awk '{print $3}' | sort)" = "$(printf 'drmModePageFlip\neglSwapBuffers')"

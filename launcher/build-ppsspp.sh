@@ -14,10 +14,22 @@ patches=("$here/ppsspp-stable.patch")
 case "${4:-stable}" in
     stable) ;;
     fast) patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch") ;;
-    qa) patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch" "$here/ppsspp-test-output.patch") ;;
-    *) echo "expected stable, fast or qa" >&2; exit 2 ;;
+    qa|trace|armload)
+        patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch" "$here/ppsspp-test-output.patch")
+        if [[ $4 != qa ]]; then patches+=("$here/ppsspp-render-trace.patch"); fi
+        if [[ $4 == armload ]]; then patches+=("$here/ppsspp-arm-load.patch"); fi
+        ;;
+    *) echo "expected stable, fast, qa, trace or armload" >&2; exit 2 ;;
 esac
-git -C "$src" apply --check "${patches[@]}"
+# Later patches extend earlier edits to libretro/link.T. Validate the
+# complete sequence in a disposable index before touching the checkout.
+(
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    export GIT_INDEX_FILE="$(realpath "$scratch")/index"
+    git -C "$src" read-tree HEAD
+    git -C "$src" apply --cached "${patches[@]}"
+)
 mkdir -p "$out/include"
 for dir in EGL GLES2 GLES3 KHR X11; do
     cp -R "/usr/include/$dir" "$out/include/"

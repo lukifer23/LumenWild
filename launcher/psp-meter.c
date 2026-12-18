@@ -7,6 +7,11 @@
 #include <stdio.h>
 #include <time.h>
 static uint32_t (*vb)(void), (*flip)(void), (*vc)(void);
+#ifdef TEKKO_TRACE
+#include <stdatomic.h>
+_Atomic uint32_t jit_start, jit_base;
+static void (*trace)(uint32_t *);
+#endif
 static int ready;
 static int (*freq)(void);
 static void init(void) {
@@ -14,6 +19,9 @@ static void init(void) {
       dlopen(PSP_METER_CORE, RTLD_LAZY | RTLD_NOLOAD);
   if (!h)
     return;
+#ifdef TEKKO_TRACE
+  trace = dlsym(h, "tekko_trace");
+#endif
   freq = dlsym(h, "_ZN10CoreTiming19GetClockFrequencyHzEv");
   vb = dlsym(h, "_Z22__DisplayGetNumVblanksv");
   vc = dlsym(h, "_Z18__DisplayGetVCountv");
@@ -45,6 +53,24 @@ int drmModePageFlip(int fd, uint32_t c, uint32_t fb, uint32_t flags, void *u) {
     clock_gettime(CLOCK_MONOTONIC, &t);
     fprintf(f, "%ld.%06ld %u %u %u %d\n", (long)t.tv_sec, t.tv_nsec / 1000,
             vb ? vb() : 0, vc ? vc() : 0, flip ? flip() : 0, freq ? freq() : 0);
+#ifdef TEKKO_TRACE
+    if (trace) {
+      uint32_t counters[18];
+      trace(counters);
+      jit_start = counters[17];
+      jit_base = counters[16];
+      static FILE *metrics;
+      if (!metrics)
+        metrics = fopen("/tmp/kt54/session/render", "w");
+      if (metrics) {
+        fprintf(metrics, "%ld.%06ld", (long)t.tv_sec, t.tv_nsec / 1000);
+        for (int i = 0; i < 16; i++)
+          fprintf(metrics, " %u", counters[i]);
+        fputc('\n', metrics);
+        fflush(metrics);
+      }
+    }
+#endif
     fflush(f);
   }
   return ret;
