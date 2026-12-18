@@ -197,3 +197,90 @@ leaves substantial CPU work. A source build with matching symbols would
 help separate guest JIT execution, vertex decoding and graphics command
 processing before changing the engine. No tested preset qualifies as
 smooth full speed. Keep production options unchanged.
+
+## Custom PPSSPP cores for the Tekko
+
+The installed binary contains build paths for PPSSPP v1.20.4. Keep it
+installed. None of the custom builds demonstrated sustained full speed
+or an overall performance advantage in the two short routes.
+
+### Rebuild the version-matched candidate
+
+Use a clean checkout of [PPSSPP v1.20.4](https://github.com/hrydgard/ppsspp/tree/v1.20.4)
+at fa50bb1976065c4f8b1b47af227d367fe9771555. The build runs on Linux with
+the Arm GNU 14.2.Rel1 arm-none-linux-gnueabihf toolchain on PATH, GNU
+Make, binutils, host development headers for X11, EGL, Khronos and GLES,
+and the ARM libraries from the device backup. Inside that checkout run
+
+```sh
+git submodule update --init --depth 1 ffmpeg libretro/libretro-common \
+    ext/armips ext/glslang ext/SPIRV-Cross ext/rapidjson ext/miniupnp \
+    ext/zstd ext/cpu_features ext/rcheevos ext/libchdr ext/lua \
+    ext/freetype ext/nanosvg ext/aemu_postoffice ext/OpenXR-SDK
+```
+
+From LumenWild, run
+`bash launcher/build-ppsspp.sh "$PPSSPP" "$TEKKO_ROOT/usr/lib" "$OUT"`.
+This applies the stable patch in the dependency checkout and leaves the
+source changes there for inspection. It creates the core and a separate
+vertex test executable locally. It does not install either artifact.
+The actual tested core's SHA-256 was
+`15f04c66cc43af96f67b5c7145f395efb902faf89f576ed26d8d5d078c25780b`.
+A second full build using the script differed by three timestamp bytes.
+The vertex test executables matched byte for byte.
+
+The ARMv7 libretro Makefile selected a different architecture name from
+the one used by its JIT source list. The script selects arm explicitly
+and points FFmpeg to its armv7 hard-float build. It targets Cortex-A7,
+NEON/VFPv4 and GLES2. The link map exposes the four timing counters
+needed by the probe. For testing the private core, compile psp-meter.c
+with PSP_METER_CORE defined as the quoted absolute path to that core.
+Use the same restricted export list as in psp-probes.sh.
+
+### Hardware checks
+
+The GTA ARM pair loop loaded four halfwords beginning at X and stored
+four floats beginning at X, although the last vertex ends at Z. Starting
+at color instead keeps both transfers within the vertex. The stable
+patch also corrects a left shift in RGB5551 expansion to replicate the
+high bits into the low bits, as PPSSPP's scalar conversion does. The
+God of War decoder combines two UV conversions and retains the odd tail.
+
+On the GA36-MB each decoder passed 1,032 comparisons with inaccessible
+pages immediately after input and output. The unmodified reference had
+padding and GTA colors were checked against the scalar routine. Four
+alternating timings over 1,024,000 vertices each measured 51.10–51.19
+versus 47.31–47.34 ns/vertex for GTA and 23.63–23.67 versus 23.25–23.67
+for God of War. These isolated timings do not predict whole-game speed.
+
+### Comparing the builds
+
+[Physical results](../measurements/tekko-ppsspp-builds.csv) use the same
+routes and private starting snapshots as the stock runs. The **stable**
+rows are the version-matched build. A numeric suffix adds the corresponding
+clean frameskip profile described above. The **custom** rows are upstream
+cff8ff8fc30f6402ce731dc8cd92848865925974 with the decoder changes and
+counter exports. **tuned** adds the frontend changes in
+[the upstream patch](ppsspp-tekko.patch), avoiding repeated stereo
+requests in flat mode and queries for unavailable full-disc caching.
+The unsupported video-view messages disappeared. One additional GTA
+tuned3 run was excluded because the sample validator rejected the probe
+filename. The newer ARM IR compiler was slower on these routes, especially
+with frame skipping. These builds differ in other ways too, so the tests
+cannot attribute the entire gap to the compiler.
+
+The stable build reached 13.3% in combat and 47.6% on the bike, compared
+with 13.85% and 48.71% for the installed core. Skipping three frames gave
+36.34% and 92.54% with 5.44 and 6.93 core flips per second respectively.
+The bike tipped on the latter route. EmuThread accumulated 942 ticks
+over roughly ten seconds. CPU work remains a limit even with much less
+drawing. None of these single runs establishes performance parity.
+
+Both games wrote fresh RetroArch snapshots under the private profile.
+After stopping and launching each game again, the saved fight and mounted
+bike scene returned. The bike clock read 07:11 at capture and 07:12 in
+the resumed scene. Immediate in-session screenshots still showed saving
+overlays, so only restart-based reloads are confirmed. Native checkpoint
+saves, audio quality and long-session stability were not validated.
+The original emulator hash, shared options and launcher manifest passed
+after testing. The temporary profile and cores were removed.

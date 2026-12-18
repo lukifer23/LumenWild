@@ -1,4 +1,7 @@
 #define _GNU_SOURCE
+#ifndef PSP_METER_CORE
+#define PSP_METER_CORE "/usr/lib/libretro/ppsspp_libretro.so"
+#endif
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,7 +11,7 @@ static int ready;
 static int (*freq)(void);
 static void init(void) {
   void *h =
-      dlopen("/usr/lib/libretro/ppsspp_libretro.so", RTLD_LAZY | RTLD_NOLOAD);
+      dlopen(PSP_METER_CORE, RTLD_LAZY | RTLD_NOLOAD);
   if (!h)
     return;
   freq = dlsym(h, "_ZN10CoreTiming19GetClockFrequencyHzEv");

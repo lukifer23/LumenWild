@@ -1,0 +1,2 @@
+# Unified diff context lines start with a space before the source indentation.
+launcher/ppsspp-*.patch whitespace=-space-before-tab
