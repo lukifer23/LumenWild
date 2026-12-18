@@ -14,10 +14,10 @@ sh build.sh tekko
 dest=$OUT/HOME/lumenwild
 "$ZIG" cc -std=c11 -target arm-linux-gnueabihf.2.36 -mcpu=cortex_a7 -O3 -s -DTEKKO \
   -I"$SDL_HEADERS" playtest.c "$TEKKO_SDK/libSDL2.so" -lm -o "$dest/playtest"
-cp build/home3/{home,launcher.sh} usb-session.sh "$dest/"
+cp build/home3/{home,launcher.sh,library.cfg} usb-session.sh "$dest/"
 cd "$dest"
 sed -i 's|/home/player/lumenwild|/home/player/lumenwild-v2|g' launch.sh
-files=(lumenwild tether launch.sh home launcher.sh playtest usb-session.sh)
+files=(lumenwild tether launch.sh home launcher.sh playtest usb-session.sh library.cfg)
 sha256sum "${files[@]}" > SHA256SUMS
 tar czf ../../../v2.tgz "${files[@]}" SHA256SUMS
 cat SHA256SUMS
@@ -53,7 +53,7 @@ with ZipFile(temp, 'w', compression=ZIP_DEFLATED, compresslevel=9) as package:
     for name in sorted(set(re.findall(r'!\[[^\]]*\]\((screens/[a-z0-9-]+\.png)\)', first.read_text()))):
         add(guide.parent / name, name, 0o644)
     for item in sys.argv[1:]:
-        mode = 0o644 if item == 'SHA256SUMS' else 0o755
+        mode = 0o644 if item in ('SHA256SUMS', 'library.cfg') else 0o755
         add(item, 'lumenwild-v2/' + item, mode)
 with ZipFile(temp, 'r') as package:
     if package.testzip() is not None:

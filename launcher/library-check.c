@@ -2,6 +2,7 @@
 #define main normal_main
 #include "home.c"
 #undef main
+#undef NDEBUG
 #include <assert.h>
 int main(int argc,char **argv) {
     if (argc!=3) return 2;
@@ -20,6 +21,11 @@ int main(int argc,char **argv) {
         assert(makeCommand(&games[i],cmd));
         assert(strstr(cmd,platforms[games[i].system].core));
         assert(selected==i);
+        assert(move(&p,decode(SDL_CONTROLLER_BUTTON_A))==PLAY_LIBRARY);
+        assert(!strcmp(request,cmd));
+        assert(strstr(request," --appendconfig /home/player/lumenwild-v2/library.cfg -L "));
+        assert(p==LIBRARY && !issue);
+        if(getenv("TEKKO_PRINT_REQUESTS")) puts(request);
         libraryDraw();
         if (i==0 || i==count-1) {
             SDL_Surface *s=SDL_CreateRGBSurfaceWithFormatFrom(pixels,WIDTH,HEIGHT,

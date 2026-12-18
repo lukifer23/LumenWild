@@ -55,6 +55,13 @@ RetroArch cores and the player's settings. For PSP, check that
 the configured system directory contains the matching PPSSPP
 support files. The update archive excludes ROMs and emulator assets.
 
+Keep `library.cfg` beside `home`. Library launches synchronize video
+to the display and use three buffers on the GA36-MB. This keeps the
+emulator from requesting a fourth full-screen buffer. RetroArch
+reads the settings for that session only. Existing
+game saves retain their normal paths. The three featured games keep
+their existing launch commands.
+
 For a host regression check, set `TEKKO_TEST_ROMS` to an absolute
 path to the ROM tree and `TEKKO_EXPECT_GAMES` to the expected
 visible count before running `bash launcher/build.sh`. This checks
@@ -83,7 +90,7 @@ cd /home/player/lumenwild-v2
 sha256sum -c SHA256SUMS && chmod 755 lumenwild tether home playtest
 ```
 
-All seven entries must pass. If one fails, repeat the transfer or restore
+All eight entries must pass. If one fails, repeat the transfer or restore
 the backed-up game files before launching. Run `sh launch.sh verify` at
 the idle launcher to check rendering without opening saves. Wait for the
 launcher to return. The resulting temporary folder contains captures

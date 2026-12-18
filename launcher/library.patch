@@ -12,7 +12,8 @@
 -enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK };
 +enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES, SHELF, LIBRARY };
 +enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK, BROWSE };
- enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES };
+-enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES };
++enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES, PLAY_LIBRARY };
  static bool paired, native;
  static enum Page first(void) { return GAME; }
  static unsigned char pixels[WIDTH*HEIGHT*3];
@@ -24,7 +25,7 @@
  };
  
  static enum Result move(enum Page *page, enum Action action) {
-+    if (*page == LIBRARY) { libraryMove(page,action); return STAY; }
++    if (*page == LIBRARY) return libraryMove(page,action);
 +    if ((action==BROWSE && *page!=CONFIRM) || (action==ACCEPT && *page==SHELF)) {
 +        scan(0); *page=LIBRARY; return STAY;
 +    }
@@ -62,6 +63,12 @@
 +        case SDLK_x: return BROWSE;
          case SDLK_RETURN: return ACCEPT;
          case SDLK_ESCAPE: return BACK;
+@@ -111,4 +120,4 @@
+ static int home(SDL_Renderer *r, SDL_Texture *t) {
+-    enum Page page=first();
++    enum Page page=issue ? LIBRARY : first();
+     SDL_GameController *pad=controller();
+ #ifdef __arm__
 @@ -157,5 +166,5 @@
              enum Page old=page;
              result=move(&page,action);
@@ -108,18 +115,24 @@
 +    puts("8 home screens, library, selection, tools and power passed");
      return 0;
  }
-@@ -206,4 +226,5 @@
+@@ -206,4 +226,6 @@
      native=argc>=2 && !strcmp(argv[argc-1],"--native");
      bool verify=argc==2 && !strcmp(argv[1],"--verify");
 +    if (verify && getenv("TEKKO_TEST_ROMS")) romRoot=getenv("TEKKO_TEST_ROMS");
++reopen:
      if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)) return 1;
      SDL_ShowCursor(SDL_DISABLE);
-@@ -219,4 +240,5 @@
+@@ -219,5 +241,10 @@
      if(r) SDL_DestroyRenderer(r);
      if(w) SDL_DestroyWindow(w);
-+    free(games);
      SDL_Quit();
++    if(result==PLAY_LIBRARY) {
++        launchGame();
++        goto reopen;
++    }
++    free(games);
      return result;
+ }
 --- a/art.py
 +++ b/art.py
 @@ -52,14 +52,15 @@

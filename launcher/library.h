@@ -86,7 +86,9 @@ static bool makeCommand(const struct Cartridge *g, char cmd[2048]) {
     if(!supported(g->system,g->name) ||
        snprintf(path,sizeof path,"%s/%s/%s",romRoot,p->dir,g->name)>=(int)sizeof path ||
        !regular(path)) return false;
-    int n=snprintf(cmd,2048,"retroarch -L /usr/lib/libretro/%s_libretro.so '",p->core);
+    int n=snprintf(cmd,2048,"/usr/bin/retroarch --appendconfig "
+                   "/home/player/lumenwild-v2/library.cfg -L /usr/lib/libretro/%s_libretro.so '",
+                   p->core);
     for(const char *s=path;*s;++s) {
         if(n>=2042 || *s=='\n' || *s=='\r') return false;
         if(*s=='\'') { memcpy(cmd+n,"'\\''",4); n+=4; }
@@ -97,19 +99,34 @@ static bool makeCommand(const struct Cartridge *g, char cmd[2048]) {
     return true;
 }
 extern char **environ;
+// Keep the request alive through SDL teardown. Only appctl starts the game.
+static char request[2048];
 static void launchGame(void) {
-    char cmd[2048];
-    if(!total || !makeCommand(&games[selected],cmd)) { issue="RESCAN WITH X"; return; }
-    char *args[]={"doas","/usr/local/bin/appctl","launch-application",cmd,NULL};
+    char *args[]={"doas","/usr/local/bin/appctl","launch-application",request,NULL};
     pid_t child;
     int status;
-    issue="LAUNCH FAILED";
-    if(posix_spawnp(&child,"doas",NULL,NULL,args,environ)) return;
-    while(waitpid(child,&status,0)<0) if(errno!=EINTR) return;
-    // appd reclaims the launcher group when the request is accepted.
-    if(WIFEXITED(status) && !WEXITSTATUS(status)) SDL_Delay(1000);
+    fprintf(stderr,"Library request: %s\n",request);
+    int error=posix_spawnp(&child,"doas",NULL,NULL,args,environ);
+    if(error) {
+        fprintf(stderr,"Library doas: %s\n",strerror(error));
+        issue="CANNOT START DOAS";
+        return;
+    }
+    while(waitpid(child,&status,0)<0) if(errno!=EINTR) {
+        perror("Library waitpid");
+        issue="LAUNCH STATUS UNKNOWN";
+        return;
+    }
+    if(!WIFEXITED(status) || WEXITSTATUS(status)) {
+        fprintf(stderr,"Library appctl status: %d\n",status);
+        issue="LAUNCH REQUEST FAILED";
+        return;
+    }
+    // On success the supervisor stops our group, as for featured games.
+    sleep(1);
+    issue="NO RESPONSE FROM LAUNCHER";
 }
-static void libraryMove(enum Page *page, enum Action action) {
+static enum Result libraryMove(enum Page *page, enum Action action) {
     issue=NULL;
     if(action==BACK) *page=SHELF;
     else if(action==BROWSE) scan(filter);
@@ -121,7 +138,11 @@ static void libraryMove(enum Page *page, enum Action action) {
         } while(!total && id!=0);
     } else if(total && (action==UP || action==DOWN))
         selected=(selected+total+(action==DOWN ? 1 : -1))%total;
-    else if(action==ACCEPT && total) launchGame();
+    else if(action==ACCEPT && total) {
+        if(makeCommand(&games[selected],request)) return PLAY_LIBRARY;
+        issue="RESCAN WITH X";
+    }
+    return STAY;
 }
 static void fill(int x,int y,int w,int h,unsigned rgb) {
     for(int j=y;j<y+h;++j) for(int i=x;i<x+w;++i) {
