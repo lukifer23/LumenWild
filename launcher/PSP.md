@@ -414,3 +414,83 @@ The combat tutorial returned and the bike remained mounted at 07:13.
 This did not exercise the games' own save menus. The installed core hash,
 shared options and launcher manifest matched. Temporary profiles and
 binaries were removed and the launcher was active at cleanup.
+
+### Vertex transfers and graphics commands on the GA36-MB
+
+[Route timings](../measurements/tekko-psp-vertex-speed.csv) and
+[upload traffic](../measurements/tekko-psp-traffic.csv) cover the same
+fight and motorcycle inputs. Controlv is a fresh run of the armload build.
+The row suffix vertex identifies an intermediate trial with within-stream reuse and attribute
+filtering. Dirty also copied data to a shadow buffer for comparisons.
+Rotate and confirm are two runs of the final candidate. The nd suffix
+disables frame duplication on GTA. All other settings were unchanged.
+
+| Route | Control | Rotate | Confirm | p95 submission gap, control → trials |
+|---|---:|---:|---:|---:|
+| Chains of Olympus | 13.11% | 13.94% | 13.98% | 139.6 → 128.6, 128.8 ms |
+| Vice City Stories | 47.65% | 49.86% | 48.31% | 67.7 → 65.1, 65.7 ms |
+
+**How the candidate works**
+
+* A 256-entry table per stream type suggests previous offsets. A hint is
+  usable only when the entire earlier range precedes the latest allocation
+  in the current CPU buffer and every byte matches. The decoder still runs.
+  No memory addresses or hashes are trusted as proof of identical data.
+* Empty streams skip the upload. Inside one pass, a buffer change invalidates
+  the vertex layout cache. For non-indexed GLES2 draws an integral stride
+  offset can be expressed through the first vertex. Indexed draws require
+  the exact base offset for layout reuse.
+* For queued push streams of at least 128 KiB with capacity up to 4 MiB,
+  compare 4 KiB regions against the last upload for that GL buffer. Send
+  consecutive changed regions together. After consuming a closed stream,
+  swap the staging allocation with its reference on the render thread.
+  Direct flushes, mappings and other writes invalidate the reference.
+  Allocation failure falls back to sending the whole stream. The extra
+  reference costs memory. Combat RSS samples were 174320 and 175476 KiB,
+  compared with 168208 KiB in the first within-stream trial.
+
+The final combat runs avoided about 56% of accounted vertex and index
+bytes. Draw scope time fell from 52 to about 46 ms per core flip and
+queued upload time from 56 to 49 ms. Smaller updates increased upload
+calls from four to about eight per flip. GTA avoided 18–19% with defaults,
+but upload time stayed near 15 ms per core flip. With duplication off,
+the final candidate reached 54.05% and 16.2 core flips/s. The copy-based
+trial reached 55.01% in that mode but fell to 47.20% with defaults.
+These short observations do not establish a sustained speedup over the
+installed build. No variant was installed.
+
+**Reproducing the checks**
+
+Use `vertex` as the fourth argument to `build-ppsspp.sh` for the final
+rotation build and `trace` as the third argument to `psp-probes.sh`.
+Capture session/traffic as RUN-traffic alongside RUN-data and RUN-render.
+Run `python3 launcher/psp-traffic.py RUN-data ...` and
+`python3 launcher/psp-speed.py --timings-only RUN-data ...`.
+The timing export omits PC breakdowns for every run because a sample in
+the GTA repeat landed in the meter. The normal profiler still rejects
+such captures. The control has no traffic extension, hence blank fields.
+Reuse is avoided bytes divided by transmitted plus avoided bytes within
+the instrumented paths. Direct flushes are outside this accounting, and
+producer and consumer activity can cross the interval boundaries.
+
+The full forced ARM rebuild differed from the tested binary only in the
+embedded compilation time. The handheld passed 1,032 guarded decoder
+comparisons per title. All nine physical autotest results matched the
+previous checksums. Both private emulator saves reopened after complete
+process restarts. Native game saves were outside this test.
+
+For [the separate visual check](../measurements/tekko-psp-frames.csv),
+set `TEKKO_FRAME_CHECK=1` with the trace meter, reload the same private
+snapshot and touch session/read once per capture. After the marker clears,
+hash all 1,228,800 bytes of session/frame.rgba and log session/frame.count.
+These are full 640×480 RGBA reads before EGL swap. The guest counter
+is read after glReadPixels while emulation can advance on another thread.
+Only identical hashes prove equal images. The counter alone cannot
+establish that both reads sampled the same frame.
+
+Each build captured 48 frames per title. At all 21 shared guest counts
+in the combat tutorial and all 38 on the bike, the full image hashes
+matched. Some tutorial frames repeat. Other counts were unpaired and
+these checks cannot rule out errors in other scenes. The installed core
+hash, shared options and launcher manifest passed verification. The
+temporary QA profile and test binaries were removed with the menu active.

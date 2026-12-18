@@ -1,0 +1,257 @@
+diff --git a/Common/GPU/OpenGL/GLMemory.cpp b/Common/GPU/OpenGL/GLMemory.cpp
+index 86fb57a..5e61b22 100644
+--- a/Common/GPU/OpenGL/GLMemory.cpp
++++ b/Common/GPU/OpenGL/GLMemory.cpp
+@@ -1,2 +1,3 @@
++#include "Common/GPU/OpenGL/TekkoTrace.h"
+ #include "Common/MemoryUtil.h"
+ #include "Common/GPU/OpenGL/GLMemory.h"
+@@ -53,4 +54,6 @@ void *GLRBuffer::Map(GLBufferStrategy strategy) {
+ 	}
+
++	if (p)
++		valid_ = 0;
+ 	mapped_ = p != nullptr;
+ 	return p;
+@@ -88,4 +91,26 @@ void GLPushBuffer::Map() {
+ }
+
++// Only inspect CPU-local bytes already committed in this stream. A stale
++// hint after a flush or rollover is harmless: the current allocation must
++// have a matching, entirely preceding range in the CURRENT buffer.
++void GLPushBuffer::ReuseLast(GLRBuffer *buffer, uint32_t *offset, uint32_t size) {
++	if (!size || buffers_[buf_].deviceMemory || buffer != buffers_[buf_].buffer ||
++		*offset + size != offset_)
++		return;
++	const bool index = target_ == GL_ELEMENT_ARRAY_BUFFER;
++	static thread_local uint32_t hints[2][256]{};
++	const uint8_t *data = writePtr_ + *offset;
++	uint32_t key = (size * 2654435761u >> 24) ^ data[0] ^ data[size / 2] ^ data[size - 1];
++	uint32_t &prev = hints[index][key];
++	if (prev <= *offset && size <= *offset - prev &&
++		!memcmp(writePtr_ + prev, data, size)) {
++		Rewind(buffer, *offset);
++		*offset = prev;
++		Tekko::traffic[2 + index].fetch_add(size, std::memory_order_relaxed);
++	} else {
++		prev = *offset;
++	}
++}
++
+ void GLPushBuffer::Unmap() {
+ 	_assert_(writePtr_);
+@@ -94,5 +119,8 @@ void GLPushBuffer::Unmap() {
+ 		// Might be worth trying with size_ instead of offset_, so the driver can replace
+ 		// the whole buffer. At least if it's close.
+-		render_->BufferSubdata(buffers_[buf_].buffer, 0, offset_, buffers_[buf_].localMemory, false);
++		if (!offset_)
++			Tekko::traffic[5].fetch_add(1, std::memory_order_relaxed);
++		else
++			render_->BufferSubdata(buffers_[buf_].buffer, 0, offset_, buffers_[buf_].localMemory, false);
+ 	} else {
+ 		buffers_[buf_].flushOffset = offset_;
+@@ -109,4 +137,18 @@ void GLPushBuffer::Flush() {
+ 	}
+
++	// RunInitSteps has consumed the queued uploads. Keep the just-sent
++	// staging allocation as the reference instead of copying its contents.
++	// Only swap a closed stream, never a live writer during FlushSync.
++	for (auto &info : buffers_) {
++		auto *b = info.buffer;
++		if (!b->pending_)
++			continue;
++		if (b->pending_ == info.localMemory && !info.deviceMemory && !writePtr_) {
++			std::swap(info.localMemory, b->shadow_);
++			b->valid_ = b->pendingSize_;
++		}
++		b->pending_ = nullptr;
++	}
++
+ 	buffers_[buf_].flushOffset = offset_;
+ 	if (!buffers_[buf_].deviceMemory && writePtr_) {
+@@ -115,4 +157,5 @@ void GLPushBuffer::Flush() {
+ 			_assert_(info.buffer->buffer_);
+ 			glBindBuffer(target_, info.buffer->buffer_);
++			info.buffer->valid_ = 0;
+ 			glBufferSubData(target_, 0, info.flushOffset, info.localMemory);
+ 		}
+diff --git a/Common/GPU/OpenGL/GLMemory.h b/Common/GPU/OpenGL/GLMemory.h
+index 3d7780f..2321381 100644
+--- a/Common/GPU/OpenGL/GLMemory.h
++++ b/Common/GPU/OpenGL/GLMemory.h
+@@ -2,4 +2,5 @@
+
+ #include <vector>
++#include "Common/MemoryUtil.h"
+ #include <cstdint>
+ #include <cstring>
+@@ -33,4 +34,5 @@ class GLRBuffer {
+ 	GLRBuffer(GLuint target, size_t size) : target_(target), size_((int)size) {}
+ 	~GLRBuffer() {
++		FreeAlignedMemory(shadow_);
+ 		if (buffer_) {
+ 			glDeleteBuffers(1, &buffer_);
+@@ -48,4 +50,9 @@ class GLRBuffer {
+ 	GLuint target_;
+ 	int size_;
++	// Render thread only. The valid prefix always refers to this GL object.
++	uint8_t *shadow_ = nullptr;
++	const uint8_t *pending_ = nullptr;
++	uint32_t pendingSize_ = 0;
++	uint32_t valid_ = 0;
+
+ private:
+@@ -109,4 +116,5 @@ class GLPushBuffer : public GPUMemoryManager {
+ 	void Map();
+ 	void Unmap();
++	void ReuseLast(GLRBuffer *buffer, uint32_t *offset, uint32_t size);
+
+ 	bool IsReady() const {
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.cpp b/Common/GPU/OpenGL/GLQueueRunner.cpp
+index 361a892..bf7fa44 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.cpp
++++ b/Common/GPU/OpenGL/GLQueueRunner.cpp
+@@ -184,6 +184,40 @@ void GLQueueRunner::RunInitSteps(const FastVec<GLRInitStep> &steps, bool skipGLC
+ 			GLRBuffer *buffer = step.buffer_subdata.buffer;
+ 			glBindBuffer(buffer->target_, buffer->buffer_);
+-			Tekko::Scope uploadTimer(14);
+-			glBufferSubData(buffer->target_, step.buffer_subdata.offset, step.buffer_subdata.size, step.buffer_subdata.data);
++			const auto &upload = step.buffer_subdata;
++			const uint32_t size = upload.size;
++			const bool index = buffer->target_ == GL_ELEMENT_ARRAY_BUFFER;
++			auto send = [&](uint32_t start, uint32_t end) {
++				Tekko::traffic[index].fetch_add(end - start, std::memory_order_relaxed);
++				Tekko::Scope uploadTimer(14);
++				glBufferSubData(buffer->target_, upload.offset + start, end - start, upload.data + start);
++			};
++			// Only cache whole live streams. Ignore short or oversized buffers.
++			buffer->pending_ = nullptr;
++			if (!upload.deleteData && upload.offset == 0 && size >= 128 * 1024 && buffer->size_ <= 4 * 1024 * 1024) {
++				if (!buffer->shadow_)
++					buffer->shadow_ = (uint8_t *)AllocateAlignedMemory(buffer->size_, 16);
++				if (buffer->shadow_) {
++					const uint8_t *prev = buffer->shadow_;
++					uint32_t start = 0;
++					for (uint32_t pos = 0; pos < size; pos += 4096) {
++						const uint32_t n = std::min(4096u, size - pos);
++						if (pos + n <= buffer->valid_ && !memcmp(prev + pos, upload.data + pos, n)) {
++							if (start < pos)
++								send(start, pos);
++							start = pos + n;
++							Tekko::traffic[2 + index].fetch_add(n, std::memory_order_relaxed);
++						}
++					}
++					if (start < size)
++						send(start, size);
++					buffer->valid_ = 0;
++					buffer->pending_ = upload.data;
++					buffer->pendingSize_ = size;
++					CHECK_GL_ERROR_IF_DEBUG();
++					break;
++				}
++			}
++			buffer->valid_ = 0;
++			send(0, size);
+ 			if (step.buffer_subdata.deleteData)
+ 				delete[] step.buffer_subdata.data;
+@@ -817,4 +851,6 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 	GLuint curArrayBuffer = (GLuint)0;
+ 	GLuint curElemArrayBuffer = (GLuint)0;
++	GLRInputLayout *lastLayout = nullptr;
++	uint32_t baseOffset = 0;
+ 	bool depthEnabled = false;
+ 	bool stencilEnabled = false;
+@@ -1221,4 +1257,5 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 				glBindBuffer(GL_ARRAY_BUFFER, buf);
+ 				curArrayBuffer = buf;
++				lastLayout = nullptr;
+ 			}
+ 			if (attrMask != layout->semanticsMask_) {
+@@ -1226,7 +1263,25 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 				attrMask = layout->semanticsMask_;
+ 			}
+-			for (size_t i = 0; i < layout->entries.size(); i++) {
+-				auto &entry = layout->entries[i];
+-				glVertexAttribPointer(entry.location, entry.count, entry.type, entry.normalized, layout->stride, (const void *)(c.draw.vertexOffset + entry.offset));
++			// GLES2 has no shader-visible vertex ID. For arrays, first can
++			// address the next whole vertex without respecifying the layout.
++			int advance = 0;
++			bool reuse = layout == lastLayout && baseOffset == c.draw.vertexOffset;
++			if (!reuse && layout == lastLayout && !c.draw.indexBuffer &&
++				gl_extensions.IsGLES && !gl_extensions.GLES3 && layout->stride > 0 &&
++				c.draw.vertexOffset > baseOffset) {
++				const uint32_t delta = c.draw.vertexOffset - baseOffset;
++				if (delta % layout->stride == 0) {
++					advance = delta / layout->stride;
++					reuse = true;
++				}
++			}
++			if (reuse) {
++				Tekko::traffic[4].fetch_add(layout->entries.size(), std::memory_order_relaxed);
++			} else {
++				lastLayout = layout;
++				baseOffset = c.draw.vertexOffset;
++				for (const auto &entry : layout->entries) {
++					glVertexAttribPointer(entry.location, entry.count, entry.type, entry.normalized, layout->stride, (const void *)(baseOffset + entry.offset));
++				}
+ 			}
+ 			if (c.draw.indexBuffer) {
+@@ -1243,5 +1298,5 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 				}
+ 			} else {
+-				glDrawArrays(c.draw.mode, c.draw.first, c.draw.count);
++				glDrawArrays(c.draw.mode, c.draw.first + advance, c.draw.count);
+ 			}
+ 			CHECK_GL_ERROR_IF_DEBUG();
+@@ -1907,2 +1962,7 @@ const char *RenderCommandToString(GLRRenderCommand cmd) {
+ 	}
+ }
++
++extern "C" void tekko_traffic(uint32_t *out) {
++	for (int i = 0; i < 6; ++i)
++		out[i] = Tekko::traffic[i].load(std::memory_order_relaxed);
++}
+diff --git a/Common/GPU/OpenGL/TekkoTrace.h b/Common/GPU/OpenGL/TekkoTrace.h
+index 3a31b02..2b44933 100644
+--- a/Common/GPU/OpenGL/TekkoTrace.h
++++ b/Common/GPU/OpenGL/TekkoTrace.h
+@@ -7,4 +7,6 @@
+ namespace Tekko {
+ inline std::atomic<uint32_t> stats[18]{};
++// Vertex and index uploads, bytes reused, attribute setups avoided, empty streams.
++inline std::atomic<uint32_t> traffic[6]{};
+ inline uint64_t Now() {
+ 	timespec t;
+diff --git a/GPU/GLES/DrawEngineGLES.cpp b/GPU/GLES/DrawEngineGLES.cpp
+index 7a5c760..564c1d2 100644
+--- a/GPU/GLES/DrawEngineGLES.cpp
++++ b/GPU/GLES/DrawEngineGLES.cpp
+@@ -275,4 +275,5 @@ void DrawEngineGLES::Flush() {
+ 		}
+
++		frameData.pushVertex->ReuseLast(vertexBuffer, &vertexBufferOffset, numDecodedVerts_ * dec_->GetDecVtxFmt().stride);
+ 		int vertexCount;
+ 		int maxIndex;
+@@ -287,4 +288,5 @@ void DrawEngineGLES::Flush() {
+ 			// Of course, minding the maximum value of 65535...
+ 			memcpy(dest, decIndex_, esz);
++			frameData.pushIndex->ReuseLast(indexBuffer, &indexBufferOffset, esz);
+ 		}
+
+@@ -426,4 +428,6 @@ void DrawEngineGLES::Flush() {
+ 			vertexBufferOffset = (uint32_t)frameData.pushVertex->Push(result.drawBuffer, numDecodedVerts_ * sizeof(TransformedVertex), 4, &vertexBuffer);
+ 			indexBufferOffset = (uint32_t)frameData.pushIndex->Push(inds, sizeof(uint16_t) * result.drawNumTrans, 2, &indexBuffer);
++			frameData.pushVertex->ReuseLast(vertexBuffer, &vertexBufferOffset, numDecodedVerts_ * sizeof(TransformedVertex));
++			frameData.pushIndex->ReuseLast(indexBuffer, &indexBufferOffset, sizeof(uint16_t) * result.drawNumTrans);
+ 			render_->DrawIndexed(
+ 				softwareInputLayout_, vertexBuffer, vertexBufferOffset, indexBuffer, indexBufferOffset,
+diff --git a/libretro/link.T b/libretro/link.T
+index 0d38b04..b40465f 100644
+--- a/libretro/link.T
++++ b/libretro/link.T
+@@ -1,4 +1,4 @@
+ {
+-   global: tekko_trace; retro_*; _Z22__DisplayGetNumVblanksv; _Z18__DisplayGetVCountv; _Z21__DisplayGetFlipCountv; _ZN10CoreTiming19GetClockFrequencyHzEv;
++   global: tekko_traffic; tekko_trace; retro_*; _Z22__DisplayGetNumVblanksv; _Z18__DisplayGetVCountv; _Z21__DisplayGetFlipCountv; _ZN10CoreTiming19GetClockFrequencyHzEv;
+    local: *;
+ };

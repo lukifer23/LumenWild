@@ -27,7 +27,7 @@ def samples(prefix):
             counts["libgallium"], counts["anonymous"], counts["libc.so.6"])
 
 
-def measure(path):
+def measure(path, *, timings_only=False):
     rows = [line.split() for line in path.read_text().splitlines()]
     if not rows or any(len(row) != 5 for row in rows):
         raise ValueError(f"{path} requires timed counters and guest frequency")
@@ -47,20 +47,26 @@ def measure(path):
     cpu = path.with_name(run + "-cpu").read_text().splitlines()
     emu = [sum(map(int, line.split()[-2:])) for line in cpu if "(EmuThread)" in line]
     start, end = emu
-    return (run, len(rows), round(seconds, 3), vcounts[-1] - vcounts[0],
+    timing = (run, len(rows), round(seconds, 3), vcounts[-1] - vcounts[0],
             round((vcounts[-1] - vcounts[0]) / seconds / 0.5994, 2),
             round((flips[-1] - flips[0]) / seconds, 2),
             round(len(gaps) / seconds, 2),
             round(sorted(gaps)[math.ceil(.95 * len(gaps)) - 1], 1),
-            end - start, int(rows[-1][4]), *samples(path.with_name(run)))
+            end - start, int(rows[-1][4]))
+    return timing if timings_only else (*timing, *samples(path.with_name(run)))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.exit("usage: psp-speed.py RUN-data [RUN-data ...]")
+    timings_only = sys.argv[1:2] == ["--timings-only"]
+    paths = sys.argv[2:] if timings_only else sys.argv[1:]
+    if not paths:
+        sys.exit("usage: psp-speed.py [--timings-only] RUN-data [RUN-data ...]")
     out = csv.writer(sys.stdout, lineterminator="\n")
-    out.writerow(("run", "samples", "seconds", "vcount_delta", "speed_pct",
+    header = ("run", "samples", "seconds", "vcount_delta", "speed_pct",
                   "core_flips_s", "submits_s", "p95_gap_ms", "emu_thread_ticks",
-                  "guest_hz", "pc_samples", "ppsspp", "gallium", "anonymous", "libc"))
-    for name in sys.argv[1:]:
-        out.writerow(measure(Path(name)))
+                  "guest_hz")
+    if not timings_only:
+        header += ("pc_samples", "ppsspp", "gallium", "anonymous", "libc")
+    out.writerow(header)
+    for name in paths:
+        out.writerow(measure(Path(name), timings_only=timings_only))

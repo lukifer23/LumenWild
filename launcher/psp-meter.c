@@ -5,11 +5,13 @@
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 static uint32_t (*vb)(void), (*flip)(void), (*vc)(void);
 #ifdef TEKKO_TRACE
 #include <stdatomic.h>
 _Atomic uint32_t jit_start, jit_base;
+static void (*traffic)(uint32_t *);
 static void (*trace)(uint32_t *);
 #endif
 static int ready;
@@ -21,6 +23,7 @@ static void init(void) {
     return;
 #ifdef TEKKO_TRACE
   trace = dlsym(h, "tekko_trace");
+  traffic = dlsym(h, "tekko_traffic");
 #endif
   freq = dlsym(h, "_ZN10CoreTiming19GetClockFrequencyHzEv");
   vb = dlsym(h, "_Z22__DisplayGetNumVblanksv");
@@ -54,6 +57,20 @@ int drmModePageFlip(int fd, uint32_t c, uint32_t fb, uint32_t flags, void *u) {
     fprintf(f, "%ld.%06ld %u %u %u %d\n", (long)t.tv_sec, t.tv_nsec / 1000,
             vb ? vb() : 0, vc ? vc() : 0, flip ? flip() : 0, freq ? freq() : 0);
 #ifdef TEKKO_TRACE
+    if (traffic) {
+      static FILE *bytes;
+      if (!bytes)
+        bytes = fopen("/tmp/kt54/session/traffic", "w");
+      if (bytes) {
+        uint32_t values[6];
+        traffic(values);
+        fprintf(bytes, "%ld.%06ld", (long)t.tv_sec, t.tv_nsec / 1000);
+        for (int i = 0; i < 6; i++)
+          fprintf(bytes, " %u", values[i]);
+        fputc('\n', bytes);
+        fflush(bytes);
+      }
+    }
     if (trace) {
       uint32_t counters[18];
       trace(counters);
@@ -90,6 +107,21 @@ unsigned eglSwapBuffers(void *d, void *s) {
     if (readpix) {
       static unsigned char rgb[480][640][4], buf[240][320][3];
       readpix(0, 0, 640, 480, 0x1908, 0x1401, rgb);
+#ifdef TEKKO_TRACE
+      // Separate visual checks only. Synchronous readback distorts pacing.
+      if (getenv("TEKKO_FRAME_CHECK") && vc) {
+        FILE *raw = fopen("/tmp/kt54/session/frame.rgba", "wb");
+        if (raw) {
+          fwrite(rgb, 1, sizeof rgb, raw);
+          fclose(raw);
+        }
+        FILE *count = fopen("/tmp/kt54/session/frame.count", "w");
+        if (count) {
+          fprintf(count, "%u\n", vc());
+          fclose(count);
+        }
+      }
+#endif
       for (int y = 0; y < 240; y++)
         for (int x = 0; x < 320; x++)
           for (int i = 0; i < 3; i++)

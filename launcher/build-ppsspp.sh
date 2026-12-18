@@ -14,12 +14,13 @@ patches=("$here/ppsspp-stable.patch")
 case "${4:-stable}" in
     stable) ;;
     fast) patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch") ;;
-    qa|trace|armload)
+    qa|trace|armload|vertex)
         patches+=("$here/ppsspp-fastpath.patch" "$here/ppsspp-drawsync.patch" "$here/ppsspp-test-output.patch")
         if [[ $4 != qa ]]; then patches+=("$here/ppsspp-render-trace.patch"); fi
-        if [[ $4 == armload ]]; then patches+=("$here/ppsspp-arm-load.patch"); fi
+        if [[ $4 == armload || $4 == vertex ]]; then patches+=("$here/ppsspp-arm-load.patch"); fi
+        if [[ $4 == vertex ]]; then patches+=("$here/ppsspp-vertex-stream.patch"); fi
         ;;
-    *) echo "expected stable, fast, qa, trace or armload" >&2; exit 2 ;;
+    *) echo "expected stable, fast, qa, trace, armload or vertex" >&2; exit 2 ;;
 esac
 # Later patches extend earlier edits to libretro/link.T. Validate the
 # complete sequence in a disposable index before touching the checkout.
