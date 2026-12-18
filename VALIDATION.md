@@ -3910,8 +3910,8 @@ The installed 5.3 game files matched the previous ZIP before testing.
 All seven passed their manifest again after the preview launched. The
 5.4 game binary matched the package hash above. The preview used
 `/home/player/lumenwild-learn` and a separate writable profile under
-`/home/player/.local/lumenwild-learn`. The normal launcher entry remains
-on 5.3.
+`/home/player/.local/lumenwild-learn`. At the preview stage the normal launcher entry stayed
+on 5.3. The subsequent installation is recorded below.
 
 Both runs returned to the launcher and passed menu crafting and equipment
 checks. All 21 BMPs matched the desktop 5.4 render by SHA-256 in each run.
@@ -3940,3 +3940,43 @@ Try releasing Select before L1 and in the opposite order while sprinting.
 Check that neither shortcut changes belt slots. Test suspend while
 holding Select and resume a lesson after a cold start. Physical comfort,
 speaker quality and two-console co-op still need a hands-on session.
+
+### Installed 5.4 and DOOM submenu · GA36-MB
+
+A read-only check after launcher commit `f53a2dd` confirmed all eight
+installed files against the handheld manifest. The local ZIP passed its
+integrity check and every packaged file matched the same manifest.
+The game executable still has the original 5.4 hash. The installed menu
+now includes the four-game DOOM selector. The game volume reported
+45.7 GiB available.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Updated Lumenwild-5.4-Tekko.zip | `43f1cc07a79f89b9837b86bd0bcffa08d43cd9aed9f6ab9e387d009f9f7781cd` |
+| lumenwild-v2/SHA256SUMS | `6f7f9f50e48c420b8a6f4c2f688bcf5a0fb6730be0716860ac460dbae37a5301` |
+
+The library contains 26 emulated titles and four native DOOM entries.
+The home submenu opens those same four profiles. Controller events on
+the device exercised Back, wraparound and all four launches. See the
+[gameplay and save checks](launcher/FREEDOOM.md) for the first maps.
+FreeDM was tested solo.
+
+The [26-game launch record](measurements/tekko-library-5.4.csv) comes from
+the earlier synchronized three-buffer run on the handheld. This review
+checked each saved PNG and recounted the core errors from its log.
+All runs detected a controller, opened audio, captured a frame and exited
+with code zero. Elapsed time includes startup and shutdown. Each test
+stopped at a frame limit, so the capture can show a startup logo.
+
+Prioritize God of War — Chains of Olympus and GTA — Vice City Stories.
+Their captures show studio logos. Their logs contain 10 and 2 core error
+lines respectively. Neither result establishes a gameplay failure.
+For each, test past the intro into a controllable scene, measure frame
+intervals during play, then save in an isolated profile and reload after
+a fresh launch. Compare logs with the event timing before changing any
+shared settings. Apply the same gameplay standard to the rest of the
+library before claiming full coverage.
+
+The attached system exposed only loopback as a network interface and
+no USB role switch under /sys/class/usb_role. Direct OTG support remains
+undetermined. Two physical clients and the M3 Pro workflow are still open.
