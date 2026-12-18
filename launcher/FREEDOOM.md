@@ -2,7 +2,7 @@
 
 The Native filter in Game Library lists each installed phase once. Use
 **X** from home, then **Left** from All to reach Native. The two phases
-use the existing Chocolate Doom engine. The original shareware game can
+use the existing Chocolate Doom engine. FreeDM adds 32 deathmatch arenas and its own save profile. The original shareware game can
 coexist with both. Neither phase needs a commercial IWAD.
 
 ## Reproduce the installation
@@ -15,6 +15,14 @@ and the two extracted files have these SHA-256 hashes.
 3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59  freedoom-0.13.0.zip
 7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d  roms/doom/freedoom1.wad
 a8772e088847032510d97ba2312406a6998f21cbab44d4ff10696faa9c0ecd4b  roms/doom/freedoom2.wad
+```
+
+For FreeDM, use the separate `freedm-0.13.0.zip` asset from that release.
+The license and credits match the campaign archive byte for byte.
+
+```
+b420f13508ef745d7b38e83d15e55e0fc0b09d9a503c96741cddd9773d43f7c9  freedm-0.13.0.zip
+d9adc4d792627e7fc47b09067b15486da724010c71dd12831e1cf8e0755b68ad  roms/doom/freedm.wad
 ```
 
 The paths above are relative to HOME. Use one copy per phase. Back up
@@ -64,6 +72,31 @@ On the installed menu, automated gamepad events selected each of the three
 Native entries. Each started with the correct IWAD and an active audio
 stream. The supervisor stopped each test and restored the launcher.
 Phase 1 logged a warning about a cheat sequence exceeding the vanilla
-length limit. Its demo still completed. In-game input response, audible
-sound quality, save and reload on hardware and full campaign playthroughs
-remain unverified.
+length limit. Its demo still completed. The following gameplay checks were run separately.
+
+## Controller and save checks
+
+From the home screen press **X**, then **Left** from All. Select the
+game with **A**. In the engine use **Start** for the menu, left stick
+up/down to navigate, **R2** to confirm or shoot and **A** to go back.
+On the Save Game screen, select an empty slot with R2 and confirm the
+automatic map name with R2 again. Use Load Game to resume.
+
+The physical tests used automated button and axis events on the Tekko's
+GA36-MB input device. A temporary read-only rendering probe captured SDL
+frames before presentation. It was only active during test launches.
+Testing began with empty profiles for saves. Each run selected New Game,
+moved forward, fired, saved through the menu, stopped the process and
+started another. The Load Game menu restored the view at the new position
+and the ammo count. Firing again reduced the count by one.
+
+| Game | Map | Save bytes | Ammo at start / save / reload / second shot |
+| --- | --- | ---: | --- |
+| Doom Shareware | E1M1 | 25,350 | 50 / 49 / 49 / 48 |
+| Freedoom Phase 1 | E1M1 | 61,342 | 50 / 49 / 49 / 48 |
+| Freedoom Phase 2 | MAP01 | 50,894 | 50 / 49 / 49 / 48 |
+| FreeDM (solo) | MAP01 | 23,678 | 50 / 49 / 49 / 48 |
+
+The menu with FreeDM passed all eight screen checks and listed 30 games.
+The standalone entry starts local play. No peer was connected. These tests
+do not assess the feel of the controls, audible quality or every map.

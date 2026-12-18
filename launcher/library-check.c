@@ -16,14 +16,14 @@ int main(int argc,char **argv) {
     assert(selected==total-1);
     move(&p,DOWN);
     assert(selected==0);
-    bool nativeSeen[3]={0};
+    bool nativeSeen[4]={0};
     char cmd[2048];
     for(int i=0;i<count;i++) {
         assert(makeCommand(&games[i],cmd));
         bool doom=games[i].system==NATIVE_DOOM;
         if(doom) {
             int phase=games[i].phase;
-            assert(phase>=0 && phase<=2 && !nativeSeen[phase]);
+            assert(phase>=0 && phase<=3 && !nativeSeen[phase]);
             nativeSeen[phase]=true;
             assert(!strcmp(cmd,doomCommands[phase]));
         }

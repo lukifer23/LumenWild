@@ -93,13 +93,18 @@ optional and work independently of the original Doom entry.
 The launcher checks the archive directory, Freedoom marker and map
 names. These checks cannot detect every form of damage.
 
+**FreeDM** uses the separate `freedm.wad` from the same upstream release.
+Place it in `HOME/roms/doom/` with its license and credits. It contains
+32 deathmatch arenas. Launching it alone lets you explore the maps.
+A competitive match needs another player and a network session.
+
 The controller profile uses the left stick to move and strafe, the
 right stick to turn, **R2** to fire or confirm, **A** to use or go back,
 **X** to run, **L1/R1** to cycle weapons, **Start** for the menu and
-**Select** for the map. The actual buttons still need a handheld check.
-Use the game's Save Game and Load Game menus. Back up
+**Select** for the map. Use the left stick to navigate menus.
+Press **R2** twice on an empty save slot to accept its map name. Back up
 `HOME/.local/tekko-doom/` to keep the separate profiles for shareware,
-registered and Ultimate. The original Chocolate Doom profile stays intact.
+registered, Ultimate, both Freedoom phases and FreeDM. The original Chocolate Doom profile stays intact.
 
 ## Before updating
 

@@ -119,8 +119,8 @@
      native=argc>=2 && !strcmp(argv[argc-1],"--native");
      bool verify=argc==2 && !strcmp(argv[1],"--verify");
 +    if (verify && getenv("TEKKO_TEST_ROMS")) romRoot=getenv("TEKKO_TEST_ROMS");
-+    for(int phase=0;phase<=2;phase++) {
-+        const char *flag=phase==1 ? "--freedoom1" : phase==2 ? "--freedoom2" : "--doom";
++    for(int phase=0;phase<=3;phase++) {
++        const char *flag=phase==3 ? "--freedm" : phase==1 ? "--freedoom1" : phase==2 ? "--freedoom2" : "--doom";
 +        if(argc==2 && !strcmp(argv[1],flag)) return runDoom(phase,NULL);
 +        if(argc==3 && !strcmp(argv[1],flag) && !strcmp(argv[2],"demo1")) return runDoom(phase,argv[2]);
 +    }

@@ -75,9 +75,9 @@ static void scan(int system) {
             struct DoomGame g=findDoom(0);
             if(g.episodes) addGame(i,g.episodes==1 ? "Doom (Shareware)" :
                                     g.episodes==4 ? "The Ultimate Doom" : "Doom");
-            for(int phase=1;phase<=2;phase++) {
+            for(int phase=1;phase<=3;phase++) {
                 if(!findDoom(phase).episodes) continue;
-                if(!addGame(i,phase==1 ? "Freedoom Phase 1" : "Freedoom Phase 2")) return;
+                if(!addGame(i,phase==3 ? "FreeDM" : phase==1 ? "Freedoom Phase 1" : "Freedoom Phase 2")) return;
                 games[total-1].phase=phase;
             }
             continue;
