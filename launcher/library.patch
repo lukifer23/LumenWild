@@ -5,17 +5,17 @@
 +#define _POSIX_C_SOURCE 200809L
  #include <SDL.h>
  #include <stdbool.h>
-@@ -9,16 +9,33 @@
+@@ -9,16 +9,54 @@
  extern int uncompress(unsigned char*, unsigned long*, const unsigned char*, unsigned long);
  enum { WIDTH=640, HEIGHT=480 };
 -enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES };
 -enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK };
 -enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES };
 -static bool paired, native;
-+enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES, SHELF, LIBRARY, ARENA };
++enum Page { GAME, SETTINGS, TOOLS, POWER, CONFIRM, SECOND, ISLES, SHELF, LIBRARY, DOOM_TILE, DOOM_MENU };
 +enum Action { NONE, UP, DOWN, LEFT, RIGHT, ACCEPT, BACK, BROWSE };
 +enum Result { STAY=0, PLAY=10, CONFIG, PUPPY, SHUTDOWN, PLAY_SECOND, PLAY_NATIVE, PLAY_ISLES, PLAY_LIBRARY };
-+static bool paired, native, hasArena;
++static bool paired, native, hasDoom;
  static enum Page first(void) { return GAME; }
  static unsigned char pixels[WIDTH*HEIGHT*3];
 +#include "library.h"
@@ -23,84 +23,112 @@
  static const struct { const unsigned char *data; unsigned long size; } art[] = {
 -    IMAGE(17), IMAGE(18), IMAGE(19), IMAGE(20), IMAGE(21), IMAGE(22), IMAGE(23)
 +    IMAGE(17), IMAGE(18), IMAGE(19), IMAGE(20), IMAGE(21), IMAGE(22), IMAGE(23), IMAGE(24),
-+    IMAGE(25), IMAGE(26), IMAGE(27)
++    IMAGE(25), IMAGE(26), IMAGE(27), IMAGE(28), IMAGE(29), IMAGE(30), IMAGE(31)
  };
 
++static int doomPhase, editions[4];
++
++static void refreshDoom(void) {
++    hasDoom=false;
++    for(int i=3;i>=0;--i) {
++        editions[i]=findDoom(i).episodes;
++        if(editions[i]) { hasDoom=true; doomPhase=i; }
++    }
++}
++
  static enum Result move(enum Page *page, enum Action action) {
-+    if (*page==ARENA && action==ACCEPT) {
-+        if(findDoom(3).episodes) {
-+            strcpy(request,doomCommands[3]);
-+            return PLAY_LIBRARY;
-+        }
-+        hasArena=false;
-+        *page=SHELF;
++    if (*page==DOOM_TILE && action==ACCEPT) {
++        refreshDoom();
++        *page=hasDoom ? DOOM_MENU : SHELF;
 +        return STAY;
 +    }
-+    if (*page==ARENA && action==RIGHT) { *page=SHELF; return STAY; }
-+    if (*page==SHELF && action==LEFT && hasArena) { *page=ARENA; return STAY; }
++    if (*page==DOOM_MENU) {
++        if(action==BACK) *page=DOOM_TILE;
++        else if(action==UP || action==DOWN) {
++            do { doomPhase=(doomPhase+(action==UP ? 3 : 1))%4; }
++            while(!editions[doomPhase]);
++        } else if(action==ACCEPT) {
++            if(findDoom(doomPhase).episodes) {
++                strcpy(request,doomCommands[doomPhase]);
++                return PLAY_LIBRARY;
++            }
++            refreshDoom();
++            if(!hasDoom) *page=SHELF;
++        }
++        return STAY;
++    }
++    if (*page==DOOM_TILE && action==RIGHT) { *page=SHELF; return STAY; }
++    if (*page==SHELF && action==LEFT && hasDoom) { *page=DOOM_TILE; return STAY; }
 +    if (*page == LIBRARY) return libraryMove(page,action);
 +    if ((action==BROWSE && *page!=CONFIRM) || (action==ACCEPT && *page==SHELF)) {
 +        scan(0); *page=LIBRARY; return STAY;
 +    }
      if (*page == CONFIRM) {
          if (action == BACK) *page = POWER;
-@@ -26,8 +43,9 @@
+@@ -26,8 +64,9 @@
      }
      if (action == BACK) *page = first();
 -    else if (action == UP) *page = *page == ISLES ? SECOND : (*page>=SETTINGS && *page<=POWER ? ISLES : GAME);
-+    else if (action == UP) *page = *page == ISLES ? SECOND : (*page==SHELF || *page==ARENA) ? ISLES : (*page>=SETTINGS && *page<=POWER ? SHELF : GAME);
++    else if (action == UP) *page = *page == ISLES ? SECOND : (*page==SHELF || *page==DOOM_TILE) ? ISLES : (*page>=SETTINGS && *page<=POWER ? SHELF : GAME);
      else if (action == DOWN && *page == GAME) *page = paired ? SECOND : SETTINGS;
      else if (action == DOWN && *page == SECOND) *page = ISLES;
 -    else if (action == DOWN && *page == ISLES) *page = SETTINGS;
-+    else if (action == DOWN && *page == ISLES) *page = hasArena ? ARENA : SHELF;
-+    else if (action == DOWN && (*page == SHELF || *page == ARENA)) *page = SETTINGS;
++    else if (action == DOWN && *page == ISLES) *page = hasDoom ? DOOM_TILE : SHELF;
++    else if (action == DOWN && (*page == SHELF || *page == DOOM_TILE)) *page = SETTINGS;
      else if (action == LEFT && *page > SETTINGS && *page <= POWER) --*page;
      else if (action == RIGHT && *page >= SETTINGS && *page < POWER) ++*page;
-@@ -43,8 +61,15 @@
+@@ -43,8 +82,22 @@
 
  static bool draw(SDL_Renderer *renderer, SDL_Texture *texture, enum Page page, int level) {
 -    const int index = page;
-+    const int index = page==ARENA ? SHELF : page;
++    const int index = page==DOOM_MENU ? 11+doomPhase : page==DOOM_TILE ? SHELF : (int)page;
      unsigned long bytes = sizeof pixels;
 -    if (uncompress(pixels, &bytes, art[index].data, art[index].size) || bytes != sizeof pixels)
 +    if (page==LIBRARY) libraryDraw();
 +    else if (uncompress(pixels, &bytes, art[index].data, art[index].size) || bytes != sizeof pixels)
          return false;
-+    if(hasArena && page!=LIBRARY && page!=CONFIRM) {
++    if(page==DOOM_MENU) {
++        for(int i=0;i<4;i++) if(!editions[i]) {
++            fill(22,62+89*i,596,80,0x0b1730);
++            label(48,88+89*i,585,"NOT INSTALLED",0x8293aa);
++        }
++        if(editions[0]) label(122,104,565,editions[0]==1 ? "SHAREWARE   9 MAPS" :
++            editions[0]==4 ? "ULTIMATE   36 MAPS" : "REGISTERED   27 MAPS",0x65e7ca);
++    } else if(hasDoom && page!=LIBRARY && page!=CONFIRM) {
 +        unsigned long size=640*66*3;
-+        const int tile=page==ARENA ? 1 : page==SHELF ? 2 : 0;
++        const int tile=page==DOOM_TILE ? 1 : page==SHELF ? 2 : 0;
 +        if(uncompress(pixels+270*640*3,&size,art[8+tile].data,art[8+tile].size) || size!=640*66*3)
 +            return false;
 +    }
      if (SDL_UpdateTexture(texture, NULL, pixels, WIDTH*3) ||
          SDL_RenderClear(renderer) || SDL_RenderCopy(renderer,texture,NULL,NULL)) return false;
-@@ -76,4 +101,5 @@
+@@ -76,4 +129,5 @@
          case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return LEFT;
          case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return RIGHT;
 +        case SDL_CONTROLLER_BUTTON_X: return BROWSE;
          case SDL_CONTROLLER_BUTTON_A: return ACCEPT;
          case SDL_CONTROLLER_BUTTON_B: return BACK;
-@@ -88,4 +114,5 @@
+@@ -88,4 +142,5 @@
          case SDLK_LEFT: return LEFT;
          case SDLK_RIGHT: return RIGHT;
 +        case SDLK_x: return BROWSE;
          case SDLK_RETURN: return ACCEPT;
          case SDLK_ESCAPE: return BACK;
-@@ -110,5 +137,5 @@
+@@ -110,5 +165,5 @@
 
  static int home(SDL_Renderer *r, SDL_Texture *t) {
 -    enum Page page=first();
 +    enum Page page=issue ? LIBRARY : first();
      SDL_GameController *pad=controller();
  #ifdef __arm__
-@@ -157,5 +184,5 @@
+@@ -157,5 +212,5 @@
              enum Page old=page;
              result=move(&page,action);
 -            dirty=page!=old;
-+            dirty=page!=old || page==LIBRARY;
++            dirty=page!=old || page==LIBRARY || page==DOOM_MENU;
              if (page==CONFIRM) { armed=false; last=SDL_GetTicks(); }
          }
-@@ -169,5 +196,9 @@
+@@ -169,5 +224,9 @@
      native=paired=true;
      enum Page p=GAME;
 -    for(int i=0;i<=ISLES;i++) if(!draw(r,t,(enum Page)i,-1)) return 1;
@@ -111,21 +139,31 @@
 +    if(move(&p,BACK)!=STAY || p!=GAME) return 1;
      if(move(&p,ACCEPT)!=PLAY_NATIVE) return 1;
      move(&p,DOWN);
-@@ -176,6 +207,26 @@
+@@ -176,6 +235,36 @@
      if(move(&p,ACCEPT)!=PLAY_ISLES) return 1;
      move(&p,DOWN);
-+    if(hasArena) {
-+        if(p!=ARENA || !draw(r,t,p,-1) || move(&p,ACCEPT)!=PLAY_LIBRARY ||
-+           strcmp(request,doomCommands[3])) return 1;
++    if(hasDoom) {
++        if(p!=DOOM_TILE || !draw(r,t,p,-1) || move(&p,ACCEPT)!=STAY || p!=DOOM_MENU) return 1;
++        int firstPhase=doomPhase, checked=0;
++        for(int i=0;i<4;i++) if(editions[i]) {
++            if(doomPhase!=i || !draw(r,t,p,-1) || move(&p,ACCEPT)!=PLAY_LIBRARY ||
++               strcmp(request,doomCommands[i])) return 1;
++            move(&p,DOWN);
++            checked++;
++        }
++        if(doomPhase!=firstPhase) return 1;
++        move(&p,UP);
++        move(&p,DOWN);
++        if(doomPhase!=firstPhase || move(&p,BACK)!=STAY || p!=DOOM_TILE) return 1;
++        printf("DOOM submenu passed %d games\n",checked);
 +        move(&p,RIGHT);
 +        if(p!=SHELF) return 1;
 +        move(&p,LEFT);
-+        if(p!=ARENA) return 1;
++        if(p!=DOOM_TILE) return 1;
 +        move(&p,UP);
 +        if(p!=ISLES) return 1;
 +        move(&p,DOWN);
 +        move(&p,RIGHT);
-+        puts("FreeDM home tile passed");
 +    }
 +    if(p!=SHELF || move(&p,ACCEPT)!=STAY || p!=LIBRARY) return 1;
 +    printf("Library scan %d games\n",total);
@@ -138,21 +176,21 @@
 +    move(&p,UP);
      if(p!=ISLES) return 1;
      move(&p,UP);
-@@ -187,5 +238,5 @@
+@@ -187,5 +276,5 @@
      for(int i=0;i<=100;i+=50) if(!draw(r,t,GAME,i)) return 1;
      if(move(&p,decode(SDL_CONTROLLER_BUTTON_A))!=PLAY_NATIVE) return 1;
 -    for(int i=0;i<3;i++) move(&p,decode(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
 +    for(int i=0;i<4;i++) move(&p,decode(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
      if(move(&p,ACCEPT)!=CONFIG) return 1;
      move(&p,RIGHT);
-@@ -196,5 +247,5 @@
+@@ -196,5 +285,5 @@
      move(&p,ACCEPT);
      if(move(&p,ACCEPT)!=SHUTDOWN) return 1;
 -    puts("7 640x480 screens, selection, tools and power confirmation passed");
 +    puts("Home screens, library, selection, tools and power passed");
      return 0;
  }
-@@ -206,4 +257,15 @@
+@@ -206,4 +295,15 @@
      native=argc>=2 && !strcmp(argv[argc-1],"--native");
      bool verify=argc==2 && !strcmp(argv[1],"--verify");
 +    if (verify && getenv("TEKKO_TEST_ROMS")) romRoot=getenv("TEKKO_TEST_ROMS");
@@ -165,10 +203,10 @@
 +       (!strcmp(argv[2],"demo1") || !strcmp(argv[2],"demo2") || !strcmp(argv[2],"demo3")))
 +        return runDoom(0,argv[2]);
 +reopen:
-+    hasArena=findDoom(3).episodes!=0;
++    refreshDoom();
      if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)) return 1;
      SDL_ShowCursor(SDL_DISABLE);
-@@ -220,4 +282,9 @@
+@@ -220,4 +320,9 @@
      if(w) SDL_DestroyWindow(w);
      SDL_Quit();
 +    if(result==PLAY_LIBRARY) {
@@ -187,7 +225,45 @@
 +def render(active, tiles=None):
      im = Image.new('RGB', (640,480), navy)
      d = ImageDraw.Draw(im)
-@@ -52,14 +52,15 @@
+@@ -39,4 +39,37 @@
+             raise ValueError(label)
+         d.text((x,y),label,font=face,anchor=anchor,fill=color)
++    if active>=28:
++        text(25,33,'DOOM',25,cream,title=True)
++        d.line((147,32,398,32),fill='#304868',width=2)
++        text(614,32,'CHOOSE A GAME',18,mint,'rm')
++        games=[('DOOM','', '#ff8866'),('FREEDOOM PHASE 1','CAMPAIGN   36 MAPS',mint),
++               ('FREEDOOM PHASE 2','CAMPAIGN   32 MAPS','#86bcff'),
++               ('FREEDM','DEATHMATCH   32 ARENAS','#ff9ac5')]
++        for i,(name,mode,accent) in enumerate(games):
++            y=62+i*89
++            hot=i==active-28
++            box((22,y,617,y+79),'#233755' if hot else '#142d4b',
++                gold if hot else '#305174',4,14)
++            box((41,y+12,98,y+67),deep,accent,2,9)
++            if i==3:
++                d.ellipse((54,y+24,86,y+56),outline=accent,width=3)
++                for dx,dy in ((0,1),(0,-1),(1,0),(-1,0)):
++                    d.line((70+dx*9,y+40+dy*9,70+dx*21,y+40+dy*21),fill=accent,width=3)
++                d.rectangle((68,y+38,72,y+42),fill=cream)
++            elif i:
++                for x in ([69] if i==1 else [60,78]):
++                    d.polygon([(x-4,y+26),(x+8,y+26),(x+3,y+54),(x-9,y+54)],fill=accent)
++            else:
++                for x,h in [(51,24),(58,33),(65,18),(72,38),(79,26)]:
++                    d.rectangle((x,y+58-h,x+6,y+58),fill=accent)
++                d.rectangle((61,y+47,76,y+58),fill=gold)
++                d.rectangle((67,y+42,71,y+58),fill=cream)
++            text(122,y+26,name,20,gold if hot else cream,title=True)
++            if mode: text(122,y+54,mode,18,mint)
++            if hot: d.polygon([(573,y+29),(588,y+40),(573,y+51)],fill=gold)
++        text(25,446,'UP / DOWN  MOVE',17,cream)
++        text(310,446,'A  PLAY',18,gold)
++        text(613,446,'B  BACK',18,mint,'rm')
++        return im
+     # Handheld-safe margins and a single focus ring shared by all actions.
+     native = active>=11
+@@ -52,14 +85,15 @@
                  (5, 'SUPER MARIO ADVANCE 2', 'SUPER MARIO WORLD'),
                  (6, 'LUMENWILD', 'THE LANTERN ISLES')]):
 -            y = 55 + 94*i
@@ -209,7 +285,7 @@
 +            y-=8
              if i==1:
                  box((48,y+18,110,y+66),deep,mint,2,6)
-@@ -76,4 +77,13 @@
+@@ -76,4 +110,13 @@
                      d.line((x,y+h-6,x,y+h+6),fill=cream,width=3)
                      d.line((x-5,y+h,x+5,y+h),fill=cream,width=3)
 +        focus=active==7
@@ -223,7 +299,7 @@
 +        d.polygon([(576,293),(591,303),(576,313)],fill=gold if focus else mint)
      elif paired:
          box((22,58,617,223),'#142d4b',gold if active==0 else '#305174',4,16)
-@@ -127,6 +137,6 @@
+@@ -127,6 +170,6 @@
              d.line((ix,360,ix,375),fill=color,width=3)
          text(x+54,375,label,20,color)
 -    text(25,445,'D-PAD  MOVE',17,'#acc5e1')
@@ -232,7 +308,7 @@
 +    text(265,445,'A  SELECT',17,mint)
      text(614,445,'B  FIRST GAME' if native else 'START + SELECT  EXIT GAME',15,'#acc5e1','rm')
      if active==4:
-@@ -136,11 +146,34 @@
+@@ -136,11 +179,34 @@
          text(320,201,'POWER OFF?',24,cream,'mm',True)
          text(320,265,'A  POWER OFF     B  CANCEL',20,gold,'mm')
 +    if tiles is not None:
@@ -246,7 +322,7 @@
 +                          (75,279,75,294),(75,312,75,327)]:
 +            d.line((x,y,xx,yy),fill=accent,width=3)
 +        d.rectangle((73,301,77,305),fill=cream)
-+        text(121,303,'FREEDM',20,gold if hot else cream,title=True)
++        text(134,303,'DOOM',22,gold if hot else cream,title=True)
 +        if hot:
 +            d.polygon([(274,293),(289,303),(274,313)],fill=gold)
 +        hot=tiles==2
@@ -262,10 +338,10 @@
  with (out/'screens.h').open('w') as header:
 -    for i in range(17,24):
 -        screen=render(i)
-+    for i in range(17,28):
-+        screen=render(i) if i<25 else render(17 if i==25 else 24,i-25)
++    for i in range(17,32):
++        screen=render(i) if i<25 or i>=28 else render(17 if i==25 else 24,i-25)
          screen.save(out/f'home-{i}.png')
-+        if i>=25:
++        if 25<=i<28:
 +            screen=screen.crop((0,270,640,336))
          rgb=screen.tobytes()
          data=zlib.compress(rgb,9)

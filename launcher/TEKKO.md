@@ -44,7 +44,7 @@ The 5.4 controls still need a physical button check on the handheld.
 
 ## Game Library
 
-Press **X** from home or move down three times and press **A** on
+Press **X** from home or press **A** on
 **Game Library**. The three featured games keep their own rows.
 Use **Up/Down** to browse, **Left/Right** to filter by system, **A** to
 play, **X** to rescan the current filter and **B** to return home.
@@ -71,7 +71,13 @@ supervisor while idle and check the detected count in the application log.
 
 ### Native Doom
 
-Open **Game Library → Native** and select Doom. The home menu runs
+From Barrelwing, press **Down** three times and **A** on **DOOM**.
+Use **Up/Down** to choose Doom, Freedoom Phase 1, Freedoom Phase 2 or
+FreeDM. **A** launches the selection and **B** returns to the DOOM tile.
+The menu skips unavailable games. The same games and save profiles
+remain accessible from **Game Library → Native**.
+
+The home menu runs
 the console's own `/usr/bin/chocolate-doom` directly. The 5.4 update
 contains only launcher support. It requires the existing engine and
 an IWAD, the PC game data file.
@@ -92,10 +98,6 @@ Each gets one Native entry and its own save directory. Both are
 optional and work independently of the original Doom entry.
 The launcher checks the archive directory, Freedoom marker and map
 names. These checks cannot detect every form of damage.
-
-When installed, **FreeDM** appears below Lumenwild on the home screen.
-Press **Down** three times from Barrelwing and **A** to play, or **Right**
-to reach Game Library. The tile uses the same file and saves as the library.
 
 **FreeDM** uses the separate `freedm.wad` from the same upstream release.
 Place it in `HOME/roms/doom/` with its license and credits. It contains
