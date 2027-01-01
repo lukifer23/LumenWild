@@ -11,7 +11,7 @@ static void beacon_journal(void) {
   if (s.won) {
     text(-1,48,GOLD,2,"DAWN RESTORED");
     text(-1,75,WHITE,1,"THE LANTERN ISLES ARE SAFE");
-    text(-1,90,TEAL,1,"WISPS NO LONGER HUNT AT NIGHT");
+    text(-1,90,spirits_gone() ? TEAL : PINK,1,"%s",spirits_gone() ? "WISPS NO LONGER HUNT AT NIGHT" : "DANGER NIGHTS ARE ON");
     text(-1,113,GOLD,1,"DAY %d   SCORE %d   DEATHS %d",s.days+1,p->score,p->deaths);
     text(-1,128,WHITE,1,"DEEDS %d/6   SEALS %d/4",badges(),s.seals);
     text(-1,153,TEAL,1,"%s",badges()==6 ? "ISLE KEEPER   UP TO FLY" : "FINISH THE JOURNAL TO FLY");

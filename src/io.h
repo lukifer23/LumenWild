@@ -24,7 +24,8 @@
 #define RUN_MAGIC 0x4e4e574cU
 #define REEF_MAGIC 0x4f4e574cU
 #define POST_MAGIC 0x504e574cU
-#define MAGIC 0x514e574cU
+#define MOON_MAGIC 0x514e574cU
+#define MAGIC 0x524e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -46,8 +47,9 @@ _Static_assert(offsetof(State,runs)==3696,"v22 lodge register");
 _Static_assert(offsetof(State,reef)==4004,"v23 bell courses");
 _Static_assert(offsetof(State,posts)==4080,"v24 turtle coves");
 _Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && offsetof(State,hollow)==4416,"v25 signed posts");
-_Static_assert(sizeof(MoonGame)==16 && sizeof(State)==4564,"v26 Moonwing Hollows");
-#define WIRE_REV 49
+_Static_assert(sizeof(MoonGame)==16 && offsetof(State,wild)==4564,"v26 Moonwing Hollows");
+_Static_assert(sizeof(Glob)==28 && sizeof(Wilds)==188 && sizeof(State)==4752,"v27 dark creatures");
+#define WIRE_REV 50
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -124,7 +126,8 @@ static const SaveFormat save_formats[]={
   {RUN_MAGIC,     offsetof(State,reef),"48"},
   {REEF_MAGIC,    offsetof(State,posts),"50"},
   {POST_MAGIC,    offsetof(State,hollow),"51"},
-  {MAGIC,         sizeof(State),"53"}
+  {MOON_MAGIC,    offsetof(State,wild),"53"},
+  {MAGIC,         sizeof(State),"56"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -149,7 +152,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->hollow.built ? MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
+  D magic=state->wild.rules ? MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
           state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
@@ -228,6 +231,22 @@ static bool valid_ports(const State *t) {
   return true;
 }
 #include "shellsave.h"
+static bool valid_wilds(const State *t) {
+  const Wilds *w=&t->wild;
+  if (!w->rules) return !memcmp(w,&(Wilds){0},sizeof *w);
+  if (w->rules>7 || !(w->rules&DARK_READY)) return false;
+  for(int i=0;i<M;i++) {
+    if (w->breed[i]>=BREEDS || w->phase[i]>3 || w->timer[i]>120 || w->clang[i]>10) return false;
+    if (w->breed[i] ? t->crit[i].kind!=2 || i==GUARDIAN : w->phase[i] || w->timer[i]) return false;
+  }
+  for(int i=0;i<N;i++) for(int j=0;j<BREEDS-1;j++) if (w->trophy[i][j]>99) return false;
+  for(int j=0;j<GLOBS;j++) {
+    const Glob *g=w->glob+j;
+    if (g->life>90 || g->by>N || g->spare || (g->life && (g->owner<1 || g->owner>M))) return false;
+    if (g->life && (!finiteV(g->pos,side_of(t)) || !isfinite(g->vel.x) || !isfinite(g->vel.y) || !isfinite(g->vel.z))) return false;
+  }
+  return true;
+}
 static bool valid(State *t) {
   if (!valid_ports(t) || !valid_halls(t)) return false;
   if (!name_ok(t->name)) return false;
@@ -344,7 +363,7 @@ static bool valid(State *t) {
       (guide->hp>FOUND_ORE || guide->pos.x!=GROVE_X+.5f ||
        guide->pos.y!=GROVE_Y || guide->pos.z<dig_stop ||
        guide->pos.z>TRAIL_HEAD+.5f || (unsigned)guide->wait>90)) return false;
-  return valid_moons(t) && valid_posts(t) && valid_families(t) && valid_run_book(t) && valid_lodgers(t) && valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
+  return valid_wilds(t) && valid_moons(t) && valid_posts(t) && valid_families(t) && valid_run_book(t) && valid_lodgers(t) && valid_tides(t) && valid_herd(t) && valid_railway(t) && valid_cooking(t);
 }
 static bool decode(U *a, int n, State *preview, D magic) {
   State t={0};

@@ -9,7 +9,21 @@ complete six journal deeds to fly over what you built.
 
 [Illustrated first island](launcher/FIRST-ISLAND.md) · [Tekko setup](launcher/TEKKO.md#before-updating) · [Controls](#field-guide) · [Court walkthrough](#play-an-island) · [Build and test](#local-development) · [Device results](VALIDATION.md#tekko-release-recheck)
 
-## Start playing 5.5
+## Start playing 5.6
+
+Version 5.6 puts three new creatures in the dark. New Expedition and Dusk
+Rush islands have them from the second day. Older islands keep their
+nights until you choose **Start: Add dark creatures** while copying one.
+
+| Creature | Where | Warning | How to beat it | Five parts earn |
+| --- | --- | --- | --- | --- |
+| Burrower | Natural ground below Y14, day or night | A mound, then claws | Step aside after it commits and strike while it lies still. Lanterns and built floors stop it. | Faster stone mining |
+| Spitter | Outdoors after dark | Its throat fills with light | Sidestep, take cover, or tap **B** with a Sunbrace to send the shot back | Weaker spit |
+| Brute | Outdoors after dark | A raised stone fist | Step back from the swing, then strike. Its glowing back is never armored. | Softer heavy blows |
+
+Open **Start → R2 → Night Book** for their habits and your collection.
+**X** turns the creatures on or off there. After you restore dawn, **Y**
+turns on **danger nights**, which bring every night spirit back.
 
 Version 5.5 gives the islands real light. Blocks meet in shade, the low sun
 warms the walls facing it, and grass, ferns, flowers and shells grow on open
@@ -1351,7 +1365,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.5 with wire revision 49. Use only a
+and waypoint. Keep all peers on 5.6 with wire revision 50. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1593,8 +1607,11 @@ on the atlas. **X** tracks the orange cross and **Y** clears it. It
 records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
+Islands with dark creatures use format 27. Before the first format 27 save
+over an older one, the game keeps the previous checkpoint as a `.pre56` file.
+
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–26. Islands with Moonwing Hollows use
+The game reads formats 4–27. Islands with Moonwing Hollows use
 format 26. New wide worlds and copies expanded to a wide layout include
 the Hollows. Older wide worlds receive them only on a separate copy.
 An island without the Hollows can still use its earlier format.
@@ -2333,7 +2350,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.5-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.6-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -2383,7 +2400,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.5 ZIP and the existing three-game launcher, follow the
+For the 5.6 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

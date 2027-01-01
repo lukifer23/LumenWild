@@ -188,7 +188,7 @@ static void upgrade(void) {
   moon_shot("h-copy");
   button(0);
   assert(slot==3 && page==CREATE && info.hollow.built);
-  assert(openworld(basepath,slot,1,0)==1 && !movedOnLoad && s.hollow.built && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,slot,1,0)==1 && !movedOnLoad && s.hollow.built && committedHeader.magic==MOON_MAGIC);
   assert(at(63,11,63)==BRICK && s.far.trials[1]==t.far.trials[1] && moon_ready(&s,3) && valid_hollows(&s,world));
   State joined=s;
   joined.hollow=t.hollow;
@@ -250,7 +250,7 @@ static void solve_mines(void) {
       gold(id);
     }
     assert(wings(&s)==i+1);
-    assert(savegame() && committedHeader.magic==MAGIC);
+    assert(savegame() && committedHeader.magic==MOON_MAGIC);
     Hollows old=s.hollow;
     closeworld();
     assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && !memcmp(&old,&s.hollow,sizeof old));

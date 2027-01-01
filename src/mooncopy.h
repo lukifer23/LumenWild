@@ -1,5 +1,5 @@
 #pragma once
-enum { ADD_HOLLOWS=2*ADD_HALLS };
+enum { ADD_HOLLOWS=2*ADD_HALLS, ADD_DARK=4*ADD_HALLS };
 // Use the original generator and compare only the proposed work site.
 // Copying a mine is explicit and only runs against the scratch image of
 // the selected slot. Never regenerate the coast in the player's world.

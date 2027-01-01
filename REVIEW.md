@@ -5,6 +5,15 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 5.6
+
+1. Start a new Expedition and press **Start → R2 → Night Book**.
+2. On day two, dig below Y14 without lanterns. Step aside when claws
+   rise from the floor, then hit the burrower while it catches its breath.
+3. After dark on day three, walk around a brute to reach its glowing back.
+4. Copy an older island with **Start: Add dark creatures**. The original
+   stays as it was.
+
 ## What to try in 5.5
 
 1. Stand at camp in the morning and again before dusk. The east and west

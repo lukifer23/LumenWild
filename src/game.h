@@ -1,6 +1,7 @@
 #pragma once
-#define LUMENWILD_VERSION "5.5"
+#define LUMENWILD_VERSION "5.6"
 #include "ui.h"
+static void night_panel(D now);
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }
 #include "camera.h"
@@ -168,6 +169,7 @@ static void paint(void) {
   if (page==PLANS) { plans_panel(); return; }
   if (page==PAD) { pad_panel(); return; }
   if (page==CAMP_TOOLS) { tools_panel();return; }
+  if (page==NIGHT_BOOK) { night_panel(liveEffects ? millis() : s.tick*33u);return; }
   if (page==ISLANDS) { island_library(); return; }
   if (page==MAP && !cur) { chart(); return; }
   poseFraction=page==PLAY && liveEffects && !rawCamera ? limit(renderFraction,0,1) : 1;
@@ -460,7 +462,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==MOON_BOARD || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==MOON_BOARD || page==NIGHT_BOOK || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -572,6 +574,7 @@ static void interact(void) {
 #include "guideaction.h"
 static void button(int b) {
   if (page==CAMP_TOOLS) { tools_button(b);return; }
+  if (page==NIGHT_BOOK) { night_button(b);return; }
   if (page==TITLE && b==9) { learn_world();return; }
   if (page==HELP && indexCursor<0 && b==3) {
     GuideLink link=guide_link(cur);
@@ -654,6 +657,12 @@ static void button(int b) {
   if (page==MAP_SETUP) { setup_button(b); return; }
   if (page==NEW_TRAILS) { trails_button(b); return; }
   if (page==COPY_SLOT && b==4 && available_trails(&info)) { examine_island();return; }
+  if (page==COPY_SLOT && b==6 && dark_choice()) {
+    copyDark=!copyDark;
+    notice[0]=0;
+    cue(FXPack,.42f,copyDark ? 1.2f : .83f,0);
+    return;
+  }
   if (page==COPY_SLOT && b==3 && line_choice()) {
     copyLine=!copyLine;
     notice[0]=0;

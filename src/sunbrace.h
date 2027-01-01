@@ -34,11 +34,18 @@ static bool wisp_lane(int i,Player *p) {
 }
 static int wisp_beat(int i);
 static bool wisp_flare(int i);
+static int strike_left(int i);
+static float foe_reach(int i);
+static bool spit_near(Player *p);
+// How far away a blow in this many ticks can still connect.
+static float blow_range(int i,int left) {
+  int b=s.wild.breed[i];
+  return foe_reach(i)+(b==BRUTE ? 0 : b ? 2.f : .034f*left);
+}
 // During the flash prefer the soonest blow. Pressing B outside the
 // flash still raises the shield early, but only near a real threat.
 static int wisp_threat(Player *p,bool flashing) {
-  if(s.loss || s.won || !p->hp || s.mode==1 || s.mode==2 ||
-     sun()>=.36f || hearth_shelter(p->pos)) return -1;
+  if(s.loss || !p->hp || !spirits_about() || hearth_shelter(p->pos)) return -1;
   float best=1000;
   int pick=-1;
   for(int i=0;i<M;i++) {
@@ -46,16 +53,17 @@ static int wisp_threat(Player *p,bool flashing) {
     if(m->kind!=2 || guardian_id(i) || m->hp<=0 || (flashing && !wisp_flare(i))) continue;
     // The last invulnerable tick is followed immediately by a live
     // hit. Show the warning before recovery ends for that exact beat.
-    int left=54-wisp_beat(i);
+    int left=strike_left(i);
+    if(left>54 || (!s.wild.breed[i] && sun()>=.36f)) continue;
     if(p->hurt>left || m->wait>left) continue;
-    if(dist(p->pos,m->pos)>(flashing ? 2.4f : 4.f) ||
+    if(dist(p->pos,m->pos)>(flashing && !s.wild.breed[i] ? 2.4f : 4.f) ||
        hearth_shelter(m->pos) || !wisp_lane(i,p)) continue;
     float d;
     if(wisp_prey(m,&d)!=p) continue;
     // A nearby wisp which will connect takes priority over a more
     // distant flash that cannot close the gap in time.
     float order=d+4*left;
-    if(d>1.27f+.034f*left) order+=256;
+    if(d>blow_range(i,left)) order+=256;
     if(order<best) { best=order;pick=i; }
   }
   return pick>=0 && !nearby(p,LAMP) ? pick : -1;
@@ -68,7 +76,7 @@ static void brace_tick(Player *p,int bits) {
   if(b->flash && !--b->flash) b->target=b->grade=0;
   if(!b->window && (!(bits&BRACE_TAP) || b->cool)) return;
   if(!brace_free(p)) { b->window=0;return; }
-  if((bits&BRACE_TAP) && !b->cool && p->hurt<=BRACE_OPEN && wisp_threat(p,false)>=0) {
+  if((bits&BRACE_TAP) && !b->cool && p->hurt<=BRACE_OPEN && (wisp_threat(p,false)>=0 || spit_near(p))) {
     b->window=BRACE_OPEN;
     b->cool=BRACE_WAIT;
   }

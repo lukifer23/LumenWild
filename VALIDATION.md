@@ -3981,3 +3981,39 @@ earlier build reached 17.9 ms there in one of four runs. Single slow frames
 of 17 to 26 ms appear in both versions and decide p95 in a row this short.
 High detail slowed from a 32 ms median to 35 ms. Standard detail remains the
 recommended setting. No long play session was run for this release.
+
+## 2026-12-31 · Lumenwild 5.6 · Things in the Dark
+
+Burrowers, spitters and brutes take over six of the night spirits' places.
+Save format 27 and wire revision 50 add their state after the Hollows.
+
+### 5.6 checks
+
+* `darktest.c` checks the full warning before every blow, each counter
+  (sidestep, lantern, plank floor, glass cover, Sunbrace, back attack), all
+  three rewards, the first week's arrivals, dawn, danger nights, peaceful
+  modes, damaged saves and the opt-in copy.
+* Four older-style islands played for 36,000 ticks in total ended with the
+  same state, terrain and random sequence in 5.5 and 5.6.
+* Private copies of all 11 islands from the two handhelds kept their earlier
+  save formats, terrain and clock after a 5.6 save.
+* A simple bot that never dodges played nine days on each of four islands
+  and was defeated between zero and four times.
+
+### 5.6 on two Tekkos
+
+Paint time in milliseconds at range 36, standard detail, mean / p95, from
+[unit A](measurements/tekko-5.6-a.csv) and [unit B](measurements/tekko-5.6-b.csv).
+
+| Scene | A | B |
+| --- | --- | --- |
+| Camp | 10.5 / 12.2 | 10.4 / 12.1 |
+| Night | 11.8 / 13.5 | 11.9 / 13.3 |
+| Village | 12.6 / 14.7 | 12.8 / 15.0 |
+| Storm | 13.2 / 14.3 | 14.7 / 15.8 |
+
+With all six creatures close by and three shots in the air, unit B painted
+at 13.9 ms median and 14.3 ms p95. Six ordinary wisps in the same places took
+13.0 and 13.6 ms. High detail with the creatures took 39 ms. No one has yet
+fought them by hand on a Tekko, and co-op fights were not tested between
+two consoles.

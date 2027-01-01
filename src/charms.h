@@ -1,5 +1,7 @@
 #pragma once
 static bool hearth_shelter(V pos);
+static bool glance(Player *p,int i);
+static bool reward_foe(Player *p,Mob *m);
 // R2 has its own reach. L2, trading and picking blocks continue to use
 // their ordinary short, exact rays. Friendly explorers block the beam.
 static int strike_contact(Player *p,int id,int j) {
@@ -11,8 +13,7 @@ static int strike_contact(Player *p,int id,int j) {
     }
     return j;
   }
-  if (s.journey.charm[id].equipped!=STAR_ROD || (!s.hunt.area &&
-      (s.won || sun()>=.36f || s.mode==1 || s.mode==2))) return -1;
+  if (s.journey.charm[id].equipped!=STAR_ROD || !spirits_about()) return -1;
   V o=eyes(p),d=dir(p);
   float stop=trace(o,d,SPARK_RANGE,BODY_RAY).t;
   j=victim(p,clip_friends(id,o,d,stop));
@@ -22,6 +23,7 @@ static int attack_target(Player *p,Hit hit) {
   return strike_contact(p,p-s.p,aimed_mob(p,hit));
 }
 static void reward_spirit(Player *p,Mob *m) {
+  if (m->kind==2 && reward_foe(p,m)) return;
   int drop=m->kind==1 ? WOOL : STAR;
   int old=p->inv[drop],berries=p->inv[BUSH];
   give(p,drop,2);
@@ -47,6 +49,10 @@ static void land_blow(Player *p,int j,int points,int push,float angle) {
     else points=1;
     s.hunt.points[p-s.p]=min(m->hp,points);
     push=0;
+  }
+  if (m->kind==2 && !guardian_id(j)) {
+    if (glance(p,j)) return;
+    if (s.wild.breed[j]==BRUTE) push=0;
   }
   Impact *hit=&s.impact[p-s.p];
   hit->target=j+1;

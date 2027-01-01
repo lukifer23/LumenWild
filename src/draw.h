@@ -808,6 +808,7 @@ static void stop_worker(void) {
     SDL_DestroySemaphore(rows_done);
 }
 #include "models.h"
+#include "darkview.h"
 #include "dockmodel.h"
 #include "pollinators.h"
 #include "millview.h"
@@ -855,6 +856,7 @@ static void view(Player *p) {
   dock_people(p);
   bell_lights(p);
   meadow_mats(p);
+  dark_scene(p);
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];
     if (!visible_mob(s.crit+i))
@@ -887,7 +889,8 @@ static void view(Player *p) {
       continue;
     }
     if (m.kind==2 && z>.35f && z<(finder ? farclip : min(farclip,10)) && fabsf(dot(relative,rt))<view_span(z)+1) {
-      wisp(p,m,i);
+      if (s.wild.breed[i]) dark_foe(p,m,i);
+      else wisp(p,m,i);
       continue;
     }
     if (m.kind == 1 && z > .45f && z < (finder ? farclip : min(15,farclip)) &&

@@ -20,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD, CAMP_TOOLS
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD, CAMP_TOOLS, NIGHT_BOOK
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -113,7 +113,7 @@ static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
 static D copyTrails;
-static bool copyHalls,copyHollows;
+static bool copyHalls,copyHollows,copyDark;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -302,6 +302,7 @@ static void launch(void) {
     return;
   }
   if (!r) memcpy(s.name,newName,sizeof newName);
+  if (!r && (mode==0 || mode==3)) s.wild.rules=DARK_READY|DARK_WILDS;
   if (!r && ((newLayout && !expand_world(newLayout,world_rules(mode,newRules))) || !savegame())) {
     closeworld();
     netreset();
@@ -598,7 +599,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0);
+      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0)|(copyDark ? ADD_DARK : 0);
       const char *error = add ?
         copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,add) : copyLine ?
         copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
@@ -618,7 +619,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyDark=copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -1022,6 +1023,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     const char *label = target < 0 ? names[world[h.k]]
         : s.crit[target].kind==MOTH ? (bonded(&s.crit[target]) ? "GLOWMOTH - BONDED" : "GLOWMOTH - L2 FEED 1 BERRY")
         : s.crit[target].kind >= TRADER ? resident(target)
+        : s.crit[target].kind == 2 && s.wild.breed[target] ? foe_prompt(p,target)
         : s.crit[target].kind == 2 ? (wisp_flare(target) ? (brace_free(p) ? "WISP   R2 ATTACK" : "DODGE - R2 ATTACK") : target%2 ? "VIOLET WISP - R2 ATTACK" : "EMBER WISP - R2 ATTACK")
         : s.crit[target].wait ? "GRAZER - RESTING"
         : p->belt[p->slot] == BUSH ? "L2 FEED FOR FLEECE" : "R2 SHEAR   L2 WITH BERRIES";
@@ -1318,7 +1320,7 @@ static void guide(void) {
        "BRIGHT WINGS WARN OF A STRIKE","PLACE LANTERNS OR RETURN TO CAMP",
        "Y EATS PIES THEN FRUIT OR BERRIES","AT ZERO HP PRESS A TO RESPAWN",
        "KEEP YOUR PACK   LOSE UP TO 30 SCORE","TITLE X   PRACTICE IN THE RING",
-       "SETTINGS Y   TEST PAD AND SOUND"},
+       "PAUSE R2   NIGHT BOOK FOR OTHER CREATURES"},
       {"STARRY COURTS   NEW ISLANDS","SELECT ATLAS   L1 R1 PICK A PLACE",
        "X TRACK   A MARK A CUSTOM WAYPOINT","FROST   CLIMB THE BLUE STEPS",
        "ECHO    L2 RING ONE THEN TWO THEN THREE","PEARL   HOLD B TO DIVE   A TO RISE",

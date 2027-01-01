@@ -210,9 +210,9 @@ static void classic_photo(const char *name) {
 }
 static void saved_generations(void) {
   static const int expected[]={2008,2016,2084,2196,2260,2388,2488,2500,2516,2704,
-                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564};
+                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564,4752};
   _Static_assert(LEN(expected)==LEN(save_formats),"check every saved prefix");
-  const char *tags="456789ABCDEFGHIJKLMNOPQ";
+  const char *tags="456789ABCDEFGHIJKLMNOPQR";
   for(int i=0;i<LEN(expected);i++) {
     D magic=((D)tags[i]<<24)|0x004e574cU;
     assert(magic==save_formats[i].magic && state_size(magic)==expected[i]);
@@ -236,7 +236,11 @@ static void saved_generations(void) {
       set_pitch(s.songs+PLANK_SONG,REED_LEAD,31,7);
     }
     if(magic>=LIGHT_MAGIC) { s.lightworks=HAS_LIGHTWORKS;put(73,20,69,BEND_S); }
-    if(magic==MAGIC) assert(expand_world(1,0));
+    if(magic>=MOON_MAGIC) assert(expand_world(1,0));
+    if(magic==MAGIC) {
+      s.wild.rules=DARK_READY|DARK_WILDS;s.wild.trophy[3][2]=8;s.wild.breed[16]=SPITTER;
+      s.wild.glob[2]=(Glob){v(60,20,60),v(.1f,0,0),33,17,0,0};
+    }
     s.p[1].inv[ICE]=31;
     s.vault[WOOL]=55;
     D sum=fixture_file(i+30,PRIMARY,magic),before=digest(world,SZ);
@@ -252,7 +256,7 @@ static void saved_generations(void) {
     assert(!decode(packet+16,header.len-1,&preview,magic));
   }
   assert(!save_format(0x3a4e574cU) && !save_format(MAGIC+0x01000000u));
-  puts("PASS saved formats 4 through 25, exact field lengths, missing terrain, broken pairs and unknown tags");
+  puts("PASS saved formats 4 through 27, exact field lengths, missing terrain, broken pairs and unknown tags");
 }
 static void controller_copy(void) {
   fixture_world(1702,0,false,false);
@@ -300,7 +304,7 @@ static void controller_copy(void) {
   assert(sky==skyRevision && revision==terrainRevision);
   classic_photo("independent-copy");
   button(0);
-  assert(page==PLAY && W==256 && s.hollow.built && committedHeader.magic==MAGIC && !movedOnLoad);
+  assert(page==PLAY && W==256 && s.hollow.built && committedHeader.magic==MOON_MAGIC && !movedOnLoad);
   assert(s.trails==(ALL_TRAILS^ADD_LAGOON) && !s.lagoon && at(64,18,71)==GLASS);
   assert(s.p[1].inv[STAR]==20 && s.vault[ROSE]==43 && s.court[3] && has_line(&s));
   assert(terrain_style(&s)==VALE && valid_tanks(&s,world) && valid_line_blocks(&s,world));

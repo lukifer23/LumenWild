@@ -166,6 +166,7 @@ static int cost(Player *p, int m) {
                                                                            : 7;
   if (p->inv[PICK]) c=max(3,c/3);
   if (boon(ECHO)) c=max(2,2*c/3);
+  if (s.wild.trophy[p-s.p][BURROWER-1]>=5 && (m==ROCK || m==COPPER || m==STAR || m==CHAR)) c=max(2,4*c/5);
   if ((m==ROCK || m==COPPER || m==STAR || m==CHAR) && wings(&s)==3) c=max(2,(c+1)/2);
   return nourished(p-s.p,SUN_TOAST) ? max(2,3*c/4) : c;
 }
@@ -370,7 +371,7 @@ static int aimed_mob(Player *p,Hit h) {
 // A wisp between attack reach (4) and mining reach (6) must not make
 // a swing dig out the player's own wall behind it.
 static bool distant_wisp(Player *p,Hit h) {
-  if ((!s.hunt.area && (s.won || s.mode==1 || s.mode==2 || sun()>=.36f)) ||
+  if (!spirits_about() ||
       (h.k>=0 && h.t<=4 && solid(world[h.k]))) return false;
   int j=in_sight(p,h,6);
   return j>=0 && s.crit[j].kind==2;
@@ -1219,6 +1220,7 @@ static bool hearth_shelter(V pos) {
          fabsf(pos.y-18)<3 && at(64,18,64)==HEART;
 }
 #include "wildlife.h"
+#include "darkwilds.h"
 #include "watchguard.h"
 // A wild grazer outside the player's lane can be the only thing
 // preventing another animal from stepping aside. Let it make room by
@@ -1311,12 +1313,13 @@ static void mobs(void) {
     if (guardian_id(i)) continue;
     if (companion(i)) { grazer_step(i); continue; }
     int bad = m->kind == 2;
+    if (bad && s.wild.rules && wild_turn(m,i,night)) continue;
     if (m->hp <= 0) {
       if (training) continue; // A cleared gate stays cleared until retry.
       if (--m->wait<=0) return_wild(m);
       continue;
     }
-    if (bad && (!night || s.mode == 1 || s.mode == 2 || s.won))
+    if (bad && (!night || s.mode == 1 || s.mode == 2 || spirits_gone()))
       continue;
     if (m->kind<=2 && !fern(i) &&
         (terrain_overlap(m->pos,body(m)) || get(m->pos)==SEA ||
@@ -1378,6 +1381,7 @@ static void mobs(void) {
                 p->belt[p->slot] == BUSH && p->inv[BUSH];
     if (lure && d < 1.8f)
       continue;
+    if (bad && s.wild.breed[i]) { stalk(m,i,p,d); continue; }
     if (lure || (bad && d < 24))
       m->a = atan2f(p->pos.x - m->pos.x, m->pos.z - p->pos.z);
     else if (rnd() % 77 == 0)
@@ -1465,6 +1469,7 @@ static void step(void) {
     }
   if (s.hunt.area) hunt_tick();
   mobs();
+  if (s.wild.rules) spit_tick();
   tend_world();
   drive_receivers();
   if(s.reef.visited) reef_tick();

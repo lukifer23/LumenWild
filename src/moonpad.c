@@ -233,7 +233,7 @@ int main(int argc,char **argv) {
   char *args[]={"game","--play",argv[1],NULL};
   assert(!lumenwild_entry(3,args) && stage==63);
   write_clip(basepath);
-  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MAGIC);
+  assert(openworld(basepath,1,1,0)==1 && !movedOnLoad && committedHeader.magic==MOON_MAGIC);
   assert(wings(&s)==1 && moon_stars(&s,0)==3 && self()->hp==10);
   assert(fxPeak>500 && audioPeak<32767 && audibleSamples>22050);
   for(int i=0;i<3;i++) {

@@ -70,6 +70,7 @@ static void settle_wildlife(void) {
 }
 static int wisp_beat(int i) { return (s.tick+i*17)%54; }
 static bool wisp_flare(int i) {
+  if (s.wild.breed[i]) return s.crit[i].hp>0 && strike_left(i)<=14;
   int beat=wisp_beat(i);
   // If the recovery ends by contact, give the full warning even
   // when a hit has just interrupted this wisp's approach.

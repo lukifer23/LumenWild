@@ -88,8 +88,8 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
-  if(projects&~(ADD_HALLS|ADD_HOLLOWS)) {
-    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS),NULL);
+  if(projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK)) {
+    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK),NULL);
     if(error) goto end;
   }
   if(line) {
@@ -103,6 +103,11 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   if(projects&ADD_HOLLOWS) {
     error=restore_hollows(&preview,work);
     if(error) goto end;
+  }
+  if(projects&ADD_DARK) {
+    error="CHOOSE AN EXPEDITION OR DUSK RUSH ISLAND";
+    if(preview.wild.rules || preview.mode==1 || preview.mode==2) goto end;
+    preview.wild.rules=DARK_READY|DARK_WILDS;
   }
   if (layout) {
     error="CANNOT EXPAND THIS WORLD";

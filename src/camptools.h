@@ -12,9 +12,11 @@ static const struct {
   {PLANS,BOARD,"BUILD PLANS","CHOOSE A SHAPE"},
   {OUTINGS,BEAM,"OUTINGS","TRACK AN ACTIVITY"},
   {RAIL_BOOK,RAIL,"RAIL GUIDE","ROUTES AND CART CONTROLS"},
-  {CREW,CHEST,"CREW","PLAYERS AND SAVES"}
+  {CREW,CHEST,"CREW","PLAYERS AND SAVES"},
+  {NIGHT_BOOK,CHAR,"NIGHT BOOK","CREATURES OF THE DARK"}
 };
 static int campRow;
+#include "nightbook.h"
 static int first_tool(void) { return client || listenfd>=0 ? 2 : 0; }
 static bool tools_available(void) {
   return !training && !sky.active && !aloft(me) && !riding(me) && !down(me) && !s.loss;
@@ -32,11 +34,11 @@ static void tools_panel(void) {
   text(12,9,WHITE,2,"CAMP TOOLS");
   text(180,13,TEAL,1,"%s",first_tool() ? "CREW IS STILL PLAYING" : "SOLO   WORLD PAUSED");
   for (int i=0;i<LEN(campTools);i++) {
-    int y=41+i*20;
+    int y=41+i*18;
     bool off=i<first_tool(),focus=i==cur,exitBuild=campTools[i].page==PALETTE && builder.on;
     if (focus) {
-      box(9,y-4,302,17,0x27485e);
-      box(9,y-4,3,17,TEAL);
+      box(9,y-4,302,16,0x27485e);
+      box(9,y-4,3,16,TEAL);
     }
     if(!off) icon(18,y,campTools[i].art,1);
     text(34,y,focus ? GOLD : off ? DIM : WHITE,1,"%s",exitBuild ? "END BUILD" : campTools[i].name);
@@ -71,6 +73,7 @@ static void tools_button(int b) {
     case OUTINGS: open_outings();break;
     case RAIL_BOOK: tram_button(13);break;
     case CREW: crew_open();break;
+    case NIGHT_BOOK: openpage(NIGHT_BOOK);cur=0;break;
   }
   freeze=1;
 }

@@ -150,7 +150,7 @@ static void rescue_midway(void) {
   assert(t.reef.lead[0].child==11 && t.reef.lead[1].child==3 && valid(&t));
   switch_owner(&t,1);
   assert(!memcmp(&t.reef,&s.reef,sizeof reef));
-  assert(savegame() && s.hollow.built && committedHeader.magic==MAGIC);
+  assert(savegame() && s.hollow.built && committedHeader.magic==MOON_MAGIC);
   reef=s.reef;
   closeworld();
   assert(openworld(basepath,2,1,0)==1 && !s.p[1].active && !movedOnLoad);

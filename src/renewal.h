@@ -128,6 +128,7 @@ static void trails_panel(void) {
        "X ADD ALL CLEAR AREAS   START APPLY   B CANCEL");
   text(-1,225,WHITE,1,"UP DOWN REVIEW    A CHOOSE    SOURCE %02d KEPT",slot);
 }
+static bool dark_choice(void) { return !info.wild.rules && (info.mode==0 || info.mode==3); }
 static void copy_panel(void) {
   bool free=empty_slot(basepath,destination);
   D choices=available_trails(&info);
@@ -182,5 +183,9 @@ static void copy_panel(void) {
   if(notice[0]) text(-1,211,PINK,1,"%s",notice);
   else text(-1,211,free ? GOLD : PINK,1,"%s",free ?
             "LEFT RIGHT PICK AN EMPTY SLOT" : "PROTECTED   NO FILES WILL BE REPLACED");
+  if(dark_choice() && free && !notice[0]) {
+    box(0,207,SW,13,0x112941);
+    harbor_button(66,208,"START",copyDark ? "ADD DARK CREATURES  ON" : "ADD DARK CREATURES  OFF",copyDark ? TEAL : GOLD);
+  }
   text(-1,225,WHITE,1,"A COPY TO %02d    B CANCEL",destination);
 }

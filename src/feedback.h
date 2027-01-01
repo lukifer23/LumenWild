@@ -68,13 +68,13 @@ static void brace_meter(Player *p,int enemy) {
   if(fabsf(angle)>.6f) {
     int x=angle<0 ? 5 : 235;
     box(x,112,80,16,0x5e2142);
-    text(x+5,116,WHITE,1,"%s",angle<0 ? "< WISP LEFT" : "WISP RIGHT >");
+    text(x+5,116,WHITE,1,"%s",s.wild.breed[enemy] ? angle<0 ? "< DANGER LEFT" : "DANGER RIGHT>" : angle<0 ? "< WISP LEFT" : "WISP RIGHT >");
   }
   if(!ready || b->flash || !face) return;
-  int left=54-wisp_beat(enemy);
+  int left=min(14,strike_left(enemy));
   // Stay out of the way when a wisp is visibly charging but cannot
   // reach the explorer by the end of this flash.
-  if(dist(p->pos,m->pos)>1.27f+.034f*left) return;
+  if(dist(p->pos,m->pos)>blow_range(enemy,left)) return;
   bool raised=b->window!=0;
   bool gold=left<=BRACE_GOLD;
   D hue=raised ? TEAL : b->cool ? PINK : gold ? GOLD : WHITE;
@@ -89,6 +89,12 @@ static void brace_meter(Player *p,int enemy) {
   box(x,track,14*unit,trial ? 4 : 2,0x397b88);
   box(x+unit*(14-BRACE_GOLD),track,unit*BRACE_GOLD,trial ? 4 : 2,GOLD);
   box(x+unit*(14-left),track-1,3,trial ? 6 : 4,WHITE);
+}
+static const char *foe_prompt(Player *p,int i) {
+  int b=s.wild.breed[i];
+  if(s.wild.phase[i]==FOE_OPEN) return "OPEN   R2 ATTACK NOW";
+  if(b==BRUTE) return s.wild.phase[i]==FOE_WARN ? "BRUTE   STEP BACK" : shielded(p,i) ? "BRUTE   GET BEHIND THE SHIELD" : "BRUTE   R2 ITS BACK";
+  return b==SPITTER ? "SPITTER   R2 ATTACK" : "BURROWER   R2 ATTACK";
 }
 static void combat_hud(int target,AimPixel cursor) {
   Impact h=s.impact[me];
@@ -126,7 +132,8 @@ static void combat_hud(int target,AimPixel cursor) {
   Mob *m=s.crit+target;
   box(120,94,80,14,INK);
   text(124,97,hit ? GOLD : WHITE,1,"%s",m->hp<=0 ? "CLEAR" : hit ? "HIT" : stroke.following ? "AIM" : "R2");
-  for(int j=0;j<3;j++) box(158+13*j,98,11,6,j<m->hp ? PINK : 0x443450);
+  int pips=m->kind==2 ? max(3,foe_health(target)) : 3,wide=39/pips;
+  for(int j=0;j<pips;j++) box(158+wide*j,98,wide-2,6,j<m->hp ? PINK : 0x443450);
   if (p->cool>0 && m->hp>0) {
     int ticks=strike_period(me,m->kind==2);
     box(121,106,78*(ticks-min(ticks,p->cool))/ticks,2,TEAL);

@@ -499,6 +499,18 @@ typedef struct {
   D revision, when;
 } MoonGame;
 typedef struct { D built; MoonGame game[MOON_BOARDS]; } Hollows;
+// Creatures that share the night spirits' places in the world. Breeds,
+// phases and timers belong to a mob slot, trophies to a player.
+enum { BURROWER=1, SPITTER, BRUTE, BREEDS, GLOBS=3 };
+enum { DARK_READY=1, DARK_WILDS=2, DARK_NIGHTS=4 };
+#define GLOB_FALL .006f
+typedef struct { V pos,vel; U life,owner,by,spare; } Glob;
+typedef struct {
+  D rules;
+  U breed[M],phase[M],timer[M],clang[M];
+  U trophy[N][BREEDS-1];
+  Glob glob[GLOBS];
+} Wilds;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -537,6 +549,7 @@ typedef struct {
   Families reef;
   TrailPost posts[POSTS];
   Hollows hollow;
+  Wilds wild;
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;

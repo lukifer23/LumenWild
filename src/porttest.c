@@ -26,7 +26,7 @@ static void resume(void) {
   CloudRun record=*run();
   V q=self()->pos;
   D digestBefore=digest(world,SZ);
-  assert(savegame() && s.hollow.built && committedHeader.magic==MAGIC);
+  assert(savegame() && s.hollow.built && committedHeader.magic==MOON_MAGIC);
   assert(openworld(basepath,slot,0,0)==1 && !memcmp(&record,run(),sizeof record));
   assert(!movedOnLoad && dist(self()->pos,q)==0 && digestBefore==digest(world,SZ));
 }

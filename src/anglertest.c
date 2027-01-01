@@ -127,7 +127,7 @@ static void outer_fish(void) {
       tracking=0;
     }
     assert(tide_count(&s)==3 && s.anglers[0].fish==3 && lure());
-    assert(savegame() && s.hollow.built && committedHeader.magic==MAGIC && openworld(basepath,slot,1,0)==1 && !badmain);
+    assert(savegame() && s.hollow.built && committedHeader.magic==MOON_MAGIC && openworld(basepath,slot,1,0)==1 && !badmain);
     assert(tide_count(&s)==3 && valid(&s));
     closeworld();
   }

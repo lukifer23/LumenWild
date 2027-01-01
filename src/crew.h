@@ -41,6 +41,15 @@ static void switch_owner(State *t,int id) {
     else if(*seat==(D)id+1) *seat=1;
   }
   TRADE_SEATS(fitted);
+  U parts[BREEDS-1];
+  memcpy(parts,t->wild.trophy[0],sizeof parts);
+  memcpy(t->wild.trophy[0],t->wild.trophy[id],sizeof parts);
+  memcpy(t->wild.trophy[id],parts,sizeof parts);
+  for(int j=0;j<GLOBS;j++) {
+    U *by=&t->wild.glob[j].by;
+    if(*by==1) *by=id+1;
+    else if(*by==id+1) *by=1;
+  }
   TRADE_SEATS(brace);
   TRADE_SEATS(impact);
   int owner=pin_column(t,0),guestPin=pin_column(t,id);
