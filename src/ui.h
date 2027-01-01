@@ -762,6 +762,12 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
     }
   }
 }
+static void harbor_button(int x,int y,const char *key,const char *name,D accent) {
+  int w=6*strlen(key)+8;
+  box(x,y+1,w,9,lit(accent,138)); box(x+1,y,w-2,11,accent);
+  text(x+4,y+2,INK,1,"%s",key);
+  text(x+w+5,y+2,WHITE,1,"%s",name);
+}
 static void row(int i, int y, const char *label, const char *value) {
   if (i == cur) {
     box(45, y - 4, 230, 15, 0x27485e);
@@ -1728,17 +1734,18 @@ static void menuart(void) {
     atlas();
   if (page == PAUSED) {
     for (int i = 0; i < entries(); i++)
-      row(i, 52 + i * 19, client && i == 5 ? "LEAVE WORLD" :
+      row(i, 49 + i * 18, client && i == 5 ? "LEAVE WORLD" :
           i==1 && riding(me) ? "RAIL GUIDE" : i==4 && aloft(me) ? "RETURN TO PIER" : i==1 && aloft(me) ? "COURSE OPTIONS" : pausemenu[i],
           i==1 && riding(me) ? "SELECT" :
-          !i && !aloft(me) && !riding(me) ? "R2 CAMP TOOLS" :
           i==2 && coach.active ? "Y IN GUIDE TO PAUSE" :
-          i==3 ? "Y IN SETTINGS FOR PAD" : "");
+          i!=cur ? "" : i==3 ? "SOUND LOOK PAD" : i==2 ? "HOW THINGS WORK" :
+          i==1 && !aloft(me) ? "PLACES AND DEEDS" : i==4 && !aloft(me) ? "GO TO COT OR CAMP" :
+          i==5 && !client ? "KEEP PLAYING" : i==6 ? "TO TITLE SCREEN" : "");
     if (riding(me)) text(-1,184,GOLD,1,"LANTERN LINE   R1 CREW   X CAMERA");
     else if (aloft(me))
       text(-1,184,TEAL,1,"IN COURSE   SELECT TO RETRY OR RETURN");
-    else text(-1,184,TEAL,1,"Y NEXT SHAPE   %s   R1 CREW",shapes[pattern]);
-    text(-1, 195, DIM, 1, "%s",
+    else text(-1,177,TEAL,1,"SHAPE   %s",shapes[pattern]);
+    text(-1, riding(me) || aloft(me) ? 195 : 187, DIM, 1, "%s",
          riding(me) ? "SAVE TO KEEP YOUR CART AND DELIVERY TIME" :
          aloft(me) ? "SAVE TO KEEP YOUR TIME AND PROGRESS" :
          pattern==ARCH ? "5 WIDE   4 HIGH   13 BLOCKS" :
@@ -1757,6 +1764,16 @@ static void menuart(void) {
          pattern==GABLE ? "5X5 ROOF   25 BLOCKS" :
          pattern==STAIRS ? "3 STEPS   6 BLOCKS" :
          client || listenfd >= 0 ? "ONLINE - TIME CONTINUES" : modes[s.mode]);
+    if (!riding(me) && !aloft(me)) {
+      harbor_button(46,199,"L1","PLANS",TEAL);
+      harbor_button(128,199,"R1","CREW",TEAL);
+      harbor_button(205,199,"R2","TOOLS",TEAL);
+      if (!notice[0] && !coach.active) {
+        harbor_button(46,213,"Y","SHAPE",GOLD);
+        harbor_button(128,213,"X",third ? "1ST PERSON" : "3RD PERSON",0x86c6ff);
+        harbor_button(222,213,"B","PLAY",DIM);
+      }
+    }
   }
   if (page == CONNECT) {
     for (int i = 0; i < 5; i++) {
@@ -1774,10 +1791,10 @@ static void menuart(void) {
     for (int i = first; i < first+10; i++) {
       snprintf(a, sizeof a, "%d",i==1 ? farclip : i==2 ? sense : i==3 ? sound : music);
       row(i, 44 + (i-first)*15,
-          ((const char *[]){"DETAIL", "VIEW BLOCKS", "LOOK SPEED", "SFX",
+          ((const char *[]){"PICTURE", "VIEW DISTANCE", "LOOK SPEED", "SOUND EFFECTS",
                             "SHOW FPS", "CAMERA", "MUSIC", "FRAME RATE", "INVERT LOOK", "MOTION",
                             "WISP AIM", "SEL+L1 SPRINT", "IDLE PAUSE", "HUD", "RETURN"})[i],
-          i == 0   ? (hd ? "320X240" : "160X120")
+          i == 0   ? (hd ? "SHARP" : "FAST")
           : i == 4 ? (showfps ? "ON" : "OFF")
           : i == 5 ? (third ? "THIRD PERSON" : "FIRST PERSON")
           : i == 7 ? (frameRate==FPS_HALF ? "HALF SYNC" : "NATIVE SYNC")
@@ -1798,20 +1815,23 @@ static void menuart(void) {
                  hudStyle==HUD_TEXT ? "NUMBERS AND TRAVEL DIRECTIONS" : "COMPASS   LIFE   FOOD   LOCAL TIME") :
       cur==12 ? "SOLO WORLDS ONLY   CO-OP STAYS LIVE" :
       cur==7 ? (frameRate==FPS_HALF ? "ONE FRAME EVERY TWO DISPLAY SCANS" : "MATCH THE DISPLAY   FASTEST RESPONSE") :
-      "UP DOWN FOR MORE");
+      ((const char *[]){"SHARP RUNS AT A THIRD OF THE SPEED","LOWER IS FASTER   36 SUITS MOST PLACES",
+        "HOW FAST THE RIGHT STICK TURNS","STEPS TOOLS AND CREATURES","FRAMES PER SECOND IN THE CORNER",
+        "ALSO X IN THE CAMP MENU","0 TURNS THE SONGS OFF","","UP ON THE STICK LOOKS DOWN",
+        "SMOOTH BLENDS STEPS BETWEEN TICKS","","","","","SAVE THESE SETTINGS"})[cur]);
   }
   if (page == CONFIRM || page == FAILSAVE) {
     row(0, 86, "BACK TO MENU", "");
     row(1, 115, page == CONFIRM ? "DISCARD CHANGES" : "ABANDON SAVE", "");
   }
-  text(-1, 210, notice[0] ? PINK : DIM, 1, "%s",
+  text(-1, page==PAUSED && !riding(me) && !aloft(me) ? 214 : 210, notice[0] ? PINK : DIM, 1, "%s",
        notice[0]      ? notice
        : page==PAUSED && riding(me) ? "LEFT RAIL MAP    X CAMERA    B RESUME"
        : page==PAUSED && aloft(me) ? "X CAMERA   B RESUME"
        : page==PAUSED && coach.active && coach.stage==PLAN_LESSON ? "LESSON   PRESS L1 FOR BUILD PLANS"
        : page==PAUSED && coach.active && (coach.stage==LENS_LESSON || coach.stage==PHOTO_LESSON) ? "LESSON   R2 TOOLS THEN A FOR LENS"
        : page==PAUSED && coach.active && coach.stage==TRIP_LESSON ? "LESSON   PRESS RIGHT FOR OUTINGS"
-       : page == PAUSED ? (third ? "L1 PLANS   X FIRST PERSON   B RESUME" : "L1 PLANS   X THIRD PERSON   B RESUME")
+       : page == PAUSED ? (riding(me) || aloft(me) || coach.active ? "B RESUME" : "")
        : page == OPTIONS && cur == 3 ? "LEFT RIGHT VOLUME   X TEST   Y PAD"
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"
        : page == MAP && cur==1 && !s.loss ? "Y GUARDIANS   LEFT RIGHT TABS   B BACK"

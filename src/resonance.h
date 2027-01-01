@@ -142,9 +142,7 @@ static void chime(int kind,float gain,float pitch,int delay) {
   if (!audio || !sound) return;
   Voice v={chimes[kind],0,(int)(4096*pitch),(CHIME_SAMPLES-1)*4096,
            (int)(gain*sound*410),delay*22};
-  SDL_LockAudioDevice(audio);
-  voices[voiceIndex++ % LEN(voices)] = v;
-  SDL_UnlockAudioDevice(audio);
+  start_voice(v);
 }
 static void charm_audio(int i,bool audible) {
   static Charm last[N];

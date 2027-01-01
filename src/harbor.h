@@ -287,12 +287,6 @@ static void island_logo(int x,int y) {
   text(x+30,y+34,0xb9ffe6,1,"THE LANTERN ISLES");
   glimmer(x+20,y+37,3,GOLD); glimmer(x+142,y+37,3,GOLD);
 }
-static void harbor_button(int x,int y,const char *key,const char *name,D accent) {
-  int w=6*strlen(key)+8;
-  box(x,y+1,w,9,lit(accent,138)); box(x+1,y,w-2,11,accent);
-  text(x+4,y+2,INK,1,"%s",key);
-  text(x+w+5,y+2,WHITE,1,"%s",name);
-}
 static void harbor_menu(D ms) {
   int t=(ms/50)%1000000;
   harbor_sky(t);

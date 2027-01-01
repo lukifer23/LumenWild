@@ -70,6 +70,7 @@ static void soundtrack(void) {
     place=landscape(self());
     track=house_song(self(),place);
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
+    if (under_room(self()->pos)>=0) track=s.under.hp>0 ? s.under.hp*3<s.under.full ? WATCH_DANGER : COURT_SONG : MOON_HALL;
     if (challenging(me)) track=COURT_SONG;
     if (riding(me)) track=RAIL_SONG;
     if(on_watch()) {

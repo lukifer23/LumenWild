@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.8"
+#define LUMENWILD_VERSION "5.9"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"

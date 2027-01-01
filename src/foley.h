@@ -32,14 +32,28 @@ static int variant(enum Cue group) {
   last[group] = i+1;
   return groups[group].first+i;
 }
+// Take the next voice if it has finished, then any other idle one. When
+// all sixteen are busy, give up the one closest to its end.
+static void start_voice(Voice v) {
+  SDL_LockAudioDevice(audio);
+  int best=voiceIndex++%LEN(voices);
+  long least=-1;
+  for (int n=0,first=best;n<LEN(voices);n++) {
+    int j=(first+n)%LEN(voices);
+    Voice *a=voices+j;
+    long left=a->pos>=a->end ? 0 : a->delay+(a->end-a->pos)/max(1,a->rate);
+    if (least<0 || left<least) { best=j;least=left; }
+    if (!left) break;
+  }
+  voices[best]=v;
+  SDL_UnlockAudioDevice(audio);
+}
 static void cue(enum Cue group, float gain, float speed, int delay) {
   if (!audio || !sound) return;
   int i = variant(group);
   Voice v = {bankPCM+clips[i].start,0,(int)(speed*(3850+dice()%493)),
              (clips[i].length-1)*4096,(int)(gain*sound*(370+dice()%61)),delay*22};
-  SDL_LockAudioDevice(audio);
-  voices[voiceIndex++ % LEN(voices)] = v;
-  SDL_UnlockAudioDevice(audio);
+  start_voice(v);
 }
 static int foley_sample(void) {
   int sum = 0;
@@ -86,6 +100,23 @@ static void surface(int m, int action, float level) {
   case SEA: family=6; break;
   case GLOWCAP: case SPRING_MAT: case BED: case WOOL: family=7; break;
   }
+  // Measured so that every material is about equally loud at the same
+  // action, and footsteps can be heard over the music.
+  static const float even[][4]={
+    {1.95f,0.70f,1.16f,1.08f},
+    {1.08f,1.53f,1.11f,0.79f},
+    {1.23f,0.76f,0.64f,0.72f},
+    {1.82f,1.33f,1.51f,0.56f},
+    {1.93f,1.29f,1.57f,1.02f},
+    {1.00f,1.74f,1.19f,1.12f},
+    {0.83f,0.86f,1.00f,0.81f},
+    {1.68f,1.35f,1.11f,1.12f},
+    {1.95f,1.04f,1.40f,0.72f},
+    {1.93f,1.23f,1.57f,1.17f},
+    {1.32f,1.91f,0.97f,1.53f},
+    {1.93f,0.69f,1.10f,1.45f}
+  };
+  level*=even[family][action];
   float speed = m==LOG ? .78f : m==SAND ? 1.18f : m==ICE ? .76f : 1;
   // A short aftersound identifies the material through rapid repeated hits.
   static const enum Cue tail[]={FXChip,FXCreak,FXSoil,FXMeadow,FXChink,FXSoft,

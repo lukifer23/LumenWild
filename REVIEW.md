@@ -5,6 +5,14 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 5.9
+
+1. Dig a tunnel while walking. Progress should no longer start over when
+   the aim slips to the next block.
+2. Listen to your steps on grass, stone and snow with music at 7. Say if
+   they are now too loud.
+3. Open **Start** and **Settings** and read each line without the guide.
+
 ## What to try in 5.8
 
 1. Start a new Expedition. Take the Glowdeep stairs to the east roost and
@@ -80,7 +88,7 @@ The island browser still handles copying and all 90 slots.
 [Watch Lantern Loop](measurements/sky-trails-2.0.mp4) ·
 [Watch all three waves](measurements/practice-1.8.mp4) ·
 [See damage and respawn](measurements/duel-1.8.mp4) ·
-[Play an island](README.md#play-an-island) ·
+[Play an island](GUIDE.md#play-an-island) ·
 [Update and rollback](launcher/TEKKO.md) ·
 [Validation record](VALIDATION.md#tekko-release-recheck)
 
@@ -100,7 +108,7 @@ Keep the 90-slot profile and rollback copies intact during those checks.
 
 [Walk to the first colony](measurements/moonwing-hollows-5.3.mp4) ·
 [See the rooms](measurements/moonwing-hollows-5.3.png) ·
-[Read the controls](README.md#moonwing-hollows--53)
+[Read the controls](GUIDE.md#moonwing-hollows--53)
 
 * Start a **Far Shores Haven**. At camp press **Select → Select+L1**. Choose
   the eastern Salt Mine, **Y** for Moonwing Hollow and **X** to sail.
@@ -191,7 +199,7 @@ Keep the 90-slot profile and rollback copies intact during those checks.
 
 [Watch the first build](measurements/build-lists-4.9.mp4) ·
 [See the controller route](measurements/build-lists-4.9.png) ·
-[Read the controls](README.md#build-lists--49)
+[Read the controls](GUIDE.md#build-lists--49)
 
 1. In a new Haven on seed **1701**, open **Start → L1 → Start**.
    Move left to Bell Run. Highlight Bell Yard and press **Select+L1**.
@@ -216,8 +224,8 @@ Keep the 90-slot profile and rollback copies intact during those checks.
 
 [Watch the two jumps](measurements/bell-run-4.8.mp4) ·
 [See the winning line](measurements/bell-run-4.8.png) ·
-[Build a course](README.md#bell-run--48) ·
-[Run the first lap on Haven](README.md#earn-the-first-lap-on-haven)
+[Build a course](GUIDE.md#bell-run--48) ·
+[Run the first lap on Haven](GUIDE.md#earn-the-first-lap-on-haven)
 
 Try a late **B** at the edge of a deck. You can now back up even
 when the center of your stance has already passed the edge.
@@ -239,7 +247,7 @@ simulation will accept, even when both rays hit the same wall.
 
 [Follow the garden story with sound](measurements/lantern-lodge-4.7.mp4) ·
 [Meet all four guests](measurements/lantern-lodge-4.7.png) ·
-[Room and plan guide](README.md#lantern-lodge--47)
+[Room and plan guide](GUIDE.md#lantern-lodge--47)
 
 1. On a Creative island, set a cot and vault three steps apart. **Y**
    at the cot explains the room. Finish the roof and light the walk.
@@ -308,7 +316,7 @@ simulation will accept, even when both rays hit the same wall.
 ## What to try in 4.4
 
 [Watch the belt editor and placement](measurements/steady-hands-4.4.mp4)
-or [follow the controls](README.md#switch-jobs-without-sorting-the-pack).
+or [follow the controls](GUIDE.md#switch-jobs-without-sorting-the-pack).
 
 1. Use **Settings → Y → X**. Lightly move the right stick. Look for a
    smaller teal movement inside the gold outline. Take a center reading,
@@ -329,7 +337,7 @@ or [follow the controls](README.md#switch-jobs-without-sorting-the-pack).
 ## What to try in 4.3
 
 [Watch the run](measurements/lightworks-4.3.mp4) or use the
-[route and controls](README.md#find-the-prism-vaults) in Haven.
+[route and controls](GUIDE.md#find-the-prism-vaults) in Haven.
 
 * Get halfway through Twin Tide and save. Reopen the slot, check
   the two sides on the map and finish the other side. Try claiming
@@ -371,7 +379,7 @@ or [follow the controls](README.md#switch-jobs-without-sorting-the-pack).
 ## What to try in 4.1
 
 [Watch supper at the market](measurements/wind-and-hearth-4.1.mp4)
-or follow the [cooking route](README.md#first-supper) in Haven.
+or follow the [cooking route](GUIDE.md#first-supper) in Haven.
 
 Start at the last four entries in **Start → L1**. Choose Moss Mill
 and press **Y**. Follow the job, turn in cut stone and glass and
@@ -395,7 +403,7 @@ on the mill and replace it. Check the replant prompt each time.
 ## What to try in 4.0
 
 [Watch a gold delivery](measurements/lantern-line-4.0.mp4) or use the
-[railway controls](README.md#the-lantern-line--40) for your first trip.
+[railway controls](GUIDE.md#the-lantern-line--40) for your first trip.
 
 In a new Haven island, open **Start → Left → A** and walk to the
 depot. Board with **Y**. Set **L1** while stopped and tap **A**.
@@ -467,11 +475,11 @@ edge of a step.
 * Stack glass on a lantern. Aim at the glass and use **Y → A** to
   display a catch. Save and return. The fish should still be swimming.
   Get it back with **Y → X** before taking down the tank.
-* Try [My Plans](README.md#my-plans--36) on a small build. Hold **R2**
+* Try [My Plans](GUIDE.md#my-plans--36) on a small build. Hold **R2**
   for the wide preview. Test a rotation and a mirror, place with
   **L2** and try undo and redo. The library follows you between worlds.
-* For a longer trip, visit a [Cloud Harbor](README.md#cloud-harbors--35),
-  follow the [Field Lens](README.md#field-lens--34) journal and look
+* For a longer trip, visit a [Cloud Harbor](GUIDE.md#cloud-harbors--35),
+  follow the [Field Lens](GUIDE.md#field-lens--34) journal and look
   for the outer island's fish on the way home.
 
 ## What to try in 3.3
@@ -493,7 +501,7 @@ edge of a step.
    separate version with that guest's inventory and cot.
 
 [See the four encounters](measurements/guardians-3.3.mp4) ·
-[Read the current controls](README.md#court-guardians--33) ·
+[Read the current controls](GUIDE.md#court-guardians--33) ·
 [Review the console measurements](VALIDATION.md#court-guardians-33)
 
 ## What was happening in 1.7
@@ -585,7 +593,7 @@ also lists keyboard and mouse controls.
    Echo uses a seeded sequence of positions, Pearl asks you to dive and
    Cedar needs a three-plank crossing. Every bell unlocks the corresponding
    gold seal. Each seal gives the whole crew a perk and an outfit.
-   [The court table](README.md#play-an-island) gives the exact steps.
+   [The court table](GUIDE.md#play-an-island) gives the exact steps.
 4. **Bring dawn back.** Any three seals and one core restore the hearth
    at X64 Z64. The hostile nights end. Complete the fourth court to
    travel from the atlas. A built-over destination refuses the trip.

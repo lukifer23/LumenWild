@@ -3135,7 +3135,7 @@ The release archive `Lumenwild-4.6-Tekko.zip` has SHA-256
 `7092337bcba18739818a624c1fbb79720795205f0cc3521d43627cfeff7f5b75`.
 Two packaging runs produced the same bytes. The package itself passed
 24 checks under ARM emulation. [Watch and hear the game](measurements/music-room-4.6.mp4)
-or [see the control sequence](README.md#music-room--46).
+or [see the control sequence](GUIDE.md#music-room--46).
 
 The desktop suite reported 460 passes including all 21 identical captures.
 All 61 syntax checks treated warnings as errors. Song, controller, crew,
@@ -3277,7 +3277,7 @@ installer rehearsals passed, including interruption at each replacement.
 
 [Watch Sky Crown with game audio](measurements/bell-run-4.8.mp4) ·
 [See the two jumps, route and outfit](measurements/bell-run-4.8.png) ·
-[Build a first course](README.md#bell-run--48)
+[Build a first course](GUIDE.md#bell-run--48)
 
 Two independent builds of `Lumenwild-4.8-Tekko.zip` produced SHA-256
 `f909caf9d7e55d51afb970fad3af4994563b64aa39efc8cec00afddefe83351e`.
@@ -3361,7 +3361,7 @@ unchanged.
 
 [Watch the first Bell Yard build](measurements/build-lists-4.9.mp4) ·
 [See the Tekko captures](measurements/build-lists-4.9.png) ·
-[Find the controls](README.md#build-lists--49)
+[Find the controls](GUIDE.md#build-lists--49)
 
 Two builds of `Lumenwild-4.9-Tekko.zip` with different time zones and
 file creation masks produced SHA-256
@@ -3462,7 +3462,7 @@ their original hashes.
 
 [See the handheld captures](measurements/turtle-cove-5.0.png) ·
 [Watch a rescue with sound](measurements/turtle-cove-5.0.mp4) ·
-[Find the controls](README.md#turtle-cove--50)
+[Find the controls](GUIDE.md#turtle-cove--50)
 
 Two builds with different time zones and file creation masks produced
 `Lumenwild-5.0-Tekko.zip` with SHA-256
@@ -3543,7 +3543,7 @@ launcher. All 15 original profile files kept their hashes.
 
 [See six Tekko screens](measurements/waymarks-5.1.png) ·
 [Watch the walk home with sound](measurements/waymarks-5.1.mp4) ·
-[Find the controls](README.md#waymarks--51)
+[Find the controls](GUIDE.md#waymarks--51)
 
 Two package builds produced `Lumenwild-5.1-Tekko.zip` with SHA-256
 `0ae83a6e3a1bb67904b8aa5592b4b76010e0e7dad4638306bb181d0cbc51ad9c`.
@@ -3616,7 +3616,7 @@ profile files kept their hashes.
 
 [See six handheld screens](measurements/lantern-watch-5.2.png) ·
 [Watch both runs with game audio](measurements/lantern-watch-5.2.mp4) ·
-[Find the controls](README.md#lantern-watch--52)
+[Find the controls](GUIDE.md#lantern-watch--52)
 
 Independent builds produced the same `Lumenwild-5.2-Tekko.zip` with SHA-256
 `74dbfaa6deec1f75b2c42172166bd9e46cbd5905be49a8047e42bb4c0f9308d9`.
@@ -3701,7 +3701,7 @@ the pre-install checksums after removal of the temporary test tools.
 
 [See six scenes on the handheld](measurements/moonwing-hollows-5.3.png) ·
 [Watch the trip with game audio](measurements/moonwing-hollows-5.3.mp4) ·
-[Find the controls](README.md#moonwing-hollows--53)
+[Find the controls](GUIDE.md#moonwing-hollows--53)
 
 Two builds produced the same `Lumenwild-5.3-Tekko.zip` with SHA-256
 `17a26b15a33abf04467809c295f5ec04ba0ad5aa12298c3b01677e4d14f21da5`.
@@ -4169,3 +4169,32 @@ In the Underway, median / p95:
 
 High detail takes 31 to 48 ms there. No one has yet played the Underway by
 hand on a Tekko.
+
+## 2027-01-01 · Lumenwild 5.9 · Polish
+
+Save format 29 and wire revision 52 are unchanged from 5.8.
+The full suite passed on this PC, and private copies of the 11 islands from
+the two handhelds opened unchanged.
+
+* `feeltest.c` checks that a brushed neighbor keeps half the mining work and
+  that hopping between two blocks is never faster. It measures twelve
+  materials: steps, hits, breaks and placing each stay within 2 dB. In 5.8
+  they differed by up to 9 dB, and steps on stone were 16 dB below the music.
+* With the old mining rule put back, four islands played for 36,000 ticks
+  match 5.7 exactly, so mining is the only change to play.
+* New sounds use a finished voice first. In 5.8 they overwrote voices in
+  strict rotation.
+* On unit A the shipped program played the quest from a fresh island to
+  dawn, with restarts, and took no defeats. On unit B a test build of the
+  same source crossed the Underway and beat the Delver on eight islands.
+  Both were controller scripts, not people.
+
+Paint time in milliseconds at range 36, standard detail, mean / p95, from
+[unit A](measurements/tekko-5.9-a.csv) and [unit B](measurements/tekko-5.9-b.csv).
+
+| Scene | A | B |
+| --- | --- | --- |
+| Camp | 10.3 / 11.8 | 10.4 / 11.8 |
+| Night | 11.7 / 13.1 | 11.6 / 13.3 |
+| Village | 12.5 / 14.5 | 12.7 / 14.7 |
+| Storm | 13.0 / 13.9 | 14.2 / 15.3 |

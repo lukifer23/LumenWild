@@ -828,7 +828,9 @@ static void dig_action(Player *p, Hit h, int intent) {
     return;
   }
   if (h.k != p->aim) {
-    p->mine = 0;
+    // Brushing a neighbor keeps half the work, but never enough to take
+    // a softer block by surprise.
+    p->mine = min(p->mine/2,cost(p,a)/2);
     p->aim = h.k;
   }
   if (++p->mine < cost(p, a))
