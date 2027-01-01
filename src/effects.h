@@ -463,11 +463,12 @@ static void beacon_light(Player *cam) {
     float z=dot(l.forward,d);
     if (z<.4f || z>farclip) continue;
     int x=160+focal*dot(l.right,d)/z,y=120-focal*dot(l.up,d)/z;
-    int radius=min(10,1+12/z);
+    int radius=min(10,2+12/z); // Never a lone pixel.
     for(int b=-radius;b<=radius;b++) for(int a=-radius;a<=radius;a++) {
       int u=x+a,w=y+b,dist=abs(a)+abs(b);
       if ((unsigned)u>=SW || (unsigned)w>=SH || depth[w][u]<=z || dist>radius) continue;
-      int alpha=(int)((1-t/16.f)*(dist ? 140.f*(radius-dist)/radius : 245.f));
+      // Far sparks soften into one column of light.
+      int alpha=(int)((1-t/16.f)*limit(14/z,.45f,1)*(dist ? 140.f*(radius-dist)/radius : 245.f));
       pixels[w][u]=mix(pixels[w][u],i%2 ? GOLD : TEAL,alpha);
     }
   }

@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "6.2"
+#define LUMENWILD_VERSION "6.3"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"
@@ -1637,7 +1637,7 @@ static int game(int argc, char **argv) {
           swing=.76f+.04f*sinf(now*.079f);
         }
       }
-      renderFraction=(now-last)*.03f;
+      renderFraction=since(last)/(33+phase/2);
       if (page!=PLAY) cameraTrack.ready=false;
       paint();
       if (selectKey.held && !selectKey.used && selectKey.origin==page) shortcut_hint();

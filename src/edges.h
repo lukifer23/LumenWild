@@ -13,7 +13,11 @@ static void preview_edge(Corner a, Corner b, D color) {
     if ((unsigned)x >= SW || (unsigned)y >= SH)
       continue;
     float z = 1 / ((1-t)/a.z + t/b.z);
-    if (z <= depth[y][x] + .045f)
+    // An edge lying along a wall seen at a slant is nearer and farther than
+    // that wall within one pixel. Accept the deepest of the nine around it.
+    float seen=depth[y][x];
+    for(int v=max(0,y-1);v<=min(SH-1,y+1);v++) for(int u=max(0,x-1);u<=min(SW-1,x+1);u++) seen=fmaxf(seen,depth[v][u]);
+    if (z <= depth[y][x] + .045f || (z<=seen+.02f && z<=depth[y][x]*1.35f))
       pixels[y][x] = mix(pixels[y][x],color,196);
   }
 }

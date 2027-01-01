@@ -86,25 +86,6 @@ static void inspect_room(void) {
   assert(guest_in_view(p,aim(p))==0 && lodge_target(p,aim(p))==k);
   assert(change(tile(2,0,1),GLASS));
   assert(aim(p).k==tile(2,0,1) && design_obscured(p,aim(p)));
-  // A late camera sample can cross the guest's outline without
-  // changing the wall block under the reticle. Keep the original ray.
-  int high=tile(2,0,2),orig=world[high];
-  assert(change(high,GLASS));
-  Player before=*p;
-  assert(same_focus(p,aim(p),&before));
-  bool tested=false;
-  for(int i=1;i<=240 && !tested;i++) {
-    Player after=before;
-    after.pitch=p->pitch+.005f*i;
-    Hit a=aim(&before),b=aim(&after);
-    if(a.k>=0 && a.k==b.k && a.prev==b.prev && perch_view(&before,a,me)==0 &&
-       perch_view(&after,b,me)<0) {
-      tested=true;
-      assert(!same_focus(&before,a,&after));
-    }
-    before=after;
-  }
-  assert(tested && change(high,orig));
   int edits=nc;
   for(int i=0;i<36;i++) { dig_action(p,aim(p),0);use(p,aim(p)); }
   assert(!p->mine && nc==edits && world[tile(2,0,1)]==GLASS);

@@ -978,6 +978,22 @@ static void boot_quake(Player *p) {
   }
   if (hit) msg(p,"QUAKE BOOTS");
 }
+// A shoulder caught on a corner stops a walk that looks clear. When the
+// way ahead is open a little to one side, ease over instead of stopping.
+// The caller must be heading mostly into the corner. B still holds still.
+enum { ROUND_TRIES=5 };
+static bool round_corner(Player *p,int axis,float move) {
+  for(int n=1;n<=ROUND_TRIES;n++) for(int side=-1;side<=1;side+=2) {
+    V ahead=p->pos,over=p->pos;
+    float shift=side*.06f*n,part=side*fminf(.06f,.6f*fabsf(move));
+    if(axis) { ahead.x+=shift;ahead.z+=move;over.x+=part; }
+    else { ahead.z+=shift;ahead.x+=move;over.z+=part; }
+    if(blocked(ahead) || player_contact(p,ahead) || blocked(over) || player_contact(p,over) || !guarded_step(p->pos,over)) continue;
+    p->pos=over;
+    return true;
+  }
+  return false;
+}
 static void vertical_step(Player *p,Cmd c,bool water,bool jumping,JumpWindow *jump) {
   V q=p->pos;
   q.y+=p->vy;
@@ -1125,6 +1141,7 @@ static void walk_or_swim(Player *p,Cmd c) {
         continue;
       }
     }
+    if(terrain && !careful && !p->fly && !water && p->ground && fabsf(i ? dz : dx)>1.7f*fabsf(i ? dx : dz) && round_corner(p,i,i ? dz : dx)) continue;
     approach_contact(p,a,i ? 2 : 0,terrain);
   }
   if(!launch) vertical_step(p,c,water,jumping,jump);

@@ -25,7 +25,8 @@ static void crisp_budget(void) {
   if(!paintBegan) return;
   float ms=1000.f*(SDL_GetPerformanceCounter()-paintBegan)/SDL_GetPerformanceFrequency();
   paintBegan=0;
-  crispReach=limit(crispReach+(ms>14.2f ? 5*(14.2f-ms) : .4f),CRISP_LEAST,CRISP_REACH);
+  // Hold still between the two limits, or the sharp ground visibly breathes.
+  crispReach=limit(crispReach+(ms>13.3f ? fmaxf(-2.5f,2.5f*(13.3f-ms)) : ms<12.6f ? .12f : 0),CRISP_LEAST,CRISP_REACH);
 }
 static struct { V o,f,rt,up; D horizon,reach; } crisp;
 static SDL_atomic_t crispRow;

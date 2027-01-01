@@ -323,25 +323,9 @@ typedef struct {
   bool ready;
   float climb;
   D climbed,phase;
-  float shown,catchup;
+  float shown;
 } CameraTrack;
 static CameraTrack cameraTrack;
-// A rendered pose may sit on a block edge. Check the actual face, not
-// just its material. The same pane can hide a cache or a gate mid-turn.
-static bool same_focus(Player *p,Hit a,Player *out) {
-  Hit b=aim(out);
-  if (a.k!=b.k || a.prev!=b.prev) return false;
-  if(lodge_started(&s) && perch_view(p,a,me)!=perch_view(out,b,me)) return false;
-  if(in_cove(cove_number(p->pos),p->pos,7) && turtle_view(p,me)!=turtle_view(out,me)) return false;
-  int target=aimed_mob(p,a);
-  if (target!=aimed_mob(out,b) || strike_contact(p,me,target)!=strike_contact(out,me,target)) return false;
-  if (target<0 && (a.t>4 || b.t>4 || (a.k>=0 && !solid(world[a.k]))) &&
-      speaker_in_view(p,a,me)!=speaker_in_view(out,b,me)) return false;
-  if (guide_in_view(p,me)!=guide_in_view(out,me) || gate_aim(p,a)!=gate_aim(out,b) ||
-      cast_cell(p,a)!=cast_cell(out,b)) return false;
-  Hit u=build_hit(p,a,pattern),v=build_hit(out,b,pattern);
-  return u.k==v.k && u.prev==v.prev;
-}
 static bool between_views(Player *p,Player *from,float f,Player *result) {
   Player out=*p;
   V delta=add(from->pos,mul(p->pos,-1));
@@ -364,7 +348,6 @@ static Player smooth_view(Player *p,D now,float fraction) {
     D dt=now-t->observed,elapsed=dt*30+t->phase,duration=(s.tick-t->tick)*1000;
     t->phase=client && dt<100 && elapsed>duration ? min(660,elapsed-duration) : 0;
     t->shown=0;
-    t->catchup=0;
     t->from=t->to;
     float rise=p->pos.y-t->from.pos.y;
     if (rise>.74f && rise<1.08f && p->ground && t->from.ground && !p->fly && !s.far.sailing[me]) {
@@ -375,51 +358,45 @@ static Player smooth_view(Player *p,D now,float fraction) {
     t->tick=s.tick;
     t->observed=now;
   }
-  if (rawCamera || p->mine || s.loss ||
+  if (rawCamera || s.loss ||
       (sky.active && (sky.paused || sky.over || (sky.waiting && !island_trial())))) {
     t->from=t->to=*p;
     t->climb=0;
     return *p;
   }
   float frame=limit(client ? (now-t->observed)*.03f+t->phase*.001f : fraction,0,1);
-  float f=limit(frame+(1-frame)*t->catchup,t->shown,1);
+  float f=limit(frame,t->shown,1);
   Player out;
   bool clear=between_views(p,&t->from,f,&out);
   if (sky.active || riding(me)) return clear ? out : *p;
+  // The outline and every action use the player's own aim, never this
+  // in-between one, so the camera can glide across a change of target.
   t->shown=f;
-  Hit a=aim(p);
-  if(clear && same_focus(p,a,&out)) return out;
-  // A new block may come into focus halfway through a turn. Move only
-  // as far as needed to show that contact. Never wind the camera back
-  // on a later presentation of this same tick.
-  float stop=1;
-  Player best=*p;
-  for(int i=0;i<7;i++) {
-    float mid=.5f*(f+stop);
-    if(between_views(p,&t->from,mid,&out) && same_focus(p,a,&out)) { best=out;stop=mid; }
-    else f=mid;
-  }
-  t->shown=stop;
-  if(frame<1) t->catchup=(stop-frame)/(1-frame);
-  return best;
+  return clear ? out : *p;
 }
 // Ease an automatic step across several presentations. Only the camera
 // is lowered. The body is already standing on the new block. Suppress the
-// ease when it would show a different interaction, clip cover or enter water.
+// ease when it would clip cover or enter water.
 static void climb_view(Player *cam,Player *p,D now) {
   CameraTrack *t=&cameraTrack;
-  if (t->climb<=0 || rawCamera || p->mine || sky.active || builder.on) return;
+  if (t->climb<=0 || rawCamera || sky.active || builder.on) return;
   D elapsed=now-t->climbed;
   if (elapsed>=148) { t->climb=0; return; }
   Player low=*cam;
   float remaining=1-smooth((elapsed+16)/164.f);
   low.pos.y=p->pos.y-t->climb*remaining;
   V eye=eyes(&low);
-  if (get(eye)!=AIR || get(eyes(p))!=AIR || terrain_overlap(eye,(Body){.12f,-.14f,.14f}) ||
-      !same_focus(p,aim(p),&low)) {
+  if (get(eye)!=AIR || get(eyes(p))!=AIR || terrain_overlap(eye,(Body){.12f,-.14f,.14f})) {
     t->climb=0;
     return;
   }
   *cam=low;
 }
 static float renderFraction;
+// Whole milliseconds are a twentieth of a frame, enough to see as a
+// tremor in a steady walk. Measure the part of a tick more finely.
+static float since(D then) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC,&t);
+  return (float)(int)((D)t.tv_sec*1000+t.tv_nsec/1000000-then)+t.tv_nsec%1000000*1e-6f;
+}

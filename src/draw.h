@@ -28,6 +28,13 @@ static D lit(D a, int k) {
 // Switch the baked palette at world boundaries before starting the row
 // worker. Maps use the same colours as their own world, including previews.
 static int textureStyle=-1;
+static D terrain_tint(int style,int block);
+// Snow on the tips of a pine would pepper a map with single white squares.
+// From above, give the whole crown one frosted green.
+static D map_tint(int style,int block,int under) {
+  D leaf=terrain_tint(style,LEAF);
+  return block==SNOW && (under==AIR || under==LEAF || under==LOG) ? mix(leaf,WHITE,70) : terrain_tint(style,block);
+}
 static D terrain_tint(int style,int block) {
   if (block==SEA && style==KEYS) return 0x1cb6b1;
   if (block==GRASS && style==KEYS) return 0x78ca63;

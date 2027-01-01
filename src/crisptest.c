@@ -100,8 +100,11 @@ static void budget(void) {
   assert(crispReach==CRISP_LEAST);
   crisp_budget();assert(crispReach==CRISP_LEAST);
   look(.3f);memcpy(was,pixels,sizeof was);
-  for(int i=0;i<40;i++) { paintBegan=SDL_GetPerformanceCounter();crisp_budget(); }
+  for(int i=0;i<90;i++) { paintBegan=SDL_GetPerformanceCounter();crisp_budget(); }
   assert(crispReach==CRISP_REACH);
+  // Near the limit it holds still instead of swinging to and fro.
+  crispReach=8;paintBegan=SDL_GetPerformanceCounter()-(Uint64)(.01295*SDL_GetPerformanceFrequency());crisp_budget();assert(crispReach==8);
+  crispReach=CRISP_REACH;
   look(.31f);look(.3f);
   int changed=0;
   for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) changed+=was[y][x]!=pixels[y][x];

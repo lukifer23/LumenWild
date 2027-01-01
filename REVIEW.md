@@ -5,6 +5,13 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 6.3
+
+1. Turn slowly, then walk while turning. The view should glide.
+2. Hold R2 to mine while walking along a tunnel.
+3. Walk past door frames and tree trunks close enough to brush them.
+4. Open the map on a snowy island.
+
 ## What to try in 6.2
 
 1. On a new Expedition, build a watchfire in a small walled yard with one

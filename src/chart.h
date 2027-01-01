@@ -367,7 +367,7 @@ static D atlas_tile(int x,int z) {
   int k=x+z*W,h=skyline[k];
   int west=x ? skyline[k-1] : h,north=z ? skyline[k-W] : h;
   int shade=216+min(39,max(-70,17*(2*h-north-west)));
-  return h ? lit(terrain_tint(terrain_style(&s),world[k+(h-1)*W*W]),shade) : INK;
+  return h ? lit(map_tint(terrain_style(&s),world[k+(h-1)*W*W],h>1 ? world[k+(h-2)*W*W] : ROCK),shade) : INK;
 }
 static void atlas_relief(int x,int z,bool zoom) {
   panel(12,33,138,138);

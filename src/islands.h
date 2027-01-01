@@ -67,7 +67,7 @@ static void survey_map(const State *saved,D map[HOME_SIDE][HOME_SIDE],int scale)
       int block=work[base+y*side*side];
       int slope=(z ? y-north[x] : 0)+(x ? y-west : 0);
       int shade=block==SEA ? 210 : 212+min(42,max(-64,slope*18))+min(y,24);
-      map[z][x]=lit(terrain_tint(terrain_style(saved),block),shade);
+      map[z][x]=lit(map_tint(terrain_style(saved),block,y ? work[base+(y-1)*side*side] : ROCK),shade);
       north[x]=west=y;
     }
   }

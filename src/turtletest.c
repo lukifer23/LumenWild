@@ -436,11 +436,9 @@ static void rescue_log(void) {
   p->pos=v(72.36f,14.27f,90.5f);p->ground=0;p->vy=0;
   V q;assert(turtle_at(0,2,1,&q));
   see_shell(p,q);
-  assert(get(eyes(p))==SEA && turtle_focus(p)==2 && same_focus(p,aim(p),p));
+  assert(get(eyes(p))==SEA && turtle_focus(p)==2);
   Player cam;
   if(shoulder_view(&cam,p)) assert(get(eyes(&cam))==SEA && dot(dir(&cam),add(q,mul(eyes(&cam),-1)))>0);
-  Player away=*p;away.yaw+=PI;
-  assert(!same_focus(p,aim(p),&away));
   third=1;paint();third=0;paint();
   button(3);assert(leading(2)==0 && style_visible(SHELLBACK));
   assert(!outfit_ready(SHELLBACK));

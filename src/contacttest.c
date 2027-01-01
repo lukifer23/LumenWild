@@ -165,6 +165,22 @@ static void stair_grazers(void) {
   }
   puts("PASS both stair shoulders, wild and staying grazers, clear landings over a player and beside bait");
 }
+// A shoulder on a corner slides past it. A wall still stops the walk, B
+// still holds the edge, and the body never enters a block.
+static void corners(void) {
+  for(int face=0;face<4;face++) for(int side=-1;side<=1;side+=2) for(int kind=0;kind<3;kind++) {
+    fixture(64);
+    Player *p=self();
+    int fx=(face==1)-(face==3),fz=(face==2)-(face==0),rx=-fz,rz=fx;
+    p->yaw=face*PI/2;p->pos=v(64.5f+rx*side*.3f,18,64.5f+rz*side*.3f);
+    for(int y=18;y<21;y++) for(int i=-1;i<=1;i++) if(kind==1 || i==side) put(64+2*fx+rx*i,y,64+2*fz+rz*i,ROCK);
+    V from=p->pos;
+    for(int n=0;n<40;n++) { walk_or_swim(p,(Cmd){.dz=1,.bits=kind==2 ? DOWN : 0});assert(!blocked(p->pos)); }
+    float ahead=(p->pos.x-from.x)*fx+(p->pos.z-from.z)*fz;
+    assert(kind==0 ? ahead>3.5f : ahead<1.4f);
+  }
+  puts("PASS four directions ease round a corner, stop at a wall and hold still on B");
+}
 static void visual_step(void) {
   fixture(64); Player *p=self();
   cameraTrack=(CameraTrack){0};
@@ -192,11 +208,6 @@ static void visual_step(void) {
   display=smooth_view(p,215,.2f); climb_view(&display,p,215);
   assert(display.pos.y==19 && !cameraTrack.climb);
   rawCamera=false;
-  // A wall visible from one height alone must not replace the aim.
-  put(64,19,63,GLASS);
-  cameraTrack.climb=1; cameraTrack.climbed=230;
-  display=*p; climb_view(&display,p,235);
-  assert(display.pos.y==19);
   lastMotion[0]=(Motion){.tick=4,.valid=true,.phase=2*PI-.1f};
   motion[0]=(Motion){.tick=5,.valid=true,.phase=.1f,.speed=1,.side=.8f,.landing=.4f};
   poseFraction=.5f;
@@ -300,7 +311,7 @@ int main(int argc,char **argv) {
   generate(7739,1);
   passing_test();changing_passage();shared_passing();
   door_checks(92);
-  faces(64); walls(64); stairs(); residents(); lamp_corner(); stair_grazers(); visual_step();
+  faces(64); walls(64); stairs(); residents(); lamp_corner(); stair_grazers(); corners();visual_step();
   ledge_recovery(64);spring_contacts(64);
   generate(7302,1);
   assert(expand_world(4,0));

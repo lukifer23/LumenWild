@@ -4362,3 +4362,40 @@ target and sometimes just over it, inside one 18.1 ms display frame. See
 
 The full suite passed in two halves, 504 checks in the parallel pool and 111 in
 the part that shares a port.
+
+## 2027-01-01 · Lumenwild 6.3 · Steady Steps
+
+Save format 30 and wire revision 53 are unchanged. A player reported map and
+picture glitches and movement that could be better. Copies of the nine
+islands on unit B were walked by a script to find the causes.
+
+Share of frames that moved over half a frame too far or too little, at the
+Tekko's 55.13 Hz:
+
+| | 6.2 | 6.3 |
+| --- | --- | --- |
+| Turning | 8.6% | 0.0% |
+| Turning slowly | 3.0% | 0.0% |
+| Walking | 3.4% | 0.2% |
+| Walking while mining | 100% | 0.2% |
+
+The camera used to skip ahead whenever the aimed block changed, and did not
+glide at all while mining. Actions still use the player's exact aim.
+
+Over 39,600 ticks of walking, stops with open ground ahead fell from 254 to
+142. The remaining ones were not looked into.
+
+![Before above, after below](measurements/smooth-steps-6.3.png)
+
+The rims of glass fish tanks still look ragged up close. That is not fixed.
+
+### Paint time on unit A
+
+Five runs at range 36, p95 in milliseconds: village 15.4 to 16.0, night 15.6
+to 15.9, and storm 15.6 to 15.7 in four runs and 16.9 in the fifth. The
+installed 6.2 had one such slow storm in five runs as well (17.0), and 6.1
+had one on unit B. The cause is not known. See
+[one run](measurements/tekko-6.3-a.csv). Unit B was not connected.
+
+The full suite passed on the released code: 505 checks in the parallel pool
+and 111 in the part that shares a port.

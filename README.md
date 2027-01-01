@@ -53,31 +53,28 @@ sh src/build.sh desktop
 
 The [player guide](GUIDE.md) covers all of it.
 
-## New in 6.2
+## New in 6.3
 
-**Defend your base.** Build a watchfire, light it, and something will come
-for it at dusk. Hold the fire until the last wave falls or the sun rises.
-Each raid you hold makes the next one harder.
+**Steadier movement and a cleaner picture.**
 
-![Raiders outside the wall, the watchfire inside, and the crusher gate plan](measurements/night-raids-6.2.png)
+* The view glides as you turn, walk, climb and mine. It used to jump
+  whenever the block under the crosshair changed.
+* A shoulder caught on a corner slides past it instead of stopping you.
+* Snowy maps show trees as trees, not as a white checkerboard.
+* The outline of the block you aim at stays whole in tunnels.
+* The lit beacon is a soft column of light from far away, not loose dots.
 
-* Four new plans under **Defense**: the watchfire, a spike row, a dart post
-  and a crusher gate. Traps never hurt you, your friends or your animals.
-* Raiders break walls to reach the fire. Every block they break returns when
-  the raid ends, at dawn at the latest.
-* A new enemy, the **Rammer**, charges through walls. Make it miss.
-* Raids only happen when you light the fire. Nothing attacks on its own.
+![The snowy map, the distant beacon and the aim outline, before above and after below](measurements/smooth-steps-6.3.png)
 
-Every new island has raids. An older island stays as it was until you
-[copy it and add them](GUIDE.md#add-raids-to-a-saved-island). See
-[Night Raids](GUIDE.md#night-raids--62) for the rules and rewards.
+Saves and co-op are the same as in 6.2. That release brought
+[Night Raids](GUIDE.md#night-raids--62): light a watchfire and defend your base.
 
 ## Local development
 
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-6.2-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-6.3-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -127,7 +124,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 6.2 ZIP and the existing three-game launcher, follow the
+For the 6.3 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
