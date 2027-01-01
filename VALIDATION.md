@@ -4383,11 +4383,12 @@ The camera used to skip ahead whenever the aimed block changed, and did not
 glide at all while mining. Actions still use the player's exact aim.
 
 Over 39,600 ticks of walking, stops with open ground ahead fell from 254 to
-142. The remaining ones were not looked into.
+142. A later look at 140 of those found 137 walking diagonally into an
+inside corner, where two blocks close the way.
 
 ![Before above, after below](measurements/smooth-steps-6.3.png)
 
-The rims of glass fish tanks still look ragged up close. That is not fixed.
+The rims of glass fish tanks still looked ragged up close. 6.4 fixes that.
 
 ### Paint time on unit A
 
@@ -4398,4 +4399,50 @@ had one on unit B. The cause is not known. See
 [one run](measurements/tekko-6.3-a.csv). Unit B was not connected.
 
 The full suite passed on the released code: 505 checks in the parallel pool
+and 111 in the part that shares a port.
+
+## 2027-01-01 · Lumenwild 6.4 · Check-up
+
+Save format 30 and wire revision 53 are unchanged. This release looked for
+faults with memory checks on, using copies of the nine islands from unit B.
+
+| Check | Amount | Result |
+| --- | --- | --- |
+| Random buttons, eight runs | 141,000 presses, up to 47 pages a run | no fault |
+| Damaged saves | 31,337 | all refused, none changed |
+| Undamaged saves, as a control | 838 | all opened |
+| Garbled orders to a host | 4,620,000 | world always valid |
+| Garbled updates to a guest | 5,769,000 | no fault after one fix |
+
+The fix: a guest took a companion's mining counter without a range check. It
+is now held in range on arrival. Messages carry a checksum, so this needed a
+broken partner. The compiler's deep analysis reported nothing.
+
+`mashtest` keeps a shorter form of these checks in the suite.
+
+Seventy seconds of walking on unit A kept memory at 14 MB with no slowing.
+The first frame after an island opens takes about 50 ms. Every page tried
+opened in under 11 ms.
+
+Storm runs on the Tekko were sometimes 1.3 ms slower than others, since 6.1.
+Timers inside the frame caught one: the rain. Each drop climbed the column of
+blocks above it, which is slow when memory happens to be laid out badly. It
+now asks the height map. Rain and snow on nine islands, 24 frames each, match
+the old picture exactly.
+
+| Storm on unit A, range 36 | Slow runs | p95, ms |
+| --- | --- | --- |
+| Before, 6.2 to 6.4 drafts | 6 of 22 | 15.4 to 17.2 |
+| After | 0 of 12 | 15.1 to 15.5 |
+
+In the same twelve runs night p95 was 15.5 to 16.1 and village 15.7 to 16.3.
+Three village runs and one night run were over the 16 ms goal. That is no
+change from 6.3. See [one run](measurements/tekko-6.4-a.csv).
+
+Painting the hand on both cores was tried and dropped. It gave the same
+picture but saved 0.3 ms at most and nothing in the village.
+
+![Tanks before above, after below](measurements/fish-tanks-6.4.png)
+
+The full suite passed on the released code: 508 checks in the parallel pool
 and 111 in the part that shares a port.

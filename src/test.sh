@@ -21,6 +21,9 @@ build() {
     desktop) sh build.sh desktop ;;
     cavetest|tidetest|grovetest|courttest|partytest|bursttest)
       "${CC:-cc}" -O1 -std=c11 -DHEADLESS "$name.c" -lm -o "build/$name" ;;
+    mashtest)
+      "${CC:-cc}" -O1 -g -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+        $(pkg-config --cflags sdl2) "$name.c" $(pkg-config --libs sdl2) -lm -o "build/$name" ;;
     *) "${CC:-cc}" -O1 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) "$name.c" \
          $(pkg-config --libs sdl2) -lm -o "build/$name" ;;
   esac
@@ -31,6 +34,8 @@ play() {
     cavetest|tidetest|grovetest|courttest|partytest|skytest|scoretest|foleytest) "build/$name" ;;
     dueltest) build/dueltest "$root/dueltest" &&
       LW_HALF_TEST=1 build/dueltest "$root/half" && LW_TAP_TEST=1 build/dueltest "$root/taps" ;;
+    # The display library keeps a few blocks of its own until exit.
+    mashtest) ASAN_OPTIONS=detect_leaks=0 "build/$name" "$root/$name" ;;
     *) "build/$name" "$root/$name" ;;
   esac
 }
@@ -41,7 +46,7 @@ fi
 SUITE
 # Tests share the thirty tick clock, never a file or a port.
 if [ "${1:-all}" = all ]; then
-printf '%s\n' desktop playtest cavetest tidetest grovetest courttest partytest skytest scoretest foleytest bursttest librarytest soak recoverytest shadetest crisptest darktest landtest undertest siegetest feeltest lessontest lessonpad renderwalk polishtest minetest notetest worktest buildertest designtest planpad anglertest anglerpad herdtest herdpad outingtest outingpad railtest railpad contacttest sticktest beltpad bracetest mirrorpad songtest songpad lodgetest lodgepad firstlodge runtest runpad kittest kitpad turtlepad postpad watchtest watchpad moontest moonpad menupace palmtest resttest hunttest relictest hudtest fieldtest fieldpad navpad nametest charttest porttest classictest trailtest trailpad lighttest halltest hallpad cachetest gatetest charmtest shoretest voyagetest skifftest villagetest interactiontest milltest cooktest cookpad flighttest flightpad dueltest ringtest guardpad standbytest |
+printf '%s\n' desktop playtest mashtest cavetest tidetest grovetest courttest partytest skytest scoretest foleytest bursttest librarytest soak recoverytest shadetest crisptest darktest landtest undertest siegetest feeltest lessontest lessonpad renderwalk polishtest minetest notetest worktest buildertest designtest planpad anglertest anglerpad herdtest herdpad outingtest outingpad railtest railpad contacttest sticktest beltpad bracetest mirrorpad songtest songpad lodgetest lodgepad firstlodge runtest runpad kittest kitpad turtlepad postpad watchtest watchpad moontest moonpad menupace palmtest resttest hunttest relictest hudtest fieldtest fieldpad navpad nametest charttest porttest classictest trailtest trailpad lighttest halltest hallpad cachetest gatetest charmtest shoretest voyagetest skifftest villagetest interactiontest milltest cooktest cookpad flighttest flightpad dueltest ringtest guardpad standbytest |
   xargs -n 1 -P "$jobs" sh "$root/suite.sh"
 fi
 for name in cloudtest crewtest linktest posttest turtletest portpad; do sh "$root/suite.sh" "$name"; done

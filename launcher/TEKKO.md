@@ -1,4 +1,4 @@
-# Lumenwild 6.3 for Tekko One
+# Lumenwild 6.4 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -27,7 +27,7 @@ Field Lens. Builder and Field Lens are unavailable in co-op.
 again for the test. Press each button separately and check Last Press.
 Press **Y** to finish testing, then **B** to return to Settings.
 
-* **Already installed?** Open Lumenwild and look for **6.3** on the
+* **Already installed?** Open Lumenwild and look for **6.4** on the
   title screen. Press **Start → A** to resume. Press
   **R1** for an empty slot. The [illustrated first island](FIRST-ISLAND.md)
   covers your first outing, saving and the ferry.
@@ -866,7 +866,7 @@ their own waypoint separately.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **6.3**.
+* Start **Games → Lumenwild**. The title should show **6.4**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **Sound Effects** in Settings if muted.
 * Press **L1 → A** to learn the controls on a new island.
@@ -956,7 +956,7 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 6.3 on the host and every guest. Shared checkpoints use wire revision
+Use 6.4 on the host and every guest. Shared checkpoints use wire revision
 53. The game reads formats 4–30. Islands with night raids use format 30. Islands with Moonwing Hollows use
 format 26. New wide worlds and copies expanded to a wide layout include
 the Hollows. Older wide worlds receive them only on a separate copy.
@@ -1027,7 +1027,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 6.3 profile
+save. To roll back, close the game, archive the current 6.4 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 6.3.
+the backup. Keep the new profile for later use with 6.4.

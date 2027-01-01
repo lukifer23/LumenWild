@@ -666,6 +666,13 @@ static bool outdoors(int k) {
     if (solid(world[k])) return false;
   return true;
 }
+// The same answer for the picture. The height map knows where the column
+// ends, so open air takes one look instead of a climb to the top.
+static bool open_sky(int x,int y,int z) {
+  int column=x+z*W,top=skyline[column];
+  for(y++;y<top;y++) if(solid(world[column+y*W*W])) return false;
+  return true;
+}
 static int me;
 static bool down(int id) { return s.p[id].hp<=0 && s.impact[id].cause; }
 static Player *self(void) { return &s.p[me]; }

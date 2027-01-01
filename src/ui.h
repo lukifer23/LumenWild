@@ -209,7 +209,7 @@ static const char *labels[] = {"",
                                "FIELD GUIDE",
                                "WIRED AND LAN",
                                "LINKING",
-                               "LEAVE WITHOUT SAVING",
+                               "LEAVE UNSAVED",
                                "SAVE FAILED",
                                "COPY WORLD",
                                "BUILD PLANS", "ISLANDS", "GEAR", "TALK", "CONTROLLER", "OUTFITS", "SKY TRAILS", "CREW", "WORLD SIZE", "FAR SHORES", "LINK LOST", "CHARMS", "BUILDER"};
@@ -1733,9 +1733,9 @@ static void menuart(void) {
     text(172,25,WHITE,1,"LEFT  RAIL GUIDE");
   } else if (page==PAUSED && !aloft(me) && !s.loss && !down(me)) {
     text(50,22,GOLD,2,"CAMP MENU");
-    plate(164,20,108,18,TEAL);
+    plate(165,20,112,18,TEAL);
     text(170,25,WHITE,1,"RIGHT OUTINGS");
-    text(251,25,GOLD,1,"%d/8",stamp_count());
+    text(254,25,GOLD,1,"%d/8",stamp_count());
   } else text(-1, 22, GOLD, 2, "%s", labels[page]);
   if (page == MAP)
     atlas();
@@ -1843,5 +1843,6 @@ static void menuart(void) {
        : page == OPTIONS ? "LEFT RIGHT CHANGE   Y PAD TEST   B BACK"
        : page == MAP && cur==1 && !s.loss ? "Y GUARDIANS   LEFT RIGHT TABS   B BACK"
        : page == MAP && cur==3 && keeper_available() && savefile[0] ? "Y FLY KEEPER CIRCUIT   B BACK"
+       : page==CONFIRM || page==FAILSAVE ? "UP DOWN PICK   A SELECT   B BACK"
                       : "LEFT RIGHT CHANGE    B BACK");
 }

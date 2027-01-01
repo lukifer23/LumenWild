@@ -1158,6 +1158,17 @@ static void clear_departed(int id) {
     if(gone || !recv(p->fd,&byte,1,MSG_PEEK)) release(p);
   }
 }
+// Short counters from a companion are kept in range instead of refused.
+// Saves are left alone, so no island can be locked out by this.
+static void settle_counters(State *t) {
+  for(int i=0;i<N;i++) {
+    Player *p=t->p+i;
+    p->mine=min(999,max(0,p->mine));
+    p->cool=min(999,max(0,p->cool));
+    p->hurt=min(999,max(0,p->hurt));
+    p->ttl=min(9999,max(0,p->ttl));
+  }
+}
 static bool handle(Peer *p, int kind, U *a, int n) {
   if (!client) {
     if (!p->id) {
@@ -1256,6 +1267,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       wrongWorld=true;
       return false;
     }
+    settle_counters(&next);
     s=next;
     W=side_of(&s);
     memcpy(world,work,SZ);
@@ -1279,6 +1291,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       !unpack(a+payload,n-payload,(U *)&t,sizeof t) || !valid(&t) || side_of(&t)!=W ||
       t.seed!=s.seed || t.mode!=s.mode || t.far.layout!=s.far.layout ||
       t.far.rules!=s.far.rules || has_line(&t)!=has_line(&s) || t.railway.kind<s.railway.kind || !t.p[me].active) return false;
+  settle_counters(&t);
   // Validate every change before applying any of it, including edits
   // from all four players on the same tick.
   for(int j=0;j<SONGS;j++) {

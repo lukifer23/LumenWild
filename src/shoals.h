@@ -188,12 +188,13 @@ static void glass_rows(Lens l,float t,int first,int end) {
     float z=l.eye.z>=center.z ? .463f : -.463f;
     int bands=near ? 5 : 1;
     for(int j=0;j<bands;j++) {
-      float y=-.44f+(j+.5f)*.847f/bands;
+      float y=-.44f+(j+.5f)*.88f/bands;
       D water=mix(0x0e4265,0x2199a3,near ? 44*j : 95);
-      cube(l,pot,x,y,0,.028f,.852f/bands,.936f,water);
-      cube(l,pot,0,y,z,.936f,.852f/bands,.028f,water);
+      cube(l,pot,x,y,0,.028f,.885f/bands,.936f,water);
+      cube(l,pot,0,y,z,.936f,.885f/bands,.028f,water);
     }
-    cube(l,pot,0,.389f,0,.93f,.025f,.93f,0x7de9eb);
+    // The water meets the glass rim, so no ground shows between them.
+    cube(l,pot,0,.446f,0,.86f,.025f,.86f,0x7de9eb);
     cube(l,pot,0,-.404f,0,.913f,.059f,.913f,0x297895);
     if (near) {
       for(int d=-1;d<=1;d+=2) {

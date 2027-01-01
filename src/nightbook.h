@@ -23,7 +23,7 @@ static void night_panel(D now) {
       pixels[y][x]=mix(0x0a1429,hue,max(4,(pick ? 70 : 34)-(a*a+b*b)/40));
       depth[y][x]=100;
     }
-    float range=i==2 ? 4.8f : i==3 ? 6.1f : 3.7f,side=(left+36-160)/(float)focal*range;
+    float range=i==2 ? 4.8f : i==3 ? 7.3f : 3.7f,side=(left+36-160)/(float)focal*range;
     Lens l={v(0,0,0),v(1,0,0),v(0,1,0),v(0,0,-1),NULL};
     // The guardian's own slot never holds a breed, so its phase is at rest.
     Mob m={.pos=v(side,(i==2 ? -.42f : .02f),-range),.a=PI-.4f+(pick ? .6f*sinf(time*.03f) : 0),.kind=2,.hp=3};

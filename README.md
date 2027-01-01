@@ -53,28 +53,27 @@ sh src/build.sh desktop
 
 The [player guide](GUIDE.md) covers all of it.
 
-## New in 6.3
+## New in 6.4
 
-**Steadier movement and a cleaner picture.**
+**A check-up release.**
 
-* The view glides as you turn, walk, climb and mine. It used to jump
-  whenever the block under the crosshair changed.
-* A shoulder caught on a corner slides past it instead of stopping you.
-* Snowy maps show trees as trees, not as a white checkerboard.
-* The outline of the block you aim at stays whole in tunnels.
-* The lit beacon is a soft column of light from far away, not loose dots.
+* Fish tanks are full to the rim. Ground no longer shows through a gap.
+* The leave and save failed pages name the buttons that work there.
+* Tidier Camp Menu, Controller and Night Book pages.
+* Storms run steadily. Some used to be slower than others.
+* A garbled co-op update can no longer push a bad number into the picture.
 
-![The snowy map, the distant beacon and the aim outline, before above and after below](measurements/smooth-steps-6.3.png)
+![Fish tanks before above and after below](measurements/fish-tanks-6.4.png)
 
-Saves and co-op are the same as in 6.2. That release brought
-[Night Raids](GUIDE.md#night-raids--62): light a watchfire and defend your base.
+Saves are the same as in 6.3, which brought a steadier view, easier corners
+and clearer snowy maps. [Night Raids](GUIDE.md#night-raids--62) came in 6.2.
 
 ## Local development
 
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-6.3-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-6.4-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -124,7 +123,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 6.3 ZIP and the existing three-game launcher, follow the
+For the 6.4 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

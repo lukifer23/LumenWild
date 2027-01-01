@@ -5,6 +5,11 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 6.4
+
+1. Look at a fish tank from above and from across the room.
+2. Everything under 6.3 below.
+
 ## What to try in 6.3
 
 1. Turn slowly, then walk while turning. The view should glide.

@@ -1540,7 +1540,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 6.3 with wire revision 53. Use only a
+and waypoint. Keep all peers on 6.4 with wire revision 53. Use only a
 trusted local link. See [multiplayer setup](README.md#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then

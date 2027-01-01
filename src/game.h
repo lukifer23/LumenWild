@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "6.3"
+#define LUMENWILD_VERSION "6.4"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"
@@ -73,8 +73,8 @@ static void rain(Player *cam) {
     if (snow) x+=.23f*sinf(i+s.tick*.063f);
     if (windy) x+=drift*.4f-(y-l.eye.y)*.28f;
     if (!inside(fl(x),fl(y),fl(z))) continue;
-    int k=idx(fl(x),fl(y),fl(z));
-    if (world[k] || !outdoors(k)) continue;
+    int across=fl(x),row=fl(z),level=fl(y);
+    if (!open_sky(across,level,row) || world[idx(across,level,row)]) continue;
     V d=add(v(x,y,z),mul(l.eye,-1));
     float depthZ=dot(l.forward,d);
     if (depthZ<.6f) continue;
