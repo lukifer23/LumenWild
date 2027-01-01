@@ -26,6 +26,15 @@ static Weather weather_at(V o,bool wet) {
     a.horizon=mix(a.horizon,a.haze ? 0xf2ceb9 : 0x8797ac,185);
     a.high=mix(a.high,a.haze ? 0xdbaab4 : 0x495f7c,162);
   }
+  // Smoke hangs over Emberfall and a green mist over the fen. Both stay
+  // on the home island and thin out in a storm or under the ground.
+  if (!wet && !a.highPort && new_land() && o.x<HOME_SIDE && o.z<HOME_SIDE) {
+    bool fire=s.land.style==EMBERFALL;
+    D low=fire ? 0xc07a5c : 0x9fbf9f,top=fire ? 0x5d4658 : 0x5f8f8c;
+    a.horizon=mix(a.horizon,lit(low,70+a.day*186/256),110);
+    a.high=mix(a.high,lit(top,70+a.day*186/256),120);
+    if (!fire) a.far=min(a.far,26);
+  }
   // Warm twilight near the horizon, with a blue-green falloff underwater.
   if (wet) {
     a.high=mix(0x0a4963,0x70e0ce,a.day);

@@ -1,11 +1,14 @@
 #pragma once
 // The six guides wear the materials of their home shore. Portraits use
 // the same joints, silhouettes, tools and idle animations as the pier.
+// The keepers of the new lands borrow the same joints with other colours.
+static const D *keeperDress;
 static void guide_model(Lens l,Mob m,int kind,D beat,bool greeting) {
   const CloudPort *port=ports+kind;
   D coat=port->cloth,scarf=port->trim;
   D hair=(D[]){0x422434,0x983f38,0x3b3140,0x302745,0x342434,0x602f3d}[kind];
   D skin=(D[]){0xb0603d,0xea945a,0x844632,0xd57848,0xf1ab70,0xb26e48}[kind];
+  if (keeperDress) { coat=keeperDress[0];scarf=keeperDress[1];hair=keeperDress[2];skin=keeperDress[3]; }
   D leather=0x542d33,metal=kind==REEF ? 0xee9e36 : 0xcc7739;
   float t=(beat%65536)*.11f+kind*3,walk=!greeting && !m.wait ? .54f*sinf((m.pos.x+m.pos.z)*PI) : 0;
   bool wave=greeting || (m.wait==60 && (beat+kind*103)%172<55);
@@ -66,6 +69,7 @@ static void guide_model(Lens l,Mob m,int kind,D beat,bool greeting) {
     if(blink>.03f) cube(l,head,.11f*side-.013f,.045f,.24f,.026f,.026f,.014f,WHITE);
     cube(l,head,.123f*side,.109f,.23f,.129f,.036f,.027f,hair);
   }
+  if (keeperDress) return; // They bring their own headgear.
   if (kind==FEN || kind==JADE_HILLS) {
     cube(l,head,0,.245f,0,.822f,.072f,.729f,kind==FEN ? 0xffca69 : 0x3d7049);
     cube(l,head,0,.32f,0,.532f,.121f,.52f,kind==FEN ? 0xca7040 : 0x73ad39);

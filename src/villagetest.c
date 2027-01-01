@@ -11,7 +11,7 @@ static void start_trade(int j) {
 }
 static void village_help(void) {
   seed=1701;
-  button(10); button(14); choose_row(3);
+  button(10); button(14); choose_row(entries()-1);
   assert(page==PLAY && s.mode==1);
   Player *p=self();
   walk_to(65.5f,66.5f);

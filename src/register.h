@@ -142,6 +142,7 @@ static void inscription_panel(void) {
   harbor_button(59,218,"START","APPLY",TEAL);
   harbor_button(186,218,"B","CANCEL",PINK);
 }
+
 static void select_line(int i,const char *label,const char *value,bool editable) {
   int y=49+i*22;
   bool marked=i==cur;
@@ -163,7 +164,7 @@ static void world_select(void) {
         fresh ? "CREATE YOUR ISLAND" : saved ? "CONTINUE A JOURNEY" : "UNREADABLE SAVE");
   box(10,31,300,1,0x3b5771);
   text(12,37,saved || fresh ? WHITE : PINK,1,"%s",!fresh && !saved ? "SLOT PROTECTED" :
-       *name ? name : saved ? home_name(&info) : island_name(key));
+       *name ? name : saved ? home_name(&info) : land_title(key));
   if (fresh || saved) text(157,37,DIM,1,"%s   %s",group ? "256 X 256" : "128 X 128",
                            group ? isles[group-1] : "ONE ISLAND");
   if (saved) {
@@ -175,7 +176,7 @@ static void world_select(void) {
     text(12,189,DIM,1,"X%d  Y%d  Z%d",fl(q.x),fl(q.y),fl(q.z));
   } else if (fresh) {
     shoreline_preview(21,53,key,group);
-    text(14,169,TEAL,1,"%s",*name ? island_name(key) : "4 STAR COURTS");
+    text(14,169,TEAL,1,"%s",*name ? land_title(key) : newLand ? "THREE COLD BEACONS" : "4 STAR COURTS");
     text(14,182,DIM,1,"%s",group ? "9 TRIALS   3 SKY PORTS" : "2 VILLAGES");
   } else {
     panel(9,49,134,134);
@@ -187,7 +188,11 @@ static void world_select(void) {
   select_line(1,"MODE",fresh || saved ? modes[saved ? info.mode : mode] : "-",fresh);
   snprintf(line,sizeof line,"%06u",key);
   select_line(2,fresh ? "SEED   A ROLL" : "SEED",fresh || saved ? line : "-",fresh);
-  select_line(3,hosting ? "HOST WORLD" : saved ? "RESUME WORLD" : "PLAY WORLD",saved || fresh ? "A" : "LOCKED",saved || fresh);
+  if (fresh) {
+    snprintf(line,sizeof line,"< %s >",land_title(key));
+    select_line(3,"LAND",line,true);
+  }
+  select_line(fresh ? 4 : 3,hosting ? "HOST WORLD" : saved ? "RESUME WORLD" : "PLAY WORLD",saved || fresh ? "A" : "LOCKED",saved || fresh);
   if (saved) {
     text(152,144,occupied==PRIMARY ? GOLD : PINK,1,"%s   DAY %d",occupied==PRIMARY ?
          info.loss ? "ENDED" : info.won ? "RESTORED" : slot_state() : slot_state(),min(info.days,99999)+1);
@@ -201,9 +206,9 @@ static void world_select(void) {
   } else if (fresh) {
     const char *aim[]={"RESTORE THE DAWN","EXPLORE AT YOUR PACE","BUILD WITHOUT LIMITS","RESTORE THE DAWN"};
     const char *rule[]={"HUNGER AND NIGHT WISPS","NO HUNGER OR WISPS","FLIGHT AND FULL PACK","TIME LIMIT   3 DAYS"};
-    text(152,146,GOLD,1,"%s",aim[mode]);
-    text(152,160,WHITE,1,"%s",rule[mode]);
-    text(152,182,TEAL,1,"X WORLD SIZE AND RULES");
+    text(152,163,GOLD,1,"%s",aim[mode]);
+    text(152,175,WHITE,1,"%s",rule[mode]);
+    text(152,190,TEAL,1,"X WORLD SIZE AND RULES");
   } else text(155,152,PINK,1,"CHOOSE A DIFFERENT SLOT");
   box(0,204,SW,36,0x112941);
   if (notice[0]) text(-1,210,!strcmp(notice,"COPIED - ORIGINAL UNCHANGED") ? TEAL : PINK,1,"%s",notice);

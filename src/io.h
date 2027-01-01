@@ -25,7 +25,8 @@
 #define REEF_MAGIC 0x4f4e574cU
 #define POST_MAGIC 0x504e574cU
 #define MOON_MAGIC 0x514e574cU
-#define MAGIC 0x524e574cU
+#define DARK_MAGIC 0x524e574cU
+#define MAGIC 0x534e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -48,8 +49,9 @@ _Static_assert(offsetof(State,reef)==4004,"v23 bell courses");
 _Static_assert(offsetof(State,posts)==4080,"v24 turtle coves");
 _Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && offsetof(State,hollow)==4416,"v25 signed posts");
 _Static_assert(sizeof(MoonGame)==16 && offsetof(State,wild)==4564,"v26 Moonwing Hollows");
-_Static_assert(sizeof(Glob)==28 && sizeof(Wilds)==188 && sizeof(State)==4752,"v27 dark creatures");
-#define WIRE_REV 50
+_Static_assert(sizeof(Glob)==28 && sizeof(Wilds)==188 && offsetof(State,land)==4752,"v27 dark creatures");
+_Static_assert(sizeof(Land)==12 && sizeof(State)==4764,"v28 new shores");
+#define WIRE_REV 51
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -127,7 +129,8 @@ static const SaveFormat save_formats[]={
   {REEF_MAGIC,    offsetof(State,posts),"50"},
   {POST_MAGIC,    offsetof(State,hollow),"51"},
   {MOON_MAGIC,    offsetof(State,wild),"53"},
-  {MAGIC,         sizeof(State),"56"}
+  {DARK_MAGIC,    offsetof(State,land),"56"},
+  {MAGIC,         sizeof(State),"57"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -152,7 +155,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->wild.rules ? MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
+  D magic=state->land.style ? MAGIC : state->wild.rules ? DARK_MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
           state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
@@ -247,7 +250,16 @@ static bool valid_wilds(const State *t) {
   }
   return true;
 }
+static bool valid_land(const State *t) {
+  const Land *a=&t->land;
+  if (!a->style) return !memcmp(a,&(Land){0},sizeof *a);
+  if (a->style<EMBERFALL || a->style>=LANDS || !t->court[0] || t->trails ||
+      a->spare[0] || a->spare[1] || a->spare[2]) return false;
+  for(int i=0;i<N;i++) if (a->gift[i]>1 || a->burn[i]>BURN_EVERY) return false;
+  return true;
+}
 static bool valid(State *t) {
+  if (!valid_land(t)) return false;
   if (!valid_ports(t) || !valid_halls(t)) return false;
   if (!name_ok(t->name)) return false;
   for(int i=0;i<STUDIES;i++) if (t->book.best[i]>100) return false;
@@ -318,9 +330,9 @@ static bool valid(State *t) {
         (c->guard && !(c->known&4)) ||
         !finiteV(c->spark,side) || !finiteV(c->tail,side)) return false;
     Impact hit=t->impact[i];
-    if (hit.target>M || hit.cause>GUARDIAN_HIT || hit.pain>10 || hit.lost>30) return false;
+    if (hit.target>M || hit.cause>BURN || hit.pain>10 || hit.lost>30) return false;
     FallSite site=t->lastFall[i];
-    if (site.cause>GUARDIAN_HIT || site.x>=side || site.z>=side || site.y>=H) return false;
+    if (site.cause>BURN || site.x>=side || site.z>=side || site.y>=H) return false;
     Angler a=t->anglers[i];
     if ((unsigned)a.cell>=volume || (unsigned)a.timer>REEL_TICKS+120 ||
         (unsigned)a.fish>99 || (unsigned)a.airUsed>AIR_TICKS) return false;

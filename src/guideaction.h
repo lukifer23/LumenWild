@@ -4,7 +4,8 @@ static void learn_world(void) {
   if (page==CREATE && !occupied) {
     mode=1;
     coach.pending=true;
-    cur=3;
+    newLand=0; // Lessons are written for the four older lands.
+    cur=entries()-1;
   }
 }
 static void guide_action(GuideLink link,int article) {

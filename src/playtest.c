@@ -82,10 +82,10 @@ static int play_session(void *user) {
     press(11); press(0);
     return 0;
   }
-  int keys[] = {0,  12, 12, 12, 0,  4,  14, 1, 2,  14, 1, 6,
+  int keys[] = {0,  12, 12, 12, 12, 0,  4,  14, 1, 2,  14, 1, 6,
                 11, 0,  0,  12, 12, 12, 0,  6, 11, 0,  1, 0};
   for (int i = 0; i < LEN(keys); i++) {
-    if (i == 5) {
+    if (i == 6) {
       SDL_Delay(500);
       // Select a wall, then aim south across the open camp apron.
       for (int j = 0; j < 4; j++) {

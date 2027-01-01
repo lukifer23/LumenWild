@@ -59,7 +59,7 @@ static void *replay(void *arg) {
     // Use Islands from slot 8. Both retries are occupied so X finds 10.
     tap(0); tap(3); SDL_Delay(700);
     tap(2); tap(10); tap(0); // Page forward to empty slot 19
-    tap(14); tap(14); tap(12); tap(12); tap(0); // Dusk Rush to Haven
+    tap(14); tap(14); tap(12); tap(12); tap(12); tap(0); // Dusk Rush to Haven
     SDL_Delay(950);
     tap(6); tap(11); tap(0);
     tap(0); tap(3); SDL_Delay(700);

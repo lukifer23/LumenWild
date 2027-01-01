@@ -6,7 +6,7 @@ static void new_mode(int wanted) {
   assert(!occupied && page==CREATE);
   button(12);
   while (mode!=wanted) button(14);
-  choose_row(3);
+  choose_row(entries()-1);
   assert(page==PLAY && s.mode==wanted && !s.loss);
 }
 static void leave_island(void) {
@@ -76,7 +76,7 @@ static void lifecycle(const char *base) {
   resume_island();
   assert(s.loss && s.tick==3*DAY);
   button(2);
-  assert(page==CREATE && slot!=result && !occupied && mode==3 && seed==seedBefore && cur==3);
+  assert(page==CREATE && slot!=result && !occupied && mode==3 && seed==seedBefore && cur==entries()-1);
   paint(); grab(base,"retry");
   button(0);
   assert(page==PLAY && s.mode==3 && s.seed==seedBefore && !s.loss && s.days==0 && !self()->deaths);

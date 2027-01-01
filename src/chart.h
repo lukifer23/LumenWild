@@ -1,7 +1,7 @@
 #pragma once
 // All selection and bearings stay local. Only a committed pin or a journey
 // is sent to the host. Keep map controls independent of the journal tabs.
-enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, POST_ROUTE=GUEST_ROUTE+LODGERS, PLACES=POST_ROUTE+POSTS };
+enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, POST_ROUTE=GUEST_ROUTE+LODGERS, POST_END=POST_ROUTE+POSTS, KEEPER_PLACE=POST_END, PLACES };
 typedef struct { int x,z; D color; const char *name; } Place;
 _Static_assert(TRACK_PLACE+PLACES<=HOLLOW_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
@@ -80,7 +80,12 @@ static Place fishing_spot(int kind) {
   return pt;
 }
 static Place place(int n) {
-  if(n>=POST_ROUTE && n<PLACES) {
+  if(n==KEEPER_PLACE) {
+    if(!new_land()) return (Place){0};
+    V q=warden_spot(s.land.style);
+    return (Place){fl(q.x),fl(q.z),wardens[s.land.style-EMBERFALL].hue,wardens[s.land.style-EMBERFALL].landmark};
+  }
+  if(n>=POST_ROUTE && n<POST_END) {
     const TrailPost *m=s.posts+(n-POST_ROUTE);
     return m->base ? (Place){m->base&255,(m->base>>8)&255,postHue[m->color],m->name} : (Place){0};
   }
@@ -160,7 +165,8 @@ static bool salt_barrier(int i,WalkGoal *goal) {
 static WalkGoal atlas_goal(int n,Place pt) {
   int y=0,reach=1;
   if((unsigned)n<4) y=s.court[n];
-  else if(n>=POST_ROUTE && n<PLACES) y=s.posts[n-POST_ROUTE].base>>16;
+  else if(n==KEEPER_PLACE) y=fl(warden_spot(s.land.style).y);
+  else if(n>=POST_ROUTE && n<POST_END) y=s.posts[n-POST_ROUTE].base>>16;
   else if(n>=GUEST_ROUTE && n<POST_ROUTE) y=(int)(s.guests[n-GUEST_ROUTE].cot>>16);
   else if(n>=HERD_ROUTE && n<GUEST_ROUTE) y=fl(s.crit[n-HERD_ROUTE].pos.y+.05f);
   else if(n>=FISH_ROUTE && n<HERD_ROUTE) {
@@ -270,7 +276,7 @@ static void change_place(int dir) {
   } else if (selectedPlace>=LANDMARK_ROUTE) selectedPlace=OUTLAND+(selectedPlace-LANDMARK_ROUTE)/TASKS;
   int n=selectedPlace;
   do {
-    int count=LANDMARK_ROUTE+HERD+LODGERS+POSTS;
+    int count=LANDMARK_ROUTE+HERD+LODGERS+POSTS+1;
     n=(n+dir+count)%count;
     selectedPlace=n<LANDMARK_ROUTE ? n : HERD_ROUTE+n-LANDMARK_ROUTE;
   } while (!place(selectedPlace).name);
@@ -439,7 +445,11 @@ static void chart(void) {
   text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : active_hollow(selectedPlace) ? "MOONWING HOLLOW" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
-  if(!marking && selectedPlace>=POST_ROUTE) {
+  if(!marking && selectedPlace==KEEPER_PLACE) {
+    text(161,89,GOLD,1,"%s",wardens[s.land.style-EMBERFALL].name);
+    text(161,104,TEAL,1,"BEACONS %d/3",wicks_lit());
+    text(161,119,s.land.gift[me] ? GOLD : DIM,1,"%s",wardens[s.land.style-EMBERFALL].gift);
+  } else if(!marking && selectedPlace>=POST_ROUTE) {
     const TrailPost *m=s.posts+(selectedPlace-POST_ROUTE);
     text(161,89,GOLD,1,"%s   %s   Y%d",postIcon[m->sign],postWay[m->arrow],(int)(m->base>>16));
     text(161,102,WHITE,1,"Y VIEW ALL POSTS");

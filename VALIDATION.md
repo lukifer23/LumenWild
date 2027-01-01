@@ -4072,3 +4072,50 @@ at 13.9 ms median and 14.3 ms p95. Six ordinary wisps in the same places took
 13.0 and 13.6 ms. High detail with the creatures took 39 ms. No one has yet
 fought them by hand on a Tekko, and co-op fights were not tested between
 two consoles.
+
+## 2026-12-31 · Lumenwild 5.7 · New Shores
+
+Emberfall and Mirefen join World Select with their own ground, hazards,
+landmarks, keepers and gifts. Save format 28 and wire revision 51 add the
+land and each player's gift after the dark creatures' state.
+
+### 5.7 checks
+
+* `landtest.c` builds 48 islands and walks to the keeper, all four courts,
+  the mine and every beacon without crossing magma. It also checks burns,
+  peat, the steam lift, beacon costs, both gifts, drops, World Select,
+  saving, copying and damaged records.
+* Four older-style islands played for 36,000 ticks in total ended with the
+  same state, terrain and random sequence in 5.6 and 5.7.
+* Private copies of all 11 islands from the two handhelds kept their earlier
+  save formats, terrain and clock after a 5.7 save.
+* The Night Book printed a stray code name in the shield hint in 5.6. Fixed.
+
+### 5.7 on two Tekkos
+
+Paint time in milliseconds at range 36, standard detail, mean / p95, from
+[unit A](measurements/tekko-5.7-a.csv) and [unit B](measurements/tekko-5.7-b.csv).
+
+| Scene | A | B |
+| --- | --- | --- |
+| Camp | 10.4 / 11.6 | 10.4 / 12.0 |
+| Night | 11.6 / 13.3 | 11.7 / 13.3 |
+| Village | 12.6 / 14.6 | 12.7 / 14.8 |
+| Storm | 12.9 / 13.8 | 14.2 / 15.0 |
+
+The new lands at the same settings, median / p95:
+
+| View | A | B |
+| --- | --- | --- |
+| Forge hall | 10.1 / 10.3 | 10.1 / 10.4 |
+| Emberfall at night | 11.7 / 12.0 | 11.6 / 12.0 |
+| Foot of the Hollow Oak | 13.8 / 14.2 | 13.7 / 14.1 |
+| Mirefen at night | 11.8 / 12.3 | 11.7 / 12.3 |
+
+Earlier runs of this build reached 17.6 ms p95 in the village. The test
+script was asking the handheld whether it had finished every two seconds,
+and each question cost the game a few milliseconds. The script now waits
+before asking. Figures for 5.6 and older include that cost, so they are not
+directly comparable with these. High detail takes about 40 ms at night.
+No one has yet walked either land by hand on a Tekko, and the new lands were
+not tested between two consoles.

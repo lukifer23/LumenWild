@@ -13,7 +13,7 @@ int main(int argc,char **argv) {
   button(6); assert(page==TITLE && notice[0]);
   button(10); assert(page==CREATE && slot==1 && !occupied && cur==1);
   button(1); assert(page==TITLE && empty_slot(basepath,1));
-  button(10); choose_row(3);
+  button(10); choose_row(entries()-1);
   assert(page==PLAY && !s.mode && tracking==3 && pinnedRecipe==-1);
   button(12); choose_row(MAKE_DRILL); button(2); button(1);
   assert(pinnedRecipe==MAKE_DRILL);
@@ -25,7 +25,7 @@ int main(int argc,char **argv) {
   button(10);
   assert(slot==2 && !occupied && cur==1);
   button(14); assert(mode==1);
-  choose_row(3); assert(page==PLAY && !tracking && pinnedRecipe<0);
+  choose_row(entries()-1); assert(page==PLAY && !tracking && pinnedRecipe<0);
   button(4); button(2); button(1);
   assert(tracking==TRACK_PLACE+CAMP);
   leave_island();
@@ -36,7 +36,7 @@ int main(int argc,char **argv) {
   preview_shot("recent");
   button(0); assert(page==PLAY && tracking==TRACK_PLACE+CAMP && pinnedRecipe<0);
   leave_island();
-  button(0); button(13); choose_row(3);
+  button(0); button(13); choose_row(entries()-1);
   assert(page==PLAY && slot==1 && pinnedRecipe==MAKE_DRILL && !tracking);
   button(12); assert(cur==MAKE_DRILL); button(1);
   leave_island();

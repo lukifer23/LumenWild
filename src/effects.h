@@ -666,8 +666,10 @@ static void hit_sparks(Mob *m) {
 }
 #include "watchfx.h"
 #include "darkfx.h"
+#include "landfx.h"
 static void combat_feedback(bool playing) {
   dark_feedback(playing);
+  land_feedback(playing);
   watch_feedback();
   garden_calls();
   unsigned others=watch_wisps(playing && !sky.active);

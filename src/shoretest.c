@@ -114,7 +114,7 @@ static void test_copy(void) {
   button(3);photo("library-home");button(12);photo("library-wide");
   assert(W==128);
   button(1); assert(page==CREATE);
-  choose_row(3);
+  choose_row(entries()-1);
   assert(page==PLAY && W==128 && !s.far.layout);
   intact();
   leave_island();
@@ -152,7 +152,7 @@ static void test_rules(void) {
   for(int i=0;i<4;i++) {button(12);button(14);}
   assert(draftRules==WORLD_RULES);
   photo("rules");
-  button(2);choose_row(3);
+  button(2);choose_row(entries()-1);
   assert(W==256 && s.far.rules==WORLD_RULES && self()->inv[PICK]);
   for(int i=0;i<N;i++) assert(s.p[i].inv[BOARD]==64 && s.p[i].inv[LAMP]==15);
   leave_island();

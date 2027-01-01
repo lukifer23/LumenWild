@@ -35,6 +35,19 @@ static D terrain_tint(int style,int block) {
   if (block==GRASS && style==PINES) return 0x489372;
   if (block==LEAF && style==WOOD) return 0xe47831;
   if (block==LEAF && style==PINES) return 0x236869;
+  if (style==EMBERFALL) switch (block) {
+    case GRASS: return 0x8e7448;
+    case LEAF: return 0xa8402c;
+    case SAND: return 0x58505f;
+    case DIRT: return 0x6b4438;
+    case SEA: return 0x2b6f8c;
+  } else if (style==MIREFEN) switch (block) {
+    case GRASS: return 0x5f8a4a;
+    case LEAF: return 0x557f4a;
+    case SAND: return 0x9a8a62;
+    case DIRT: return 0x5a4230;
+    case SEA: return 0x2f6a5e;
+  }
   return tint[block];
 }
 #include "railtiles.h"
@@ -89,6 +102,54 @@ static void textures(void) {
             if (x==(y/2+2)%8 || y<2 || r<13) col=r<50 ? 0x21674b : 0x60ad49;
             if ((y==1 && (x==1 || x==6)) || (y==4 && x==3)) col=0xffbe8b;
             break;
+          case ASH:
+            col=r<20 ? 0x544b58 : r<70 ? 0x6d6270 : 0x887d88;
+            if (side!=1 && y%3==2) col=0x4b4350;
+            if (r==33) col=0xe8793a;
+            break;
+          case MAGMA: {
+            // Dark crust plates with bright seams between them.
+            int seam=(x*3+y*5+(x^y))%7;
+            col=seam<2 ? 0xffd75a : seam<4 ? 0xff8a26 : r<40 ? 0xb93a1c : 0xe05a1e;
+            b=256;
+            break;
+          }
+          case FUMAROLE: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=side!=1 ? (r<40 ? 0x4b3c46 : 0x66535c) : min(u,v)==0 ? 0x77646a : min(u,v)==1 ? 0xb9763f : 0x1d1420;
+            if (side==1 && u+v==6) col=0xffa04a;
+            break;
+          }
+          case EMBERSTONE: {
+            int vein=(x+2*y)%5;
+            col=vein==0 ? 0xfff0a8 : vein==1 ? 0xff9a30 : r<45 ? 0x4d3a44 : 0x6a4c4c;
+            b=256;
+            break;
+          }
+          case PEAT:
+            col=r<30 ? 0x33281f : r<72 ? 0x4b3a2c : 0x665039;
+            if (side==1 && (x*5+y*3)%11==0) col=0x6f8a46;
+            if (side!=1 && y<2) col=r<44 ? 0x56703c : 0x42552f;
+            break;
+          case REEDS:
+            col=y<2 && x%3==1 ? 0x8a5a34 : x%2 ? 0x6f8f46 : 0xb2bd68;
+            break;
+          case GLOWCAP: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=side==1 ? (u+v>=5 ? 0xe4fff0 : (x*3+y)%5==0 ? 0xcffff0 : 0x59c9a4) :
+                y<4 ? ((x+y)%4==0 ? 0xd6fff0 : 0x58c7a2) : y==4 ? 0x2c6e62 : u>=2 ? 0xe2e0b6 : 0x8fae8a;
+            b=256;
+            break;
+          }
+          case WICK: case WICK_LIT: {
+            int u=min(x,7-x),v=min(y,7-y);
+            bool on=i==WICK_LIT;
+            D flame=textureStyle==MIREFEN ? 0x6df0bc : 0xff9a35;
+            col=!u || !v ? (u+v<2 ? 0xc99a52 : 0x3a4257) : u==1 || v==1 ? 0x566079 :
+                on ? (u+v>=5 ? 0xfff6cc : flame) : u+v>=5 ? 0x232a3a : 0x2f3850;
+            if (on) b=256;
+            break;
+          }
           case MOUND:
             col=r<30 ? 0x895032 : r<75 ? 0xae7041 : 0xd29350;
             if ((x+2*y)%7==0) col=0x60392e;
@@ -108,6 +169,10 @@ static void textures(void) {
               col=r<17 ? 0x183751 : r<54 ? 0x216267 : 0x49927c;
             if (i==LEAF && textureStyle==KEYS)
               col=r<17 ? 0x176044 : r<54 ? 0x429a4e : 0x91ca41;
+            if (i==LEAF && textureStyle==EMBERFALL)
+              col=r<24 ? 0x4a2a30 : r<60 ? 0x9c3a2a : 0xe2702e;
+            if (i==LEAF && textureStyle==MIREFEN)
+              col=(x&1) && r<50 ? 0x2b4a38 : r<58 ? 0x517a46 : 0x93ab5c;
             if (i == BUSH && r % 4 == 0)
               col = 0xff5053;
             break;
@@ -809,6 +874,7 @@ static void stop_worker(void) {
 }
 #include "models.h"
 #include "darkview.h"
+#include "landview.h"
 #include "dockmodel.h"
 #include "pollinators.h"
 #include "millview.h"
@@ -854,6 +920,7 @@ static void view(Player *p) {
   bell_course_view(p);
   fair_lanterns(p);
   dock_people(p);
+  land_scene(p);
   bell_lights(p);
   meadow_mats(p);
   dark_scene(p);

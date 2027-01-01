@@ -637,7 +637,7 @@ static void keeper(const char *base) {
   slot=1;
   button(0); button(10);
   assert(page==CREATE && !occupied && slot==10);
-  choose_row(3);
+  choose_row(entries()-1);
   complete_island(base);
   resume_island();
   assert(self()->fly && s.seals==3 && !self()->inv[BOARD]);

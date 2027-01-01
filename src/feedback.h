@@ -5,7 +5,7 @@ static bool fight_target(int j) {
   return j>=0 && !fern(j) && !companion(j) && s.crit[j].kind<=2 && visible_mob(s.crit+j);
 }
 static const char *cause_tip[]={"","USE BOOTS OR GLIDE WITH A","HOLD A TO SWIM UP BEFORE AIR RUNS OUT",
-  "Y EATS PIES THEN FRUIT OR BERRIES","R2 ATTACK   LANTERNS WARD OFF WISPS","DODGE THE FLASH THEN STRIKE"};
+  "Y EATS PIES THEN FRUIT OR BERRIES","R2 ATTACK   LANTERNS WARD OFF WISPS","DODGE THE FLASH THEN STRIKE","KEEP MOVING OVER MAGMA OR BUILD ACROSS"};
 static void respawn_card(Player *p) {
   Impact h=s.impact[me];
   bool cot=p->homeX!=64 || p->homeY!=18 || p->homeZ!=66;

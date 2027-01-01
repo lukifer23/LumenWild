@@ -1,7 +1,8 @@
 #pragma once
 // Adjacent seeds cycle between four terrains. All keep a flat central
 // approach to the villages, the mine entrance and the first campsite.
-enum { VALE, KEYS, PINES, WOOD };
+enum { VALE, KEYS, PINES, WOOD, EMBERFALL, MIREFEN, LANDS };
+enum { PEAK_X=74, PEAK_Z=17 };
 // A file may have been resaved many times after its island was made.
 // Use its surviving landmark records to identify the starting layout.
 static D home_projects(const State *t) {
@@ -25,13 +26,13 @@ static bool valid_trails(const State *t) {
 }
 static int landform(D seed) { return (seed+3u)%4; }
 static int terrain_style(const State *state) {
+  if (state->land.style) return state->land.style;
   return state->court[0] && !state->trails ? landform(state->seed) : VALE;
 }
-static const char *island_name(D seed) {
-  const char *names[]={"LANTERN VALE","TIDE KEYS","CLOUDPINE","COPPERWOOD"};
-  return names[landform(seed)];
-}
+static const char *const landNames[LANDS]={"LANTERN VALE","TIDE KEYS","CLOUDPINE","COPPERWOOD","EMBERFALL","MIREFEN"};
+static const char *island_name(D seed) { return landNames[landform(seed)]; }
 static const char *home_name(const State *t) {
+  if (t->land.style) return landNames[t->land.style];
   return t->trails || !t->court[0] ? "CLASSIC VALE" : island_name(t->seed);
 }
 static int elevation(int style,int x,int z,int edge,float a,float b) {
@@ -46,6 +47,18 @@ static int elevation(int style,int x,int z,int edge,float a,float b) {
   } else if (style==WOOD) {
     // A gently rolling, densely wooded interior with long sandy beaches.
     h+=band*limit((edge-2)*.12f,0,1)*(18+3*b-h)*.56f;
+  } else if (style==EMBERFALL) {
+    // Broken basalt ridges under one tall cone with a sunken crater.
+    h+=band*limit((edge-3)*.12f,0,1)*(1+9*fabsf(2*b-1));
+    float r=hypotf(x-PEAK_X,z-PEAK_Z);
+    if (r<5.6f) return 32;
+    if (r<21) h=fmaxf(h,fminf(13+2.4f*edge,38-fmaxf(0,r-9)*1.65f+(r>10 ? 2*b-1 : 0)));
+    return (int)limit(h,5,38);
+  } else if (style==MIREFEN) {
+    // Low hummocks barely clear the water. A round mere fills the north.
+    h+=band*(15.2f+5*(a-.5f)+4*(b-.5f)-fmaxf(0,7-edge)*.9f-h);
+    float r=hypotf(x-PEAK_X,z-PEAK_Z-1);
+    if (r<19) h=fminf(h,12+fmaxf(0,r-14)*.8f);
   }
   return (int)limit(h,5,33);
 }
@@ -54,6 +67,30 @@ static void branch(int x,int y,int z,int m) {
 }
 static void cedar(int style,int x,int y,int z,int surface,D shape) {
   int tall=4+(shape/97)%3;
+  if (style==EMBERFALL) {
+    // Scorched pines keep a thin, lopsided crown on a long bare trunk.
+    tall++;
+    for (int a=-1;a<=1;a++) for (int b=-1;b<=1;b++)
+      if (!(a && b) || ((shape>>(a+b+4))&1)) branch(x+a,y+tall-1,z+b,LEAF);
+    branch(x,y+tall,z,LEAF);
+    int side=shape&1 ? 1 : -1;
+    branch(x+side,y+tall-3,z,LOG);branch(x+2*side,y+tall-3,z,LEAF);branch(x+side,y+tall-2,z,LEAF);
+    for (int j=0;j<tall;j++) put(x,y+j,z,LOG);
+    return;
+  }
+  if (style==MIREFEN) {
+    // Willows. Long strands hang from the rim of a flat crown.
+    for (int a=-2;a<=2;a++) for (int b=-2;b<=2;b++) {
+      int d=abs(a)+abs(b);
+      if (d==4) continue;
+      branch(x+a,y+tall,z+b,LEAF);
+      if (d<2) branch(x+a,y+tall+1,z+b,LEAF);
+      if (d>=2) for (int j=1+(int)((shape>>(5+a+2*b+6))&1)*2;j>0;j--)
+        if (d==3 || j==1) branch(x+a,y+tall-j,z+b,LEAF);
+    }
+    for (int j=0;j<=tall;j++) put(x,y+j,z,LOG);
+    return;
+  }
   if (style==PINES || surface==SNOW) {
     // Two tiers and a narrow snow cap, seen above the road lanterns.
     tall++;

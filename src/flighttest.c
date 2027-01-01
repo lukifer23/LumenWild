@@ -106,12 +106,12 @@ static void timed_courses(void) {
 }
 static void home_route(void) {
   front();
-  button(10); choose_row(3);
+  button(10); choose_row(entries()-1);
   assert(savefile[0] && page==PLAY);
   button(4); button(13); button(3);
   assert(page==MAP && !sky.active);
   button(1); leave_island();
-  button(10); button(14); button(14); choose_row(3);
+  button(10); button(14); button(14); choose_row(entries()-1);
   assert(page==PLAY && s.mode==2 && slot==2);
   Player *p=self();
   V pos=p->pos;

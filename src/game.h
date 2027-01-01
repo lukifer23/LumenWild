@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.6"
+#define LUMENWILD_VERSION "5.7"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"
@@ -123,6 +123,7 @@ static void rain(Player *cam) {
 #include "kitmenu.h"
 #include "shortcutview.h"
 static void tools_panel(void);
+static void warden_panel(D beat);
 static void paint(void) {
   houseBeat.live=false;
   if(kitDesk.open) { kit_panel();return; }
@@ -170,6 +171,7 @@ static void paint(void) {
   if (page==PAD) { pad_panel(); return; }
   if (page==CAMP_TOOLS) { tools_panel();return; }
   if (page==NIGHT_BOOK) { night_panel(liveEffects ? millis() : s.tick*33u);return; }
+  if (page==KEEPER_PAGE) { warden_panel(liveEffects ? (millis()%2880000)/33 : s.tick);return; }
   if (page==ISLANDS) { island_library(); return; }
   if (page==MAP && !cur) { chart(); return; }
   poseFraction=page==PLAY && liveEffects && !rawCamera ? limit(renderFraction,0,1) : 1;
@@ -269,7 +271,7 @@ static void paint(void) {
       if (liveEffects) { fishing_scene(&cam); grazer_scene(&cam); }
       draw_motes(&cam);
       if (draftMode && !s.loss && !down(me)) draft_scene(&cam);
-      else if (!sky.active && !mirror_trial() && (builder.on || guide_aim(self())<0)) preview(&cam);
+      else if (!sky.active && !mirror_trial() && (builder.on || (guide_aim(self())<0 && !warden_aim(self())))) preview(&cam);
       if (wide) set_projection(normalFocal);
       if (!sky.active && !external && !down(me) && !wide) {
         if(page==PLAY && !s.loss) wave_wake();
@@ -462,7 +464,7 @@ static void escapePlay(void) {
   }
   if (page==PLAY && (s.loss || down(me))) return;
   if (page == PLAY || page == BOOK || page == BAG || page == VAULT ||
-      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==MOON_BOARD || page==NIGHT_BOOK || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
+      page == MAP || page==GEAR || page==CHARMS || page==STYLE || page==TALK || page==GUARDIANS || page==FIELD_LENS || page==TIDE_LOG || page==COVE_LOG || page==MOON_BOARD || page==NIGHT_BOOK || page==KEEPER_PAGE || page==POST_DESK || (page==NAME_ENTRY && entry.origin==POST_DESK) || page==COMPANIONS || page==OUTINGS || page==COOKBOOK)
     openpage(PAUSED);
 }
 // On the GA36 the power key toggles the panel backlight. It does not
@@ -545,6 +547,7 @@ static void interact(void) {
   int i=focus.target;
   switch (focus.action) {
   case Y_PILOT: port_open(i,false); break;
+  case Y_KEEPER: warden_open(); break;
   case Y_TRADE:
     speaker=i;
     openpage(TALK);
@@ -575,6 +578,7 @@ static void interact(void) {
 static void button(int b) {
   if (page==CAMP_TOOLS) { tools_button(b);return; }
   if (page==NIGHT_BOOK) { night_button(b);return; }
+  if (page==KEEPER_PAGE) { warden_button(b);return; }
   if (page==TITLE && b==9) { learn_world();return; }
   if (page==HELP && indexCursor<0 && b==3) {
     GuideLink link=guide_link(cur);
@@ -603,7 +607,7 @@ static void button(int b) {
   if(page==MOON_BOARD) { moon_button(b);return; }
   if(page==POST_DESK) { sign_button(b);return; }
   if(page==MAP && !cur && !marking && !mineMap && b==3 && !s.loss && !down(me) &&
-     selectedPlace>=POST_ROUTE && selectedPlace<PLACES) {
+     selectedPlace>=POST_ROUTE && selectedPlace<POST_END) {
     post_directory(selectedPlace-POST_ROUTE);return;
   }
   if(page==COVE_LOG) { covelog_button(b);return; }
@@ -1412,7 +1416,7 @@ static int game(int argc, char **argv) {
         c.slot=-1;
       }
       if (c.bits&USE) c.bits&=~DIG;
-      bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0;
+      bool hit = page == PLAY && !aloft(me) && (c.bits & DIG) && guide_aim(p)<0 && !warden_aim(p);
       Hit target=hit ? aim(p) : (Hit){.k=-1};
       if(hit && guest_in_view(p,target)>=0) hit=false;
       int creature=hit ? attack_target(p,target) : -1;

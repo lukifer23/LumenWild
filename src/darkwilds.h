@@ -46,7 +46,7 @@ static bool shielded(Player *p,int i) {
 static bool glance(Player *p,int i) {
   if(!shielded(p,i)) return false;
   s.wild.clang[i]=10;
-  msg(p,"SHIELD   FOE_HIT FROM BEHIND OR AFTER ITS SWING");
+  msg(p,"SHIELD   HIT FROM BEHIND OR AFTER ITS SWING");
   return true;
 }
 static bool reward_foe(Player *p,Mob *m) {

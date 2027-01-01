@@ -76,7 +76,7 @@ int main(int argc,char **argv) {
   strcpy(basepath,argv[1]);setbuf(stdout,NULL);
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures();front();seed=3426;
-  button(10);button(14);choose_row(3);shots=1;
+  button(10);button(14);choose_row(entries()-1);shots=1;
   button(4);button(7);button(13);
   assert(page==CROSSINGS && !ticket);button(3);
   int record=course(0,true);

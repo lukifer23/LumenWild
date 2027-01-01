@@ -64,12 +64,12 @@ int main(int argc,char **argv) {
   assert(savegame());
   D changed=s.tick;
   closeworld();
-  choose_row(3);
+  choose_row(entries()-1);
   assert(page==CREATE && cur==0 && notice[0] && info.tick==changed && lockfd<0);
-  choose_row(3);
+  choose_row(entries()-1);
   assert(page==PLAY && s.tick==changed);
   leave_island();
-  slot=4; openpage(CREATE); choose_row(3); button(2);
+  slot=4; openpage(CREATE); choose_row(entries()-1); button(2);
   assert(page==TITLE && notice[0]);
   assert(openworld(basepath,4,0,0)==1 && s.loss);
   closeworld();

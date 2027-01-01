@@ -71,6 +71,8 @@ static void restore_route(bool fresh) {
   pinnedRecipe=-1;
   kitPin=(BuildPin){0};
   tracking=!s.won && !s.loss && (s.mode==0 || s.mode==3) ? 3 : 0;
+  // A new land opens with a lit trail to its keeper.
+  if (fresh && new_land()) tracking=TRACK_PLACE+KEEPER_PLACE;
   if (fresh || slot<1 || slot>SLOTS) return;
   Notebook book;
   if (!read_notebook(&book)) return;

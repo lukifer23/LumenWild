@@ -13,10 +13,14 @@ static struct {
 static int cover_kind(int ground,D r,int style) {
   int n=r%100;
   if(ground==GRASS) {
+    if(style==EMBERFALL) return n<13 ? TUFT : n<20 ? DRY_TWIG : -1;
+    if(style==MIREFEN) return n<32 ? TUFT : n<46 ? FERN_LEAF : n<49 ? FLOWER : -1;
     if(style==WOOD) return n<17 ? TUFT : n<29 ? FERN_LEAF : n<32 ? FLOWER : -1;
     if(style==PINES) return n<20 ? TUFT : n<27 ? FERN_LEAF : n<30 ? FLOWER : -1;
     return n<25 ? TUFT : n<32 ? FLOWER : -1;
   }
+  if(ground==ASH) return n<9 ? DRY_TWIG : -1;
+  if(ground==PEAT) return n<20 ? TUFT : n<26 ? FERN_LEAF : -1;
   if(ground==SNOW) return n<6 ? DRY_TWIG : -1;
   if(ground==SAND) return n<5 ? SHELL : n<8 ? TUFT : -1;
   return -1;
@@ -105,6 +109,8 @@ static void draw_cover(Player *cam) {
     #define SPREAD(n) ((int)((r>>(n))&15)-7.5f)
     D low=textureStyle==WOOD ? 0x5c4624 : textureStyle==PINES ? 0x1f4f42 : 0x2b6230;
     D top=textureStyle==WOOD ? 0xe8c25a : textureStyle==PINES ? 0x79bd8c : 0xb4ea74;
+    if(textureStyle==EMBERFALL) { low=0x4a3428;top=0xc79a50; }
+    if(textureStyle==MIREFEN) { low=0x24402c;top=0x9cb45e; }
     switch(q.kind) {
       case TUFT: {
         if(at(q.x,q.y-1,q.z)==SAND) { low=0x8d8446;top=0xdcd483; }

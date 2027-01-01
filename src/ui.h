@@ -20,7 +20,7 @@ enum {
   FAILSAVE,
   COPY_SLOT,
   PLANS,
-  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD, CAMP_TOOLS, NIGHT_BOOK
+  ISLANDS, GEAR, TALK, PAD, STYLE, SKY_MAP, CREW, MAP_SETUP, CROSSINGS, LOST_LINK, CHARMS, PALETTE, WAYGATES, REST, GUARDIANS, FIELD_LENS, NAME_ENTRY, PORT_LOG, MY_PLANS, TIDE_LOG, COMPANIONS, OUTINGS, RAIL_BOOK, COOKBOOK, NEW_TRAILS, BELTS, STUDIO, GUESTBOOK, COURSE_CARD, COVE_LOG, POST_DESK, MOON_BOARD, CAMP_TOOLS, NIGHT_BOOK, KEEPER_PAGE
 };
 #include "musicdesk.h"
 static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABLE", "DOOR",
@@ -97,7 +97,7 @@ static bool keeper_available(void);
 static void reset_flight(void);
 static void resume_combat(void);
 static void restore_route(bool fresh);
-static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE","GUARDIAN"};
+static const char *cause_name[]={"","HARD LANDING","OUT OF AIR","STARVATION","WISP STRIKE","GUARDIAN","BURNED"};
 enum { FPS_NATIVE, FPS_HALF, FPS_COUNT };
 static int frameRate=FPS_NATIVE;
 static bool filtered, invertLook, rawCamera, manualAim, toggleSprint;
@@ -109,6 +109,7 @@ static int page, cur, returnto, slot = 1, mode, guest = 1, hosting, freeze,
                                 addr[] = {192, 168, 36, 1};
 static char basepath[600], notice[44];
 static D seed = 1701;
+static const char *land_title(D key) { return newLand ? landNames[newLand] : island_name(key); }
 static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
@@ -216,7 +217,7 @@ static int entries(void) {
   case TITLE:
     return LEN(title);
   case CREATE:
-    return 4;
+    return occupied ? 4 : 5;
   case PAUSED:
     return client ? 6 : 7;
   case BAG:
@@ -264,7 +265,7 @@ static void front(void) {
 static void finish_rush(bool retry) {
   if (!client && dirty && !savegame()) { openpage(FAILSAVE); return; }
   D original=s.seed;
-  int layout=s.far.layout,rules=s.far.rules;
+  int layout=s.far.layout,rules=s.far.rules,land=s.land.style;
   bool local=!client;
   front();
   if (!retry || !local) return;
@@ -275,8 +276,9 @@ static void finish_rush(bool retry) {
     seed=original;
     newLayout=layout;
     newRules=rules;
+    newLand=land;
     openpage(CREATE);
-    cur=3;
+    cur=entries()-1;
     warn("RETRY SAME SEED - RESULT KEPT");
     return;
   }
@@ -640,7 +642,13 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
         mode = (mode + a + 4) % 4;
       if (cur == 2)
         seed = ok ? hash(millis()) % 999999 : (seed + a + 1000000) % 1000000;
-      if (cur == 3 && ok)
+      if (!occupied && cur == 3) {
+        // The four older lands follow the seed, so choosing one moves it.
+        int land=((newLand ? newLand : landform(seed))+a+LANDS)%LANDS;
+        newLand=land<EMBERFALL ? 0 : land;
+        if (!newLand) seed=seed/4*4+(land+1)%4;
+      }
+      if (cur == entries()-1 && ok)
         launch();
     }
     return;
@@ -962,6 +970,13 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   }
   int pilot=use.action==Y_PILOT ? use.target : -1;
   if (showAction && use.action==Y_SHELL) shell_prompt(p,use.target,cursor.y>=135 ? closeY : 158);
+  else if(use.action==Y_KEEPER) {
+    char line[44];
+    int n=wicks_lit();
+    snprintf(line,sizeof line,"%s   Y TALK   %s",wardens[s.land.style-EMBERFALL].name,
+             n<WICKS ? "THREE COLD BEACONS" : s.land.gift[me] ? "THE FIRES HOLD" : "YOUR GIFT IS READY");
+    caption(speaker_row(cam,warden_spot(s.land.style),closeY),GOLD,line);
+  }
   else if(use.action==Y_MOON) {
     int id=use.target;
     char line[50];
@@ -1059,6 +1074,18 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
         label=!locked_court(i) ? "L2 TAKE SKY SEAL" : i==ECHO ? "RING THE THREE NOTES FIRST" :
           i==WEIR && deck_count()!=3 ? "BUILD THE THREE PLANK BRIDGE" : "LOCKED - RING THE PINK BELL";
       }
+      char beacon[36];
+      if (a==WICK || a==WICK_LIT) {
+        int i=wick_at(h.k);
+        label="BEACON LIT";
+        if (i>=0 && a==WICK) {
+          snprintf(beacon,sizeof beacon,"L2 LIGHT   %d %s",wick_fee(i)->count,names[wick_fee(i)->item]);
+          label=beacon;
+        }
+      }
+      if (a==MAGMA) label="MAGMA   BUILD OVER IT TO CROSS";
+      if (a==FUMAROLE) label=breathing() ? "STEP IN   THE STEAM LIFTS YOU" : "WAIT FOR THE STEAM";
+      if (a==EMBERSTONE) label="R2 MINE FOR 2 LANTERNS";
       if (rune(a)) label=a==AWAKENED ? "BELL LIT" : a==RUNE ? "L2 RING STAR BELL" :
           a==CHORD1 ? "L2 RING ONE" : a==CHORD2 ? "L2 RING TWO" : "L2 RING THREE";
       if (a==RUNE) {

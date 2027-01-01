@@ -116,8 +116,8 @@ static void duel_frame(double hz) {
     case 3:assert(mode==1);tap(2);break;
     case 4:assert(page==MAP_SETUP && draftLayout);if(!pause_pad("00-map"))return;tap(2);break;
     case 5:assert(page==CREATE && cur==1 && newLayout);tap(12);break;
-    case 6:tap(12);break;
-    case 7:assert(cur==3);tap(0);break;
+    case 6:tap(12);tap(12);break;
+    case 7:assert(cur==4);tap(0);break;
     case 8:assert(page==PLAY && s.far.layout && s.hollow.built && !wings(&s));tap(4);break;
     case 9:assert(page==MAP);tap(7);break;
     case 10:assert(page==CROSSINGS);

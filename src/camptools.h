@@ -17,6 +17,7 @@ static const struct {
 };
 static int campRow;
 #include "nightbook.h"
+#include "landpage.h"
 static int first_tool(void) { return client || listenfd>=0 ? 2 : 0; }
 static bool tools_available(void) {
   return !training && !sky.active && !aloft(me) && !riding(me) && !down(me) && !s.loss;

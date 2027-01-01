@@ -135,7 +135,7 @@ int main(int argc,char **argv) {
   strcpy(basepath,argv[1]);setbuf(stdout,NULL);
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures();front();seed=9324;
-  button(10);button(14);choose_row(3);
+  button(10);button(14);choose_row(entries()-1);
   assert(s.mode==1 && s.far.layout==1);
   for(island=0;island<3;island++) complete_trip();
   button(4);button(7);while (ticket) button(14);

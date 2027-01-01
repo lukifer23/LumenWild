@@ -80,7 +80,8 @@ enum {
   SUN_N, SUN_E, SUN_S, SUN_W, BEND_N, BEND_E, BEND_S, BEND_W,
   SENSOR, SENSOR_ON, SENSOR_WAIT,
   LIGHT_CACHE, EMPTY_CACHE, SPRING_MAT, RUN_BELL, RUN_CLOCK, TIDAL_PLANK,
-  MOON_PATH, MOON_WALL, MOON_STAR, MOON_FLOWER, MOON_STOP, MOON_LAMP, MOON_RIM, MATERIALS
+  MOON_PATH, MOON_WALL, MOON_STAR, MOON_FLOWER, MOON_STOP, MOON_LAMP, MOON_RIM,
+  ASH, MAGMA, FUMAROLE, EMBERSTONE, PEAT, REEDS, GLOWCAP, WICK, WICK_LIT, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -95,7 +96,8 @@ static const char *names[] = {
     "CEDAR RAIL","SUN RAIL","BELL STOP",
     "SUN LAMP","SUN LAMP","SUN LAMP","SUN LAMP","PRISM","PRISM","PRISM","PRISM",
     "RECEIVER","LIT RECEIVER","RECEIVER","LIGHT CACHE","OPEN CACHE","SPRING MAT","BELL TILE","RUN CLOCK","TIDAL DECK",
-    "MOON GLASS","GROTTO STONE","STAR NEST","PETAL","SLATE","MOON LAMP","MOON ARCH"};
+    "MOON GLASS","GROTTO STONE","STAR NEST","PETAL","SLATE","MOON LAMP","MOON ARCH",
+    "ASH","MAGMA","STEAM VENT","EMBERSTONE","PEAT","REEDS","GLOWCAP","COLD BEACON","LIT BEACON"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
@@ -106,7 +108,8 @@ static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
     0xc28b58,0x46cfd1,0xf2b442,
     0xffbd47,0xffbd47,0xffbd47,0xffbd47,0x85e8f7,0x85e8f7,0x85e8f7,0x85e8f7,
     0x9559a2,0x68fff5,0xb888a9,0xf8ae43,0x467981,0xff8065,0xffd34b,0x52dada,0x458c96,
-    0x407389,0x42365b,0xffb643,0xf598bb,0x394057,0x74efdc,0x975577};
+    0x407389,0x42365b,0xffb643,0xf598bb,0x394057,0x74efdc,0x975577,
+    0x675c66,0xff7a24,0x5b4a54,0xff9a3c,0x4b3a2c,0x93a657,0x7fe8c0,0x59627a,0xffd27a};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
 static bool moon_tile(int m) { return m>=MOON_PATH && m<=MOON_RIM; }
 static bool track_block(int m) { return m>=SPRING_MAT && m<=TIDAL_PLANK; }
@@ -197,9 +200,9 @@ static int at(int x, int y, int z) {
   return inside(x, y, z) ? world[idx(x, y, z)] : y >= H ? AIR : ROOT;
 }
 static int get(V q) { return at(fl(q.x), fl(q.y), fl(q.z)); }
-static bool solid(int a) {
-  return !open_door(a) && a != AIR && a != SEA && a != STEPS && a != SPROUT && a != BLOOM;
-}
+// Every collision, ray and footstep asks this, so it is one load.
+static const U passable[256]={[AIR]=1,[SEA]=1,[STEPS]=1,[SPROUT]=1,[BLOOM]=1,[REEDS]=1,[OPEN_DOOR]=1,[OPEN_TOP]=1};
+static inline bool solid(int a) { return !passable[(U)a]; }
 static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
   {
@@ -254,7 +257,7 @@ enum { AIR_TICKS=360, REEL_TICKS=45 };
 typedef struct {
   int cell, timer, fish, airUsed;
 } Angler;
-enum { UNHURT, FALL, DROWN, HUNGER, WISP, GUARDIAN_HIT };
+enum { UNHURT, FALL, DROWN, HUNGER, WISP, GUARDIAN_HIT, BURN };
 typedef struct {
   D hitTick,hurtTick;
   U target,cause,pain,lost;
@@ -511,6 +514,9 @@ typedef struct {
   U trophy[N][BREEDS-1];
   Glob glob[GLOBS];
 } Wilds;
+// The two lands chosen by hand. A zero style keeps the four seed lands
+// and the whole record empty, so their saves never change.
+typedef struct { U style,spare[3]; U gift[N],burn[N]; } Land;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -550,6 +556,7 @@ typedef struct {
   TrailPost posts[POSTS];
   Hollows hollow;
   Wilds wild;
+  Land land;
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
@@ -740,6 +747,7 @@ static void first(Player *p) {
 #include "parcels.h"
 #include "landforms.h"
 #include "sunhalls.h"
+#include "newlands.h"
 // The copy screen can reconstruct the untouched rock without replacing
 // a running world, changing the active stride or advancing its RNG.
 // The caller supplies a zero-filled home-sized volume.
@@ -755,7 +763,8 @@ static void geology(U *blocks,int *levels,D seed,int style,D *seq) {
       if (abs(x - 64) <= 4 && abs(z - 64) <= 4)
         h = 18;
       if (levels) levels[x+z*side]=h;
-      int surface = h >= 23            ? SNOW
+      int surface = style>=EMBERFALL ? land_surface(style,x,z,h,seed)
+                    : h >= 23            ? SNOW
                     : h <= 15          ? SAND
                     : x > 82 && z > 72 ? ROSE
                                        : GRASS;
@@ -766,6 +775,7 @@ static void geology(U *blocks,int *levels,D seed,int style,D *seq) {
                 : y == h - 1             ? surface
                 : y >= h - 3             ? DIRT
                 : r % 55 == 0 && y <= 12 ? STAR
+                : style==EMBERFALL && y>=5 && r%37==1 ? EMBERSTONE
                 : r % 23 == 0            ? COPPER
                 : y < 5                  ? CHAR
                                          : ROCK;
@@ -791,10 +801,15 @@ static void geology(U *blocks,int *levels,D seed,int style,D *seq) {
       y = limit(y + (int)(advance_random(seq) % 9) * .1f - .49f, 4, 23);
     }
   }
+  // Molten rock has settled into the deepest tunnels under Emberfall.
+  if (style==EMBERFALL) for (int y=2;y<4;y++) for (int c=0;c<side*side;c++)
+    if (blocks[c+y*side*side]==AIR) blocks[c+y*side*side]=MAGMA;
 }
 static void settle_wildlife(void);
 static void new_line(void);
-static void generate_world(D seed,int mode,bool line) {
+// World Select's choice. Practice courses and fixtures always pass zero.
+static int newLand;
+static void raise_world(D seed,int mode,bool line,int land) {
   W=HOME_SIDE;
   memset(&s, 0, sizeof s);
   memset(world, 0, SZ);
@@ -802,7 +817,8 @@ static void generate_world(D seed,int mode,bool line) {
   s.mode = mode;
   s.rng = s.seed = seed;
   s.tick = 1100;
-  int style=landform(seed);
+  s.land.style=land;
+  int style=land ? land : landform(seed);
   geology(world,ground,seed,style,&s.rng);
   U sapling[HOME_SIDE*HOME_SIDE]={0};
   for (int z = 3; z < W - 3; z++)
@@ -814,12 +830,13 @@ static void generate_world(D seed,int mode,bool line) {
       D hsh = noise(x, z, seed + 19);
       // Keep low, easily harvested starter cedars on the camp terrace.
       bool camp=max(abs(x-64),abs(z-64))<=10;
-      int spacing=camp ? 39 : style==WOOD ? 25 : style==PINES ? 32 : 39;
+      int spacing=camp ? 39 : style==WOOD ? 25 : style==PINES ? 32 : style==EMBERFALL ? 47 : style==MIREFEN ? 21 : 39;
       if (hsh % spacing == 0) {
         if (camp) cedar(VALE,x,h,z,m,0);
         else sapling[x+z*W]=m;
       } else if (hsh % 46 == 0)
         put(x, h, z, BUSH);
+      else if (style==MIREFEN && !camp) marsh_plant(x,h,z,hsh);
     }
   // During this pass skyline records only columns used by landmarks.
   // The completed terrain gets its full height map below.
@@ -830,6 +847,7 @@ static void generate_world(D seed,int mode,bool line) {
   lagoon(&site);
   grove(&site);
   seal_roads(&site);
+  if (land) raise_landmark(&site,land);
   for (int i=0;i<4;i++) build_court(&site,i,false);
   for (int i=0;i<4;i++) waystation(&site,i);
   carve_roosts(&site,true);
@@ -882,7 +900,8 @@ static void generate_world(D seed,int mode,bool line) {
 }
 // Practice courses, menu scenes and legacy fixtures use the same
 // geography without adding the protected route or upgrading the save.
-static void generate(D seed,int mode) { generate_world(seed,mode,false); }
+static void generate_world(D seed,int mode,bool line) { raise_world(seed,mode,line,line ? newLand : 0); }
+static void generate(D seed,int mode) { raise_world(seed,mode,false,0); }
 typedef struct {
   int k, prev, side;
   float t;
@@ -922,7 +941,10 @@ static const U optics[MATERIALS]={
   [CHORD1]=FULLBRIGHT,[CHORD2]=FULLBRIGHT,[CHORD3]=FULLBRIGHT,
   [LAMP]=FULLBRIGHT|LIGHT_SOURCE,[BEAM]=FULLBRIGHT|LIGHT_SOURCE,
   [AWAKENED]=FULLBRIGHT|LIGHT_SOURCE,[BAKING]=FULLBRIGHT|LIGHT_SOURCE,
-  [BROWNING]=FULLBRIGHT|LIGHT_SOURCE,[READY]=FULLBRIGHT
+  [BROWNING]=FULLBRIGHT|LIGHT_SOURCE,[READY]=FULLBRIGHT,
+  // A lake of magma glows, but only a few chosen stones cast light.
+  [MAGMA]=FULLBRIGHT,[EMBERSTONE]=FULLBRIGHT|LIGHT_SOURCE,[REEDS]=CUTOUT,
+  [GLOWCAP]=FULLBRIGHT|LIGHT_SOURCE,[WICK_LIT]=FULLBRIGHT|LIGHT_SOURCE
 };
 static bool opaque_texel(int h,int side,V point) {
   int u=(int)((side==0 ? point.z : point.x)*8)&7;

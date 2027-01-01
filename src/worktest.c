@@ -26,7 +26,7 @@ static void place_plan(int shape) {
 }
 static void fresh_island(void) {
   seed=11790;
-  button(10); button(14); choose_row(3);
+  button(10); button(14); choose_row(entries()-1);
   assert(page==PLAY && s.mode==1 && s.seed==11790);
   walk_to(60.5f,65.5f);
   harvest(59,21,65,.5f);

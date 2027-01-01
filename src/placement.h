@@ -86,6 +86,7 @@ static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
     return m->kind==MOTH ? "MOTH IN THE WAY" : fern(j) ? "FERN IN THE WAY" :
            m->kind==1 ? "GRAZER IN THE WAY" : m->kind==2 ? "WISP IN THE WAY" : "TRADER IN THE WAY";
   }
+  if (new_land() && in_volume(warden_spot(s.land.style),wardenBody,x,y,z,xmax,ymax,zmax)) return "KEEPER IN THE WAY";
   if (harbors() && y<=17 && ymax>=16)
     for (int i=0;i<LEN(s.cloud.guide);i++) {
       Mob *m=s.cloud.guide+i;

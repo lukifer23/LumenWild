@@ -26,7 +26,7 @@ static void make_recipe(int id) {
 static void resume_island(void) {
   button(0);
   assert(page==CREATE && occupied==1);
-  choose_row(3);
+  choose_row(entries()-1);
   assert(page==PLAY && !badmain);
 }
 static void checkpoint(void) {
@@ -168,7 +168,7 @@ static void expedition(const char *base) {
   button(10);
   assert(page==CREATE && slot==10 && !occupied);
   paint(); grab(base,"new-world");
-  choose_row(3);
+  choose_row(entries()-1);
   assert(page==PLAY && !s.mode && s.seed==1701 && !s.seals && !badges());
   complete_island(base);
   button(0); button(2);

@@ -30,7 +30,7 @@ int main(int argc,char **argv) {
   for(int i=0;i<LESSON_COUNT;i++) {
     assert(strlen(lessons[i].action)<=42 && strlen(lessons[i].hint)<=42);
   }
-  button(9);assert(page==CREATE && !occupied && cur==3 && mode==1);
+  button(9);assert(page==CREATE && !occupied && cur==entries()-1 && mode==1);
   frame("learn");button(1);assert(!coach.pending);
   button(9);button(0);assert(page==PLAY && coach.active);
   freeze=0;

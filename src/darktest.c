@@ -191,7 +191,7 @@ static void copies(const char *base) {
   strcpy(basepath,base);
   assert(!open_snapshot(basepath,1,0,1701,0,0,true));
   Player *p=self();p->inv[STAR]=7;
-  assert(savegame() && committedHeader.magic<MAGIC);
+  assert(savegame() && committedHeader.magic<DARK_MAGIC);
   D sum=committedHeader.sum,land=digest(world,volume_of(&s));
   closeworld();
   slot=1;openpage(CREATE);slotinfo();
@@ -204,7 +204,7 @@ static void copies(const char *base) {
   button(0);assert(page==CREATE && slot==dest);
   assert(openworld(basepath,1,0,0)==1 && committedHeader.sum==sum && !s.wild.rules);
   closeworld();
-  assert(openworld(basepath,dest,0,0)==1 && committedHeader.magic==MAGIC && s.wild.rules==(DARK_READY|DARK_WILDS));
+  assert(openworld(basepath,dest,0,0)==1 && committedHeader.magic==DARK_MAGIC && s.wild.rules==(DARK_READY|DARK_WILDS));
   assert(digest(world,volume_of(&s))==land && self()->inv[STAR]==7);
   s.days=4;s.wild.trophy[0][2]=3;
   assert(savegame());closeworld();

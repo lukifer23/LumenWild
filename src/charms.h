@@ -52,6 +52,7 @@ static void land_blow(Player *p,int j,int points,int push,float angle) {
   }
   if (m->kind==2 && !guardian_id(j)) {
     if (glance(p,j)) return;
+    if (gifted(p-s.p,EMBERFALL)) points++;
     if (s.wild.breed[j]==BRUTE) push=0;
   }
   Impact *hit=&s.impact[p-s.p];

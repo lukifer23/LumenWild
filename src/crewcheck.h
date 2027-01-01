@@ -14,7 +14,7 @@ static void crew_check_frame(void) {
   }
   if (freeze || now-last<145) return;
   enum { LOOK=20, READY, EDITED, LEFT, REOPEN, FINISH };
-  static const int hostKeys[]={12,0,12,12,12,0,READY,LOOK,LOOK,LOOK,LOOK,
+  static const int hostKeys[]={12,0,12,12,12,12,0,READY,LOOK,LOOK,LOOK,LOOK,
     EDITED,LEFT,6,11,0,0,12,12,12,0,REOPEN,6,11,0,FINISH,11,0};
   static const int guestKeys[]={12,12,0,11,11,0,READY,6,3,3,1,
     LOOK,LOOK,LOOK,LOOK,13,EDITED,4,14,1,6,11,0,FINISH,11,0};

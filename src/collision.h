@@ -73,7 +73,14 @@ static bool approaching_body(V from,V q,V other,Body b) {
          (q.y-from.y)*(from.y+.5f*person.high-other.y-.5f*(b.low+b.high))<0;
 }
 #include "coves.h"
+static bool warden_close(V q) {
+  if (!new_land()) return false;
+  V a=warden_spot(s.land.style);
+  return fabsf(a.x-q.x)<1.2f && fabsf(a.z-q.z)<1.2f && fabsf(a.y-q.y)<3;
+}
+static const Body wardenBody={.3f,0,1.8f};
 static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
+  if(warden_close(q) && overlaps(q,b,warden_spot(s.land.style),wardenBody)) return true;
   if(shell_contact(q,b,NULL)) return true;
   for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
       overlaps(q,b,perch(s.guests[i].desk),perchBody)) return true;
@@ -94,6 +101,7 @@ static bool actor_collision(V q,Body b,const Player *p,const Mob *m) {
   return false;
 }
 static bool player_contact(Player *p,V q) {
+  if(warden_close(q) && approaching_body(p->pos,q,warden_spot(s.land.style),wardenBody)) return true;
   if(shell_contact(q,person,&p->pos)) return true;
   for(int i=0;i<LODGERS;i++) if(s.guests[i].desk &&
       approaching_body(p->pos,q,perch(s.guests[i].desk),perchBody)) return true;

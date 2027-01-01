@@ -47,6 +47,7 @@ static void walk_company(void) {
   memset(occupiedFeet,0,sizeof occupiedFeet);
   for(int i=0;i<N;i++) if(i!=me && present_player(i)) walk_body(s.p[i].pos,traveler(i));
   for(int j=0;j<M;j++) if(visible_mob(s.crit+j)) walk_body(s.crit[j].pos,body(s.crit+j));
+  if(new_land()) walk_body(warden_spot(s.land.style),wardenBody);
   if(harbors()) for(int j=0;j<SHORES;j++) walk_body(s.cloud.guide[j].pos,body(s.cloud.guide+j));
 }
 static bool walk_congested(void) {
@@ -61,7 +62,7 @@ static bool walk_congested(void) {
 static bool walk_open(int a) { return a!=SEA && a!=STEPS && !solid(a); }
 static bool can_stand(int x,int y,int z) {
   return (unsigned)x<(unsigned)W && (unsigned)z<(unsigned)W && y>0 && y<=H-2 &&
-         solid(at(x,y-1,z)) && walk_open(at(x,y,z)) && walk_open(at(x,y+1,z));
+         solid(at(x,y-1,z)) && at(x,y-1,z)!=MAGMA && walk_open(at(x,y,z)) && walk_open(at(x,y+1,z));
 }
 static D walk_origin(V q) {
   int x=fl(q.x),z=fl(q.z),y=fl(q.y+.06f);

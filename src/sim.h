@@ -42,7 +42,7 @@ enum {
   WISP_ONLY = 1 << 15, GRAZER_ONLY = 1 << 16,
   CONTACT_MASK = WISP_ONLY | GRAZER_ONLY
 };
-enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT, TURTLE_CALL, MOON_PLAY };
+enum { EQUIP = 1, CRAFT, STORE, TAKE, RECALL, CRAFT_FIVE, STORE_ONE, TAKE_ONE, MARK, WAYFARE, FIT, RESPAWN, BARTER, DRESS, CLEAR_FALL, FERRY, REGATTA, TUNE, WAY_TRIP, CHALLENGE, EQUIP_RELIC, SKY_TRIP, TEND_TANK, CARE, BOARD_CART, DRIVE_CART, SHARE_MEAL, WEAR_BELT, WRITE_SONG, HOST_VISIT, PREPARE_KIT, TURTLE_CALL, MOON_PLAY, WARDEN_GIFT };
 // A design can fit inside eight blocks on each axis. Each entry holds
 // three local three-bit coordinates and a seven-bit material number.
 // Keep all four players' largest builds in a single tick on the wire.
@@ -161,7 +161,7 @@ static bool placeable(int a) {
 static int cost(Player *p, int m) {
   if (s.mode == 2)
     return 3;
-  int c = m == ROCK || m == COPPER || m == STAR || m == CHAR || m == BLOCK ? 21
+  int c = m == EMBERSTONE || m == FUMAROLE ? 21 : m == ROCK || m == COPPER || m == STAR || m == CHAR || m == BLOCK ? 21
           : m == LOG                                                       ? 14
                                                                            : 7;
   if (p->inv[PICK]) c=max(3,c/3);
@@ -214,6 +214,9 @@ static int craft_batches(Player *p,int i,bool kiln) {
   }
   return n;
 }
+static void damage(Player *p,int n,int cause);
+static bool settle_mob(Mob *m,int x,int z);
+#include "landplay.h"
 #include "voyage.h"
 #include "skiff.h"
 #include "tram.h"
@@ -258,6 +261,7 @@ static void command(Player *p, int op, int a) {
   }
   if (op==BARTER) { barter(p,a); return; }
   if (op==FIT) { make_gear(p,a); return; }
+  if (op==WARDEN_GIFT) { warden_gift(p); return; }
   if (op==CLEAR_FALL) {
     s.lastFall[p-s.p]=(FallSite){0};
     msg(p,"FALL MARKER CLEARED");
@@ -469,6 +473,7 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
   if (s.anglers[p-s.p].timer) { fish_action(p,h); return; }
   if (guest_in_view(p,h)>=0) { msg(p,"Y TALK   LODGE GUEST"); return; }
   if (guide_aim(p)>=0) { msg(p,"Y TALK   CLOUD HARBOR"); return; }
+  if (warden_aim(p)) { msg(p,"Y TALK   LIGHT THE THREE BEACONS"); return; }
   if(target<0 && clip_shells(eyes(p),dir(p),h.t)<h.t) {
     msg(p,"TURTLE   AIM BESIDE IT OR PRESS Y");return;
   }
@@ -522,6 +527,7 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
   }
   if (landmark(m) && m!=QUAY) { use_landmark(p,k); return; }
   if (rune(m)) { ring_bell(p,k); return; }
+  if (m==WICK || m==WICK_LIT) { int i=wick_at(k); if(i>=0) light_wick(p,i); return; }
   if (m==PARCEL) { open_parcel(p,k); return; }
   int vault=vault_at(k);
   if(vault>=0 && (door(m) || m==LIGHT_CACHE || m==EMPTY_CACHE)) { use_vault(p,k,vault);return; }
@@ -741,6 +747,12 @@ static const char *dig_limit(Player *p,int k) {
   if (tank_block(k)) return "Y AT GLASS   REMOVE THE FISH FIRST";
   if (post_guard(k)) return "Y AT POST   CLEAR THE SIGN FIRST";
   if (a==ROOT) return "BEDROCK";
+  if (a==MAGMA) return "TOO HOT TO DIG   BUILD OVER IT";
+  if (a==WICK || a==WICK_LIT) return "L2 LIGHT THE BEACON";
+  if (new_land()) {
+    V q=warden_spot(s.land.style);
+    if (k%W==fl(q.x) && k/W%W==fl(q.z) && k/(W*W)==fl(q.y)-1) return "THE KEEPER IS STANDING HERE";
+  }
   const char *reserved=line_reservation(k%W,k/(W*W),k/W%W);
   if (reserved) return reserved;
   if (rail(a)) for(int id=0;id<N;id++) {
@@ -768,6 +780,7 @@ static const char *dig_limit(Player *p,int k) {
 static void dig_action(Player *p, Hit h, int intent) {
   if (guest_in_view(p,h)>=0) { p->mine=0;msg(p,"Y TALK   LODGE GUEST");return; }
   if (guide_aim(p)>=0) { p->mine=0; msg(p,"Y TALK   CLOUD HARBOR"); return; }
+  if (warden_aim(p)) { p->mine=0; msg(p,"Y TALK   LIGHT THE THREE BEACONS"); return; }
   int j=attack_target(p,h);
   if (challenging(p-s.p) && !(intent&DOWN)) intent|=WISP_ONLY;
   if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
@@ -837,8 +850,8 @@ static void dig_action(Player *p, Hit h, int intent) {
     p->score++;
     return;
   }
-  int drop = a==VEIN ? GLASS : bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
-  int amount = a == BUSH ? 3 : 1;
+  int drop = a==ASH ? SAND : a==FUMAROLE ? CHAR : a==EMBERSTONE ? LAMP : a==PEAT ? DIRT : a==REEDS ? BEAN : a==GLOWCAP ? BUSH : a==VEIN ? GLASS : bramble(a) ? BUSH : a==MOUND ? DIRT : a==OVEN ? BRICK : a==BLOOM ? BEAN : (a == SHELF || a>=CLOCK_BLOCK) ? BOARD : a == SPROUT ? BEAN : a == GRASS ? DIRT : a;
+  int amount = a == BUSH ? 3 : a==EMBERSTONE || a==GLOWCAP ? 2 : 1;
   if (s.mode != 2 && p->inv[drop] > 999 - amount) {
     msg(p, "PACK FULL - FREE SPACE FIRST");
     return;
@@ -973,6 +986,7 @@ static void walk_or_swim(Player *p,Cmd c) {
   float magnitude=sqrtf(c.dx*c.dx+c.dz*c.dz);
   if (magnitude>1) speed/=magnitude;
   if (careful) speed*=.38f;
+  speed*=land_pace(p,get(p->pos)==SEA);
   float f = cosf(p->yaw) * speed, r = sinf(p->yaw) * speed;
   float dx = f * c.dx + r * c.dz, dz = r * c.dx - f * c.dz;
   int water = get(p->pos) == SEA, stair = get(p->pos) == STEPS;
@@ -1036,6 +1050,7 @@ static void walk_or_swim(Player *p,Cmd c) {
       jump->press=0;
     }
     p->vy = fmaxf(p->vy - .022f, -.63f);
+    if (draught(p)) p->vy=fminf(.34f,p->vy+.075f);
     if (jumping && p->vy < -.075f && can_glide()) {
       p->vy = -.075f;
       dx *= 1.4f;
@@ -1080,6 +1095,7 @@ static void walk_or_swim(Player *p,Cmd c) {
   if(!launch) vertical_step(p,c,water,jumping,jump);
 }
 static void survival(Player *p) {
+  land_hazard(p);
   Angler *angler=s.anglers+(p-s.p);
   if (get(eyes(p))!=SEA || relic_on(p-s.p,PEARL) || shelter_air(p)) angler->airUsed=0;
   else if (s.mode==0 || s.mode==3) {
@@ -1372,6 +1388,7 @@ static void mobs(void) {
       m->a=atan2f(p->pos.x-m->pos.x,m->pos.z-p->pos.z);
       continue;
     }
+    if (bad && unseen(p,m,d)) continue;
     if (bad && s.tick % 300 == (D)i * 5 && d > 28) {
       float a = (rnd() % 628) * .01f;
       settle_mob(m,fl(p->pos.x+cosf(a)*15),fl(p->pos.z+sinf(a)*15));

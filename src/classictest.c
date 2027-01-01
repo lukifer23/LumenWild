@@ -210,14 +210,15 @@ static void classic_photo(const char *name) {
 }
 static void saved_generations(void) {
   static const int expected[]={2008,2016,2084,2196,2260,2388,2488,2500,2516,2704,
-                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564,4752};
+                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564,4752,4764};
   _Static_assert(LEN(expected)==LEN(save_formats),"check every saved prefix");
-  const char *tags="456789ABCDEFGHIJKLMNOPQR";
+  const char *tags="456789ABCDEFGHIJKLMNOPQRS";
   for(int i=0;i<LEN(expected);i++) {
     D magic=((D)tags[i]<<24)|0x004e574cU;
     assert(magic==save_formats[i].magic && state_size(magic)==expected[i]);
     fixture_world(4600+i,i<2 ? 0 : 7,false,false);
-    if(magic>=TRAIL_MAGIC) {
+    if(magic==MAGIC) raise_world(4600+i,1,false,MIREFEN);
+    if(magic>=TRAIL_MAGIC && magic!=MAGIC) {
       State t=s;
       memcpy(work,world,SZ);
       assert(!restore_trails(&t,work,ADD_COURTS,NULL));
@@ -237,7 +238,7 @@ static void saved_generations(void) {
     }
     if(magic>=LIGHT_MAGIC) { s.lightworks=HAS_LIGHTWORKS;put(73,20,69,BEND_S); }
     if(magic>=MOON_MAGIC) assert(expand_world(1,0));
-    if(magic==MAGIC) {
+    if(magic>=DARK_MAGIC) {
       s.wild.rules=DARK_READY|DARK_WILDS;s.wild.trophy[3][2]=8;s.wild.breed[16]=SPITTER;
       s.wild.glob[2]=(Glob){v(60,20,60),v(.1f,0,0),33,17,0,0};
     }

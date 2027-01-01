@@ -5,6 +5,16 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 5.7
+
+1. On an empty slot, set **Land** to Emberfall. Follow the lit trail north
+   into the mountain and talk to Branna with **Y**.
+2. Stand on the vents in her hall and wait for the steam. Steer onto the
+   rim at the top. The stone path around the cone is the slower way up.
+3. Start Mirefen on another slot. Climb inside the oak, then dive off the
+   crown and look for the crypt under the east water.
+4. Light a beacon after dark and be ready for company.
+
 ## What to try in 5.6
 
 1. Start a new Expedition and press **Start → R2 → Night Book**.

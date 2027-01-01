@@ -1,4 +1,4 @@
-# Lumenwild 5.6 for Tekko One
+# Lumenwild 5.7 for Tekko One
 
 This local update targets the existing three-game installation on the
 GA36-MB A23 Panel 2. The recorded unit reported goodluckOS 0.0.1 and
@@ -27,7 +27,7 @@ Field Lens. Builder and Field Lens are unavailable in co-op.
 again for the test. Press each button separately and check Last Press.
 Press **Y** to finish testing, then **B** to return to Settings.
 
-* **Already installed?** Open Lumenwild and look for **5.6** on the
+* **Already installed?** Open Lumenwild and look for **5.7** on the
   title screen. Press **Start → A** to resume. Press
   **R1** for an empty slot. The [illustrated first island](FIRST-ISLAND.md)
   covers your first outing, saving and the ferry.
@@ -866,7 +866,7 @@ their own waypoint separately.
 
 ## First five minutes
 
-* Start **Games → Lumenwild**. The title should show **5.6**.
+* Start **Games → Lumenwild**. The title should show **5.7**.
 * **Settings → Y** shows live stick and trigger levels and button labels.
   **A** plays the hurt cue. Raise **SFX** in Settings if muted.
 * Press **L1 → A** to learn the controls on a new island.
@@ -956,8 +956,8 @@ page to race through 14 gates.
 
 ## Save compatibility and rollback
 
-Use 5.6 on the host and every guest. Shared checkpoints use wire revision
-50. The game reads formats 4–27. Islands with Moonwing Hollows use
+Use 5.7 on the host and every guest. Shared checkpoints use wire revision
+51. The game reads formats 4–28. Islands with Moonwing Hollows use
 format 26. New wide worlds and copies expanded to a wide layout include
 the Hollows. Older wide worlds receive them only on a separate copy.
 An island without the Hollows can still use its earlier format.
@@ -1027,7 +1027,7 @@ island saves. A missing record leaves the islands playable.
 On the first write to a pre-7 island, the game archives the original as
 `isleN.lw.pre18-<checksum>` beside the save. Keep this file even after
 several successful checkpoints. Builds before 1.8 cannot read a format 7
-save. To roll back, close the game, archive the current 5.6 profile
+save. To roll back, close the game, archive the current 5.7 profile
 separately, then restore the matching pre-update game and profile
 together. Reverting the whole profile returns progress to the time of
-the backup. Keep the new profile for later use with 5.6.
+the backup. Keep the new profile for later use with 5.7.
