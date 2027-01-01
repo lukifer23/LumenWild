@@ -4291,6 +4291,10 @@ The display allows 18.1 and the median frame was 18.1 to 18.2 throughout.
 | Village | 14.2 / 15.7 | 14.3 / 15.7 |
 | Storm | 14.5 / 15.5 | 14.9 / 16.0 |
 
+The installed game was timed four more times. Six of its eight village and
+storm readings at p95 were 15.5 to 15.9 ms. The other two were 16.8 and 17.0,
+over the 16 ms target but inside one display frame.
+
 In the Underway, ten of eleven views took 15.5 ms or less at p95. Standing
 against the open Delver took 16.3. When a frame passes 14.2 ms, the distance
 at which textures sharpen shrinks from twelve blocks towards three, and
