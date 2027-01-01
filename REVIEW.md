@@ -5,6 +5,16 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 5.5
+
+1. Stand at camp in the morning and again before dusk. The east and west
+   walls should swap brightness. Look where the pillars meet the ground.
+2. Walk through a meadow. Grass and flowers grow in about eight blocks
+   ahead. Place a plank on a tuft and it clears. Mine the plank and it
+   grows back. None of it can be picked up or blocks your aim.
+3. Jump, or watch a grazer on a step. The shadow stays on the ground.
+4. Go down to Glowdeep. Walls should be readable without a headlamp.
+
 ## What to try in 5.4
 
 [Watch the camp lessons](measurements/camp-lessons.mp4) ·

@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.4"
+#define LUMENWILD_VERSION "5.5"
 #include "ui.h"
 #include "effects.h"
 static void practice_cue(bool begin,float pitch) { cue(begin ? FXLatch : FXTurn,.52f,pitch,0); }

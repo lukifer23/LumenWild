@@ -9,9 +9,13 @@ complete six journal deeds to fly over what you built.
 
 [Illustrated first island](launcher/FIRST-ISLAND.md) · [Tekko setup](launcher/TEKKO.md#before-updating) · [Controls](#field-guide) · [Court walkthrough](#play-an-island) · [Build and test](#local-development) · [Device results](VALIDATION.md#tekko-release-recheck)
 
-## Start playing 5.4
+## Start playing 5.5
 
-Version 5.4 adds playable camp lessons, a controller test and a Camp Tools
+Version 5.5 gives the islands real light. Blocks meet in shade, the low sun
+warms the walls facing it, and grass, ferns, flowers and shells grow on open
+ground. Creatures and friends now cast a shadow. Your saves are unchanged.
+
+Version 5.4 added playable camp lessons, a controller test and a Camp Tools
 menu. The [Tekko update guide](launcher/TEKKO.md#before-updating) covers
 installing over an existing three-game setup. The [5.4 handheld checks](VALIDATION.md#handheld-54) cover rendering,
 controller detection and a complete automated tutorial on the GA36-MB.
@@ -1347,7 +1351,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.4 with wire revision 49. Use only a
+and waypoint. Keep all peers on 5.5 with wire revision 49. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -2329,7 +2333,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.4-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.5-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -2379,7 +2383,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.4 ZIP and the existing three-game launcher, follow the
+For the 5.5 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

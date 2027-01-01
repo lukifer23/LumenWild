@@ -39,9 +39,11 @@ static D terrain_tint(int style,int block) {
 }
 #include "railtiles.h"
 static void prepare_font(void);
+static void prepare_shading(void);
 static void textures(void) {
   prepare_font();
   rail_textures();
+  prepare_shading();
   textureStyle=terrain_style(&s);
   for (int i = 0; i < MATERIALS; i++)
     for (int side = 0; side < 3; side++)
@@ -600,49 +602,27 @@ static void collect_lights(Player *p) {
   align_lights();
 }
 #include "still.h"
+#include "shading.h"
 static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet,bool aerial,int mode) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
-  int day = 256 * sun(), step = hd ? 1 : 2;
-  int far = wet ? 10 : farclip;
-  // The open courts sit above the storm layer. Hold enough light to
-  // read the path after sunset while retaining the day and night sky.
-  bool highPort=aloft(me) && o.y>KEEL;
-  bool haze=!highPort && mist();
-  bool gale=!highPort && storm();
-  if (highPort) day=max(day,155);
-  if (showers() && !highPort) day=day*(gale ? 2 : 3)/4;
-  if (!wet && (haze || gale)) far=min(far,haze ? 21 : 26);
-  D high = mix(0x181737, 0x348bd1, day),
-    horizon = wet ? 0x156583 : mix(0x4a3764, 0xb5e4f5, day);
+  const Weather air=weather_at(o,wet);
+  const int day=air.day,far=air.far,step=hd ? 1 : 2;
+  const bool highPort=air.highPort,haze=air.haze;
+  const D high=air.high,horizon=air.horizon;
   float orbit=(solar_tick()%DAY)*2*PI/DAY;
   float rise=sinf(orbit);
   bool moon=rise<0;
   V disk=v(moon ? -cosf(orbit) : cosf(orbit),fabsf(rise)*.6f,-fabsf(rise)*.8f);
+  const FaceLight sides=face_light_at(disk,moon,highPort || !(haze || showers()) ? day : day/3);
   bool sunny=!wet && (highPort || !showers()) && !haze && dot(disk,f)>.36f;
-  if (!wet && highPort) {
-    int kind=port_kind(s.cloud.run[me].isle-1);
-    high=mix(high,ports[kind].cloth,73);
-    horizon=mix(horizon,ports[kind].trim,120);
-  } else if (!wet && (haze || showers())) {
-    horizon=mix(horizon,haze ? 0xf2ceb9 : 0x8797ac,185);
-    high=mix(high,haze ? 0xdbaab4 : 0x495f7c,162);
-  }
-  // Warm twilight near the horizon, with a blue-green falloff underwater.
-  if (wet) {
-    high=mix(0x0a4963,0x70e0ce,day);
-    horizon=mix(0x06263d,0x13718a,day);
-  } else if (!haze && !showers()) {
-    int dusk=max(0,164-abs(day-112)*2);
-    horizon=mix(horizon,0xff9269,dusk);
-    high=mix(high,0x664a9b,dusk/2);
-  }
   const int count=lightCount,aimCell=p->mine ? picture_index(p->aim) : -1;
   // The worker camera can be a copy. Use the real seat and compute
   // progress once per pass, outside the texture loop.
   const int progress=p->mine && valid_cell(p->aim) ? p->mine*10/cost(self(),world[p->aim]) : 0;
   const D ocean=lit(terrain_tint(textureStyle,SEA),64+day*3/4);
+  FaceMask corner={-1,0,256};
   for (;;) {
     int start=SDL_AtomicAdd(&nextRow, 6);
     if (start>=SH) break;
@@ -655,8 +635,8 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
     float width=-rayOffset[0];
     float fastest=fmaxf(fabsf(base.x)+width*fabsf(rt.x),fabsf(base.z)+width*fabsf(rt.z));
     const float *roof=wet || mode==REUSING ? NULL : sky_limits(base.y,fastest);
-    AirRow air;
-    if (aerial) air=clear_air(o,row,far,speed);
+    AirRow gap;
+    if (aerial) gap=clear_air(o,row,far,speed);
     // Horizontal offsets never change elevation. Shade the sky once per row.
     D sky=mix(horizon,high,(int)limit(base.y*510,0,256));
     // The sea-plane distance is constant across a scanline.
@@ -667,10 +647,11 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
       Hit a;
       if (mode==REUSING) {
         RestRay sample=stillRays[hd ? j : j/2][hd ? i : i/2];
-        a=(Hit){sample.face<0 ? -1 : sample.face/4,-1,sample.face&3,sample.distance};
+        int k=sample.face>>3;
+        a=(Hit){k,sample.face&4 ? k+1 : -1,sample.face&3,sample.distance};
       } else {
-        a=render_hit(o,d,far,row,aerial ? &air : NULL,roof);
-        if (mode==STORING) stillRays[hd ? j : j/2][hd ? i : i/2]=(RestRay){a.k*4+a.side,a.t};
+        a=render_hit(o,d,far,row,aerial ? &gap : NULL,roof);
+        if (mode==STORING) stillRays[hd ? j : j/2][hd ? i : i/2]=(RestRay){a.k<0 ? -1 : a.k*8+(a.prev>a.k)*4+a.side,a.t};
       }
       D col;
       if (a.k < 0) {
@@ -726,6 +707,8 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           if (lampGroups) light=surface_light(light,pt,a.side);
           if (count && a.t<11) light=local_light(light,pt,count);
         }
+        if (!(optics[m]&FULLBRIGHT) && m!=SEA)
+          light=shade_face(light,&sides,&corner,a,8*ty+tx);
         if (wet) {
           // Moving bands cross the reef in world coordinates.
           int x=(int)(pt.x*12),z=(int)(pt.z*12),t=s.tick/2;
@@ -850,6 +833,7 @@ static void draw_rows(Player *p) {
   else steady_terrain(p);
 }
 #include "rinkview.h"
+#include "groundcover.h"
 static void view(Player *p) {
   set_projection(focal);
   if (textureStyle!=terrain_style(&s)) textures();
@@ -859,6 +843,8 @@ static void view(Player *p) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
            cosf(p->yaw) * sinf(p->pitch));
+  cast_shadows(p);
+  draw_cover(p);
   waterside(p);
   cove_scene(p);
   garden_visitors(p);

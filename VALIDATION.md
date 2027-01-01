@@ -3940,3 +3940,44 @@ Try releasing Select before L1 and in the opposite order while sprinting.
 Check that neither shortcut changes belt slots. Test suspend while
 holding Select and resume a lesson after a cold start. Physical comfort,
 speaker quality and two-console co-op still need a hands-on session.
+
+## 2026-12-31 · Lumenwild 5.5 · Light and Shade
+
+Corner shade comes from the eight cells around the open side of each face.
+Upright faces follow the sun. Ground cover and shadows are drawn from the
+island and its clock, so the save format (26) and wire revision (49) are
+unchanged.
+
+### 5.5 checks
+
+* `shadetest.c` compares over 16,000 faces with a direct reading of their
+  neighbours on two islands, grows cover on all four land styles and clears
+  it under a plank, recovers the position of every shadowed pixel, and
+  matches one and two terrain threads while moving and at rest.
+* Moving the weather and sky setup into one function left all 21 reference
+  pictures unchanged before the new effects were switched on.
+* Private copies of all 11 islands from the two handhelds opened, drew,
+  saved and reopened with the same terrain and clock.
+* `test.sh` now compiles and runs independent suites together. Suites which
+  share the TCP port still take turns.
+
+### 5.5 on two Tekkos
+
+GA36-MB A23, goodluckOS 0.0.1, standard detail, two terrain threads. Paint
+time in milliseconds at range 36, 60 frames per row. All rows had a median
+interval of one display refresh. The full tables are
+[unit A](measurements/tekko-5.5-a.csv) and [unit B](measurements/tekko-5.5-b.csv),
+beside a [5.4 run on unit A](measurements/tekko-5.5-before.csv) from the same day.
+
+| Scene | 5.4 A mean / p95 | 5.5 A mean / p95 | 5.5 B mean / p95 |
+| --- | --- | --- | --- |
+| Camp | 9.5 / 10.9 | 10.3 / 11.9 | 10.4 / 12.1 |
+| Night | 11.0 / 12.6 | 11.8 / 13.5 | 11.8 / 13.9 |
+| Village | 11.8 / 13.9 | 12.6 / 15.0 | 12.9 / 16.2 |
+| Storm | 12.4 / 13.5 | 13.2 / 14.4 | 14.5 / 15.5 |
+
+The target is 16 ms at p95. The village on unit B missed it by 0.2 ms. An
+earlier build reached 17.9 ms there in one of four runs. Single slow frames
+of 17 to 26 ms appear in both versions and decide p95 in a row this short.
+High detail slowed from a 32 ms median to 35 ms. Standard detail remains the
+recommended setting. No long play session was run for this release.
