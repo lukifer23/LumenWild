@@ -4226,6 +4226,10 @@ and 54 ms at worst, over 16 presses. No gap between world updates passed
 
 ![Both players' screens in the hall, after the win and at night](measurements/together-6.0.png)
 
+After installing, the shipped game on unit A joined a desktop game through
+its own menus and the installed helper, built a wall and left. Both programs
+ended with the same world.
+
 A cable was not physically unplugged, and no Mac was tested.
 
 ### Checks on this PC
