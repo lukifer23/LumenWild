@@ -4,6 +4,7 @@
 #define LW_DUEL_TEST
 #define LW_PAD_TEST
 #define LW_CLIP_SECONDS 112
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

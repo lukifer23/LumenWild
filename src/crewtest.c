@@ -4,6 +4,9 @@
 // coexist. The real crew menu still opens the listener on loopback.
 static int testPort;
 #define LW_TEST_PORT testPort
+#include <stdbool.h>
+static bool earlierIsland=true;
+#define LW_BEFORE_UNDERWAY earlierIsland
 #define main lumenwild_entry
 #include "main.c"
 #undef main
@@ -208,6 +211,7 @@ static void host_process(const char *out) {
 #include "raillink.h"
 #include "milllink.h"
 #include "vaultlink.h"
+#include "underlink.h"
 #include "beltlink.h"
 #include "bracelink.h"
 #include "songlink.h"
@@ -233,6 +237,9 @@ int main(int argc,char **argv) {
   rail_link(argv[1]);
   kitchen_link(argv[1]);
   vault_link(argv[1]);
+  earlierIsland=false;
+  under_link(argv[1]);
+  earlierIsland=true;
   belt_link(argv[1]);
   brace_link(argv[1]);
   duet_link(argv[1]);

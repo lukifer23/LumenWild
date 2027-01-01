@@ -17,6 +17,9 @@ static bool line_choice(void) {
 static bool hall_choice(void) {
   return !has_halls(&info) && (info.crit[WEST_MOTH].kind==MOTH || (copyTrails&ADD_ROOSTS));
 }
+static bool under_choice(void) {
+  return !info.under.built && (info.crit[WEST_MOTH].kind==MOTH || (copyTrails&ADD_ROOSTS));
+}
 static void examine_island(void) {
   char path[680];
   State t;
@@ -43,6 +46,7 @@ static void trails_button(int b) {
     copyTrails=renewal.shown;
     if(!line_choice()) copyLine=false;
     if(!hall_choice()) copyHalls=false;
+    if(!under_choice()) copyUnder=false;
     openpage(COPY_SLOT);
     cue(FXPack,.45f,1.1f,0);
     return;
@@ -129,6 +133,14 @@ static void trails_panel(void) {
   text(-1,225,WHITE,1,"UP DOWN REVIEW    A CHOOSE    SOURCE %02d KEPT",slot);
 }
 static bool dark_choice(void) { return !info.wild.rules && (info.mode==0 || info.mode==3); }
+// Start steps through every mix this island can still take.
+static void copy_extras(void) {
+  static const U order[]={0,1,3,2};
+  int can=dark_choice()+2*under_choice(),i=0;
+  while(order[i]!=copyDark+2*copyUnder) i++;
+  do i=(i+1)%4; while(order[i]&~can);
+  copyDark=order[i]&1;copyUnder=order[i]&2;
+}
 static void copy_panel(void) {
   bool free=empty_slot(basepath,destination);
   D choices=available_trails(&info);
@@ -183,9 +195,10 @@ static void copy_panel(void) {
   if(notice[0]) text(-1,211,PINK,1,"%s",notice);
   else text(-1,211,free ? GOLD : PINK,1,"%s",free ?
             "LEFT RIGHT PICK AN EMPTY SLOT" : "PROTECTED   NO FILES WILL BE REPLACED");
-  if(dark_choice() && free && !notice[0]) {
+  if((dark_choice() || under_choice()) && free && !notice[0]) {
     box(0,207,SW,13,0x112941);
-    harbor_button(66,208,"START",copyDark ? "ADD DARK CREATURES  ON" : "ADD DARK CREATURES  OFF",copyDark ? TEAL : GOLD);
+    harbor_button(copyDark && copyUnder ? 40 : 66,208,"START",copyDark ? copyUnder ? "ADDS DARK CREATURES + UNDERWAY" : "ADDS DARK CREATURES" :
+                  copyUnder ? "ADDS THE UNDERWAY" : "ADD CREATURES OR UNDERWAY",copyDark || copyUnder ? TEAL : GOLD);
   }
   text(-1,225,WHITE,1,"A COPY TO %02d    B CANCEL",destination);
 }

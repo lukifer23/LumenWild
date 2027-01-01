@@ -1,4 +1,5 @@
 // Test a handmade waymark, its shared marker and its physical anchor.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

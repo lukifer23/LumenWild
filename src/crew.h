@@ -50,6 +50,11 @@ static void switch_owner(State *t,int id) {
     if(*by==1) *by=id+1;
     else if(*by==id+1) *by=1;
   }
+  TRADE_SEATS(land.gift);
+  TRADE_SEATS(land.burn);
+  TRADE_SEATS(under.wins);
+  TRADE_SEATS(under.gear);
+  TRADE_SEATS(under.sting);
   TRADE_SEATS(brace);
   TRADE_SEATS(impact);
   int owner=pin_column(t,0),guestPin=pin_column(t,id);

@@ -1,5 +1,6 @@
 // Replays use the real player tick and the same commands as both pads.
 // The high platform isolates contact tests from random island scenery.
+#define LW_BEFORE_UNDERWAY true
 #define main lumen_entry
 #include "main.c"
 #undef main

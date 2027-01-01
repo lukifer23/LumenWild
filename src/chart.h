@@ -1,7 +1,7 @@
 #pragma once
 // All selection and bearings stay local. Only a committed pin or a journey
 // is sent to the host. Keep map controls independent of the journal tabs.
-enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, POST_ROUTE=GUEST_ROUTE+LODGERS, POST_END=POST_ROUTE+POSTS, KEEPER_PLACE=POST_END, PLACES };
+enum { TRACK_PLACE=4, CAMP=4, CAVES, GROVE, PIER, WEST_TOWN, EAST_TOWN, PARCELS, MY_PIN, RALLY, LAST_FALL, OUTLAND, LANDMARK_ROUTE=OUTLAND+SHORES, FISH_ROUTE=LANDMARK_ROUTE+SHORES*TASKS, HERD_ROUTE=FISH_ROUTE+FISH_KINDS, GUEST_ROUTE=HERD_ROUTE+HERD, POST_ROUTE=GUEST_ROUTE+LODGERS, POST_END=POST_ROUTE+POSTS, KEEPER_PLACE=POST_END, UNDER_PLACE, PLACES };
 typedef struct { int x,z; D color; const char *name; } Place;
 _Static_assert(TRACK_PLACE+PLACES<=HOLLOW_ROUTE && TRIP_ROUTE+TRIP_COUNT<=256,"notebook routes");
 static int selectedPlace, markX, markZ;
@@ -80,6 +80,7 @@ static Place fishing_spot(int kind) {
   return pt;
 }
 static Place place(int n) {
+  if(n==UNDER_PLACE) return s.under.built ? (Place){86,43,0xff9a5c,"THE UNDERWAY"} : (Place){0};
   if(n==KEEPER_PLACE) {
     if(!new_land()) return (Place){0};
     V q=warden_spot(s.land.style);
@@ -165,6 +166,7 @@ static bool salt_barrier(int i,WalkGoal *goal) {
 static WalkGoal atlas_goal(int n,Place pt) {
   int y=0,reach=1;
   if((unsigned)n<4) y=s.court[n];
+  else if(n==UNDER_PLACE) y=7;
   else if(n==KEEPER_PLACE) y=fl(warden_spot(s.land.style).y);
   else if(n>=POST_ROUTE && n<POST_END) y=s.posts[n-POST_ROUTE].base>>16;
   else if(n>=GUEST_ROUTE && n<POST_ROUTE) y=(int)(s.guests[n-GUEST_ROUTE].cot>>16);
@@ -445,7 +447,11 @@ static void chart(void) {
   text(161,53,c,1,"%s",marking ? "SET WAYPOINT" : active_hollow(selectedPlace) ? "MOONWING HOLLOW" : pt.name);
   text(161,66,WHITE,1,"X%d Z%d   %d AWAY",x,z,(int)hypotf(x+.5f-p->pos.x,z+.5f-p->pos.z));
   box(161,80,143,1,0x28465f);
-  if(!marking && selectedPlace==KEEPER_PLACE) {
+  if(!marking && selectedPlace==UNDER_PLACE) {
+    text(161,89,GOLD,1,"PAST THE EAST ROOST");
+    text(161,104,TEAL,1,"DELVER BEATEN %d",s.under.wins[me]);
+    text(161,119,s.under.gear[me]==7 ? GOLD : DIM,1,"DEEP GEAR %d/3",__builtin_popcount(s.under.gear[me]));
+  } else if(!marking && selectedPlace==KEEPER_PLACE) {
     text(161,89,GOLD,1,"%s",wardens[s.land.style-EMBERFALL].name);
     text(161,104,TEAL,1,"BEACONS %d/3",wicks_lit());
     text(161,119,s.land.gift[me] ? GOLD : DIM,1,"%s",wardens[s.land.style-EMBERFALL].gift);

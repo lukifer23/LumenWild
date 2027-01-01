@@ -2,6 +2,7 @@
 #include "restore.h"
 #include "vaultcopy.h"
 #include "mooncopy.h"
+#include "undercopy.h"
 enum { ISLAND_ROWS=9, SLOT_GROUP=2*ISLAND_ROWS, SLOTS=5*SLOT_GROUP };
 // Preserve left/right wrap and the +9 shortcut within each 18-slot group.
 static int adjacent_slot(int id,int delta) {
@@ -88,8 +89,8 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
-  if(projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK)) {
-    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK),NULL);
+  if(projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK|ADD_UNDER)) {
+    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK|ADD_UNDER),NULL);
     if(error) goto end;
   }
   if(line) {
@@ -98,6 +99,10 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   }
   if(projects&ADD_HALLS) {
     error=restore_halls(&preview,work);
+    if(error) goto end;
+  }
+  if(projects&ADD_UNDER) {
+    error=restore_underway(&preview,work);
     if(error) goto end;
   }
   if(projects&ADD_HOLLOWS) {
@@ -118,7 +123,7 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   }
   if (line || layout || projects) {
     error="COPY VALIDATION FAILED";
-    if (!valid(&preview) || !valid_line_blocks(&preview,work) || !valid_hall_blocks(&preview,work) ||
+    if (!valid(&preview) || !valid_line_blocks(&preview,work) || !valid_hall_blocks(&preview,work) || !valid_under_blocks(&preview,work) ||
         !valid_tanks(&preview,work) || !valid_rooms(&preview,(BlockRead){.blocks=work}) ||
         !valid_run_tiles(&preview,(BlockRead){.blocks=work}) || !valid_coves(&preview,(BlockRead){.blocks=work}) ||
         !valid_post_sites(&preview,(BlockRead){.blocks=work}) || !valid_hollows(&preview,work) ||

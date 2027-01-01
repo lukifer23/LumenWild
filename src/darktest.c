@@ -189,7 +189,7 @@ static void upkeep(void) {
 }
 static void copies(const char *base) {
   strcpy(basepath,base);
-  assert(!open_snapshot(basepath,1,0,1701,0,0,true));
+  assert(!open_snapshot(basepath,1,0,1701,0,0,false));
   Player *p=self();p->inv[STAR]=7;
   assert(savegame() && committedHeader.magic<DARK_MAGIC);
   D sum=committedHeader.sum,land=digest(world,volume_of(&s));

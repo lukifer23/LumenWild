@@ -9,7 +9,45 @@ complete six journal deeds to fly over what you built.
 
 [Illustrated first island](launcher/FIRST-ISLAND.md) · [Tekko setup](launcher/TEKKO.md#before-updating) · [Controls](#field-guide) · [Court walkthrough](#play-an-island) · [Build and test](#local-development) · [Device results](VALIDATION.md#tekko-release-recheck)
 
-## Start playing 5.7
+## Start playing 5.8
+
+Version 5.8 opens **The Underway**, a descent from Glowdeep to the lowest
+ground on the island. Follow the mine to the east moth roost and keep
+going. On the Atlas, pick **The Underway** and press **X** to track it.
+
+![Darts, falling planks, crushers, the Delver's quake, its open core and the vault](measurements/underway-5.8.png)
+
+| Room | What to do |
+| --- | --- |
+| Dart Hall | Stand in line with the pillars. Cross just after a volley. |
+| Broken Floor | Planks drop soon after you land. Keep jumping. Steps lead out of the pit. |
+| The Crushers | Wait for a block to slam, then walk under it as it rises. |
+| Brazier Room | Light the brazier with **L2**. It opens stairs back to the gatehouse. |
+| The Deep Hall | Beat the Delver. |
+| Deep Vault | Take one piece of gear for each win, with **L2**. |
+
+**The Delver** is armored until it finishes an attack. Step aside late
+when it rushes, jump its quake ring, and leave the marked floor when rocks
+fall. Strike with **R2** while its chest is open. If its drill hits a
+pillar, it stays open twice as long. Once beaten, it sleeps until the next
+day. Everyone in the hall gets credit for the win.
+
+| Gear | Effect |
+| --- | --- |
+| Fault Pick | Stone and earth break two blocks at a time, one above the other |
+| Quake Boots | Hard landings strike nearby night creatures and never hurt you |
+| Heartstone | Wounds heal twice as fast |
+
+After the third win, each victory pays five sunstone and ten copper.
+Traps and the Delver do no damage in Haven and Creative.
+
+New islands include The Underway. For an older one, copy it in World
+Select and press **Start** until it says it adds the Underway. Glowdeep
+must be there first. Mined tunnels in the way are filled in on the copy.
+Anything you built there stops the copy and is named.
+
+This version also fixes a fault in 5.7. About one Emberfall island in
+thirty could not be reopened after saving. Those saves open again in 5.8.
 
 Version 5.7 adds two lands. On an empty slot in World Select, move to
 **Land** and press **Left/Right** until you see Emberfall or Mirefen.
@@ -1389,7 +1427,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.7 with wire revision 51. Use only a
+and waypoint. Keep all peers on 5.8 with wire revision 52. Use only a
 trusted local link. See [multiplayer setup](#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then
@@ -1631,12 +1669,13 @@ on the atlas. **X** tracks the orange cross and **Y** clears it. It
 records your height and cause of death separately from your own waypoint.
 Online worlds continue running in menus and at defeat.
 
-Emberfall and Mirefen islands use format 28. Other islands never do.
+Islands with The Underway use format 29. Emberfall and Mirefen islands
+made in 5.7 use format 28.
 Islands with dark creatures use format 27. Before the first format 27 save
 over an older one, the game keeps the previous checkpoint as a `.pre56` file.
 
 **Back up the save folder before updating.** Use the same release on all peers.
-The game reads formats 4–28. Islands with Moonwing Hollows use
+The game reads formats 4–29. Islands with Moonwing Hollows use
 format 26. New wide worlds and copies expanded to a wide layout include
 the Hollows. Older wide worlds receive them only on a separate copy.
 An island without the Hollows can still use its earlier format.
@@ -2375,7 +2414,7 @@ Start with one development console running goodluckOS 0.1.0 on A23 Panel 2. This
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.7-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-5.8-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -2425,7 +2464,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.7 ZIP and the existing three-game launcher, follow the
+For the 5.8 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

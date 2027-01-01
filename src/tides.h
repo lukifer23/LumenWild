@@ -64,7 +64,7 @@ static void cut_line(int id) {
 // world. Zero is the sole representation of an unused register.
 static bool tank_glass(int k) {
   return k>=W*W && k<SZ && world[k]==GLASS && world[k-W*W]==LAMP &&
-         !in_halls(k%W,k/(W*W),k/W%W);
+         !in_halls(k%W,k/(W*W),k/W%W) && !in_under(k%W,k/(W*W),k/W%W);
 }
 static int tank_index(int k) {
   if (k<W*W || k>=SZ) return -1;

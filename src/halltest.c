@@ -1,5 +1,6 @@
 // Local solvability, compatibility and movement tests. All files belong to
 // this disposable profile. No art, saves or input events from a real user.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

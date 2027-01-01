@@ -5,6 +5,16 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 5.8
+
+1. Start a new Expedition. Take the Glowdeep stairs to the east roost and
+   walk on into the gatehouse.
+2. Cross the Dart Hall, the planks and the crushers. Each can be done
+   without taking a hit. Say which one feels unfair.
+3. Light the brazier, then face the Delver. Try to make it drive its drill
+   into a pillar.
+4. Take the Fault Pick and dig a tunnel with it.
+
 ## What to try in 5.7
 
 1. On an empty slot, set **Land** to Emberfall. Follow the lit trail north

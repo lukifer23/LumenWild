@@ -4119,3 +4119,53 @@ before asking. Figures for 5.6 and older include that cost, so they are not
 directly comparable with these. High detail takes about 40 ms at night.
 No one has yet walked either land by hand on a Tekko, and the new lands were
 not tested between two consoles.
+
+## 2027-01-01 · Lumenwild 5.8 · The Underway
+
+Seven rooms run from Glowdeep's east roost to the Delver's hall and a vault.
+Save format 29 and wire revision 52 add their traps, gates, wins and gear.
+
+### 5.8 checks
+
+* `undertest.c` walks the rooms on 36 islands across all land styles, checks
+  that they are sealed from caves and sea, and tries each trap, attack, gate
+  and piece of gear. It also covers saving, damaged records and copies.
+* A bot using only controller input crosses every trap without a hit, beats
+  the Delver in about 40 seconds and leaves by the shortcut. It reacts
+  perfectly, so this shows the fight is fair, not how hard it feels.
+* Two processes over TCP: a guest sees a plank fall and return, opens the
+  shortcut, lands the last blow, takes gear and keeps a working copy.
+* Four older-style islands played for 36,000 ticks in total ended with the
+  same state, terrain and random sequence in 5.7 and 5.8.
+* Private copies of all 11 islands from the two handhelds kept their earlier
+  formats, terrain and clock. The Underway could be added to copies of ten.
+  The other has a music box, lanterns and an oven in the way.
+
+### Faults found in 5.7 and fixed
+
+* About 3% of Emberfall seeds raise the Frost Spire above Y33. Version 5.7
+  saved those islands but refused to reopen them. Version 5.8 opens them.
+* A guest who kept a copy of an island lost the keeper's gift in that copy.
+
+### 5.8 on two Tekkos
+
+Paint time in milliseconds at range 36, standard detail, mean / p95, from
+[unit A](measurements/tekko-5.8-a.csv) and [unit B](measurements/tekko-5.8-b.csv).
+
+| Scene | A | B |
+| --- | --- | --- |
+| Camp | 10.4 / 11.9 | 10.4 / 11.9 |
+| Night | 11.7 / 13.3 | 11.7 / 13.5 |
+| Village | 12.6 / 14.8 | 12.9 / 15.1 |
+| Storm | 12.8 / 13.8 | 14.1 / 15.1 |
+
+In the Underway, median / p95:
+
+| View | A | B |
+| --- | --- | --- |
+| Crushers | 13.4 / 14.0 | 13.3 / 14.2 |
+| Rockfall | 13.1 / 13.9 | 13.1 / 13.8 |
+| Delver up close | 14.3 / 14.6 | 14.3 / 14.6 |
+
+High detail takes 31 to 48 ms there. No one has yet played the Underway by
+hand on a Tekko.

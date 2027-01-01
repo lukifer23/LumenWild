@@ -257,7 +257,7 @@ enum { AIR_TICKS=360, REEL_TICKS=45 };
 typedef struct {
   int cell, timer, fish, airUsed;
 } Angler;
-enum { UNHURT, FALL, DROWN, HUNGER, WISP, GUARDIAN_HIT, BURN };
+enum { UNHURT, FALL, DROWN, HUNGER, WISP, GUARDIAN_HIT, BURN, TRAP };
 typedef struct {
   D hitTick,hurtTick;
   U target,cause,pain,lost;
@@ -514,6 +514,19 @@ typedef struct {
   U trophy[N][BREEDS-1];
   Glob glob[GLOBS];
 } Wilds;
+// The Underway and the machine at the bottom of it. Traps follow the
+// world clock and need no record. Gear and victories belong to a seat.
+enum { PADS=10 };
+typedef struct {
+  U built,opened,phase,timer;
+  U round,struck,hp,full;
+  U clang,flash,away,armed;
+  U fall[PADS],spare[2];
+  U wins[N],gear[N],sting[N];
+  D rest,age,best;
+  V pos,mark;
+  float a;
+} Under;
 // The two lands chosen by hand. A zero style keeps the four seed lands
 // and the whole record empty, so their saves never change.
 typedef struct { U style,spare[3]; U gift[N],burn[N]; } Land;
@@ -557,6 +570,7 @@ typedef struct {
   Hollows hollow;
   Wilds wild;
   Land land;
+  Under under;
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
@@ -748,6 +762,7 @@ static void first(Player *p) {
 #include "landforms.h"
 #include "sunhalls.h"
 #include "newlands.h"
+#include "underway.h"
 // The copy screen can reconstruct the untouched rock without replacing
 // a running world, changing the active stride or advancing its RNG.
 // The caller supplies a zero-filled home-sized volume.
@@ -861,7 +876,13 @@ static void raise_world(D seed,int mode,bool line,int land) {
     int x=c%W,z=c/W;
     cedar(style,x,ground[c],z,sapling[c],noise(x,z,seed+19));
   }
-  if(line) { new_line();install_halls(&s,world); }
+  if(line) {
+    new_line();install_halls(&s,world);
+#ifdef LW_BEFORE_UNDERWAY // Suites that save islands from earlier releases.
+    if(!(LW_BEFORE_UNDERWAY))
+#endif
+    install_underway(&s,world);
+  }
   refresh_sky();
   for (int j = 0; j < N; j++)
     first(&s.p[j]);

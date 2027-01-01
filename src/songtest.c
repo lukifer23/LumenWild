@@ -1,5 +1,6 @@
 // Real building and playback plus malformed saves, commands and conflict
 // checks. Every world, recording and controller belongs to this test.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

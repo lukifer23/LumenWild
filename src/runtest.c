@@ -1,5 +1,6 @@
 // Jump and timing checks use the actual solver. A raised test platform
 // covers unusual contact angles without replacing the island below it.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

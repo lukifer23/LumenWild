@@ -1,4 +1,5 @@
 // Exercise the real room geometry, input selector, simulation and saves.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

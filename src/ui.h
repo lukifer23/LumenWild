@@ -114,7 +114,7 @@ static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
 static D copyTrails;
-static bool copyHalls,copyHollows,copyDark;
+static bool copyHalls,copyHollows,copyDark,copyUnder;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -357,6 +357,7 @@ static void sendop(int op, int item) {
 #include "bedtime.h"
 #include "talk.h"
 #include "huntpanel.h"
+#include "underhud.h"
 #include "stickprofile.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static bool prefs(bool save) {
@@ -601,7 +602,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0)|(copyDark ? ADD_DARK : 0);
+      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0)|(copyDark ? ADD_DARK : 0)|(copyUnder ? ADD_UNDER : 0);
       const char *error = add ?
         copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,add) : copyLine ?
         copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
@@ -621,7 +622,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyDark=copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyUnder=copyDark=copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -928,7 +929,9 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   }
   bool busy=hud_busy(p,max(target,hello));
   if (busy) vitals(p);
+  bool fight=!training && under_hud(p);
   if (challenging(me) && !s.loss) hunt_hud(p);
+  else if (fight) ;
   else if (!training && (busy || s.mode==3)) sundial(p);
   if (busy || needle.active) compass(p);
   if(needle.race && target<0 && pinnedRecipe<0) race_marker(cam);
@@ -1077,11 +1080,18 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
       char beacon[36];
       if (a==WICK || a==WICK_LIT) {
         int i=wick_at(h.k);
-        label="BEACON LIT";
+        label=in_under(h.k%W,h.k/(W*W),h.k/W%W) ? a==WICK ? "L2 LIGHT THE WAY BACK" : "THE WAY BACK IS OPEN" : "BEACON LIT";
         if (i>=0 && a==WICK) {
           snprintf(beacon,sizeof beacon,"L2 LIGHT   %d %s",wick_fee(i)->count,names[wick_fee(i)->item]);
           label=beacon;
         }
+      }
+      int plinth=s.under.built ? plinth_at(h.k) : -1;
+      if (plinth>=0) {
+        bool worn=s.under.gear[me]&(1<<plinth);
+        snprintf(beacon,sizeof beacon,"%s%s",worn ? "WORN   " : "L2 TAKE   ",deepGear[plinth].name);
+        label=beacon;
+        caption(actionY-17,deepGear[plinth].hue,deepGear[plinth].power);
       }
       if (a==MAGMA) label="MAGMA   BUILD OVER IT TO CROSS";
       if (a==FUMAROLE) label=breathing() ? "STEP IN   THE STEAM LIFTS YOU" : "WAIT FOR THE STEAM";
@@ -1214,7 +1224,7 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
     int y=use.action==Y_POST && !hurt ? (needle.line[0] || has_pin() ? closeY : 50) :
           grazer_id(target) && !hurt && !external ? closeY :
           fern(target) && !hurt && !external ? 164 : actionY;
-    bool wall=target<0 && label==generic && h.k>=0 && in_halls(h.k%W,h.k/(W*W),h.k/W%W);
+    bool wall=target<0 && label==generic && h.k>=0 && (in_halls(h.k%W,h.k/(W*W),h.k/W%W) || in_under(h.k%W,h.k/(W*W),h.k/W%W));
     bool racing=s.runs.run[me].mode && target<0 && h.k>=0 && !p->mine && !builder.on &&
           (label==generic || world[h.k]==RUN_BELL || world[h.k]==SPRING_MAT ||
            (world[h.k]==RUN_CLOCK && s.runs.run[me].mode==RUN_LIVE));

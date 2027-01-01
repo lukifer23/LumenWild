@@ -97,6 +97,7 @@ static const char *site_occupant(int x,int y,int z,int xmax,int ymax,int zmax) {
 static const char *reserved_site(int x,int y,int z) {
   if(s.hollow.built && inside(x,y,z) && inside_hollow(&s,idx(x,y,z))) return "MOONWING HOLLOW   KEEP CLEAR";
   if(in_halls(x,y,z)) return "PRISM VAULTS   KEEP CLEAR";
+  if(in_under(x,y,z)) return "THE UNDERWAY   KEEP CLEAR";
   if (port_of(&s,x,y,z)>=0) return "SKY PORT - KEEP CLEAR";
   if (port_clearance(x,y,z)) return "KEEP DOCK OR TRIAL CLEAR";
   return line_reservation(x,y,z);
@@ -600,7 +601,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   }
   plan.error=site_occupant(x0,cy,z0,x1,cy+high,z1);
   int obstacle=0;
-  bool shore=x1>=HOME_SIDE || z1>=HOME_SIDE || has_halls(&s);
+  bool shore=x1>=HOME_SIDE || z1>=HOME_SIDE || has_halls(&s) || s.under.built;
   for (int i=-half;i<=half;i++) for (int j=0;j<length;j++) {
     int x=cx+j*dx-i*dz,z=cz+j*dz+i*dx;
     int floor=at(x,cy-1,z);
@@ -688,7 +689,7 @@ static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock
       const char *reason=occupied_by(x,y,z);
       if (reason) plan.error=reason;
     } else if (!plan.error) {
-      plan.error=in_halls(x,y,z) ? "PRISM VAULTS   KEEP CLEAR" : line_reservation(x,y,z);
+      plan.error=in_halls(x,y,z) ? "PRISM VAULTS   KEEP CLEAR" : in_under(x,y,z) ? "THE UNDERWAY   KEEP CLEAR" : line_reservation(x,y,z);
       if(!plan.error) plan.error=shell_site(x,y,z,x,y,z);
     }
   }

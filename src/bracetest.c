@@ -1,6 +1,7 @@
 // Exercise the actual input latch, collision, recovery and damage paths.
 // Use a private island for the format upgrade, then the practice arena
 // for timing sweeps. No live saves, audio device or controller required.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

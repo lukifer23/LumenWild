@@ -1,5 +1,6 @@
 // Check actual fitted furniture, collisions, room changes and both copies
 // of co-op commands. The private plateau leaves the world below intact.
+#define LW_BEFORE_UNDERWAY true
 #define main lumenwild_entry
 #include "main.c"
 #undef main

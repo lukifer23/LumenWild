@@ -875,6 +875,7 @@ static void stop_worker(void) {
 #include "models.h"
 #include "darkview.h"
 #include "landview.h"
+#include "underview.h"
 #include "dockmodel.h"
 #include "pollinators.h"
 #include "millview.h"
@@ -921,6 +922,7 @@ static void view(Player *p) {
   fair_lanterns(p);
   dock_people(p);
   land_scene(p);
+  under_scene(p);
   bell_lights(p);
   meadow_mats(p);
   dark_scene(p);

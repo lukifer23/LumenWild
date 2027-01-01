@@ -227,6 +227,7 @@ static bool settle_mob(Mob *m,int x,int z);
 #include "bells.h"
 #include "gear.h"
 #include "hunt.h"
+#include "underplay.h"
 static void barter(Player *p,int code);
 static void way_trip(Player *p,int dest);
 static int victim(Player *p,float range);
@@ -527,6 +528,7 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
   }
   if (landmark(m) && m!=QUAY) { use_landmark(p,k); return; }
   if (rune(m)) { ring_bell(p,k); return; }
+  if (under_use(p,k)) return;
   if (m==WICK || m==WICK_LIT) { int i=wick_at(k); if(i>=0) light_wick(p,i); return; }
   if (m==PARCEL) { open_parcel(p,k); return; }
   int vault=vault_at(k);
@@ -737,6 +739,8 @@ static const char *dig_limit(Player *p,int k) {
   int a=world[k];
   if (inside_hollow(&s,k)) return "MOONWING HOLLOW   Y PUZZLE";
   if(in_halls(k%W,k/(W*W),k/W%W)) return "PRISM VAULTS   L2 TURN THE CRYSTALS";
+  const char *under=under_dig(k);
+  if(under) return under;
   if (training && a!=BOARD) return on_watch() ? "R2 BREAKS PLANKS   L2 BUILD COVER" : "RING FLOOR - L2 PLACE PLANKS";
   if (port_of(&s,k%W,k/(W*W),k/W%W)>=0) return "SKY PORT - PROTECTED";
   if (landmark(a)) return a==QUAY ? "FOUNDATION" : "L2 USE LANDMARK";
@@ -777,10 +781,20 @@ static const char *dig_limit(Player *p,int k) {
 }
 #include "charms.h"
 #include "sunbrace.h"
+// A fault pick opens a doorway-high gap with one stroke. It only takes
+// matching stone, and never a block the first stroke could not take.
+static void split_stone(Player *p,int k,int a,int drop) {
+  if (a!=ROCK && a!=CHAR && a!=DIRT && a!=ASH) return;
+  int y=k/(W*W),head=fl(eyes(p).y),feet=fl(p->pos.y+.02f);
+  int next=y==head ? k-W*W : y==feet ? k+W*W : -1;
+  if (next<W*W || next>=SZ || world[next]!=a || dig_limit(p,next) || !change(next,mined_space(next))) return;
+  if (s.mode!=2) give(p,drop,1);
+}
 static void dig_action(Player *p, Hit h, int intent) {
   if (guest_in_view(p,h)>=0) { p->mine=0;msg(p,"Y TALK   LODGE GUEST");return; }
   if (guide_aim(p)>=0) { p->mine=0; msg(p,"Y TALK   CLOUD HARBOR"); return; }
   if (warden_aim(p)) { p->mine=0; msg(p,"Y TALK   LIGHT THE THREE BEACONS"); return; }
+  if (delver_aim(p)) { p->mine=0; if (!p->cool) delver_strike(p,strike_period(p-s.p,true)); return; }
   int j=attack_target(p,h);
   if (challenging(p-s.p) && !(intent&DOWN)) intent|=WISP_ONLY;
   if ((intent&WISP_ONLY) && (j<0 || s.crit[j].kind!=2)) { p->mine=0; return; }
@@ -867,6 +881,7 @@ static void dig_action(Player *p, Hit h, int intent) {
     if (a == LEAF && rnd() % 3 == 0)
       give(p, BUSH, 1);
   }
+  if (deep_gear(p-s.p,FAULT_PICK)) split_stone(p,h.k,a,drop);
 }
 static void mine(Player *p,Hit h) { dig_action(p,h,0); }
 static void damage(Player *p, int n,int cause) {
@@ -944,6 +959,16 @@ static bool guarded_step(V from,V to) {
   if(solid(now) || now==SEA || now==STEPS) return false;
   return footing(to)>footing(from)+1.e-7f;
 }
+static void boot_quake(Player *p) {
+  int hit=0;
+  for (int j=0;j<M;j++) {
+    Mob *m=s.crit+j;
+    if (m->kind!=2 || guardian_id(j) || !visible_mob(m) || dist(m->pos,p->pos)>3.6f) continue;
+    land_blow(p,j,2,7,atan2f(m->pos.x-p->pos.x,p->pos.z-m->pos.z));
+    hit++;
+  }
+  if (hit) msg(p,"QUAKE BOOTS");
+}
 static void vertical_step(Player *p,Cmd c,bool water,bool jumping,JumpWindow *jump) {
   V q=p->pos;
   q.y+=p->vy;
@@ -967,6 +992,7 @@ static void vertical_step(Player *p,Cmd c,bool water,bool jumping,JumpWindow *ju
           launch_from_pad(p,k,boost ? .429f : fminf(.49f,impact*.82f),boost ? MAT_LEAP : MAT_BOUNCE);
         } else if(impact>.11f) pad_note(p,k,MAT_CATCH);
       } else if(floor==WOOL && impact>.275f) pad_note(p,k,SOFT_STEP);
+      else if(impact>.42f && !water && s.under.built && deep_gear(p-s.p,QUAKE_BOOTS)) boot_quake(p);
       else if(impact>.55f && !water && !p->inv[BOOTS] && !boon(FROST) && ports_won()<2)
         damage(p,2,FALL);
     }
@@ -1121,6 +1147,8 @@ static void survival(Player *p) {
       if (!p->food)
         damage(p,1,HUNGER);
     }
+    if (s.tick%135==67 && deep_gear(p-s.p,HEARTSTONE) && p->food>=4 && !p->hurt && angler->airUsed<AIR_TICKS)
+      p->hp=min(10,p->hp+1);
 
   }
 }
@@ -1487,6 +1515,7 @@ static void step(void) {
   if (s.hunt.area) hunt_tick();
   mobs();
   if (s.wild.rules) spit_tick();
+  if (s.under.built) under_tick();
   tend_world();
   drive_receivers();
   if(s.reef.visited) reef_tick();

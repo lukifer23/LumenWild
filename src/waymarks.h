@@ -25,7 +25,7 @@ static bool post_allowed(const State *t,D base) {
   if(!post_base_ok(base,side_of(t))) return false;
   int x=base&255,z=(base>>8)&255,y=base>>16;
   for(int j=0;j<3;j++)
-    if((has_halls(t) && hall_site(x,y+j,z)) || port_of(t,x,y+j,z)>=0) return false;
+    if((has_halls(t) && hall_site(x,y+j,z)) || (t->under.built && under_cell(x,y+j,z)!=255) || port_of(t,x,y+j,z)>=0) return false;
   return true;
 }
 static bool valid_posts(const State *t) {

@@ -26,7 +26,8 @@
 #define POST_MAGIC 0x504e574cU
 #define MOON_MAGIC 0x514e574cU
 #define DARK_MAGIC 0x524e574cU
-#define MAGIC 0x534e574cU
+#define LAND_MAGIC 0x534e574cU
+#define MAGIC 0x544e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -50,8 +51,9 @@ _Static_assert(offsetof(State,posts)==4080,"v24 turtle coves");
 _Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && offsetof(State,hollow)==4416,"v25 signed posts");
 _Static_assert(sizeof(MoonGame)==16 && offsetof(State,wild)==4564,"v26 Moonwing Hollows");
 _Static_assert(sizeof(Glob)==28 && sizeof(Wilds)==188 && offsetof(State,land)==4752,"v27 dark creatures");
-_Static_assert(sizeof(Land)==12 && sizeof(State)==4764,"v28 new shores");
-#define WIRE_REV 51
+_Static_assert(sizeof(Land)==12 && offsetof(State,under)==4764,"v28 new shores");
+_Static_assert(sizeof(Under)==76 && sizeof(State)==4840,"v29 Underway");
+#define WIRE_REV 52
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -130,7 +132,8 @@ static const SaveFormat save_formats[]={
   {POST_MAGIC,    offsetof(State,hollow),"51"},
   {MOON_MAGIC,    offsetof(State,wild),"53"},
   {DARK_MAGIC,    offsetof(State,land),"56"},
-  {MAGIC,         sizeof(State),"57"}
+  {LAND_MAGIC,    offsetof(State,under),"57"},
+  {MAGIC,         sizeof(State),"58"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -155,7 +158,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->land.style ? MAGIC : state->wild.rules ? DARK_MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
+  D magic=state->under.built ? MAGIC : state->land.style ? LAND_MAGIC : state->wild.rules ? DARK_MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
           state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
@@ -259,7 +262,7 @@ static bool valid_land(const State *t) {
   return true;
 }
 static bool valid(State *t) {
-  if (!valid_land(t)) return false;
+  if (!valid_land(t) || !valid_under(t)) return false;
   if (!valid_ports(t) || !valid_halls(t)) return false;
   if (!name_ok(t->name)) return false;
   for(int i=0;i<STUDIES;i++) if (t->book.best[i]>100) return false;
@@ -304,7 +307,7 @@ static bool valid(State *t) {
         (!f->time[i] && f->gate[i]) || f->time[i]>COUNTDOWN+RACE_CUTOFF ||
         f->best[i]>RACE_CUTOFF) return false;
   for (int i=0;i<4;i++)
-    if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>33))) return false;
+    if (t->parcel[i]>=volume || (t->court[i] && (t->court[i]<17 || t->court[i]>(t->land.style==EMBERFALL ? 40 : 33)))) return false;
   for(int i=0;i<SONGS;i++) {
     const Song *a=t->songs+i;
     if(!song_contents(a) || (a->pages && !a->revision)) return false;
@@ -330,9 +333,9 @@ static bool valid(State *t) {
         (c->guard && !(c->known&4)) ||
         !finiteV(c->spark,side) || !finiteV(c->tail,side)) return false;
     Impact hit=t->impact[i];
-    if (hit.target>M || hit.cause>BURN || hit.pain>10 || hit.lost>30) return false;
+    if (hit.target>M || hit.cause>TRAP || hit.pain>10 || hit.lost>30) return false;
     FallSite site=t->lastFall[i];
-    if (site.cause>BURN || site.x>=side || site.z>=side || site.y>=H) return false;
+    if (site.cause>TRAP || site.x>=side || site.z>=side || site.y>=H) return false;
     Angler a=t->anglers[i];
     if ((unsigned)a.cell>=volume || (unsigned)a.timer>REEL_TICKS+120 ||
         (unsigned)a.fish>99 || (unsigned)a.airUsed>AIR_TICKS) return false;
@@ -384,7 +387,7 @@ static bool decode(U *a, int n, State *preview, D magic) {
     return false;
   memcpy(&t, a, bytes);
   int cells=volume_of(&t);
-  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work) || !valid_hall_blocks(&t,work) ||
+  if (!valid(&t) || !unpack(a + bytes, n - bytes, work, cells) || !valid_tanks(&t,work) || !valid_line_blocks(&t,work) || !valid_hall_blocks(&t,work) || !valid_under_blocks(&t,work) ||
       !valid_rooms(&t,(BlockRead){.blocks=work}) || !valid_run_tiles(&t,(BlockRead){.blocks=work}) ||
       !valid_coves(&t,(BlockRead){.blocks=work}) || !valid_post_sites(&t,(BlockRead){.blocks=work}) ||
       !valid_hollows(&t,work))
@@ -1263,6 +1266,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
        g->orders-b->orders>g->revision-b->revision ||
        (g->revision==b->revision && memcmp(g,b,sizeof *g))) return false;
   }
+  if(s.under.built!=t.under.built || (s.under.opened&~t.under.opened)) return false;
   if((s.lightworks&~t.lightworks)!=0 || has_halls(&s)!=has_halls(&t)) return false;
   for(int j=0;j<N;j++)
     if(t.brace[j].worn<s.brace[j].worn || t.brace[j].catches<s.brace[j].catches ||
@@ -1278,6 +1282,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     int after=a[5*i+4],before=world[k];
     if(moon_tile(after) || inside_hollow(&s,k)) return false;
     if(!hall_change(k,before,after)) return false;
+    if(in_under(k%W,k/(W*W),k/W%W) && under_part(k%W,k/(W*W),k/W%W)<0) return false;
     if(vault_at(k)>=0) hallEdits=true;
     if(track_block(after) && !t.runs.built) return false;
     if(light_part(after) && !(t.lightworks&HAS_LIGHTWORKS)) return false;
@@ -1293,6 +1298,15 @@ static bool handle(Peer *p, int kind, U *a, int n) {
   }
   // Supports, occupants and edits may all arrive in the same tick.
   BlockRead pending={world,indexes,a,count};
+  if(t.under.built) {
+    static int parts[64],n;
+    if(!n) for(int y=1;y<=UNDER_TOP;y++) for(int z=UNDER_Z0;z<=UNDER_Z1;z++) for(int x=UNDER_X0;x<=UNDER_X1;x++)
+      if(under_part(x,y,z)>=0) parts[n++]=x|z<<8|y<<16;
+    for(int i=0;i<n;i++) {
+      int x=parts[i]&255,z=parts[i]>>8&255,y=parts[i]>>16;
+      if(final_block(pending,idx(x,y,z))!=under_want(&t.under,x,y,z)) return false;
+    }
+  }
   if(has_halls(&t) && (hallEdits || s.lightworks!=t.lightworks)) {
     // Validate the final pair, state and reward before mutating either.
     for(int j=0;j<HALLS;j++) {

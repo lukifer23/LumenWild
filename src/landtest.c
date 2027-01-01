@@ -76,11 +76,28 @@ static void geography(void) {
     for(int k=0;k<W*W*H;k++) sizes[world[k]]++;
     if(style==EMBERFALL) assert(sizes[ASH]>1500 && sizes[MAGMA]>200 && sizes[EMBERSTONE]>40 && sizes[FUMAROLE]==9 && !sizes[PEAT]);
     else assert(sizes[PEAT]>1200 && sizes[REEDS]>60 && sizes[GLOWCAP]>12 && !sizes[ASH] && !sizes[MAGMA]);
-    assert(sizes[WICK]==WICKS && !wicks_lit() && sizes[STAR]>300 && sizes[COPPER]>300 && sizes[LOG]>200);
+    assert(sizes[WICK]==WICKS+1 && !wicks_lit() && sizes[STAR]>300 && sizes[COPPER]>300 && sizes[LOG]>200);
     land(seed,1,style);
     assert(digest(world,SZ)==sum);
   }
   puts("PASS 48 islands: fixed terrain, keeper, four courts, mine and all beacons reachable, magma never required");
+}
+// A few ridges lift the Frost Spire past the older lands' limit. 5.7
+// could not reopen those islands.
+static void tall_spires(const char *base) {
+  int tall=0;
+  for(D seed=2278;tall<3;seed++) {
+    land(seed,0,EMBERFALL);assert(valid(&s));
+    if(s.court[FROST]<=33) continue;
+    tall++;
+    spread(64,18,67,false);assert(near_cell(court_cell(FROST,0,0,0)));
+    newLand=EMBERFALL;
+    assert(!open_snapshot(base,70+tall,0,seed,0,0,true));
+    newLand=0;
+    assert(s.court[FROST]>33 && savegame());closeworld();
+    assert(openworld(base,70+tall,0,0)==1 && s.land.style==EMBERFALL && s.court[FROST]>33);closeworld();
+  }
+  puts("PASS Frost Spires above Y33 are reachable, save and reopen");
 }
 static void hazards(void) {
   land(1701,0,EMBERFALL);
@@ -247,12 +264,13 @@ static void choosing(const char *base) {
   assert(!copy_slot(basepath,1,2,occupied,preview_sum));
   assert(openworld(basepath,2,0,0)==1 && s.land.style==EMBERFALL && wicks_lit()==3);
   closeworld();
-  // The four older lands write the older formats as before.
+  // The four older lands carry no land record.
   newLand=0;newLayout=0;mode=0;seed=1701;slot=3;
-  assert(!open_snapshot(basepath,3,0,1701,0,0,true) && !s.land.style && savegame() && committedHeader.magic<DARK_MAGIC);
+  assert(!open_snapshot(basepath,3,0,1701,0,0,true) && !s.land.style && savegame() && committedHeader.magic==MAGIC);
   closeworld();
   State t;memset(&t,0,sizeof t);
   land(1701,1,MIREFEN);t=s;assert(valid(&t));
+  t.land.gift[2]=1;switch_owner(&t,2);assert(t.land.gift[0]==1 && !t.land.gift[2]);t=s;
   t.land.style=2;assert(!valid(&t));t=s;t.land.style=LANDS;assert(!valid(&t));
   t=s;t.land.spare[1]=1;assert(!valid(&t));t=s;t.land.gift[0]=2;assert(!valid(&t));
   t=s;t.land.style=0;t.land.gift[0]=1;assert(!valid(&t));t=s;t.court[0]=0;assert(!valid(&t));
@@ -282,6 +300,6 @@ int main(int n,char **a) {
   assert(n==2 && !mkdir(a[1],0700));
   for(int i=0;i<N;i++) peers[i].fd=-1;
   textures();
-  geography();hazards();bog();kindle();spoils();choosing(a[1]);gallery(a[1]);
+  geography();tall_spires(a[1]);hazards();bog();kindle();spoils();choosing(a[1]);gallery(a[1]);
   return 0;
 }
