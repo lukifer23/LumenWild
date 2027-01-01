@@ -4198,3 +4198,52 @@ Paint time in milliseconds at range 36, standard detail, mean / p95, from
 | Night | 11.7 / 13.1 | 11.6 / 13.3 |
 | Village | 12.5 / 14.5 | 12.7 / 14.7 |
 | Storm | 13.0 / 13.9 | 14.2 / 15.3 |
+
+## 2027-01-01 · Lumenwild 6.0 · Two Tekkos
+
+Save format 29 and wire revision 52 are unchanged. The USB helper has a new
+mode that outlives each game, and `party.py` runs the shared world and every
+link from one command.
+
+### Both handhelds in one world
+
+Two physical Tekkos joined one world on a Linux PC, each on its own USB
+cable. Each ran a test build of the game that works the real menus and then
+plays by script, using only what the host sends. No people played.
+
+| Scene | Result |
+| --- | --- |
+| Build | Each placed four planks and saw all eight. One mined a plank and the other saw it go. |
+| Drop out | Unit B's game was ended without warning. Unit A saw it leave and carried on. |
+| Return | Unit B rejoined with the same pack and world. |
+| Fight | Both beat the Delver together in about half a minute and each took gear. |
+| Broken link | The PC's end of unit B's link was killed on a busy night. Unit B was back in the world 3.6 seconds later. |
+
+Frames came every 18.1 to 18.2 ms at the median and 20.6 ms or less at p95.
+The display allows 18.1. A button press was visible after 36 ms at the median
+and 54 ms at worst, over 16 presses. No gap between world updates passed
+62 ms, apart from the broken link.
+
+![Both players' screens in the hall, after the win and at night](measurements/together-6.0.png)
+
+A cable was not physically unplugged, and no Mac was tested.
+
+### Checks on this PC
+
+* `check.py` runs the helper through repeated visits, a killed game, no host
+  and host restarts. It runs `party.py` against a pretend console with a
+  refused login and four broken links.
+* `duo.sh` plays the build, return and fight scenes with two complete
+  programs.
+
+### Paint time
+
+Mean / p95 in milliseconds, solo, range 36, standard detail, from
+[unit A](measurements/tekko-6.0-a.csv) and [unit B](measurements/tekko-6.0-b.csv).
+
+| Scene | A | B |
+| --- | --- | --- |
+| Camp | 10.4 / 12.1 | 10.5 / 12.0 |
+| Night | 11.7 / 13.5 | 11.7 / 13.6 |
+| Village | 12.6 / 14.7 | 12.7 / 15.1 |
+| Storm | 12.8 / 13.7 | 13.0 / 13.9 |

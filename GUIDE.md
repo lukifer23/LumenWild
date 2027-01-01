@@ -3,7 +3,21 @@
 Every place, tool and activity, newest first. For setup and the button
 list, see the [README](README.md).
 
-**Contents:** [The Underway](#the-underway--58) · [New Shores](#new-shores--57) · [Things in the Dark](#things-in-the-dark--56) · [Light and Shade](#light-and-shade--55) · [Camp lessons](#camp-lessons--54) · [Moonwing Hollows](#moonwing-hollows--53) · [Lantern Watch](#lantern-watch--52) · [Waymarks](#waymarks--51) · [Turtle Cove](#turtle-cove--50) · [Build Lists](#build-lists--49) · [Bell Run](#bell-run--48) · [Lantern Lodge](#lantern-lodge--47) · [Music Room](#music-room--46) · [Sunbrace](#sunbrace--45) · [Steady Hands](#steady-hands--44) · [Lightworks](#lightworks--43) · [New Trails](#new-trails--42) · [Wind and Hearth](#wind-and-hearth--41) · [The Lantern Line](#the-lantern-line--40) · [Outings](#outings--39) · [Trail Friends](#trail-friends--38) · [Tide Log](#tide-log--37) · [My Plans](#my-plans--36) · [Cloud Harbors](#cloud-harbors--35) · [Field Lens](#field-lens--34) · [Navigating on the handheld](#navigating-on-the-handheld) · [Court Guardians](#court-guardians--33) · [Waygates](#waygates--32) · [Starfall](#starfall--31) · [Far Shores](#far-shores--30) · [Sky Trails](#sky-trails--20) · [Native Sync](#native-sync--19) · [Starry Courts](#starry-courts--18) · [Islands](#islands--17) · [Sky Sail](#sky-sail--161) · [Hearthlight](#hearthlight--15) · [The Beacon Trail](#the-beacon-trail--14) · [Copperleaf Grove](#copperleaf-grove--13) · [Night Market](#night-market--12) · [Courtyards](#courtyards--11) · [Lumenwild 1.0](#lumenwild-10) · [Sunfin Lagoon](#sunfin-lagoon--09) · [Glowdeep](#glowdeep--08) · [Forge Fair](#forge-fair--07) · [Homestead](#homestead--06) · [Market day](#market-day--05) · [Copy a world](#copy-a-world--041) · [Village harvest](#village-harvest--04) · [The Lodge update](#the-lodge-update--03) · [Native test release 0.1 for Tekko One](#native-test-release-01-for-tekko-one)
+**Contents:** [Polish](#polish--59) · [The Underway](#the-underway--58) · [New Shores](#new-shores--57) · [Things in the Dark](#things-in-the-dark--56) · [Light and Shade](#light-and-shade--55) · [Camp lessons](#camp-lessons--54) · [Moonwing Hollows](#moonwing-hollows--53) · [Lantern Watch](#lantern-watch--52) · [Waymarks](#waymarks--51) · [Turtle Cove](#turtle-cove--50) · [Build Lists](#build-lists--49) · [Bell Run](#bell-run--48) · [Lantern Lodge](#lantern-lodge--47) · [Music Room](#music-room--46) · [Sunbrace](#sunbrace--45) · [Steady Hands](#steady-hands--44) · [Lightworks](#lightworks--43) · [New Trails](#new-trails--42) · [Wind and Hearth](#wind-and-hearth--41) · [The Lantern Line](#the-lantern-line--40) · [Outings](#outings--39) · [Trail Friends](#trail-friends--38) · [Tide Log](#tide-log--37) · [My Plans](#my-plans--36) · [Cloud Harbors](#cloud-harbors--35) · [Field Lens](#field-lens--34) · [Navigating on the handheld](#navigating-on-the-handheld) · [Court Guardians](#court-guardians--33) · [Waygates](#waygates--32) · [Starfall](#starfall--31) · [Far Shores](#far-shores--30) · [Sky Trails](#sky-trails--20) · [Native Sync](#native-sync--19) · [Starry Courts](#starry-courts--18) · [Islands](#islands--17) · [Sky Sail](#sky-sail--161) · [Hearthlight](#hearthlight--15) · [The Beacon Trail](#the-beacon-trail--14) · [Copperleaf Grove](#copperleaf-grove--13) · [Night Market](#night-market--12) · [Courtyards](#courtyards--11) · [Lumenwild 1.0](#lumenwild-10) · [Sunfin Lagoon](#sunfin-lagoon--09) · [Glowdeep](#glowdeep--08) · [Forge Fair](#forge-fair--07) · [Homestead](#homestead--06) · [Market day](#market-day--05) · [Copy a world](#copy-a-world--041) · [Village harvest](#village-harvest--04) · [The Lodge update](#the-lodge-update--03) · [Native test release 0.1 for Tekko One](#native-test-release-01-for-tekko-one)
+
+## Polish · 5.9
+
+* **Mining:** brushing a neighboring block keeps half your progress. It
+  used to start again from nothing.
+* **Sound:** footsteps can be heard over the music, and every material is
+  about as loud as the next. Busy moments no longer cut other sounds short.
+  The Underway and the Delver have their own music.
+* **Menus:** the Camp Menu lists its shortcuts as buttons, and every
+  setting explains itself. **Detail** is now **Picture**, Fast or Sharp.
+
+![The Camp Menu and Settings in 5.9](measurements/menus-5.9.png)
+
+Saves, islands and co-op are the same as in 5.8.
 
 ## The Underway · 5.8
 
@@ -1423,7 +1437,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 5.9 with wire revision 52. Use only a
+and waypoint. Keep all peers on 6.0 with wire revision 52. Use only a
 trusted local link. See [multiplayer setup](README.md#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then

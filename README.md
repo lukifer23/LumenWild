@@ -47,33 +47,33 @@ sh src/build.sh desktop
 | Build from 58 plans or draw your own | [Build Lists](GUIDE.md#build-lists--49), [My Plans](GUIDE.md#my-plans--36) |
 | Farm, cook, fish and raise grazers | [First supper](GUIDE.md#first-supper), [Tide Log](GUIDE.md#tide-log--37), [Trail Friends](GUIDE.md#trail-friends--38) |
 | Run a lodge, write music, race courses | [Lantern Lodge](GUIDE.md#lantern-lodge--47), [Music Room](GUIDE.md#music-room--46), [Bell Run](GUIDE.md#bell-run--48) |
+| Play with a friend on a second Tekko | [Multiplayer](#multiplayer) |
 | Sail to three more islands | [Far Shores](GUIDE.md#far-shores--30) |
 
 The [player guide](GUIDE.md) covers all of it.
 
-## New in 5.9
+## New in 6.0
 
-* **Mining:** brushing a neighboring block keeps half your progress. It
-  used to start again from nothing.
-* **Sound:** footsteps can be heard over the music, and every material is
-  about as loud as the next. Busy moments no longer cut other sounds short.
-  The Underway and the Delver have their own music.
-* **Menus:** the Camp Menu lists its shortcuts as buttons, and every
-  setting explains itself. **Detail** is now **Picture**, Fast or Sharp.
+**Two Tekkos, one world.** Plug both into a computer and run one command.
+Build, mine and fight together, drop out, and rejoin with one button. See
+[Multiplayer](#multiplayer).
 
-![The Camp Menu and Settings in 5.9](measurements/menus-5.9.png)
+![Both players' screens: fighting the Delver, the win, and a night at camp](measurements/together-6.0.png)
 
-* **Guide:** this page is short, and the details moved to the
-  [player guide](GUIDE.md).
+* The link stays up when someone leaves, a game closes or a cable drops.
+* The Delver grows stronger when a friend joins a fight already under way.
+* You can rejoin the moment you leave. Before, the seat could still be
+  taken.
 
-Saves, islands and co-op are the same as in 5.8.
+Saves are the same as in 5.8 and 5.9. See the [player guide](GUIDE.md) for
+earlier releases.
 
 ## Local development
 
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-5.9-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-6.0-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -123,7 +123,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 5.9 ZIP and the existing three-game launcher, follow the
+For the 6.0 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
@@ -245,17 +245,31 @@ Only play on trusted, isolated connections. There is no encryption, account syst
 
 **Direct IPv4** works wherever compatible hosts already have IP connectivity. Choose Host Co-op on one device, then Join a World on the others. Set guest 1, 2 or 3, enter the host's reachable IPv4 address one byte at a time and select Join Address. X advances a byte by ten. Uses TCP 36470. The graphical host can also play, for up to four players total. A headless server supports three guests. Do not assume that stock USB gives a network address.
 
-**Two consoles and one Linux PC or Mac** is experimental. Connect each
-handheld's OTG port to that computer with its own USB-A to USB-C data
-cable. A data hub can supply extra ports. It still needs the computer.
-This setup saves the shared world on the computer. Use guest 1 for one
-player and guest 2 for the other. Use distinct serial devices, with
-only one program accessing each port. One physical Tekko and a simulated
-second connection have been tested. Two physical units are still pending.
+**Two or three Tekkos and one Linux PC or Mac.** Plug each Tekko into the
+computer with a USB data cable. The computer keeps the shared world. In a
+terminal there, run:
 
-1. In src on the computer run `sh build.sh host` then `./build/islesd --server "$HOME/Lumenwild-crew" 1701 0`. The default bind is loopback only. Modes 0–3 follow the menu order. Existing saves take priority over seed and mode. You can instead use Host Co-op on a desktop game on a trusted network.
-2. From src in one new terminal per device, list `ls /dev/cu.usbmodem*` on macOS or `ls /dev/ttyACM*` on Linux. Identify the exact console by attaching one at a time. Run `./build/tether /dev/cu.usbmodemEXACT` with its actual path. The initial phase is a manual serial terminal. Press Return if needed. Use an existing authorized session or sign in if prompted. The helper sends no login commands and stores no credentials.
-3. From the handheld shell launch the game as above. After it reaches the title, run `sh /home/player/lumenwild-v2/usb-session.sh` in the same serial terminal for the three-game setup. The standalone `/home/player/lumenwild/tether` requires working loopback. Keep it in the foreground. Wait for LWREADY. On that handheld choose Join a World, select a unique guest slot and choose USB via PC or Mac. Repeat for other devices. A local TCP connection to 127.0.0.1 port 36471 now travels over the serial helper to the computer's loopback server. No new network service is installed.
-4. Leave from each game's menu. Ctrl-] in the computer terminal ends a stuck link. The helper handles one session. Reopen a normal terminal and sign out of any remaining serial shell after use. Stop the dedicated server with Ctrl-C so it saves. If a link fails, check its slot, server, serial ownership, shell output on the same channel, loopback availability and cable. A true UART at 115200 may be too slow. USB CDC performance must be tested.
+```sh
+sh src/build.sh host
+python3 src/party.py ~/Lumenwild-crew
+```
+
+1. Type the consoles' login once. It is used to start the link and is never
+   saved.
+2. When the terminal says each console is linked, open Lumenwild on both.
+3. Choose **Join a World**. Give each player a different guest slot, choose
+   **USB via PC or Mac** and press **A**.
+
+Leave from the game's menu and come back whenever you like. If a cable or
+the link drops, the game keeps your place: wait a few seconds and press
+**A** to rejoin. **Ctrl-C** in the terminal saves the world, closes the
+links and signs out of both consoles. Run the same command to carry on
+another day. Use the same guest slot each time to keep your pack.
+
+Add `--mode 1` for Haven or `--seed 42` for another island when you start
+a new world. `--no-server` links the Tekkos to a game already hosted on
+this computer. On Linux your account needs permission to use
+`/dev/ttyACM*`. Every Tekko needs version 6.0 or later. Linux is tested.
+The Mac has not been.
 
 **One bare OTG cable between handhelds remains unverified.** The 0.1.0 gadget exposes serial and MTP. Two devices in peripheral mode cannot host one another. This release does not force USB roles, change power delivery, upgrade firmware or install drivers. Validate a supported host role, device enumeration and a usable transport on a separate test setup before attempting a direct link. See RESEARCH.md for the decision and test sequence.

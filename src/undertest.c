@@ -254,7 +254,11 @@ static void delver(void) {
   // Two explorers face more health and both are credited.
   p=site(1701,0,112,2,60.5f);
   s.p[1]=*p;s.p[1].pos=v(112,2.001f,65);s.p[1].active=1;tick();
-  assert(u->hp==104);delver_phase(OPENS,60);u->hp=1;u->pos=v(112,2,58);p->yaw=0;p->cool=0;in[0].bits=DIG;
+  assert(u->hp==104);
+  // A third arrives in the middle, then leaves again.
+  u->hp=50;s.p[2]=*p;s.p[2].pos=v(118,2.001f,70);s.p[2].active=1;tick();assert(u->full==130 && u->hp==76);
+  s.p[2].active=0;tick();assert(u->full==130 && u->hp==76);
+  delver_phase(OPENS,60);u->hp=1;u->pos=v(112,2,58);p->yaw=0;p->cool=0;in[0].bits=DIG;
   tick();idle();assert(u->wins[0]==1 && u->wins[1]==1 && u->opened==VAULT_OPEN && !u->hp);
   // It wakes again the next day. A fourth win pays in ore.
   s.days++;tick();assert(u->hp);

@@ -4,9 +4,14 @@ import os
 from pathlib import Path
 import pty
 import re
+import select
 import shlex
+import shutil
+import signal
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import tty
 
@@ -99,6 +104,129 @@ def test(root):
     assert server.wait(4) == 0
     drain(tunnels)
     print("PASS 3 peers, two serial PTYs, eight block edits including a wall and music box, matching worlds, duplicate rejection, all inventories after restart")
+
+    # One cable session outlives the games on both of its ends.
+    def seat(number=1, inspect=True):
+        peer = subprocess.run(host + ["--inspect" if inspect else "--probe", "127.0.0.1", str(number), "36472"],
+                              stdout=subprocess.PIPE, text=True, timeout=22)
+        return peer.returncode, peer.stdout
+
+    master, slave = pty.openpty()
+    tty.setraw(slave)
+    mac = launch(bridge + ["--hostfd"], stdin=master, stderr=subprocess.DEVNULL)
+    tekko = launch(cable + ["--stay"], stdin=slave, stdout=slave,
+                   env=dict(os.environ, LW_TETHER_PORT="36472"))
+    time.sleep(.4)
+    assert seat()[0] == 3, "joined without a host"
+    for visit in range(3):
+        server = launch(host + ["--server", str(world)])
+        time.sleep(.3)
+        # Leave and return, including at once, and lose a game mid-stream.
+        for _ in range(4):
+            rc, line = seat()
+            assert rc == 0 and f"world {saved} inventory {inventories[0]}" in line, line
+        killed = launch(host + ["--probe", "127.0.0.1", "1", "36472"], stdout=subprocess.DEVNULL)
+        time.sleep(.35)
+        killed.kill()
+        killed.wait()
+        time.sleep(.15)
+        assert seat()[0] == 0
+        server.terminate()
+        assert server.wait(4) == 0
+        assert seat()[0] == 3
+    assert mac.poll() is tekko.poll() is None
+    mac.terminate()
+    assert mac.wait(5) == tekko.wait(5) == 0
+    os.close(master)
+    os.close(slave)
+    print("PASS one cable session through repeated visits, a killed game, no host and three host restarts")
+
+    party(root, world, saved, inventories[0])
+
+def party(root, world, saved, pack):
+    """party.py against a pretend console with a login, a shell and the real helper."""
+    kit = root / "console"
+    kit.mkdir()
+    for source, name in ((build / "tether", "tether"), (build.parent / "usb-session.sh", "usb-session.sh")):
+        shutil.copy(source, kit / name)
+    getty = kit / "getty.sh"
+    getty.write_text("""#!/bin/sh
+export LW_TETHER_PORT=36472
+while :; do
+  printf 'pretend login: '; read who || exit 0
+  printf 'Password: '; stty -echo; read word; stty echo; echo
+  if [ "$who $word" = "player lantern" ]; then PS1='# ' sh -i; else echo Login incorrect; fi
+done
+""")
+    near, cable_end = pty.openpty()
+    far, console = pty.openpty()
+    tty.setraw(cable_end)
+    launch(["setsid", "-c", "sh", str(getty)], stdin=console, stdout=console, stderr=console)
+    def pump():
+        while True:
+            for fd in select.select([near, far], [], [])[0]:
+                try:
+                    os.write(far if fd == near else near, os.read(fd, 65536))
+                except OSError:
+                    return
+    threading.Thread(target=pump, daemon=True).start()
+
+    def host_party(word="lantern"):
+        log = (root / "party.log").open("w")
+        job = launch([sys.executable, str(build.parent / "party.py"), str(world), "--port", os.ttyname(cable_end),
+                      "--folder", str(kit)], stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+        job.stdin.write(f"player\n{word}\n")
+        job.stdin.close()
+        return job
+
+    def visit(seconds=15, same=True):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            peer = subprocess.run(host + ["--inspect", "127.0.0.1", "1", "36472"], capture_output=True, text=True, timeout=20)
+            if peer.returncode == 0:
+                assert not same or f"world {saved} inventory {pack}" in peer.stdout, peer.stdout
+                return
+            time.sleep(.3)
+        raise AssertionError("no link\n" + (root / "party.log").read_text())
+
+    def finish(job, rc=0):
+        assert job.wait(25) == rc, (root / "party.log").read_text()
+
+    wrong = host_party("candle")
+    finish(wrong, 1)
+    assert "refused that login" in (root / "party.log").read_text()
+    night = host_party()
+    visit()
+    visit()
+    # The computer's end dies without a word. The party signs in again.
+    helpers = subprocess.run(["pgrep", "-P", str(night.pid), "-x", "tether"], capture_output=True, text=True).stdout.split()
+    assert len(helpers) == 1
+    os.kill(int(helpers[0]), signal.SIGKILL)
+    time.sleep(.5)
+    visit(30)
+    # And again in the middle of play, with half a message on its way.
+    for _ in range(3):
+        player = launch(host + ["--probe", "127.0.0.1", "1", "36472"], stdout=subprocess.DEVNULL)
+        time.sleep(1.3)
+        helpers = subprocess.run(["pgrep", "-P", str(night.pid), "-x", "tether"], capture_output=True, text=True).stdout.split()
+        assert len(helpers) == 1
+        os.kill(int(helpers[0]), signal.SIGKILL)
+        time.sleep(.3)
+        player.kill()
+        player.wait()
+        end = time.monotonic() + 30
+        while (root / "party.log").read_text().count("linked.") < 3 + _:
+            assert time.monotonic() < end, (root / "party.log").read_text()
+            time.sleep(.2)
+    night.send_signal(signal.SIGINT)
+    finish(night)
+    assert "World saved" in (root / "party.log").read_text()
+    # Everything was signed out, so a second evening starts cleanly.
+    again = host_party()
+    visit(same=False)
+    again.terminate()
+    finish(again)
+    print("PASS party host: refused login, two visits, four broken links, saved world and a second evening")
 
 if __name__ == "__main__":
     try:

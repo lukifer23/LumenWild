@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "5.9"
+#define LUMENWILD_VERSION "6.0"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"
@@ -17,6 +17,10 @@ static SDL_Thread *input_script;
 #endif
 #ifdef LW_DUEL_TEST
 static void duel_frame(double hz);
+#endif
+#ifdef LW_DUO_TEST
+static void duo_frame(void);
+static void duo_command(Cmd *c);
 #endif
 static SDL_GameController *pad;
 static int btn(int b) { return pad && SDL_GameControllerGetButton(pad, b); }
@@ -1500,6 +1504,9 @@ static int game(int argc, char **argv) {
 
       if ((c.bits & USE) && !(c.bits & PERSONAL_PLAN))
         c.bits |= plan_bits(pattern,buildTurns);
+#ifdef LW_DUO_TEST
+      duo_command(&c);
+#endif
       quote_use(p,&c);
       if (client)
         transmit(c);
@@ -1639,6 +1646,9 @@ static int game(int argc, char **argv) {
       if (crewCheck) crew_check_frame();
 #ifdef LW_DUEL_TEST
       duel_frame(hz);
+#endif
+#ifdef LW_DUO_TEST
+      duo_frame();
 #endif
       frames++;
     } else

@@ -46,6 +46,8 @@ printf '%s\n' desktop playtest cavetest tidetest grovetest courttest partytest s
 fi
 for name in cloudtest crewtest linktest posttest turtletest portpad; do sh "$root/suite.sh" "$name"; done
 python3 check.py
+"${CC:-cc}" -O2 -std=c11 -Wall -Wextra $(pkg-config --cflags sdl2) duopad.c $(pkg-config --libs sdl2) -lm -o build/duopad
+sh duo.sh "$root/duo"
 for route in cabin lodge village crossing panels courtyard fair expedition grove lagoon glowdeep homestead lifecycle; do echo "$route"; done |
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy xargs -I{} -P "$jobs" ./build/lumenwild --{} "$root/{}"
 if [ "$(uname -s)" = Linux ]; then

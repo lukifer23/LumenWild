@@ -86,17 +86,23 @@ static int digit(char c) {
          : c >= 'a' && c <= 'f' ? c - 'a' + 10
                                 : -1;
 }
-static int run(int host, int manual) {
-  int serial = host ? linkfd : 1, fd = host ? -1 : local(0), online = 0,
-      ready = !host;
-  if (!host && (fd < 0 || !push(serial, "\nLWREADY\n", 9)))
+// A session is one game connection. With --stay the handheld keeps
+// listening after a session ends, so leaving, a crash or a restarted host
+// needs nothing typed on the console. Both ends then close with LWCLOSE.
+// The handheld ignores everything between its LWOPEN and the host's
+// LWLINK, because those lines still belong to the session before.
+static int run(int host, int manual, int stay) {
+  int serial = host ? linkfd : 1, door = host ? -1 : local(0), fd = -1,
+      online = 0, linked = 0, ready = !host;
+  const char *hello = stay ? "\nLWREADY STAY\n" : "\nLWREADY\n";
+  if (!host && (door < 0 || !push(serial, hello, strlen(hello))))
     return 2;
   notify_peer = !host;
   char line[1600];
   int len = 0;
   while (!stopped) {
     struct pollfd f[] = {
-        {linkfd, POLLIN, 0}, {fd, POLLIN, 0}, {manual ? 0 : -1, POLLIN, 0}};
+        {linkfd, POLLIN, 0}, {online ? fd : door, POLLIN, 0}, {manual ? 0 : -1, POLLIN, 0}};
     int n = poll(f, 3, 1000);
     if (n < 0)
       return stopped ? 0 : 3;
@@ -128,8 +134,9 @@ static int run(int host, int manual) {
         line[len] = 0;
         int size = len;
         len = 0;
-        if (!strcmp(line, "LWREADY") && host) {
+        if (host && (!strcmp(line, "LWREADY") || !strcmp(line, "LWREADY STAY"))) {
           ready = notify_peer = 1;
+          stay = line[7] != 0;
           if (manual)
             fprintf(stderr, "\r\nWaiting for USB VIA PC OR MAC on handheld.\r\n");
           continue;
@@ -139,18 +146,44 @@ static int run(int host, int manual) {
         if (!strcmp(line, "LWSTOP")) {
           // Acknowledge a handheld-initiated close after all outgoing data.
           notify_peer = host;
+          // Lets a computer that lost its place know this was us, and that
+          // the shell underneath is the one it signed in to.
+          if (stay && !host)
+            push(serial, "LWBYE\n", 6);
           return 0;
         }
         if (host && !online && !strcmp(line, "LWOPEN")) {
           fd = local(1);
-          if (fd < 0)
-            return 6;
+          if (fd < 0) {
+            if (!stay)
+              return 6;
+            fprintf(stderr, "No game is hosted here yet.\r\n");
+            if (!push(serial, "LWDENY\n", 7))
+              return 4;
+            continue;
+          }
           online = 1;
+          if (stay && !push(serial, "LWLINK\n", 7))
+            return 4;
           if (manual)
             fprintf(stderr, "Game link open.\r\n");
           continue;
         }
-        if (!online || !size)
+        if (stay && !host && online && !strcmp(line, "LWLINK")) {
+          linked = 1;
+          continue;
+        }
+        // A close that arrives before the link is from the last session.
+        // Only a refusal can end one which has not been linked yet.
+        if (stay && (!strcmp(line, "LWCLOSE") || !strcmp(line, "LWDENY"))) {
+          if (online && (host || linked == (line[2] == 'C'))) {
+            close(fd);
+            fd = -1;
+            online = linked = 0;
+          }
+          continue;
+        }
+        if (!online || !size || (stay && !host && !linked))
           continue;
         if (line[0] != 'L' || !(size & 1) || size > 1537)
           return 5;
@@ -161,21 +194,42 @@ static int run(int host, int manual) {
             return 5;
           out[j / 2] = hi * 16 + lo;
         }
-        if (!push(fd, out, size / 2))
-          return 7;
+        if (!push(fd, out, size / 2)) {
+          if (!stay)
+            return 7;
+          // The game went away or stopped reading. End only its session.
+          close(fd);
+          fd = -1;
+          online = linked = 0;
+          if (!push(serial, "LWCLOSE\n", 8))
+            return 4;
+        }
       }
     }
-    if (f[1].revents) {
+    // A line handled above may have just ended the session polled here.
+    if (f[1].revents && f[1].fd == (online ? fd : door)) {
       if (!online) {
-        int s = accept(fd, NULL, NULL);
-        close(fd);
-        fd = s;
-        if (s < 0 || !push(serial, "LWOPEN\n", 7))
+        fd = accept(door, NULL, NULL);
+        if (!stay) {
+          close(door);
+          door = -1;
+        }
+        if (fd < 0 || !push(serial, "LWOPEN\n", 7))
           return 7;
+        int yes = 1;
+        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);
         online = 1;
         continue;
       }
       int r = read(fd, b, sizeof b);
+      if (r <= 0 && stay) {
+        close(fd);
+        fd = -1;
+        online = linked = 0;
+        if (!push(serial, "LWCLOSE\n", 8))
+          return 4;
+        continue;
+      }
       if (r <= 0)
         return r < 0 ? 7 : 0;
       char out[1540], *h = "0123456789abcdef";
@@ -214,7 +268,8 @@ static void drain_link(void) {
 int main(int argc, char **argv) {
   if (argc > 2)
     return 2;
-  int host = argc == 2, manual = host && strcmp(argv[1], "--hostfd");
+  int stay = argc == 2 && !strcmp(argv[1], "--stay");
+  int host = argc == 2 && !stay, manual = host && strcmp(argv[1], "--hostfd");
   if (manual) {
     if (strncmp(argv[1], "/dev/", 5))
       return 2;
@@ -236,7 +291,7 @@ int main(int argc, char **argv) {
     return 2;
   if (manual && !(restoreterm = raw(0, &oldterm)))
     return 2;
-  int rc = run(host, manual);
+  int rc = run(host, manual, stay);
   if (notify_peer) {
     stopped = 0;
     if (push(host ? linkfd : 1, "LWSTOP\n", 7) && !host)

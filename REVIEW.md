@@ -5,6 +5,14 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 6.0
+
+1. Plug both Tekkos into the PC and follow [Multiplayer](README.md#multiplayer).
+2. Build something together at camp. Have one player leave and come back.
+3. Meet in the Deep Hall and beat the Delver as a pair.
+4. Pull one cable during play. Plug it back in, wait for the terminal to
+   say it is linked again, then press **A** on that Tekko.
+
 ## What to try in 5.9
 
 1. Dig a tunnel while walking. Progress should no longer start over when

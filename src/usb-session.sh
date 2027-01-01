@@ -1,9 +1,10 @@
 #!/bin/sh
-# Run in the Tekko serial shell for one guest connection.
+# Run in the Tekko serial shell. One guest connection, or with --stay as
+# many as needed until the computer closes the link.
 set -eu
-cd /home/player/lumenwild-v2
+cd "$(dirname "$0")"
 if ip -4 addr show lo | grep -q 'inet 127.0.0.1/' && ip link show lo | grep -qE '[<,]UP[,>]'; then
-  exec ./tether
+  exec ./tether "$@"
 fi
 # Only manage the known unconfigured state. Preserve custom configurations.
 [ "$(id -u)" = 0 ] || exit 2
@@ -18,4 +19,4 @@ restore() {
 trap restore EXIT
 ip link set lo up
 ip -4 addr show lo | grep -q 'inet 127.0.0.1/' || exit 2
-./tether
+./tether "$@"

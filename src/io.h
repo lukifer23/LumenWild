@@ -1133,11 +1133,31 @@ static void space_arrival(int id) {
   s.anglers[id].airUsed=0;
   s.jump[id]=(JumpWindow){0};
 }
+// A guest who leaves and returns at once can knock before the host has read
+// the end of the old connection. Free that seat, and never a live one.
+#if defined(__linux__) && !defined(POLLRDHUP)
+#define POLLRDHUP 0x2000
+#endif
+static void clear_departed(int id) {
+  for(int i=1;i<N;i++) {
+    Peer *p=peers+i;
+    if(p->fd<0 || p->id!=id) continue;
+    struct pollfd f={p->fd,POLLIN,0};
+    bool gone=poll(&f,1,0)>0 && (f.revents&(POLLHUP|POLLERR));
+#ifdef POLLRDHUP
+    f.events=POLLRDHUP;
+    gone|=poll(&f,1,0)>0 && (f.revents&POLLRDHUP);
+#endif
+    U byte;
+    if(gone || !recv(p->fd,&byte,1,MSG_PEEK)) release(p);
+  }
+}
 static bool handle(Peer *p, int kind, U *a, int n) {
   if (!client) {
     if (!p->id) {
-      if (kind != 1 || n != 2 || a[1]!=WIRE_REV || !a[0] || a[0] >= N || s.p[*a].active)
-        return false;
+      if (kind != 1 || n != 2 || a[1]!=WIRE_REV || !a[0] || a[0] >= N) return false;
+      if (s.p[*a].active) clear_departed(*a);
+      if (s.p[*a].active) return false;
       p->id = *a;
       s.p[p->id].active = 1;
       if (clear_arrival(p->id)) dirty=true;

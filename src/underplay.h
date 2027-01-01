@@ -154,6 +154,11 @@ static void delver_tick(void) {
   }
   if (!p) { if (++u->away>=75) delver_rest();return; }
   u->away=0;
+  // Help that arrives late still counts. Nobody leaving makes it weaker.
+  if (u->full<78+26*(crew-1)) {
+    int more=78+26*(crew-1)-u->full;
+    u->full+=more;u->hp+=more;
+  }
   if (u->age<30*3600) u->age++;
   if (u->clang) u->clang--;
   if (u->flash) u->flash--;
