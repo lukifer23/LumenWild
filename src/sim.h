@@ -134,6 +134,7 @@ static bool edit_cell(int k,int m,bool automatic) {
   if(!automatic && m!=world[k]) keep_cove(k,world[k],m);
   edit_effect(k, world[k], m);
   if(light_part(m)) s.lightworks|=HAS_LIGHTWORKS;
+  if(raid_part(m)) s.raid.built=1;
   if (rail(m) && !s.railway.kind) s.railway.kind=CUSTOM_RAIL;
   if(!automatic) course_edit(k,world[k],m);
   world[k] = m;
@@ -231,6 +232,9 @@ static bool settle_mob(Mob *m,int x,int z);
 static void barter(Player *p,int code);
 static void way_trip(Player *p,int dest);
 static int victim(Player *p,float range);
+static bool raid_use(Player *p,int k);
+static bool raid_spoils(Player *p,Mob *m);
+static void dismantle_trap(Player *p,int k);
 #include "windship.h"
 static void turtle_call(Player *p,int request);
 static void tend_tank(Player *p,int request);
@@ -528,6 +532,7 @@ static void apply_use(Player *p, Hit h, int pattern,int turns,bool keepClock) {
   }
   if (landmark(m) && m!=QUAY) { use_landmark(p,k); return; }
   if (rune(m)) { ring_bell(p,k); return; }
+  if (raid_part(m) && raid_use(p,k)) return;
   if (under_use(p,k)) return;
   if (m==WICK || m==WICK_LIT) { int i=wick_at(k); if(i>=0) light_wick(p,i); return; }
   if (m==PARCEL) { open_parcel(p,k); return; }
@@ -751,6 +756,7 @@ static const char *dig_limit(Player *p,int k) {
   if (tank_block(k)) return "Y AT GLASS   REMOVE THE FISH FIRST";
   if (post_guard(k)) return "Y AT POST   CLEAR THE SIGN FIRST";
   if (a==ROOT) return "BEDROCK";
+  if (a==WATCHFIRE_LIT) return raiding() ? "DEFEND THE FIRE   L2 FEED IT" : "L2 PUT THE FIRE OUT FIRST";
   if (a==MAGMA) return "TOO HOT TO DIG   BUILD OVER IT";
   if (a==WICK || a==WICK_LIT) return "L2 LIGHT THE BEACON";
   if (new_land()) {
@@ -849,6 +855,7 @@ static void dig_action(Player *p, Hit h, int intent) {
     return;
   }
   if (nc==LEN(changes)) return;
+  if(raid_part(a)) { dismantle_trap(p,h.k);return; }
   if(track_block(a)) { dismantle_track(p,h.k);return; }
   if(light_part(a)) { remove_light(p,h.k);return; }
   if (rail(a)) {
@@ -1261,12 +1268,15 @@ static void player(Player *p, Cmd c) {
   }
   survival(p);
 }
+// Lanterns keep wandering spirits off. Raiders march past them.
+static bool lamp_ward(Player *p) { return !raiding() && nearby(p,LAMP); }
 static bool hearth_shelter(V pos) {
-  return fabsf(pos.x-64.5f)<3.5f && fabsf(pos.z-64.5f)<3.5f &&
+  return !raiding() && fabsf(pos.x-64.5f)<3.5f && fabsf(pos.z-64.5f)<3.5f &&
          fabsf(pos.y-18)<3 && at(64,18,64)==HEART;
 }
 #include "wildlife.h"
 #include "darkwilds.h"
+#include "raid.h"
 #include "watchguard.h"
 // A wild grazer outside the player's lane can be the only thing
 // preventing another animal from stepping aside. Let it make room by
@@ -1357,6 +1367,7 @@ static void mobs(void) {
       continue;
     }
     if (guardian_id(i)) continue;
+    if (m->kind==2 && raiding()) { raid_turn(m,i); continue; }
     if (companion(i)) { grazer_step(i); continue; }
     int bad = m->kind == 2;
     if (bad && s.wild.rules && wild_turn(m,i,night)) continue;
@@ -1516,7 +1527,8 @@ static void step(void) {
     }
   if (s.hunt.area) hunt_tick();
   mobs();
-  if (s.wild.rules) spit_tick();
+  if (s.wild.rules || raiding()) spit_tick();
+  if (s.raid.phase) raid_tick();
   if (s.under.built) under_tick();
   tend_world();
   drive_receivers();

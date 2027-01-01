@@ -212,6 +212,7 @@ static void host_process(const char *out) {
 #include "milllink.h"
 #include "vaultlink.h"
 #include "underlink.h"
+#include "raidlink.h"
 #include "beltlink.h"
 #include "bracelink.h"
 #include "songlink.h"
@@ -239,6 +240,7 @@ int main(int argc,char **argv) {
   vault_link(argv[1]);
   earlierIsland=false;
   under_link(argv[1]);
+  raid_link(argv[1]);
   earlierIsland=true;
   belt_link(argv[1]);
   brace_link(argv[1]);

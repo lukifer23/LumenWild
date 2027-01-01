@@ -66,7 +66,7 @@ static Hit site(int shape,int turns) {
   refresh_sky();
   Player *p=self();
   p->pos=v(64.5f,30,73.5f); p->yaw=0; p->pitch=-atan2f(1.57f,5.f); p->ground=1;
-  s.trust[0]=4;
+  s.trust[0]=4;s.raid.ready=s.raid.held=1;
   s.cook[0]=(Cook){.served=4,.best={1,1,1,1}};
   s.favors=(1u<<DISHES)-1;
   for(int i=0;i<LODGERS;i++) s.guests[i]=(Lodger){.orders=3,.revision=5};

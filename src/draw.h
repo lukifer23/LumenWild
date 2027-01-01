@@ -143,6 +143,21 @@ static void textures(void) {
             b=256;
             break;
           }
+          case WATCHFIRE: case WATCHFIRE_LIT: {
+            int u=min(x,7-x),v=min(y,7-y);
+            bool on=i==WATCHFIRE_LIT;
+            if(side==1) col=u+v<2 ? 0x4b4656 : !u || !v ? 0x777084 : on ? (u+v>=5 ? 0xffe08a : r<50 ? 0xc63d1c : 0xf07a2a) : r<60 ? 0x2a242c : 0x3b333c;
+            else col=y==0 || y==7 ? 0x4b4656 : y==4 ? 0xa9763f : ((x+(y/2)*3)%5==0) ? 0x4f4959 : r<40 ? 0x6b6577 : 0x7d778a;
+            b=on && side==1 ? 256 : 226+r/2;
+            break;
+          }
+          case SPIKES: col=side==1 ? 0x8b96a8 : x%3==1 ? 0x8b6a44 : 0x59442f; break;
+          case DART_N: case DART_E: case DART_S: case DART_W: case CRUSHER: {
+            int u=min(x,7-x),v=min(y,7-y);
+            col=!u || !v ? (u+v<2 ? 0xb9813f : 0x3f3a4c) : u==1 || v==1 ? 0x6a6579 : i==CRUSHER ? ((x+y)%4<2 ? 0xc47a34 : 0x3a3544) : r<44 ? 0x57526a : 0x77718a;
+            b=226+r/2;
+            break;
+          }
           case WICK: case WICK_LIT: {
             int u=min(x,7-x),v=min(y,7-y);
             bool on=i==WICK_LIT;
@@ -894,6 +909,7 @@ static void stop_worker(void) {
 #include "darkview.h"
 #include "landview.h"
 #include "underview.h"
+#include "raidview.h"
 #include "dockmodel.h"
 #include "pollinators.h"
 #include "millview.h"
@@ -948,12 +964,14 @@ static void view(Player *p) {
   dock_people(p);
   land_scene(p);
   under_scene(p);
+  raid_scene(p);
   bell_lights(p);
   meadow_mats(p);
   dark_scene(p);
+  crowd_scene(p);
   for (int i = 0; i < M; i++) {
     Mob m = s.crit[i];
-    if (!visible_mob(s.crit+i))
+    if (in_crowd(i) || !visible_mob(s.crit+i))
       continue;
     V relative = add(m.pos,mul(o,-1));
     float z = dot(relative,f);

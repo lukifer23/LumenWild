@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "6.1"
+#define LUMENWILD_VERSION "6.2"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"
@@ -667,10 +667,10 @@ static void button(int b) {
   if (page==MAP_SETUP) { setup_button(b); return; }
   if (page==NEW_TRAILS) { trails_button(b); return; }
   if (page==COPY_SLOT && b==4 && available_trails(&info)) { examine_island();return; }
-  if (page==COPY_SLOT && b==6 && (dark_choice() || under_choice())) {
+  if (page==COPY_SLOT && b==6 && extras_choice()) {
     copy_extras();
     notice[0]=0;
-    cue(FXPack,.42f,copyDark || copyUnder ? 1.2f : .83f,0);
+    cue(FXPack,.42f,copyDark || copyUnder || copyRaids ? 1.2f : .83f,0);
     return;
   }
   if (page==COPY_SLOT && b==3 && line_choice()) {

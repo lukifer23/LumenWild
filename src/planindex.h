@@ -18,7 +18,7 @@ static bool plan_index_button(int b) {
   return true;
 }
 static void plan_index(void) {
-  static const int symbol[]={BOARD,DOOR,BLOOM,LAMP,BED,WOOL,RAIL,SUN_E,FOOD,RUN_BELL};
+  static const int symbol[]={BOARD,DOOR,BLOOM,LAMP,BED,WOOL,RAIL,SUN_E,FOOD,RUN_BELL,WATCHFIRE_LIT};
   _Static_assert(LEN(symbol)==LEN(planSets),"set icons");
   int set=set_of_plan(cur),known=0;
   for(int i=0;i<PLAN_COUNT;i++) known+=unlocked(i);
@@ -28,7 +28,7 @@ static void plan_index(void) {
   text(202,12,GOLD,1,"%d/%d UNLOCKED",known,PLAN_COUNT);
   panel(8,35,122,165);
   for(int i=0;i<LEN(planSets);i++) {
-    int y=43+15*i,count=0,first=planSets[i].start,end=set_end(i);
+    int y=42+14*i,count=0,first=planSets[i].start,end=set_end(i);
     for(int j=first;j<end;j++) count+=unlocked(j);
     if(i==set) { box(12,y-3,114,14,0x304661);box(12,y-3,2,14,TEAL); }
     icon(18,y,symbol[i],1);

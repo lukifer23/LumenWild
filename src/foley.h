@@ -89,6 +89,7 @@ static void surface(int m, int action, float level) {
   case MUSIC_BOX: case MUSIC_ON: case CLOCK_BLOCK: case SHELF: case DOOR: case DOOR_TOP: case OPEN_DOOR: case OPEN_TOP:
   case TIDAL_PLANK: case TRELLIS: case BOARD: case LOG: case STEPS: case CHEST: family=1; break;
   case RUN_CLOCK: case RUN_BELL: case RAIL: case SUN_RAIL: case BELL_STOP:
+  case SPIKES: case CRUSHER: case DART_N: case DART_E: case DART_S: case DART_W: case WATCHFIRE: case WATCHFIRE_LIT:
   case WICK: case WICK_LIT: case COPPER: case CORE: family=8; break;
   case EMBERSTONE: case STAR: case JADE: case BEAM: case RELIC: family=9; break;
   case ASH: case SAND: family=10; break;

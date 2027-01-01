@@ -27,7 +27,8 @@
 #define MOON_MAGIC 0x514e574cU
 #define DARK_MAGIC 0x524e574cU
 #define LAND_MAGIC 0x534e574cU
-#define MAGIC 0x544e574cU
+#define UNDER_MAGIC 0x544e574cU
+#define MAGIC 0x554e574cU
 _Static_assert(offsetof(State,cook)==3220,"preserve v16 body");
 _Static_assert(offsetof(State,trails)==3272,"preserve v17 body");
 _Static_assert(offsetof(State,railway)==3088,"preserve v15 body");
@@ -52,8 +53,9 @@ _Static_assert(sizeof(TrailPost)==28 && sizeof(Letter)==32 && offsetof(State,hol
 _Static_assert(sizeof(MoonGame)==16 && offsetof(State,wild)==4564,"v26 Moonwing Hollows");
 _Static_assert(sizeof(Glob)==28 && sizeof(Wilds)==188 && offsetof(State,land)==4752,"v27 dark creatures");
 _Static_assert(sizeof(Land)==12 && offsetof(State,under)==4764,"v28 new shores");
-_Static_assert(sizeof(Under)==76 && sizeof(State)==4840,"v29 Underway");
-#define WIRE_REV 52
+_Static_assert(sizeof(Under)==76 && offsetof(State,raid)==4840,"v29 Underway");
+_Static_assert(sizeof(TrapShot)==8 && sizeof(Raid)==436 && sizeof(State)==5276,"v30 night raids");
+#define WIRE_REV 53
 enum { BASIC_CMD=offsetof(Cmd,surface), QUOTED_CMD=offsetof(Cmd,design),
        BELT_CMD=QUOTED_CMD+8, VISIT_CMD=QUOTED_CMD+sizeof(((Cmd*)0)->meeting), SONG_CMD=QUOTED_CMD+sizeof(Song) };
 _Static_assert(BASIC_CMD==32 && QUOTED_CMD==36 && BELT_CMD==44 && VISIT_CMD==44 && SONG_CMD==108 && sizeof(Cmd)==160,"control message sizes");
@@ -133,7 +135,8 @@ static const SaveFormat save_formats[]={
   {MOON_MAGIC,    offsetof(State,wild),"53"},
   {DARK_MAGIC,    offsetof(State,land),"56"},
   {LAND_MAGIC,    offsetof(State,under),"57"},
-  {MAGIC,         sizeof(State),"58"}
+  {UNDER_MAGIC,   offsetof(State,raid),"58"},
+  {MAGIC,         sizeof(State),"61"}
 };
 static const SaveFormat *save_format(D magic) {
   for(int i=LEN(save_formats)-1;i>=0;i--)
@@ -158,7 +161,7 @@ static int encode_checkpoint(U *out,const State *state,const U *blocks,TerrainEn
   bool angling=memcmp(&state->tides,&noCatch,sizeof noCatch)!=0;
   static const Bond untamed[HERD];
   bool companions=memcmp(state->herd,untamed,sizeof untamed)!=0;
-  D magic=state->under.built ? MAGIC : state->land.style ? LAND_MAGIC : state->wild.rules ? DARK_MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
+  D magic=state->raid.ready ? MAGIC : state->under.built ? UNDER_MAGIC : state->land.style ? LAND_MAGIC : state->wild.rules ? DARK_MAGIC : state->hollow.built ? MOON_MAGIC : have_posts(state) ? POST_MAGIC : state->reef.visited ? REEF_MAGIC : state->runs.built ? RUN_MAGIC : lodge_started(state) ? LODGE_MAGIC : has_songs(state) ? SONG_MAGIC : has_brace(state) ? BRACE_MAGIC :
           state->lightworks ? LIGHT_MAGIC : state->trails ? TRAIL_MAGIC : dishes_served(state) ? COOK_MAGIC :
           state->railway.kind ? RAIL_MAGIC : companions ? HERD_MAGIC :
           angling ? TIDE_MAGIC : airborne ? HARBOR_MAGIC : recent ? NAME_MAGIC :
@@ -239,10 +242,11 @@ static bool valid_ports(const State *t) {
 #include "shellsave.h"
 static bool valid_wilds(const State *t) {
   const Wilds *w=&t->wild;
-  if (!w->rules) return !memcmp(w,&(Wilds){0},sizeof *w);
-  if (w->rules>7 || !(w->rules&DARK_READY)) return false;
+  bool raid=t->raid.phase==RAID_ON;
+  if (!w->rules && !raid) return !memcmp(w,&(Wilds){0},sizeof *w);
+  if (w->rules>7 || (w->rules && !(w->rules&DARK_READY))) return false;
   for(int i=0;i<M;i++) {
-    if (w->breed[i]>=BREEDS || w->phase[i]>3 || w->timer[i]>120 || w->clang[i]>10) return false;
+    if (w->breed[i]>=BREEDS+raid || w->phase[i]>3 || w->timer[i]>120 || w->clang[i]>10) return false;
     if (w->breed[i] ? t->crit[i].kind!=2 || i==GUARDIAN : w->phase[i] || w->timer[i]) return false;
   }
   for(int i=0;i<N;i++) for(int j=0;j<BREEDS-1;j++) if (w->trophy[i][j]>99) return false;
@@ -262,7 +266,7 @@ static bool valid_land(const State *t) {
   return true;
 }
 static bool valid(State *t) {
-  if (!valid_land(t) || !valid_under(t)) return false;
+  if (!valid_land(t) || !valid_under(t) || !valid_raid(t)) return false;
   if (!valid_ports(t) || !valid_halls(t)) return false;
   if (!name_ok(t->name)) return false;
   for(int i=0;i<STUDIES;i++) if (t->book.best[i]>100) return false;
@@ -392,10 +396,12 @@ static bool decode(U *a, int n, State *preview, D magic) {
       !valid_coves(&t,(BlockRead){.blocks=work}) || !valid_post_sites(&t,(BlockRead){.blocks=work}) ||
       !valid_hollows(&t,work))
     return false;
+  if (t.raid.phase && t.raid.phase<RAID_MEND && work[tile_cell(t.raid.site,side_of(&t))]!=WATCHFIRE_LIT) return false;
   int devices=0;
   for (int i = 0; i < cells; i++)
     if ((moon_tile(work[i]) && !inside_hollow(&t,i)) ||
-        (track_block(work[i]) && !t.runs.built) ||
+        (track_block(work[i]) && !t.runs.built) || (raid_part(work[i]) && !t.raid.built) ||
+        (work[i]==WATCHFIRE_LIT && !lit_site(&t,i)) ||
         ((work[i]==LIGHT_CACHE || work[i]==EMPTY_CACHE) && (!has_halls(&t) || (i!=vault_prize(0,side_of(&t)) &&
           i!=vault_prize(1,side_of(&t)) && i!=vault_prize(2,side_of(&t))))) ||
         (light_part(work[i]) && (!(t.lightworks&HAS_LIGHTWORKS) || ++devices>LIGHT_LIMIT)) ||
@@ -1286,6 +1292,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
        g->orders-b->orders>g->revision-b->revision ||
        (g->revision==b->revision && memcmp(g,b,sizeof *g))) return false;
   }
+  if(s.raid.ready!=t.raid.ready || s.raid.built>t.raid.built || s.raid.held>t.raid.held) return false;
   if(s.under.built!=t.under.built || (s.under.opened&~t.under.opened)) return false;
   if((s.lightworks&~t.lightworks)!=0 || has_halls(&s)!=has_halls(&t)) return false;
   for(int j=0;j<N;j++)
@@ -1305,6 +1312,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
     if(in_under(k%W,k/(W*W),k/W%W) && under_part(k%W,k/(W*W),k/W%W)<0) return false;
     if(vault_at(k)>=0) hallEdits=true;
     if(track_block(after) && !t.runs.built) return false;
+    if(raid_part(after) && (!t.raid.built || (after==WATCHFIRE_LIT && !lit_site(&t,k)))) return false;
     if(light_part(after) && !(t.lightworks&HAS_LIGHTWORKS)) return false;
     // A relay and the door it powers can both change twice in a tick.
     // Check intermediate counts too, before touching the live world.
@@ -1327,6 +1335,7 @@ static bool handle(Peer *p, int kind, U *a, int n) {
       if(final_block(pending,idx(x,y,z))!=under_want(&t.under,x,y,z)) return false;
     }
   }
+  if(t.raid.phase && t.raid.phase<RAID_MEND && final_block(pending,tile_cell(t.raid.site,W))!=WATCHFIRE_LIT) return false;
   if(has_halls(&t) && (hallEdits || s.lightworks!=t.lightworks)) {
     // Validate the final pair, state and reward before mutating either.
     for(int j=0;j<HALLS;j++) {

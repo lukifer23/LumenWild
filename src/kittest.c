@@ -19,6 +19,7 @@ static void all_plans(void) {
   memset(s.book.best,1,sizeof s.book.best);
   s.deeds[0]=goals[0];s.deeds[2]=s.deeds[4]=1;
   s.parcel[0]=0;s.herd[0].finds=1;s.won=1;
+  s.raid.ready=s.raid.held=1;
   for(int i=0;i<PLAN_COUNT;i++) assert(unlocked(i));
 }
 static Cmd kit_order(Kit k,const Bill *b) {
@@ -285,7 +286,7 @@ static void index_controls(void) {
   }
   assert(cur==SINGLE && visits==PLAN_COUNT && !memcmp(p.inv,self()->inv,sizeof p.inv));
   button(1);assert(cur==BRIDGE && previewTurns==1 && catalogOrigin<0);
-  button(6);freeze=0;trigger_edge(0);trigger_edge(0);
+  button(6);freeze=0;trigger_edge(0);trigger_edge(0);assert(cur==FIRE_PLAN);trigger_edge(0);
   assert(cur==CLOCK_TILE && catalogOrigin==BRIDGE);
   button(11);assert(cur==DECK_TILE);button(0);
   assert(cur==DECK_TILE && catalogOrigin<0 && previewTurns==1);

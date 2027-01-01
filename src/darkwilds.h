@@ -5,7 +5,7 @@
 static const struct { int slot,breed,day; } roster[]={
   {11,BURROWER,1},{12,SPITTER,1},{13,BRUTE,2},{14,BURROWER,3},{16,SPITTER,4},{18,BRUTE,6}
 };
-static const int foeHealth[]={3,3,2,6};
+static const int foeHealth[]={3,3,2,6,10};
 enum { FOE_LURK, FOE_WARN, FOE_HIT, FOE_OPEN };
 enum { BURROW_WARN=26, SPIT_WARN=30, SLAM_WARN=28, TROPHIES=5 };
 static int foe_health(int i) { return foeHealth[s.wild.breed[i]]; }
@@ -17,7 +17,7 @@ static int assigned_breed(int i) {
 }
 static bool trophy(Player *p,int breed) { return s.wild.trophy[p-s.p][breed-1]>=TROPHIES; }
 static void foe_phase(int i,int phase,int ticks) { s.wild.phase[i]=phase;s.wild.timer[i]=ticks; }
-static float foe_reach(int i) { return ((float[]){1.27f,1.45f,0,2.3f})[s.wild.breed[i]]; }
+static float foe_reach(int i) { return ((float[]){1.27f,1.45f,0,2.3f,1.35f})[s.wild.breed[i]]; }
 // Ticks until the next blow lands. Spit is judged when it arrives.
 static int strike_left(int i) {
   int b=s.wild.breed[i],phase=s.wild.phase[i];
@@ -27,7 +27,7 @@ static int strike_left(int i) {
   return s.wild.timer[i]+(b==BURROWER ? 3 : 0);
 }
 static void foe_blow(Player *p,int i,int points) {
-  if(p->hurt || nearby(p,LAMP)) return;
+  if(p->hurt || lamp_ward(p)) return;
   // A catch throws the creature off balance before it is struck back.
   int phase=s.wild.phase[i],ticks=s.wild.timer[i];
   if(s.brace[p-s.p].window) foe_phase(i,FOE_OPEN,60);
@@ -88,7 +88,7 @@ static void burrow(Mob *m,int i) {
   U *timer=&s.wild.timer[i];
   Player *p=NULL;
   float d=1000;
-  for(int j=0;j<N;j++) if(present_player(j) && below_ground(s.p+j)) {
+  for(int j=0;j<N;j++) if(present_player(j) && (raiding() || below_ground(s.p+j))) {
     float q=dist(m->pos,s.p[j].pos);
     if(q<d) { d=q;p=s.p+j; }
   }
@@ -268,7 +268,8 @@ static void spit_tick(void) {
     Glob *g=s.wild.glob+j;
     if(!g->life) continue;
     if(!--g->life) continue;
-    if(trace(g->pos,g->vel,1,BODY_RAY).k>=0) { g->life=0;continue; }
+    Hit wall=trace(g->pos,g->vel,1,BODY_RAY);
+    if(wall.k>=0) { if(raiding() && world[wall.k]==WATCHFIRE_LIT) { s.raid.fire=max(0,s.raid.fire-2);s.raid.flash=10; } g->life=0;continue; }
     g->pos=add(g->pos,g->vel);
     g->vel.y-=GLOB_FALL;
     if(g->pos.x<1 || g->pos.z<1 || g->pos.x>=W-1 || g->pos.z>=W-1 || g->pos.y<1 || g->pos.y>=H-1 || get(g->pos)==SEA) { g->life=0;continue; }
@@ -297,7 +298,7 @@ static void spit_tick(void) {
         break;
       }
       g->life=0;
-      if(!nearby(p,LAMP)) damage(p,max(1,2-trophy(p,SPITTER)+!!(s.far.rules&TOUGH_NIGHTS)),WISP);
+      if(!lamp_ward(p)) damage(p,max(1,2-trophy(p,SPITTER)+!!(s.far.rules&TOUGH_NIGHTS)),WISP);
     }
   }
 }

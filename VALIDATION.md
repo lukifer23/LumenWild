@@ -4303,3 +4303,62 @@ is now drawn by both cores, and coarsely when a wall pushes the camera close.
 
 `crisptest` compares the picture with a full trace, one core with two, and
 a resting camera with a moving one.
+
+## 2027-01-01 · Lumenwild 6.2 · Night Raids
+
+Save format 30 and wire revision 53. An island without raids keeps its
+earlier format. The first format 30 write archives the previous checkpoint
+as `isleN.lw.pre61-<checksum>`.
+
+### Nothing is lost
+
+`siegetest` breaks walls of ten materials, doors and patched gaps, and
+compares the base block by block after each raid. It also saves and reopens
+in the middle of a raid and of the mending. The same suite runs clean under
+AddressSanitizer and UndefinedBehaviorSanitizer. In `crewtest` a guest on a
+real TCP link lights the fire, feeds it and ends the raid.
+
+Two faults were found this way and fixed. A block could stay missing while
+someone stood in its gap. A watchfire could not be placed by a player who
+held cedar and no planks.
+
+Private copies of the 11 islands on the two Tekkos opened, saved and
+reopened unchanged. Raids were added to a copy of each.
+
+### Balance
+
+A script played 48 raids for each row. It never tires and never panics, so
+read these as comparisons and not as what a person will score.
+
+| Raids already held | No base | Walls | Walls and traps |
+| --- | --- | --- | --- |
+| 3 | 27 | 33 | 37 |
+| 6 | 23 | 28 | 32 |
+| 9 | 24 | 25 | 35 |
+
+Differences of a few wins are within chance. Traps make the clear
+difference late on. Walls alone do little by the ninth raid. No person has
+played a raid yet.
+
+### Paint time on two Tekkos
+
+A base with 36 spikes, four dart posts and four crushers, in milliseconds:
+
+| Scene | A median / p95 | B median / p95 |
+| --- | --- | --- |
+| Beside the fire | 13.2 / 15.1 | 13.3 / 15.3 |
+| At the fire, six raiders | 14.6 / 15.3 | 14.7 / 15.4 |
+| Outside, six raiders | 14.4 / 15.0 | 14.4 / 15.1 |
+| Six raiders at arm's length | 15.2 / 15.6 | 15.4 / 15.8 |
+
+Nine raiders at arm's length took 19.3 at first. Both cores now draw the
+raiders and the traps, and at most six raiders are up at once.
+
+Ordinary scenes match 6.1. In three runs on each unit, p95 in the village
+was 15.9 to 16.6 and in the storm 15.5 to 16.1. Two runs of 6.1 on the same
+day gave 15.5 to 16.6 and 15.4 to 16.8. Both versions sit at the 16 ms
+target and sometimes just over it, inside one 18.1 ms display frame. See
+[unit A](measurements/tekko-6.2-a.csv) and [unit B](measurements/tekko-6.2-b.csv).
+
+The full suite passed in two halves, 504 checks in the parallel pool and 111 in
+the part that shares a port.

@@ -93,6 +93,7 @@ static void brace_meter(Player *p,int enemy) {
 static const char *foe_prompt(Player *p,int i) {
   int b=s.wild.breed[i];
   if(s.wild.phase[i]==FOE_OPEN) return "OPEN   R2 ATTACK NOW";
+  if(b==RAMMER) return s.wild.phase[i]==FOE_WARN ? "RAMMER   STEP ASIDE" : "RAMMER   MAKE IT MISS";
   if(b==BRUTE) return s.wild.phase[i]==FOE_WARN ? "BRUTE   STEP BACK" : shielded(p,i) ? "BRUTE   GET BEHIND THE SHIELD" : "BRUTE   R2 ITS BACK";
   return b==SPITTER ? "SPITTER   R2 ATTACK" : "BURROWER   R2 ATTACK";
 }

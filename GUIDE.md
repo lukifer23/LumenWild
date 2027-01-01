@@ -3,7 +3,95 @@
 Every place, tool and activity, newest first. For setup and the button
 list, see the [README](README.md).
 
-**Contents:** [Two Tekkos](#two-tekkos--60) · [Polish](#polish--59) · [The Underway](#the-underway--58) · [New Shores](#new-shores--57) · [Things in the Dark](#things-in-the-dark--56) · [Light and Shade](#light-and-shade--55) · [Camp lessons](#camp-lessons--54) · [Moonwing Hollows](#moonwing-hollows--53) · [Lantern Watch](#lantern-watch--52) · [Waymarks](#waymarks--51) · [Turtle Cove](#turtle-cove--50) · [Build Lists](#build-lists--49) · [Bell Run](#bell-run--48) · [Lantern Lodge](#lantern-lodge--47) · [Music Room](#music-room--46) · [Sunbrace](#sunbrace--45) · [Steady Hands](#steady-hands--44) · [Lightworks](#lightworks--43) · [New Trails](#new-trails--42) · [Wind and Hearth](#wind-and-hearth--41) · [The Lantern Line](#the-lantern-line--40) · [Outings](#outings--39) · [Trail Friends](#trail-friends--38) · [Tide Log](#tide-log--37) · [My Plans](#my-plans--36) · [Cloud Harbors](#cloud-harbors--35) · [Field Lens](#field-lens--34) · [Navigating on the handheld](#navigating-on-the-handheld) · [Court Guardians](#court-guardians--33) · [Waygates](#waygates--32) · [Starfall](#starfall--31) · [Far Shores](#far-shores--30) · [Sky Trails](#sky-trails--20) · [Native Sync](#native-sync--19) · [Starry Courts](#starry-courts--18) · [Islands](#islands--17) · [Sky Sail](#sky-sail--161) · [Hearthlight](#hearthlight--15) · [The Beacon Trail](#the-beacon-trail--14) · [Copperleaf Grove](#copperleaf-grove--13) · [Night Market](#night-market--12) · [Courtyards](#courtyards--11) · [Lumenwild 1.0](#lumenwild-10) · [Sunfin Lagoon](#sunfin-lagoon--09) · [Glowdeep](#glowdeep--08) · [Forge Fair](#forge-fair--07) · [Homestead](#homestead--06) · [Market day](#market-day--05) · [Copy a world](#copy-a-world--041) · [Village harvest](#village-harvest--04) · [The Lodge update](#the-lodge-update--03) · [Native test release 0.1 for Tekko One](#native-test-release-01-for-tekko-one)
+**Contents:** [Night Raids](#night-raids--62) · [Clear View](#clear-view--61) · [Two Tekkos](#two-tekkos--60) · [Polish](#polish--59) · [The Underway](#the-underway--58) · [New Shores](#new-shores--57) · [Things in the Dark](#things-in-the-dark--56) · [Light and Shade](#light-and-shade--55) · [Camp lessons](#camp-lessons--54) · [Moonwing Hollows](#moonwing-hollows--53) · [Lantern Watch](#lantern-watch--52) · [Waymarks](#waymarks--51) · [Turtle Cove](#turtle-cove--50) · [Build Lists](#build-lists--49) · [Bell Run](#bell-run--48) · [Lantern Lodge](#lantern-lodge--47) · [Music Room](#music-room--46) · [Sunbrace](#sunbrace--45) · [Steady Hands](#steady-hands--44) · [Lightworks](#lightworks--43) · [New Trails](#new-trails--42) · [Wind and Hearth](#wind-and-hearth--41) · [The Lantern Line](#the-lantern-line--40) · [Outings](#outings--39) · [Trail Friends](#trail-friends--38) · [Tide Log](#tide-log--37) · [My Plans](#my-plans--36) · [Cloud Harbors](#cloud-harbors--35) · [Field Lens](#field-lens--34) · [Navigating on the handheld](#navigating-on-the-handheld) · [Court Guardians](#court-guardians--33) · [Waygates](#waygates--32) · [Starfall](#starfall--31) · [Far Shores](#far-shores--30) · [Sky Trails](#sky-trails--20) · [Native Sync](#native-sync--19) · [Starry Courts](#starry-courts--18) · [Islands](#islands--17) · [Sky Sail](#sky-sail--161) · [Hearthlight](#hearthlight--15) · [The Beacon Trail](#the-beacon-trail--14) · [Copperleaf Grove](#copperleaf-grove--13) · [Night Market](#night-market--12) · [Courtyards](#courtyards--11) · [Lumenwild 1.0](#lumenwild-10) · [Sunfin Lagoon](#sunfin-lagoon--09) · [Glowdeep](#glowdeep--08) · [Forge Fair](#forge-fair--07) · [Homestead](#homestead--06) · [Market day](#market-day--05) · [Copy a world](#copy-a-world--041) · [Village harvest](#village-harvest--04) · [The Lodge update](#the-lodge-update--03) · [Native test release 0.1 for Tekko One](#native-test-release-01-for-tekko-one)
+
+## Night Raids · 6.2
+
+**Light a fire and hold it until the raid is over.** You choose the night
+and the place, so build first.
+
+![Raiders outside the wall, the watchfire inside, and the crusher gate plan](measurements/night-raids-6.2.png)
+
+### Your first raid
+
+1. Open the plans, press **Start** for the index and choose **Defense**.
+   A **Watchfire** takes 4 cedar, 2 cut stone and 1 copper.
+2. Place it on open ground under the sky, with land around it. Put walls
+   and traps around it. The fire can also go in a yard you already have.
+3. Aim at it and press **L2**. Lighting it costs 4 planks. Press **L2**
+   again before dusk to put it out and get them back.
+4. The top of the screen counts down to dusk and names the side the first
+   wave comes from. Later waves may come from another side, and you are told.
+5. Fight them off. The bar is the fire's strength. Aim at the fire and press
+   **L2** to feed it a plank when it runs low.
+
+You win when the last wave falls, or at dawn if the fire still burns. If it
+goes out you lose the night's reward and nothing else.
+
+### What can break
+
+Raiders follow an opening if there is one and dig through what blocks them.
+They can break ordinary building blocks, doors and traps near the fire.
+Brick and stone last about twice as long as planks.
+
+* **Every broken block comes back** when the raid ends, in its own place. If
+  you patched a hole, your patch goes to the vault.
+* Furniture, chests, crops, signs, rails and guest rooms are never touched.
+* Raiders break nothing on any other night.
+
+### Traps
+
+Traps hurt raiders only. Take one apart to get its parts back.
+
+| Plan | Cost | What it does |
+| --- | --- | --- |
+| **Spike Row** | 3 planks, 3 copper | Three spikes across a path |
+| **Dart Post** | 2 cut stone, 2 copper, 1 plank | Shoots up to nine blocks the way you face when placing it |
+| **Crusher Gate** | 8 planks, 3 cut stone, 2 copper | Falls on anything that walks under it |
+
+Walls buy time, most of all in the early raids. Later raids need traps too. Leave
+one gap, line it with spikes and point a dart post down it.
+
+### The Rammer
+
+It joins the last wave once you have held two raids. It lowers its horns
+before it runs. Step aside and it ends up stunned, in the open and easy to
+hit. Otherwise it goes through the wall. The **Night Book** has a page on it.
+
+### Rewards
+
+Every raid held pays each player sunstone, copper, a pie and score, and pays
+more each time. Some also unlock something:
+
+| Raids held | Reward |
+| --- | --- |
+| 1 | Crusher Gate plan |
+| 3 | Traps hit harder |
+| 6 | Fires burn stronger, and traps hit harder again |
+| 10 | A golden flame |
+
+With friends, more raiders come and the fire is stronger. Anyone can light
+it or feed it.
+
+### Add raids to a saved island
+
+Choose the island, then **Copy**. Press **Start** until the line says
+**Adds night raids**. The original stays as it was. Raids are for
+Expedition and Dusk Rush. Haven stays peaceful.
+
+## Clear View · 6.1
+
+**A clearer picture at full speed.** Edges and block textures are now drawn
+close to the screen's full detail instead of half. It works everywhere, on old
+islands too, and there is nothing to turn on.
+
+![The village and camp in 6.0 on the left and 6.1 on the right](measurements/clear-view-6.1.png)
+
+* Block edges, doors and windows are sharp while you move.
+* Busy scenes soften distant textures a little to keep the speed steady.
+* **Settings → Picture → Sharp** is still there, but rarely worth its cost.
+
+Saves and co-op are the same as in 6.0.
 
 ## Two Tekkos · 6.0
 
@@ -1348,7 +1436,7 @@ leaves the undo list. Mining, trading and the passage of time are
 permanent. Saving stores the result of your work. Leaving the island
 or opening it for co-op ends the undo history.
 
-The **58 plans** include a planted nursery, a workshed with an oven,
+The **62 plans** include a planted nursery, a workshed with an oven,
 a lit porch, a bandstand with a playable music box, an eight-step spiral,
 and a waygate. The plans also work in co-op with **Start → L1**.
 
@@ -1452,7 +1540,7 @@ active session continues with its original roles.
 
 The owner can save and leave, resume solo or host again from the same
 slot. Rejoin using the same guest number for your pack, cot, outfit
-and waypoint. Keep all peers on 6.1 with wire revision 52. Use only a
+and waypoint. Keep all peers on 6.2 with wire revision 53. Use only a
 trusted local link. See [multiplayer setup](README.md#multiplayer).
 
 A lost link keeps the last complete world in memory. **Y** and then

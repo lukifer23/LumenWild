@@ -57,6 +57,7 @@ static void plan_lock(bool track) {
     snprintf(notice,sizeof notice,"Y AT A COT   3 WISHES FOR %s",lodgerName[cur-TIDE_WELL]);
     return;
   }
+  if(raid_plan(cur)) { warn(s.raid.ready ? "HOLD ONE RAID AT A WATCHFIRE FIRST" : "COPY THIS ISLAND TO ADD NIGHT RAIDS");return; }
   if (!gift_plan(cur)) {
     warn(stamp_cost(cur) ? "START RIGHT   EARN OUTING STAMPS" :
          cur>=JAY_ROOST ? "PAUSE R2 A   PHOTOGRAPH NEW SUBJECTS" : "EARN TRUST IN ONE VILLAGE");
@@ -110,6 +111,7 @@ static bool match_block(void) {
   if (h.k<0 || in_sight(p,h,6)>=0) { msg(p,"AIM AT A BUILDING BLOCK"); return false; }
   int block=world[h.k],shape=SINGLE,item=block;
   if(track_block(block)) shape=block==TIDAL_PLANK ? DECK_TILE : block==RUN_CLOCK ? CLOCK_TILE : block==RUN_BELL ? CHIME_TILE : JUMP_TILE;
+  else if(raid_part(block)) shape=block<=WATCHFIRE_LIT ? FIRE_PLAN : block==SPIKES ? SPIKE_ROW : block==CRUSHER ? CRUSH_GATE : DART_PLAN;
   else if (light_part(block)) shape=projector(block) ? BEAM_LAMP : prism(block) ? TURN_GLASS : LIGHT_CATCH;
   else if (rail(block)) shape=block==BELL_STOP ? RAIL_HALT : block==SUN_RAIL ? RAIL_BOOST : RAIL_TIE;
   else if (door(block)) shape=ENTRY;
@@ -143,7 +145,7 @@ static bool match_block(void) {
 #include "miniature.h"
 static const struct { int start;const char *label; } planSets[]={
   {SINGLE,"BASICS"},{ENTRY,"FITTINGS"},{GARDEN,"VILLAGE"},{TRAIL_POST,"TRAVEL"},
-  {NURSERY,"HOME"},{JAY_ROOST,"FIELD"},{RAIL_TIE,"RAIL"},{BEAM_LAMP,"LIGHTS"},{MOSS_MILL,"GIFTS"},{CLOCK_TILE,"BELL RUN"}
+  {NURSERY,"HOME"},{JAY_ROOST,"FIELD"},{RAIL_TIE,"RAIL"},{BEAM_LAMP,"LIGHTS"},{MOSS_MILL,"GIFTS"},{CLOCK_TILE,"BELL RUN"},{FIRE_PLAN,"DEFENSE"}
 };
 static int set_of_plan(int shape) {
   int n=LEN(planSets)-1;
@@ -179,7 +181,8 @@ static void plans_panel(void) {
     "3X3 Y AT COT FOR GUESTS", "3X3 WATERED   L2 BAKE",
     "L2 RUN   Y COURSE CARD", "RING BY STEPPING ON TOP",
     "A LEAP   B SOFT LANDING", "3X5 FIRST LAP   3 BELLS",
-    "3X5 ONE LEAP   4 BELLS", "5X5 TWO LEAPS   5 BELLS", "INLAID MARINE PLANK"
+    "3X5 ONE LEAP   4 BELLS", "5X5 TWO LEAPS   5 BELLS", "INLAID MARINE PLANK",
+    "L2 LIGHT TO CALL A RAID", "3 WIDE  RAIDERS STEP IN", "FIRES THE WAY YOU FACE", "FALLS ON RAIDERS BELOW"
   };
   _Static_assert(LEN(tips)==PLAN_COUNT,"plan hints");
   box(0,0,SW,SH,0x091423);
@@ -198,6 +201,7 @@ static void plans_panel(void) {
     text(22,y,i==cur ? GOLD : unlocked(i) ? WHITE : DIM,1,"%s",shapes[i]);
     if (!unlocked(i) && lodge_plan(i)) text(100,y,lodgeHue[i-TIDE_WELL],1,"+");
     else if (!unlocked(i) && gift_plan(i)) text(100,y,dishes[i-MOSS_MILL].color,1,"+");
+    else if (!unlocked(i) && raid_plan(i)) text(100,y,PINK,1,"+");
     else if (!unlocked(i)) text(100,y,PINK,1,"%d",stamp_cost(i) ? stamp_cost(i) : i>=JAY_ROOST ? research_cost(i) : i-GARDEN+1);
     else if (i==pattern) text(100,y,TEAL,1,"*");
   }
@@ -227,7 +231,8 @@ static void plans_panel(void) {
   } else if(!unlocked(cur) && lodge_plan(cur)) {
     int j=cur-TIDE_WELL;
     text(136,188,lodgeHue[j],1,"%s %d/3   Y ON A COT",lodgerName[j],(int)s.guests[j].orders);
-  } else if (!unlocked(cur) && stamp_cost(cur))
+  } else if(!unlocked(cur) && raid_plan(cur)) text(136,188,PINK,1,"%s",s.raid.ready ? "HOLD ONE RAID FIRST" : "COPY ISLAND TO ADD RAIDS");
+  else if (!unlocked(cur) && stamp_cost(cur))
     text(136,188,PINK,1,"OUTINGS %d/%d   START RIGHT",stamp_count(),stamp_cost(cur));
   else if (!unlocked(cur) && cur>=JAY_ROOST)
     text(136,188,PINK,1,"PHOTO SUBJECTS %d/%d",studied(&s.book),research_cost(cur));

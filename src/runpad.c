@@ -79,7 +79,10 @@ static void duel_frame(double hz) {
       tap(6);break;
     case 4: assert(page==PAUSED);tap(9);break;
     case 5: assert(page==PLANS && cur==SINGLE);use_left(true);break;
-    case 6: assert(cur==CLOCK_TILE);use_left(false);break;
+    case 6:
+      // Bell Run is the second set back, behind Defense.
+      if(cur==FIRE_PLAN) { static int beat;use_left(beat++&1);return; }
+      assert(cur==CLOCK_TILE);use_left(false);break;
     case 7: tap(12);break;
     case 8: tap(12);break;
     case 9: tap(12);break;

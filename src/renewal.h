@@ -133,13 +133,20 @@ static void trails_panel(void) {
   text(-1,225,WHITE,1,"UP DOWN REVIEW    A CHOOSE    SOURCE %02d KEPT",slot);
 }
 static bool dark_choice(void) { return !info.wild.rules && (info.mode==0 || info.mode==3); }
+static bool raid_choice(void) { return !info.raid.ready; }
+static bool extras_choice(void) { return dark_choice() || under_choice() || raid_choice(); }
+static const char *extras_line(void) {
+  static const char *const words[]={"ADD CREATURES, UNDERWAY OR RAIDS","ADDS DARK CREATURES","ADDS THE UNDERWAY","ADDS DARK CREATURES + UNDERWAY",
+    "ADDS NIGHT RAIDS","ADDS DARK CREATURES + RAIDS","ADDS THE UNDERWAY + RAIDS","ADDS CREATURES + UNDERWAY + RAIDS"};
+  return words[copyDark+2*copyUnder+4*copyRaids];
+}
 // Start steps through every mix this island can still take.
 static void copy_extras(void) {
-  static const U order[]={0,1,3,2};
-  int can=dark_choice()+2*under_choice(),i=0;
-  while(order[i]!=copyDark+2*copyUnder) i++;
-  do i=(i+1)%4; while(order[i]&~can);
-  copyDark=order[i]&1;copyUnder=order[i]&2;
+  static const U order[]={0,1,3,2,4,5,7,6};
+  int can=dark_choice()+2*under_choice()+4*raid_choice(),i=0;
+  while(order[i]!=copyDark+2*copyUnder+4*copyRaids) i++;
+  do i=(i+1)%8; while(order[i]&~can);
+  copyDark=order[i]&1;copyUnder=(order[i]&2)!=0;copyRaids=(order[i]&4)!=0;
 }
 static void copy_panel(void) {
   bool free=empty_slot(basepath,destination);
@@ -195,10 +202,10 @@ static void copy_panel(void) {
   if(notice[0]) text(-1,211,PINK,1,"%s",notice);
   else text(-1,211,free ? GOLD : PINK,1,"%s",free ?
             "LEFT RIGHT PICK AN EMPTY SLOT" : "PROTECTED   NO FILES WILL BE REPLACED");
-  if((dark_choice() || under_choice()) && free && !notice[0]) {
+  if(extras_choice() && free && !notice[0]) {
+    const char *line=extras_line();
     box(0,207,SW,13,0x112941);
-    harbor_button(copyDark && copyUnder ? 40 : 66,208,"START",copyDark ? copyUnder ? "ADDS DARK CREATURES + UNDERWAY" : "ADDS DARK CREATURES" :
-                  copyUnder ? "ADDS THE UNDERWAY" : "ADD CREATURES OR UNDERWAY",copyDark || copyUnder ? TEAL : GOLD);
+    harbor_button((SW-43-6*(int)strlen(line))/2,208,"START",line,copyDark || copyUnder || copyRaids ? TEAL : GOLD);
   }
   text(-1,225,WHITE,1,"A COPY TO %02d    B CANCEL",destination);
 }

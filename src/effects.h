@@ -71,6 +71,7 @@ static void soundtrack(void) {
     track=house_song(self(),place);
     if ((track==WEST || track==EAST) && night_market(track==EAST)) track=FESTIVAL;
     if (under_room(self()->pos)>=0) track=s.under.hp>0 ? s.under.hp*3<s.under.full ? WATCH_DANGER : COURT_SONG : MOON_HALL;
+    if (raiding() && dist(self()->pos,fire_spot())<48) track=s.raid.fire*3<s.raid.full ? WATCH_DANGER : COURT_SONG;
     if (challenging(me)) track=COURT_SONG;
     if (riding(me)) track=RAIL_SONG;
     if(on_watch()) {
@@ -669,10 +670,12 @@ static void hit_sparks(Mob *m) {
 #include "darkfx.h"
 #include "landfx.h"
 #include "underfx.h"
+#include "raidfx.h"
 static void combat_feedback(bool playing) {
   dark_feedback(playing);
   land_feedback(playing);
   under_feedback(playing);
+  raid_feedback(playing);
   watch_feedback();
   garden_calls();
   unsigned others=watch_wisps(playing && !sky.active);

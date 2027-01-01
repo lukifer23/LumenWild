@@ -41,10 +41,11 @@ sh src/build.sh desktop
 | Win three courts, build a star core and restore dawn | [Courts](GUIDE.md#play-an-island) |
 | Cross the traps below the mines and beat the Delver | [The Underway](GUIDE.md#the-underway--58) |
 | Settle Emberfall or Mirefen and light three beacons for a keeper | [New Shores](GUIDE.md#new-shores--57) |
+| Light a watchfire and defend your base at night | [Night Raids](GUIDE.md#night-raids--62) |
 | Hunt burrowers, spitters and brutes after dark | [Things in the Dark](GUIDE.md#things-in-the-dark--56) |
 | Solve mirror vaults and sliding floors | [Prism Vaults](GUIDE.md#find-the-prism-vaults), [Moonwing Hollows](GUIDE.md#moonwing-hollows--53) |
 | Lay railways and drive a cart through the mines | [The Lantern Line](GUIDE.md#the-lantern-line--40) |
-| Build from 58 plans or draw your own | [Build Lists](GUIDE.md#build-lists--49), [My Plans](GUIDE.md#my-plans--36) |
+| Build from 62 plans or draw your own | [Build Lists](GUIDE.md#build-lists--49), [My Plans](GUIDE.md#my-plans--36) |
 | Farm, cook, fish and raise grazers | [First supper](GUIDE.md#first-supper), [Tide Log](GUIDE.md#tide-log--37), [Trail Friends](GUIDE.md#trail-friends--38) |
 | Run a lodge, write music, race courses | [Lantern Lodge](GUIDE.md#lantern-lodge--47), [Music Room](GUIDE.md#music-room--46), [Bell Run](GUIDE.md#bell-run--48) |
 | Play with a friend on a second Tekko | [Multiplayer](#multiplayer) |
@@ -52,27 +53,31 @@ sh src/build.sh desktop
 
 The [player guide](GUIDE.md) covers all of it.
 
-## New in 6.1
+## New in 6.2
 
-**A clearer picture at full speed.** Edges and block textures are now drawn
-close to the screen's full detail instead of half. It works everywhere, on old
-islands too, and there is nothing to turn on.
+**Defend your base.** Build a watchfire, light it, and something will come
+for it at dusk. Hold the fire until the last wave falls or the sun rises.
+Each raid you hold makes the next one harder.
 
-![The village and camp in 6.0 on the left and 6.1 on the right](measurements/clear-view-6.1.png)
+![Raiders outside the wall, the watchfire inside, and the crusher gate plan](measurements/night-raids-6.2.png)
 
-* Block edges, doors and windows are sharp while you move.
-* Busy scenes soften distant textures a little to keep the speed steady.
-* **Settings → Picture → Sharp** is still there, but rarely worth its cost.
+* Four new plans under **Defense**: the watchfire, a spike row, a dart post
+  and a crusher gate. Traps never hurt you, your friends or your animals.
+* Raiders break walls to reach the fire. Every block they break returns when
+  the raid ends, at dawn at the latest.
+* A new enemy, the **Rammer**, charges through walls. Make it miss.
+* Raids only happen when you light the fire. Nothing attacks on its own.
 
-Saves and co-op are the same as in 6.0. See the [player guide](GUIDE.md)
-for earlier releases.
+Every new island has raids. An older island stays as it was until you
+[copy it and add them](GUIDE.md#add-raids-to-a-saved-island). See
+[Night Raids](GUIDE.md#night-raids--62) for the rules and rewards.
 
 ## Local development
 
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-6.1-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-6.2-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -122,7 +127,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 6.1 ZIP and the existing three-game launcher, follow the
+For the 6.2 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 

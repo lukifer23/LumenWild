@@ -3,6 +3,7 @@
 #include "vaultcopy.h"
 #include "mooncopy.h"
 #include "undercopy.h"
+#include "raidcopy.h"
 enum { ISLAND_ROWS=9, SLOT_GROUP=2*ISLAND_ROWS, SLOTS=5*SLOT_GROUP };
 // Preserve left/right wrap and the +9 shortcut within each 18-slot group.
 static int adjacent_slot(int id,int delta) {
@@ -89,8 +90,13 @@ static const char *copy_projects(const char *base,int from,int to,int version,D 
   memcpy(&h, packet, sizeof h);
   if (h.sum != sum)
     goto end;
-  if(projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK|ADD_UNDER)) {
-    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK|ADD_UNDER),NULL);
+  if((projects || line || layout) && preview.raid.phase) { error="FINISH THE RAID FIRST";goto end; }
+  if(projects&ADD_RAIDS) {
+    error=restore_raids(&preview);
+    if(error) goto end;
+  }
+  if(projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK|ADD_UNDER|ADD_RAIDS)) {
+    error=restore_trails(&preview,work,projects&~(ADD_HALLS|ADD_HOLLOWS|ADD_DARK|ADD_UNDER|ADD_RAIDS),NULL);
     if(error) goto end;
   }
   if(line) {

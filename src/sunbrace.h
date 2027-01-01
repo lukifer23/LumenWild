@@ -66,7 +66,7 @@ static int wisp_threat(Player *p,bool flashing) {
     if(d>blow_range(i,left)) order+=256;
     if(order<best) { best=order;pick=i; }
   }
-  return pick>=0 && !nearby(p,LAMP) ? pick : -1;
+  return pick>=0 && (raiding() || !nearby(p,LAMP)) ? pick : -1;
 }
 static void brace_tick(Player *p,int bits) {
   Sunbrace *b=s.brace+(p-s.p);

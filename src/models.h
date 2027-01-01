@@ -963,9 +963,7 @@ static void bell_lights(Player *cam) {
 }
 
 #include "wispdance.h"
-static void wisp(Player *cam,Mob m,int id) {
-  Lens l=lens(cam);
-  float hit=wisp_pose(l,&m,id);
+static void wisp_model(Lens l,Mob m,int id,float hit) {
   bool flare=wisp_flare(id);
   float t=(s.tick%35+poseFraction-1)*(2*PI/35)+id;
   D glow=flare ? WHITE : id%2 ? 0xe990ff : 0xffab4b;
@@ -1000,4 +998,9 @@ static void wisp(Player *cam,Mob m,int id) {
     float a=t+j*2*PI/3,r=flare ? .52f : .37f+.2f*hit;
     cube(l,root,r*cosf(a),.12f*sinf(t+j*2.f),r*sinf(a),.07f,.07f,.07f,glow);
   }
+}
+static void wisp(Player *cam,Mob m,int id) {
+  Lens l=lens(cam);
+  float hit=wisp_pose(l,&m,id);
+  wisp_model(l,m,id,hit);
 }

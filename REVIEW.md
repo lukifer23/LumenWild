@@ -5,6 +5,15 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 6.2
+
+1. On a new Expedition, build a watchfire in a small walled yard with one
+   gap. Put a spike row in the gap and a dart post facing it. Light the fire.
+2. See whether the first raid feels fair, and the third one tense.
+3. Once two raids are held, make a Rammer charge and step aside late.
+4. After the raid, check that your walls are whole again.
+5. Say if six raiders on screen still feels smooth.
+
 ## What to try in 6.1
 
 1. Walk through a village and turn slowly. Roof edges, windows and brick

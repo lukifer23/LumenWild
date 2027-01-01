@@ -210,9 +210,9 @@ static void classic_photo(const char *name) {
 }
 static void saved_generations(void) {
   static const int expected[]={2008,2016,2084,2196,2260,2388,2488,2500,2516,2704,
-                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564,4752,4764,4840};
+                               2848,3088,3220,3272,3276,3280,3328,3616,3696,4004,4080,4416,4564,4752,4764,4840,5276};
   _Static_assert(LEN(expected)==LEN(save_formats),"check every saved prefix");
-  const char *tags="456789ABCDEFGHIJKLMNOPQRST";
+  const char *tags="456789ABCDEFGHIJKLMNOPQRSTU";
   for(int i=0;i<LEN(expected);i++) {
     D magic=((D)tags[i]<<24)|0x004e574cU;
     assert(magic==save_formats[i].magic && state_size(magic)==expected[i]);

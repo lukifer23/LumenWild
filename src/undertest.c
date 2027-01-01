@@ -330,7 +330,7 @@ static void keeping(const char *base) {
   for(int n=0;n<4 && !copyUnder;n++) button(6);
   assert(copyUnder);paint();grab(base,"copy-on");
   button(0);
-  assert(openworld(basepath,3,0,0)==1 && s.under.built && s.wild.rules && committedHeader.magic==MAGIC && valid_under_blocks(&s,world));
+  assert(openworld(basepath,3,0,0)==1 && s.under.built && s.wild.rules && !s.raid.ready && committedHeader.magic==UNDER_MAGIC && valid_under_blocks(&s,world));
   flood(64,18,67);assert(found(DEEP_HALL)>100);
   closeworld();
   assert(openworld(basepath,2,0,0)==1 && !s.under.built && digest(world,SZ)==old);

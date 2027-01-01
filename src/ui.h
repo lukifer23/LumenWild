@@ -32,7 +32,8 @@ static const char *shapes[] = {"SINGLE", "ROW", "WALL", "FLOOR", "STAIRS", "GABL
   "SUN LAMP", "TURN PRISM", "RECEIVER", "SUN ARCH",
   "MOSS MILL", "PIE SHOP", "REEF GALLERY", "MOON STAGE",
   "TIDE WELL", "SUN ORGAN", "SONGBIRD NEST", "HERB RANGE",
-  "RUN CLOCK", "BELL TILE", "SPRING MAT", "BELL YARD", "KITE JUMP", "SKY CROWN", "TIDAL DECK"};
+  "RUN CLOCK", "BELL TILE", "SPRING MAT", "BELL YARD", "KITE JUMP", "SKY CROWN", "TIDAL DECK",
+  "WATCHFIRE", "SPIKE ROW", "DART POST", "CRUSHER GATE"};
 _Static_assert(LEN(shapes)==PLAN_COUNT,"plan names");
 enum { HAND_FREE, FIRST_MARK, BOX_MARK, STAMP_PLAN };
 static int draftMode,personalSlot,catalogOrigin=-1;
@@ -114,7 +115,7 @@ static Cmd next;
 static int occupied, destination, newLayout, newRules, copyLayout;
 static bool copyLine;
 static D copyTrails;
-static bool copyHalls,copyHollows,copyDark,copyUnder;
+static bool copyHalls,copyHollows,copyDark,copyUnder,copyRaids;
 static D preview_sum;
 static State info;
 static char newName[ISLE_NAME];
@@ -358,6 +359,7 @@ static void sendop(int op, int item) {
 #include "talk.h"
 #include "huntpanel.h"
 #include "underhud.h"
+#include "raidhud.h"
 #include "stickprofile.h"
 static void optionspath(char *p) { snprintf(p, 650, "%s/settings", basepath); }
 static bool prefs(bool save) {
@@ -602,7 +604,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
       destination = (destination - 1 + dx + SLOTS) % SLOTS + 1;
       notice[0] = 0;
     } else if (ok) {
-      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0)|(copyDark ? ADD_DARK : 0)|(copyUnder ? ADD_UNDER : 0);
+      D add=copyTrails|(copyHalls ? ADD_HALLS : 0)|(copyHollows ? ADD_HOLLOWS : 0)|(copyDark ? ADD_DARK : 0)|(copyUnder ? ADD_UNDER : 0)|(copyRaids ? ADD_RAIDS : 0);
       const char *error = add ?
         copy_projects(basepath,slot,destination,occupied,preview_sum,copyLayout,copyLine,add) : copyLine ?
         copy_options(basepath,slot,destination,occupied,preview_sum,copyLayout,true) : copyLayout ?
@@ -622,7 +624,7 @@ static void menu(int dy, int dx, int ok, int back, int tab) {
   if (page == CREATE) {
     if (tab && occupied > 0 && !back) {
       destination=next_empty(slot);
-      if (destination) { copyUnder=copyDark=copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
+      if (destination) { copyRaids=copyUnder=copyDark=copyHollows=copyHalls=false; copyLine=false; copyLayout=0; copyTrails=0; openpage(COPY_SLOT); return; }
       warn("NO EMPTY SLOTS");
       return;
     }
@@ -935,7 +937,8 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
   }
   bool busy=hud_busy(p,max(target,hello));
   if (busy) vitals(p);
-  bool fight=!training && under_hud(p);
+  bool fight=!training && (under_hud(p) || raid_hud(p));
+  if(!training) fire_marker(cam);
   if (challenging(me) && !s.loss) hunt_hud(p);
   else if (fight) ;
   else if (!training && (busy || s.mode==3)) sundial(p);
@@ -1092,6 +1095,10 @@ static void hud(Player *cam,bool external,HudAim focusAim) {
           label=beacon;
         }
       }
+      if(a==WATCHFIRE || a==WATCHFIRE_LIT) label=fire_prompt(p,a);
+      if(a==SPIKES) label="SPIKES   HURT RAIDERS ONLY";
+      if(dart_post(a)) { snprintf(beacon,sizeof beacon,"DART POST   SHOOTS %s",bearing_name[a-DART_N]);label=beacon; }
+      if(a==CRUSHER) label="CRUSHER   RAIDERS BELOW BEWARE";
       int plinth=s.under.built ? plinth_at(h.k) : -1;
       if (plinth>=0) {
         bool worn=s.under.gear[me]&(1<<plinth);

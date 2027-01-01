@@ -15,6 +15,7 @@ static bool own_cot(Player *p,int k) {
 }
 static const char *rest_check(Player *p) {
   if (s.hunt.area) return "FINISH THE GUARDIAN CHALLENGE FIRST";
+  if (s.raid.phase) return "SEE THE RAID THROUGH FIRST";
   if (!sleep_hour() || !own_cot(p,restBed) || aim(p).k!=restBed)
     return "FACE YOUR COT AT NIGHT";
   if (s.far.sailing[me] || s.anglers[me].timer || get(p->pos)==SEA)

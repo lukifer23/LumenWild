@@ -97,7 +97,8 @@ static void duel_frame(double hz) {
     case 4: assert(page==PAUSED);tap(9);break;
     case 5: assert(page==PLANS && cur==SINGLE);tap(6);break;
     case 6: assert(catalogOrigin==SINGLE);tap(13);break;
-    case 7: case 8: case 9: tap(12);break;
+    case 7: if(cur==FIRE_PLAN) { tap(13);last=now;return; } tap(12);break; // Past Defense.
+    case 8: case 9: tap(12);break;
     case 10: assert(cur==BELL_YARD);if(!show_run(ms,"00-index"))return;tap(0);break;
     case 11: assert(catalogOrigin<0 && cur==BELL_YARD);if(!show_run(ms,"01-plans"))return;tap(7);break;
     case 12: assert(kitDesk.open && kitDesk.shown.kit.shape==BELL_YARD);if(!show_run(ms,"02-list"))return;tap(0);break;

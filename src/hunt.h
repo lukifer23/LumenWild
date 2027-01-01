@@ -120,6 +120,7 @@ static void hunt_command(Player *p,int i) {
   if ((unsigned)i>=4 || !boon(i)) { msg(p,"CLAIM THE COURT SEAL FIRST"); return; }
   if (!near_court(p,i)) { msg(p,"GO TO THE MARKED COURT"); return; }
   if (get(eyes(p))==SEA || s.far.sailing[id]) { msg(p,"START ON DRY LAND"); return; }
+  if (raiding()) { msg(p,"THE RAID COMES FIRST"); return; }
   Mob *m=s.crit+GUARDIAN;
   if (h->area) {
     if (h->area!=i+1) { msg(p,"ANOTHER GUARDIAN IS AWAKE"); return; }

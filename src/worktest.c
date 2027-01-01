@@ -121,7 +121,7 @@ static void pier_walkthrough(void) {
 static Hit clear_site(void) {
   generate(1701,1);
   for (int i=0;i<N;i++) in[i]=(Cmd){.slot=-1};
-  s.trust[0]=4;
+  s.trust[0]=4;s.raid.ready=s.raid.held=1;
   s.cook[0]=(Cook){.served=4,.best={1,1,1,1}};
   s.favors=(1u<<DISHES)-1;
   for(int i=0;i<LODGERS;i++) s.guests[i]=(Lodger){.orders=3,.revision=5};
@@ -157,7 +157,7 @@ static void plans(void) {
     assert(a.n==b.n && !a.error);
     for (int j=0;j<a.n;j++) {
       int expected=b.parts[j].block;
-      if(expected==SUN_N || expected==BEND_N) expected+=t;
+      if(expected==SUN_N || expected==BEND_N || expected==DART_N) expected+=t;
       else if(expected==SUN_S) expected=SUN_N+(t+2)%4;
       assert(a.blocks[j]==expected && !world[a.cells[j]]);
       for(int k=0;k<j;k++) assert(a.cells[j]!=a.cells[k]);

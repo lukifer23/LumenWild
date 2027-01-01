@@ -9,7 +9,8 @@ enum { SINGLE, ROW, WALL, DECK, STAIRS, GABLE, ENTRY, LIBRARY, KILN, ARCH, BRIDG
        BEAM_LAMP, TURN_GLASS, LIGHT_CATCH, SUN_ARCH,
        MOSS_MILL, PIE_SHOP, REEF_GALLERY, MOON_STAGE,
        TIDE_WELL, SUN_ORGAN, SONGBIRD, HERB_RANGE,
-       CLOCK_TILE, CHIME_TILE, JUMP_TILE, BELL_YARD, KITE_JUMP, SKY_CROWN, DECK_TILE, PLAN_COUNT };
+       CLOCK_TILE, CHIME_TILE, JUMP_TILE, BELL_YARD, KITE_JUMP, SKY_CROWN, DECK_TILE,
+       FIRE_PLAN, SPIKE_ROW, DART_PLAN, CRUSH_GATE, PLAN_COUNT };
 // These four plans are gifts. The same index identifies a recipe,
 // the neighbor who likes it and their plan in the builder.
 _Static_assert(MOSS_MILL+DISHES==TIDE_WELL,"one plan per recipe");
@@ -17,7 +18,8 @@ static bool gift_plan(int shape) { return shape>=MOSS_MILL && shape<TIDE_WELL; }
 _Static_assert(TIDE_WELL+LODGERS==CLOCK_TILE,"one plan per visitor");
 static bool lodge_plan(int shape) { return shape>=TIDE_WELL && shape<CLOCK_TILE; }
 static bool single_track(int shape) { return shape<BELL_YARD || shape==DECK_TILE; }
-static bool race_plan(int shape) { return shape>=CLOCK_TILE && shape<PLAN_COUNT; }
+static bool race_plan(int shape) { return shape>=CLOCK_TILE && shape<=DECK_TILE; }
+static bool raid_plan(int shape) { return shape>=FIRE_PLAN && shape<=CRUSH_GATE; }
 static bool shared(int d) { return (unsigned)d<DISHES && (s.favors&(1u<<d))!=0; }
 static bool gift_known(int d) { return s.mode==2 || shared(d); }
 static bool neighbor_on(const State *t,int d) {
@@ -120,6 +122,10 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
   b->parts[i].y=y;
   b->parts[i].z=z;
   b->parts[i].block=block;
+  if(raid_part(block)) {
+    for(int j=0;j<3;j++) b->cost[trap_parts(block)[j].item]+=trap_parts(block)[j].n;
+    return;
+  }
   if(track_block(block)) { b->cost[BOARD]++;if(block!=TIDAL_PLANK) b->cost[track_stock(block)]++;return; }
   if (light_part(block)) {
     b->cost[BOARD]++;
@@ -137,6 +143,16 @@ static void component(Blueprint *b,int x,int y,int z,int block) {
 }
 static Blueprint blueprint(int shape) {
   Blueprint b={0};
+  if(raid_plan(shape)) {
+    if(shape==FIRE_PLAN) component(&b,0,0,0,WATCHFIRE);
+    else if(shape==DART_PLAN) component(&b,0,0,0,DART_N);
+    else for(int x=-1;x<=1;x++) {
+      if(shape==SPIKE_ROW) { component(&b,x,0,0,SPIKES);continue; }
+      if(x) for(int y=0;y<3;y++) component(&b,x,y,0,BOARD);
+      component(&b,x,3,0,x ? BOARD : CRUSHER);
+    }
+    return b;
+  }
   if(race_plan(shape)) {
     if(single_track(shape)) {
       component(&b,0,0,0,shape==DECK_TILE ? TIDAL_PLANK : shape==CLOCK_TILE ? RUN_CLOCK : shape==CHIME_TILE ? RUN_BELL : SPRING_MAT);
@@ -486,6 +502,8 @@ static Blueprint blueprint(int shape) {
 static int required_material(int shape) {
   if (shape==GARDEN || shape==NURSERY || shape==APIARY) return DIRT;
   if (shape==KILN) return BRICK;
+  if (shape==FIRE_PLAN) return LOG;
+  if (shape==DART_PLAN) return BLOCK;
   return shape>=GARDEN || shape==ENTRY || shape==LIBRARY || shape==CLOCKWORK || shape==CHIMES ? BOARD : 0;
 }
 // The menu, world outline and actual construction all consume this list.
@@ -553,6 +571,7 @@ static int research_cost(int shape) { return 2*(shape-JAY_ROOST+1); }
 static int stamp_cost(int shape) { return shape==TRAIL_TENT ? 3 : shape==GLASS_SPIRE ? 6 : 0; }
 static bool unlocked(int shape) {
   if (race_plan(shape)) return true;
+  if (raid_plan(shape)) return s.raid.ready && (shape!=CRUSH_GATE || s.mode==2 || s.raid.held>=HELD_GATE);
   if (lodge_plan(shape)) return s.mode==2 || s.guests[shape-TIDE_WELL].orders>=HOME_ORDERS;
   if (gift_plan(shape)) return gift_known(shape-MOSS_MILL);
   if (stamp_cost(shape)) return s.mode==2 || stamp_count()>=stamp_cost(shape);
@@ -562,7 +581,7 @@ static bool unlocked(int shape) {
 }
 static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   Plan plan={.item=required_material(shape),.shape=shape};
-  if (!unlocked(shape)) { plan.error=lodge_plan(shape) ? "Y AT A COT   FINISH GUEST WISHES" : gift_plan(shape) ? "SHARE A FAVORITE DISH FIRST" : stamp_cost(shape) ? "START RIGHT   EARN OUTING STAMPS" : shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
+  if (!unlocked(shape)) { plan.error=raid_plan(shape) ? s.raid.ready ? "HOLD ONE RAID FIRST" : "RAIDS ARE NOT ON THIS ISLAND" : lodge_plan(shape) ? "Y AT A COT   FINISH GUEST WISHES" : gift_plan(shape) ? "SHARE A FAVORITE DISH FIRST" : stamp_cost(shape) ? "START RIGHT   EARN OUTING STAMPS" : shape>=JAY_ROOST ? "FILL THE FIELD JOURNAL" : "COMPLETE VILLAGE REQUESTS"; return plan; }
   if (p->belt[p->slot]!=plan.item) {
     plan.error=plan.item==DIRT ? "SELECT EARTH" : "SELECT PLANKS";
     return plan;
@@ -589,6 +608,11 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
     half=single_track(shape) ? 0 : shape==SKY_CROWN ? 2 : 1;
     length=single_track(shape) ? 1 : 5;
     high=single_track(shape) ? 0 : shape==BELL_YARD ? 2 : shape==KITE_JUMP ? 7 : 10;
+  }
+  if(raid_plan(shape)) {
+    half=shape==SPIKE_ROW || shape==CRUSH_GATE;
+    length=1;
+    high=shape==CRUSH_GATE ? 3 : shape==FIRE_PLAN ? 2 : 0;
   }
   // A quarter-turn never skews a rectangular site. Test each actor
   // against that whole box once, including the ladder and deck clearance.
@@ -621,7 +645,7 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   for (int i=0;i<b.n;i++) {
     int across=b.parts[i].x,forward=b.parts[i].z;
     plan.cells[i]=idx(cx+forward*dx-across*dz,cy+b.parts[i].y,cz+forward*dz+across*dx);
-    plan.blocks[i]=face_light(b.parts[i].block,facing_axis(dx,dz));
+    plan.blocks[i]=b.parts[i].block==DART_N ? DART_N+facing_axis(dx,dz) : face_light(b.parts[i].block,facing_axis(dx,dz));
   }
   plan.n=b.n;
   if(!plan.error && !light_space(plan.blocks,plan.n)) plan.error="LIGHTWORKS FULL   REMOVE A PART";
@@ -636,9 +660,9 @@ static Plan plan_site(Player *p,Hit h,int shape,int turns) {
   return plan;
 }
 static bool build_surface(int face) {
-  return !(moon_tile(face) || face==RUN_CLOCK || face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
+  return !(moon_tile(face) || face==WATCHFIRE || face==WATCHFIRE_LIT || face==SPIKES || face==RUN_CLOCK || face==LIGHT_CACHE || face==EMPTY_CACHE || light_part(face) || (landmark(face) && face!=QUAY) || rune(face) || face==PARCEL || (face>=CLOCK_BLOCK && face<=RIPE) || oven(face) || door(face) || face == SHELF || face == BED || face == HEART || face == RELIC || face == FRUIT);
 }
-static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock) {
+static Plan plan_against(Player *p, Hit h, int pattern,int turns,bool overClock) {
   int a = p->belt[p->slot];
   Plan plan = {.item = a == BEAN ? SPROUT : a,
                .shape = construction(a) ? pattern : SINGLE};
@@ -701,6 +725,20 @@ static Plan place_against(Player *p, Hit h, int pattern,int turns,bool overClock
     plan.missing=a;
     plan.shortage=plan.n-p->inv[a];
   }
+  return plan;
+}
+// A gap left by raiders can be patched with any single block. That block
+// goes to the vault when the old one returns, so it has to be one that
+// stands alone.
+static const char *gap_problem(const Plan *plan) {
+  if(s.raid.phase<RAID_ON || !s.raid.wreck[0]) return NULL;
+  for(int i=0;i<plan->n;i++) if(wreck_at(plan->cells[i])>=0 && (plan->shape>=ENTRY || !placeable(plan->blocks[i])))
+    return "PATCH THIS GAP WITH A PLAIN BLOCK";
+  return NULL;
+}
+static Plan place_against(Player *p,Hit h,int pattern,int turns,bool overClock) {
+  Plan plan=plan_against(p,h,pattern,turns,overClock);
+  if(!plan.error && (plan.error=gap_problem(&plan))) plan.obstacle=plan.missing=0;
   return plan;
 }
 static Plan facing_plan(Player *p,Hit h,int pattern,int turns) {

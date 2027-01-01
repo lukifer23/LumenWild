@@ -8,10 +8,10 @@ static void dark_feedback(bool playing) {
     float near=playing && b && s.crit[i].hp>0 ? limit(1-dist(s.crit[i].pos,self()->pos)/14,0,1) : 0;
     if(near>0 && phase!=phases[i]) {
       if(phase==FOE_WARN) {
-        cue(b==BURROWER ? FXSoil : b==SPITTER ? FXWater : FXCreak,.95f*near,b==BRUTE ? .62f : .8f,0);
-        cue(b==BURROWER ? FXDig : b==SPITTER ? FXRustle : FXHard,.7f*near,b==BRUTE ? .6f : 1.1f,190);
+        cue(b==BURROWER ? FXSoil : b==SPITTER ? FXWater : FXCreak,.95f*near,b>=BRUTE ? .62f : .8f,0);
+        cue(b==BURROWER ? FXDig : b==SPITTER ? FXRustle : FXHard,.7f*near,b>=BRUTE ? .6f : 1.1f,190);
       } else if(phase==FOE_HIT) {
-        cue(b==BRUTE ? FXRockfall : FXDig,near,b==BRUTE ? .7f : 1.2f,0);
+        cue(b==BRUTE ? FXRockfall : FXDig,near,b==BRUTE ? .7f : b==RAMMER ? .6f : 1.2f,0);
         cue(FXThud,near,.66f,30);
       }
     }

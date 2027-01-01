@@ -81,7 +81,8 @@ enum {
   SENSOR, SENSOR_ON, SENSOR_WAIT,
   LIGHT_CACHE, EMPTY_CACHE, SPRING_MAT, RUN_BELL, RUN_CLOCK, TIDAL_PLANK,
   MOON_PATH, MOON_WALL, MOON_STAR, MOON_FLOWER, MOON_STOP, MOON_LAMP, MOON_RIM,
-  ASH, MAGMA, FUMAROLE, EMBERSTONE, PEAT, REEDS, GLOWCAP, WICK, WICK_LIT, MATERIALS
+  ASH, MAGMA, FUMAROLE, EMBERSTONE, PEAT, REEDS, GLOWCAP, WICK, WICK_LIT,
+  WATCHFIRE, WATCHFIRE_LIT, SPIKES, DART_N, DART_E, DART_S, DART_W, CRUSHER, MATERIALS
 };
 static const char *names[] = {
     "AIR",     "MEADOW",    "EARTH",    "STONE",     "CEDAR",    "CANOPY",
@@ -97,7 +98,8 @@ static const char *names[] = {
     "SUN LAMP","SUN LAMP","SUN LAMP","SUN LAMP","PRISM","PRISM","PRISM","PRISM",
     "RECEIVER","LIT RECEIVER","RECEIVER","LIGHT CACHE","OPEN CACHE","SPRING MAT","BELL TILE","RUN CLOCK","TIDAL DECK",
     "MOON GLASS","GROTTO STONE","STAR NEST","PETAL","SLATE","MOON LAMP","MOON ARCH",
-    "ASH","MAGMA","STEAM VENT","EMBERSTONE","PEAT","REEDS","GLOWCAP","COLD BEACON","LIT BEACON"};
+    "ASH","MAGMA","STEAM VENT","EMBERSTONE","PEAT","REEDS","GLOWCAP","COLD BEACON","LIT BEACON",
+    "WATCHFIRE","WATCHFIRE","SPIKES","DART POST","DART POST","DART POST","DART POST","CRUSHER"};
 static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
                    0xf2c179, 0x2487ab, 0xe0f7fb, 0x8edddd, 0xcf7643, 0x41efec,
                    0xd88b48, 0x9794a2, 0xb5f7fc, 0xffbc52, 0xc04d39, 0xec7b89,
@@ -109,7 +111,8 @@ static D tint[] = {0,        0x7bba52, 0x945631, 0x878292, 0x955438, 0x36804d,
     0xffbd47,0xffbd47,0xffbd47,0xffbd47,0x85e8f7,0x85e8f7,0x85e8f7,0x85e8f7,
     0x9559a2,0x68fff5,0xb888a9,0xf8ae43,0x467981,0xff8065,0xffd34b,0x52dada,0x458c96,
     0x407389,0x42365b,0xffb643,0xf598bb,0x394057,0x74efdc,0x975577,
-    0x675c66,0xff7a24,0x5b4a54,0xff9a3c,0x4b3a2c,0x93a657,0x7fe8c0,0x59627a,0xffd27a};
+    0x675c66,0xff7a24,0x5b4a54,0xff9a3c,0x4b3a2c,0x93a657,0x7fe8c0,0x59627a,0xffd27a,
+    0x8b6a52,0xff9c3f,0x9aa4b4,0x8d8796,0x8d8796,0x8d8796,0x8d8796,0x6f7486};
 _Static_assert(LEN(names)==MATERIALS && LEN(tint)==MATERIALS,"material tables");
 static bool moon_tile(int m) { return m>=MOON_PATH && m<=MOON_RIM; }
 static bool track_block(int m) { return m>=SPRING_MAT && m<=TIDAL_PLANK; }
@@ -201,7 +204,7 @@ static int at(int x, int y, int z) {
 }
 static int get(V q) { return at(fl(q.x), fl(q.y), fl(q.z)); }
 // Every collision, ray and footstep asks this, so it is one load.
-static const U passable[256]={[AIR]=1,[SEA]=1,[STEPS]=1,[SPROUT]=1,[BLOOM]=1,[REEDS]=1,[OPEN_DOOR]=1,[OPEN_TOP]=1};
+static const U passable[256]={[AIR]=1,[SEA]=1,[STEPS]=1,[SPROUT]=1,[BLOOM]=1,[REEDS]=1,[SPIKES]=1,[OPEN_DOOR]=1,[OPEN_TOP]=1};
 static inline bool solid(int a) { return !passable[(U)a]; }
 static void put(int x, int y, int z, int a) {
   if (inside(x, y, z))
@@ -530,6 +533,20 @@ typedef struct {
 // The two lands chosen by hand. A zero style keeps the four seed lands
 // and the whole record empty, so their saves never change.
 typedef struct { U style,spare[3]; U gift[N],burn[N]; } Land;
+// A raid is started by hand. The record keeps what the creatures broke,
+// so a save, a dropped link or a full battery never costs a build.
+enum { WRECKS=64, SHOTS=8, RAMMER=BREEDS };
+typedef struct { D tile; U kind,life,reach,spare; } TrapShot;
+typedef struct {
+  U ready,built,held,phase;
+  U wave,left,fire,full;
+  U side,crew,flash,stoke;
+  U chew[M],dodge[M],stale[M],near[M],spawn,spare[3];
+  uint16_t lull,clock;
+  D site,age;
+  TrapShot shot[SHOTS];
+  D wreck[WRECKS];
+} Raid;
 typedef struct {
   D seed, tick, rng;
   int mode, seals, won, days, victoryTicks, loss;
@@ -571,6 +588,7 @@ typedef struct {
   Wilds wild;
   Land land;
   Under under;
+  Raid raid;
 } State;
 static bool lodge_started(const State *t) {
   for(int j=0;j<LODGERS;j++) if(t->guests[j].revision) return true;
@@ -763,6 +781,7 @@ static void first(Player *p) {
 #include "sunhalls.h"
 #include "newlands.h"
 #include "underway.h"
+#include "raidbase.h"
 // The copy screen can reconstruct the untouched rock without replacing
 // a running world, changing the active stride or advancing its RNG.
 // The caller supplies a zero-filled home-sized volume.
@@ -882,6 +901,13 @@ static void raise_world(D seed,int mode,bool line,int land) {
     if(!(LW_BEFORE_UNDERWAY))
 #endif
     install_underway(&s,world);
+#if defined(LW_BEFORE_UNDERWAY) && !defined(LW_BEFORE_RAIDS)
+#define LW_BEFORE_RAIDS (LW_BEFORE_UNDERWAY)
+#endif
+#ifdef LW_BEFORE_RAIDS
+    if(!(LW_BEFORE_RAIDS))
+#endif
+    s.raid.ready=1;
   }
   refresh_sky();
   for (int j = 0; j < N; j++)
@@ -965,7 +991,8 @@ static const U optics[MATERIALS]={
   [BROWNING]=FULLBRIGHT|LIGHT_SOURCE,[READY]=FULLBRIGHT,
   // A lake of magma glows, but only a few chosen stones cast light.
   [MAGMA]=FULLBRIGHT,[EMBERSTONE]=FULLBRIGHT|LIGHT_SOURCE,[REEDS]=CUTOUT,
-  [GLOWCAP]=FULLBRIGHT|LIGHT_SOURCE,[WICK_LIT]=FULLBRIGHT|LIGHT_SOURCE
+  [GLOWCAP]=FULLBRIGHT|LIGHT_SOURCE,[WICK_LIT]=FULLBRIGHT|LIGHT_SOURCE,
+  [WATCHFIRE_LIT]=FULLBRIGHT|LIGHT_SOURCE,[SPIKES]=CUTOUT
 };
 static bool opaque_texel(int h,int side,V point) {
   int u=(int)((side==0 ? point.z : point.x)*8)&7;
@@ -973,6 +1000,7 @@ static bool opaque_texel(int h,int side,V point) {
   if (h==GLASS) return !u || !v || u==7 || v==7;
   if (open_door(h)) return !u || u==7;
   int y=7-v;
+  if (h==SPIKES) return side!=1 && !v;
   if (h==STEPS) return side!=1 && (u==1 || u==6 || y%3==0);
   if (side==1) return u>=2 && u<=5 && v>=2 && v<=5;
   if (u==3 || u==4) return y>=(h==SPROUT ? 4 : 1);

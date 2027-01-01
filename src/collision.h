@@ -16,22 +16,25 @@ static Body body(const Mob *m) {
   if (m->kind==MOTH) return (Body){.29f,.76f,1.24f};
   if (m->kind==1) return (Body){.40f,0,1.12f};
   if (s.hunt.area && m==s.crit+GUARDIAN) return guardianBody;
+  if (m->kind==2 && live_breed(m)==RAMMER) return (Body){.44f,0,1.34f};
   if (m->kind==2) return live_breed(m)==BRUTE ? (Body){.42f,0,1.7f} : (Body){.32f,0,1.16f};
   return (Body){.32f,0,1.82f};
 }
 // Dawn sends the spirits away for good, unless danger nights are on.
-static bool spirits_gone(void) { return s.won && !(s.wild.rules&DARK_NIGHTS); }
+static bool raiding(void) { return s.raid.phase==RAID_ON; }
+static bool spirits_gone(void) { return s.won && !raiding() && !(s.wild.rules&DARK_NIGHTS); }
 // A burrower can only be seen, hit or touched after it breaks the
 // surface. It lives below the ground, so the sun does not matter.
 static bool visible_mob(const Mob *m) {
   if (m->hp<=0) return false;
   if (m->kind!=2 || (s.hunt.area && m==s.crit+GUARDIAN)) return true;
+  if (raiding()) return true;
   if (spirits_gone() || s.mode==1 || s.mode==2) return false;
   return live_breed(m)==BURROWER ? s.wild.phase[m-s.crit]>1 : sun()<.36f;
 }
 // Whether any spirit could be about. Each one is still checked itself.
 static bool spirits_about(void) {
-  return s.hunt.area || (!spirits_gone() && s.mode!=1 && s.mode!=2 && (sun()<.36f || (s.wild.rules&DARK_WILDS)));
+  return s.hunt.area || raiding() || (!spirits_gone() && s.mode!=1 && s.mode!=2 && (sun()<.36f || (s.wild.rules&DARK_WILDS)));
 }
 static bool present_player(int j) { return s.p[j].active && !down(j); }
 static bool overlaps(V a,Body one,V b,Body two) {

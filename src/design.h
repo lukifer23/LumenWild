@@ -126,6 +126,7 @@ static Plan design_site(Player *p,Hit h,const Design *d,int facing,Blueprint *b)
   // room whose walls do not actually touch their bodies.
   if(!r.error && !light_space(r.blocks,r.n)) r.error="LIGHTWORKS FULL   REMOVE A PART";
   if (!r.error) r.error=site_occupant(x0,cy,z0,x1,y1,z1);
+  if (!r.error) r.error=gap_problem(&r);
   if (!r.error && obstacle) { r.error="SPACE OCCUPIED"; r.obstacle=obstacle; }
   if (s.mode!=2 && !r.error) for (int i=1;i<ITEMS;i++) if(p->inv[i]<b->cost[i]) {
     r.missing=i;

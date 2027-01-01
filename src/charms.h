@@ -23,6 +23,7 @@ static int attack_target(Player *p,Hit hit) {
   return strike_contact(p,p-s.p,aimed_mob(p,hit));
 }
 static void reward_spirit(Player *p,Mob *m) {
+  if (raid_spoils(p,m)) return;
   if (m->kind==2 && reward_foe(p,m)) return;
   int drop=m->kind==1 ? WOOL : STAR;
   int old=p->inv[drop],berries=p->inv[BUSH];

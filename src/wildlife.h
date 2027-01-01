@@ -167,7 +167,7 @@ static void drift_wisp(Mob *m,int i,V target,float d) {
 static void haunt(Mob *m,int i,Player *p,float d) {
   int beat=wisp_beat(i);
   if (d<1.27f && beat==0 && !m->wait && wisp_lane(i,p)) {
-    if (!nearby(p,LAMP)) {
+    if (!lamp_ward(p)) {
       if(turn_wisp(p,i)) return;
       damage(p,s.far.rules&TOUGH_NIGHTS ? 3 : 2,WISP);
     }

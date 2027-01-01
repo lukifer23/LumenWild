@@ -86,19 +86,24 @@ static void brute(Lens l,Mob m,int i,float hit) {
   cube(l,guard,.08f,0,.05f,.5f,.1f,.04f,0xd9b25c);
   cube(l,guard,.08f,0,.05f,.1f,.62f,.04f,0xd9b25c);
 }
-static void dark_foe(Player *cam,Mob m,int i) {
-  Lens l=lens(cam);
-  float hit=wisp_pose(l,&m,i);
+static void rammer(Lens l,Mob m,int i,float hit);
+static void foe_model(Lens l,Mob m,int i,float hit) {
   switch(s.wild.breed[i]) {
     case BURROWER: burrower(l,m,i,hit);break;
     case SPITTER: spitter(l,m,i,hit);break;
+    case RAMMER: rammer(l,m,i,hit);break;
     default: brute(l,m,i,hit);
   }
 }
+static void dark_foe(Player *cam,Mob m,int i) {
+  Lens l=lens(cam);
+  float hit=wisp_pose(l,&m,i);
+  foe_model(l,m,i,hit);
+}
 static void dark_scene(Player *cam) {
-  if(!s.wild.rules || s.mode==1 || s.mode==2 || spirits_gone()) return;
+  if((!s.wild.rules && !raiding()) || s.mode==1 || s.mode==2 || spirits_gone()) return;
   V eye=eyes(cam),f=dir(cam);
-  for(int i=0;i<M;i++) if(s.wild.breed[i]==BURROWER && s.crit[i].hp>0 && s.wild.phase[i]<FOE_HIT) {
+  for(int i=0;i<M;i++) if(!raiding() && s.wild.breed[i]==BURROWER && s.crit[i].hp>0 && s.wild.phase[i]<FOE_HIT) {
     V d=add(s.crit[i].pos,mul(eye,-1));
     if(dot(d,d)<100 && dot(d,f)>-.5f) mound(cam,i);
   }
