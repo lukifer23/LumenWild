@@ -1,5 +1,5 @@
 #pragma once
-#define LUMENWILD_VERSION "6.0"
+#define LUMENWILD_VERSION "6.1"
 #include "ui.h"
 static void night_panel(D now);
 #include "effects.h"
@@ -129,6 +129,7 @@ static void rain(Player *cam) {
 static void tools_panel(void);
 static void warden_panel(D beat);
 static void paint(void) {
+  paintBegan=SDL_GetPerformanceCounter();
   houseBeat.live=false;
   if(kitDesk.open) { kit_panel();return; }
   if(page==MOON_BOARD) {
@@ -300,6 +301,7 @@ static void paint(void) {
   menuart();
 }
 static void display(SDL_Renderer *r, SDL_Texture *t) {
+  crisp_budget();
   SDL_UpdateTexture(t, NULL, pixels, 320 * 4);
   SDL_RenderClear(r);
   SDL_RenderCopy(r, t, NULL, NULL);

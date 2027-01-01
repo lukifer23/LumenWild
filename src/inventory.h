@@ -263,7 +263,7 @@ static void style_panel(void) {
   pose.pitch=0;
   pose.mine=0;
   pose.ground=1;
-  draw_explorer(&cam,&pose,me,style);
+  explorer_model(&cam,&pose,me,style,NULL);
   int gap=min(17,156/style_count());
   for(int row=0;row<style_count();row++) {
     int y=35+row*gap,i=style_id(row);

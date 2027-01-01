@@ -4251,3 +4251,51 @@ Mean / p95 in milliseconds, solo, range 36, standard detail, from
 | Night | 11.7 / 13.5 | 11.7 / 13.6 |
 | Village | 12.6 / 14.7 | 12.7 / 15.1 |
 | Storm | 12.8 / 13.7 | 13.0 / 13.9 |
+
+## 2027-01-01 · Lumenwild 6.1 · Clear View
+
+Save format 29 and wire revision 52 are unchanged.
+
+Fast still traces one ray for every four pixels. Each ray now keeps the
+face it met. The three pixels between are solved from their neighbours: a
+midpoint on one flat surface, or a test of the nearer face at an edge.
+
+Pixels that differ visibly from a full trace, over 16 directions each:
+
+| Scene | 6.0 | 6.1 |
+| --- | --- | --- |
+| Camp | 13.5% | 3.7% |
+| Night | 8.5% | 2.1% |
+| Village | 14.4% | 4.6% |
+| Storm | 11.1% | 3.9% |
+| Rooftops | 18.3% | 15.1% |
+| Reef | 7.8% | 6.2% |
+
+High views and the reef gain less. Distant texture there is finer than the
+rays, and moving light on the seabed keeps its coarser samples.
+
+![6.0 on the left, 6.1 on the right](measurements/clear-view-6.1.png)
+
+### Paint time on two Tekkos
+
+Mean / p95 in milliseconds, range 36, Fast, from
+[unit A](measurements/tekko-6.1-a.csv) and [unit B](measurements/tekko-6.1-b.csv).
+The display allows 18.1 and the median frame was 18.1 to 18.2 throughout.
+
+| Scene | A | B |
+| --- | --- | --- |
+| Camp | 12.9 / 14.6 | 12.9 / 14.6 |
+| Mountain | 12.7 / 14.9 | 12.8 / 15.0 |
+| Cave | 11.7 / 13.6 | 12.0 / 13.7 |
+| Night | 14.0 / 15.7 | 14.0 / 15.8 |
+| Village | 14.2 / 15.7 | 14.3 / 15.7 |
+| Storm | 14.5 / 15.5 | 14.9 / 16.0 |
+
+In the Underway, ten of eleven views took 15.5 ms or less at p95. Standing
+against the open Delver took 16.3. When a frame passes 14.2 ms, the distance
+at which textures sharpen shrinks from twelve blocks towards three, and
+returns when there is time. Edges are always solved. The player's own figure
+is now drawn by both cores, and coarsely when a wall pushes the camera close.
+
+`crisptest` compares the picture with a full trace, one core with two, and
+a resting camera with a moving one.

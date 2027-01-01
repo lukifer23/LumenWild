@@ -53,10 +53,12 @@ static D terrain_tint(int style,int block) {
 #include "railtiles.h"
 static void prepare_font(void);
 static void prepare_shading(void);
+static void prepare_crisp(void);
 static void textures(void) {
   prepare_font();
   rail_textures();
   prepare_shading();
+  prepare_crisp();
   textureStyle=terrain_style(&s);
   for (int i = 0; i < MATERIALS; i++)
     for (int side = 0; side < 3; side++)
@@ -668,6 +670,7 @@ static void collect_lights(Player *p) {
 }
 #include "still.h"
 #include "shading.h"
+#include "crisp.h"
 static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool wet,bool aerial,int mode) {
   V o = eyes(p), f = dir(p), rt = v(cosf(p->yaw), 0, sinf(p->yaw)),
     up = v(-sinf(p->yaw) * sinf(p->pitch), cosf(p->pitch),
@@ -688,10 +691,11 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
   const int progress=p->mine && valid_cell(p->aim) ? p->mine*10/cost(self(),world[p->aim]) : 0;
   const D ocean=lit(terrain_tint(textureStyle,SEA),64+day*3/4);
   FaceMask corner={-1,0,256};
+  const bool keep=step==2 && crispPicture;
   for (;;) {
-    int start=SDL_AtomicAdd(&nextRow, 6);
+    int start=SDL_AtomicAdd(&nextRow,BAND);
     if (start>=SH) break;
-    for (int j=start;j<start+6;j+=step) {
+    for (int j=start;j<start+BAND;j+=step) {
     V base = add(f, mul(up, rayOffset[280-j]));
     RayRow row=ray_row(o,base.y);
     // Adding the horizontal camera vector cannot shorten the horizontal
@@ -719,6 +723,8 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
         if (mode==STORING) stillRays[hd ? j : j/2][hd ? i : i/2]=(RestRay){a.k<0 ? -1 : a.k*8+(a.prev>a.k)*4+a.side,a.t};
       }
       D col;
+      Coarse *kept=keep ? &coarse[j/2][i/2] : NULL;
+      if(kept) { kept->key=0;kept->t=a.t; }
       if (a.k < 0) {
         col = sky;
         // Carry the waterline to the horizon at the island boundary.
@@ -748,8 +754,9 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
       } else {
         int m = renderGrid[a.k];
         V pt = add(o, mul(d, a.t));
-        int tx = (int)((a.side == 0 ? pt.z : pt.x) * 8) & 7,
-            ty = a.side == 1 ? (int)(pt.z * 8) & 7 : 7 - ((int)(pt.y * 8) & 7);
+        // 1/256ths of a block, so the pixels between can take midpoints.
+        int across=(int)((a.side==0 ? pt.z : pt.x)*256),along=(int)((a.side==1 ? pt.z : pt.y)*256);
+        int tx=across>>5&7,ty=a.side==1 ? along>>5&7 : 7-(along>>5&7);
         if (m == SEA)
           tx = (tx + s.tick / 12) % 8;
         col = tex[m][a.side][tx + 8 * ty];
@@ -794,9 +801,17 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
           if (a.t>6) col=mix(col,horizon,min(74,(int)a.t*4-24));
         }
         int fog = haze && !wet ? (int)(a.t*248/far) : (int)(a.t*a.t*215/(far*far));
+        if(kept) {
+          int plane=(int)((a.side==0 ? pt.x : a.side==1 ? pt.y : pt.z)+.5f);
+          int finish=wet || a.k==aimCell ? LIVELY : crispFinish[m];
+          kept->key=m|a.side<<AXIS_BIT|(a.prev>a.k)<<FRONT_BIT|finish<<FINISH_BIT|plane<<PLANE_BIT;
+          kept->place=across|(D)along<<16;
+          kept->t=a.t;
+          kept->shade=light|(D)min(fog,255)<<16;
+        }
         if (m==BOARD && a.side!=1 && flags.count) {
           int face=post_face(a.k);
-          if(face && sign_paint(face,a,pt,d,&col,i,j,step==1,wet,light,horizon,fog)) continue;
+          if(face && sign_paint(face,a,pt,d,&col,i,j,step==1,wet,light,horizon,fog)) { if(kept) kept->key|=LETTERED<<FINISH_BIT;continue; }
         }
         col = lit(col, light);
         if (a.k == aimCell && p->mine > 0) {
@@ -820,6 +835,9 @@ static inline __attribute__((always_inline)) void terrain_pass(Player *p,bool we
       }
     }
     }
+    // Finish this band while its rays are still in the cache. Its last
+    // row needs the band below and waits until every ray is home.
+    if(keep) for(int r=start/2;r<(start+BAND)/2-1;r++) crisp_row(r);
   }
 }
 // Specialize once per view. The extra checks for descending rays pay
@@ -889,6 +907,7 @@ static void draw_rows(Player *p) {
     postRay[3]=add(postRay[1],postRay[2]);
   }
   check_view(p);
+  if(!hd && crispPicture) crisp_ready(p);
   // Each renderer owns disjoint scanlines. No mutation until both return.
   if (worker && focal>=97) survey(eyes(p),min(SURVEY_MAX,2+(int)(survey_speed()*farclip)));
   SDL_AtomicSet(&nextRow,0);
@@ -899,6 +918,12 @@ static void draw_rows(Player *p) {
     SDL_SemWait(rows_done);
   } else if (stillPass==TRACING) terrain(p);
   else steady_terrain(p);
+  if(!hd && crispPicture) {
+    SDL_AtomicSet(&crispRow,BAND/2-1);
+    if(worker) { rowJob=crisp_seams;SDL_SemPost(begin_rows); }
+    crisp_seams();
+    if(worker) { SDL_SemWait(rows_done);rowJob=NULL; }
+  }
 }
 #include "rinkview.h"
 #include "groundcover.h"

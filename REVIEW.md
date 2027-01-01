@@ -5,6 +5,13 @@ in. A short session should let you finish a fight, build a useful room
 or solve one trail. A longer run should lead naturally from camp to the
 mines, through the four courts and back to a changed island at dawn.
 
+## What to try in 6.1
+
+1. Walk through a village and turn slowly. Roof edges, windows and brick
+   lines should stay sharp as you move.
+2. Look at far hills in a storm. Say if the change from sharp to soft
+   textures catches your eye.
+
 ## What to try in 6.0
 
 1. Plug both Tekkos into the PC and follow [Multiplayer](README.md#multiplayer).

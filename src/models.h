@@ -335,8 +335,9 @@ static Joint step_back(Joint j,float amount) {
   j.pos=local_point(j,0,-.42f,0);
   return j;
 }
-static void draw_explorer(Player *cam,Player *p,int id,int sample) {
+static void explorer_model(Player *cam,Player *p,int id,int sample,const Slice *rows) {
   Lens l = lens(cam);
+  l.slice=rows;
   bool portrait=sample>=0;
   bool mine=id==me && !portrait;
   Motion m=portrait ? (Motion){0} : pose_at(id);
@@ -641,7 +642,7 @@ static void draw_explorer(Player *cam,Player *p,int id,int sample) {
     }
   }
 }
-static void explorer(Player *cam,Player *p,int id) { draw_explorer(cam,p,id,-1); }
+static void explorer(Player *cam,Player *p,int id);
 static void paper_lamp(Lens l,V q,D paper,float phase) {
   Joint lamp=upright(q,.45f*sinf(phase));
   cube(l,lamp,0,0,0,.40f,.52f,.40f,paper);
@@ -874,6 +875,39 @@ static void trader(Player *cam,Mob m,int id) {
   closeup_rows(0);
   SDL_SemWait(rows_done);
   rowJob=NULL;
+}
+// The player's own figure fills much of a shoulder view. Share it the same
+// way, one core above the belt and one below. Lines and glowing parts are
+// blended, so a figure that carries any is drawn once on this thread.
+static struct { Player *camera,*body; int id,waist,step; } halves;
+static void figure_rows(int first,int end) {
+  Slice rows={first,end,halves.step,false};
+  explorer_model(halves.camera,halves.body,halves.id,-1,&rows);
+}
+static void lower_figure(void) { figure_rows(halves.waist,SH); }
+static void share_explorer(Player *cam,Player *p,int id) {
+  Lens l=lens(cam);
+  V d=add(add(p->pos,v(0,.95f,0)),mul(l.eye,-1));
+  float z=dot(l.forward,d);
+  if(!worker || finder || z<.5f || z>6 || s.anglers[id].timer || s.brace[id].worn || riding(id)) {
+    explorer_model(cam,p,id,-1,NULL);
+    return;
+  }
+  // Up close the middle can leave the screen. Halve what is left of it.
+  int waist=(int)limit(120-focal*dot(l.up,d)/z,72,SH-72)&~1;
+  halves.camera=cam;halves.body=p;halves.id=id;halves.waist=waist;halves.step=actorStep;
+  rowJob=lower_figure;
+  SDL_SemPost(begin_rows);
+  figure_rows(0,waist);
+  SDL_SemWait(rows_done);
+  rowJob=NULL;
+}
+static void explorer(Player *cam,Player *p,int id) {
+  // A wall can push the camera right up to the player's back.
+  int step=actorStep;
+  if(!hd && dist(eyes(cam),add(p->pos,v(0,1,0)))<2.2f) actorStep=2;
+  share_explorer(cam,p,id);
+  actorStep=step;
 }
 #include "pasturemodel.h"
 static void moth_pose(Player *cam,Mob m,int id,float beat) {

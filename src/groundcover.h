@@ -211,8 +211,11 @@ static void ground_shadow(const Lens *l,V body,float radius) {
       float dx=l->eye.x+t*(row.x+side*l->right.x)-body.x,dz=l->eye.z+t*(row.z+side*l->right.z)-body.z;
       float far=(dx*dx+dz*dz)*rr;
       if(far>=1) continue;
-      D ink=lit(pixels[j][i],256-(int)(power*(1-far*far)));
-      for(int v=j;v<j+step;v++) for(int u=i;u<i+step;u++) pixels[v][u]=ink;
+      // Each pixel keeps its own texel. One that belongs to something
+      // nearer or farther than this floor is left alone.
+      int shade=256-(int)(power*(1-far*far));
+      for(int v=j;v<j+step;v++) for(int u=i;u<i+step;u++)
+        if(fabsf(depth[v][u]-t)<.05f) pixels[v][u]=lit(pixels[v][u],shade);
     }
   }
 }

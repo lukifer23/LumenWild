@@ -52,28 +52,27 @@ sh src/build.sh desktop
 
 The [player guide](GUIDE.md) covers all of it.
 
-## New in 6.0
+## New in 6.1
 
-**Two Tekkos, one world.** Plug both into a computer and run one command.
-Build, mine and fight together, drop out, and rejoin with one button. See
-[Multiplayer](#multiplayer).
+**A clearer picture at full speed.** Edges and block textures are now drawn
+close to the screen's full detail instead of half. It works everywhere, on old
+islands too, and there is nothing to turn on.
 
-![Both players' screens: fighting the Delver, the win, and a night at camp](measurements/together-6.0.png)
+![The village and camp in 6.0 on the left and 6.1 on the right](measurements/clear-view-6.1.png)
 
-* The link stays up when someone leaves, a game closes or a cable drops.
-* The Delver grows stronger when a friend joins a fight already under way.
-* You can rejoin the moment you leave. Before, the seat could still be
-  taken.
+* Block edges, doors and windows are sharp while you move.
+* Busy scenes soften distant textures a little to keep the speed steady.
+* **Settings → Picture → Sharp** is still there, but rarely worth its cost.
 
-Saves are the same as in 5.8 and 5.9. See the [player guide](GUIDE.md) for
-earlier releases.
+Saves and co-op are the same as in 6.0. See the [player guide](GUIDE.md)
+for earlier releases.
 
 ## Local development
 
 See [the development record](VALIDATION.md) for verified builds and remaining hardware checks. From the project root, run `sh src/test.sh` for the host suite. On a multicore desktop `LW_TEST_JOBS=4 sh src/test.sh` compiles up to four test executables at once and keeps playback in order. Run `./src/build/lumenwild --play "$PWD/saves"` for a separate local profile. The original HOME release folder is outside Git. Use the same revision on every peer.
 
 * For the existing three-game launcher, `bash launcher/package.sh`
-  builds `src/build/Lumenwild-6.0-Tekko.zip` with the local toolchain
+  builds `src/build/Lumenwild-6.1-Tekko.zip` with the local toolchain
   and private SDK. Use the [update guide](launcher/TEKKO.md) in that ZIP.
   Set `TEKKO_SDK` to the absolute directory containing the ARM hard-float
   `libSDL2.so` and `libz.so`. Set `SDL_HEADERS` to the SDL 2.32.10 include
@@ -123,7 +122,7 @@ For the Mac server and cable helper alone, run `sh build.sh host` in src. This p
 
 ## Try a standalone build on one Tekko
 
-For the 6.0 ZIP and the existing three-game launcher, follow the
+For the 6.1 ZIP and the existing three-game launcher, follow the
 [Tekko update guide](launcher/TEKKO.md). The instructions below cover
 the separate standalone folder created by `sh src/build.sh tekko`.
 
