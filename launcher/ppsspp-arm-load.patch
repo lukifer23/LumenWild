@@ -1,0 +1,31 @@
+diff --git c/Core/MIPS/ARM/ArmCompBranch.cpp w/Core/MIPS/ARM/ArmCompBranch.cpp
+index 35fb62d..878b7b0 100644
+--- c/Core/MIPS/ARM/ArmCompBranch.cpp
++++ w/Core/MIPS/ARM/ArmCompBranch.cpp
+@@ -83,5 +83,10 @@ void ArmJit::BranchRSRTComp(MIPSOpcode op, CCFlags cc, bool likely)
+ 	bool immBranch = false;
+ 	bool immBranchTaken = false;
+-	if (gpr.IsImm(rs) && gpr.IsImm(rt) && !branchInfo.delaySlotIsBranch) {
++	if (rs == rt && !branchInfo.delaySlotIsBranch) {
++		// BEQ/BNE compare the old values, before the delay slot runs.
++		// Avoid materializing either register even when the slot writes it.
++		immBranch = true;
++		immBranchTaken = cc == CC_NEQ;
++	} else if (gpr.IsImm(rs) && gpr.IsImm(rt) && !branchInfo.delaySlotIsBranch) {
+ 		// The cc flags are opposites: when NOT to take the branch.
+ 		bool immBranchNotTaken;
+diff --git c/Core/MIPS/ARM/ArmCompLoadStore.cpp w/Core/MIPS/ARM/ArmCompLoadStore.cpp
+index e4e9131..b5e2549 100644
+--- c/Core/MIPS/ARM/ArmCompLoadStore.cpp
++++ w/Core/MIPS/ARM/ArmCompLoadStore.cpp
+@@ -298,5 +298,9 @@ namespace MIPSComp
+ 			// Map base register as pointer and go from there - if the displacement isn't too big.
+ 			// This is faster if there are multiple loads from the same pointer. Need to hook up the MIPS analyzer..
+-			if (jo.cachePointers && g_Config.bFastMemory) {
++			// For a final zero-displacement access in a branch delay slot
++			// there is no later use to amortize a pointer conversion. The
++			// register-offset form below also retains the guest address mask.
++			if (jo.cachePointers && g_Config.bFastMemory &&
++				!(js.inDelaySlot && offset == 0 && !gpr.IsMappedAsPointer(rs))) {
+ 				// ARM has smaller load/store immediate displacements than MIPS, 12 bits - and some memory ops only have 8 bits.
+ 				int offsetRange = 0x3ff;

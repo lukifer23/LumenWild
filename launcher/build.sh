@@ -20,7 +20,7 @@ cp "$BW_ROOT"/handheld/tekko/{art.py,home.c,launcher.sh,volume.h} "$out/"
 echo "47159647ee38a32bf55cd0d8e6c25048b51e10dadd02db94ec52ac11192a8685  $out/launcher.sh" | sha256sum -c -
 patch --batch --fuzz=0 -d "$out" -p1 < launcher/three-games.patch
 patch --batch --fuzz=0 -d "$out" -p1 < launcher/library.patch
-cp launcher/{library.h,glyphs.py,library-check.c} "$out/"
+cp launcher/{library.h,doom.h,glyphs.py,library-check.c,library.cfg} "$out/"
 cd "$out"
 sh -n launcher.sh
 PYTHONPATH="$tools" python3 glyphs.py .

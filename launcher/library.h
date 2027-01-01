@@ -18,10 +18,11 @@ static const struct Platform {
     {"GBC","gbc",".gbc", "gambatte"},
     {"SNES","snes",".sfc .smc", "snes9x2005"},
     {"PSP","psp",".cso .iso .pbp", "ppsspp"},
-    {"PS1","psx",".chd .pbp .cue", "pcsx_rearmed"}
+    {"PS1","psx",".chd .pbp .cue", "pcsx_rearmed"},
+    {"NATIVE",NULL,NULL,NULL}
 };
-enum { SYSTEMS = sizeof platforms / sizeof platforms[0], ROWS=8 };
-struct Cartridge { int system; char name[256]; };
+enum { SYSTEMS = sizeof platforms / sizeof platforms[0], NATIVE_DOOM=SYSTEMS-1, ROWS=8 };
+struct Cartridge { int system, phase; char name[256]; };
 static struct Cartridge *games;
 static size_t capacity;
 static int total, selected, filter;
@@ -50,12 +51,37 @@ static bool regular(const char *path) {
     struct stat sb;
     return !lstat(path,&sb) && S_ISREG(sb.st_mode) && sb.st_size>0;
 }
+#include "doom.h"
+static bool addGame(int system,const char *name) {
+    if((size_t)total==capacity) {
+        size_t size=capacity ? capacity*2 : 64;
+        struct Cartridge *next=realloc(games,size*sizeof(*next));
+        if(!next) { issue="OUT OF MEMORY"; return false; }
+        games=next;
+        capacity=size;
+    }
+    games[total].system=system;
+    games[total].phase=0;
+    strcpy(games[total++].name,name);
+    return true;
+}
 static void scan(int system) {
     total=selected=0;
     filter=system;
     issue=NULL;
     for(int i=1;i<SYSTEMS;i++) {
         if(filter && filter!=i) continue;
+        if(i==NATIVE_DOOM) {
+            struct DoomGame g=findDoom(0);
+            if(g.episodes) addGame(i,g.episodes==1 ? "Doom (Shareware)" :
+                                    g.episodes==4 ? "The Ultimate Doom" : "Doom");
+            for(int phase=1;phase<=3;phase++) {
+                if(!findDoom(phase).episodes) continue;
+                if(!addGame(i,phase==3 ? "FreeDM" : phase==1 ? "Freedoom Phase 1" : "Freedoom Phase 2")) return;
+                games[total-1].phase=phase;
+            }
+            continue;
+        }
         char dir[768];
         snprintf(dir,sizeof dir,"%s/%s",romRoot,platforms[i].dir);
         DIR *stream=opendir(dir);
@@ -66,27 +92,26 @@ static void scan(int system) {
             char path[1100];
             snprintf(path,sizeof path,"%s/%s",dir,e->d_name);
             if(!regular(path)) continue;
-            if((size_t)total==capacity) {
-                size_t size=capacity ? capacity*2 : 64;
-                struct Cartridge *next=realloc(games,size*sizeof(*next));
-                if(!next) { issue="OUT OF MEMORY"; closedir(stream); return; }
-                games=next;
-                capacity=size;
-            }
-            games[total].system=i;
-            strcpy(games[total++].name,e->d_name);
+            if(!addGame(i,e->d_name)) { closedir(stream); return; }
         }
         closedir(stream);
     }
     if(total) qsort(games,total,sizeof(*games),byName);
 }
 static bool makeCommand(const struct Cartridge *g, char cmd[2048]) {
+    if(g->system==NATIVE_DOOM) {
+        if(!findDoom(g->phase).episodes) return false;
+        strcpy(cmd,doomCommands[g->phase]);
+        return true;
+    }
     const struct Platform *p=&platforms[g->system];
     char path[1100];
     if(!supported(g->system,g->name) ||
        snprintf(path,sizeof path,"%s/%s/%s",romRoot,p->dir,g->name)>=(int)sizeof path ||
        !regular(path)) return false;
-    int n=snprintf(cmd,2048,"retroarch -L /usr/lib/libretro/%s_libretro.so '",p->core);
+    int n=snprintf(cmd,2048,"/usr/bin/retroarch --appendconfig "
+                   "/home/player/lumenwild-v2/library.cfg -L /usr/lib/libretro/%s_libretro.so '",
+                   p->core);
     for(const char *s=path;*s;++s) {
         if(n>=2042 || *s=='\n' || *s=='\r') return false;
         if(*s=='\'') { memcpy(cmd+n,"'\\''",4); n+=4; }
@@ -97,19 +122,34 @@ static bool makeCommand(const struct Cartridge *g, char cmd[2048]) {
     return true;
 }
 extern char **environ;
+// Keep the request alive through SDL teardown. Only appctl starts the game.
+static char request[2048];
 static void launchGame(void) {
-    char cmd[2048];
-    if(!total || !makeCommand(&games[selected],cmd)) { issue="RESCAN WITH X"; return; }
-    char *args[]={"doas","/usr/local/bin/appctl","launch-application",cmd,NULL};
+    char *args[]={"doas","/usr/local/bin/appctl","launch-application",request,NULL};
     pid_t child;
     int status;
-    issue="LAUNCH FAILED";
-    if(posix_spawnp(&child,"doas",NULL,NULL,args,environ)) return;
-    while(waitpid(child,&status,0)<0) if(errno!=EINTR) return;
-    // appd reclaims the launcher group when the request is accepted.
-    if(WIFEXITED(status) && !WEXITSTATUS(status)) SDL_Delay(1000);
+    fprintf(stderr,"Library request: %s\n",request);
+    int error=posix_spawnp(&child,"doas",NULL,NULL,args,environ);
+    if(error) {
+        fprintf(stderr,"Library doas: %s\n",strerror(error));
+        issue="CANNOT START DOAS";
+        return;
+    }
+    while(waitpid(child,&status,0)<0) if(errno!=EINTR) {
+        perror("Library waitpid");
+        issue="LAUNCH STATUS UNKNOWN";
+        return;
+    }
+    if(!WIFEXITED(status) || WEXITSTATUS(status)) {
+        fprintf(stderr,"Library appctl status: %d\n",status);
+        issue="LAUNCH REQUEST FAILED";
+        return;
+    }
+    // On success the supervisor stops our group, as for featured games.
+    sleep(1);
+    issue="NO RESPONSE FROM LAUNCHER";
 }
-static void libraryMove(enum Page *page, enum Action action) {
+static enum Result libraryMove(enum Page *page, enum Action action) {
     issue=NULL;
     if(action==BACK) *page=SHELF;
     else if(action==BROWSE) scan(filter);
@@ -121,7 +161,11 @@ static void libraryMove(enum Page *page, enum Action action) {
         } while(!total && id!=0);
     } else if(total && (action==UP || action==DOWN))
         selected=(selected+total+(action==DOWN ? 1 : -1))%total;
-    else if(action==ACCEPT && total) launchGame();
+    else if(action==ACCEPT && total) {
+        if(makeCommand(&games[selected],request)) return PLAY_LIBRARY;
+        issue="RESCAN WITH X";
+    }
+    return STAY;
 }
 static void fill(int x,int y,int w,int h,unsigned rgb) {
     for(int j=y;j<y+h;++j) for(int i=x;i<x+w;++i) {
@@ -170,7 +214,7 @@ static void libraryDraw(void) {
         label(35,y+7,111,platforms[games[i].system].label,mint);
         char title[256];
         strcpy(title,games[i].name);
-        *strrchr(title,'.')=0;
+        if(games[i].system!=NATIVE_DOOM) *strrchr(title,'.')=0;
         const char *name=title;
         if(!strncmp(title,"The Legend of Zelda - ",22)) name=title+14;
         if(!strcmp(title,"Pokemon - Yellow Version - Special Pikachu Edition"))

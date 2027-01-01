@@ -2,6 +2,7 @@
 #define main normal_main
 #include "home.c"
 #undef main
+#undef NDEBUG
 #include <assert.h>
 int main(int argc,char **argv) {
     if (argc!=3) return 2;
@@ -15,11 +16,24 @@ int main(int argc,char **argv) {
     assert(selected==total-1);
     move(&p,DOWN);
     assert(selected==0);
+    bool nativeSeen[4]={0};
     char cmd[2048];
     for(int i=0;i<count;i++) {
         assert(makeCommand(&games[i],cmd));
-        assert(strstr(cmd,platforms[games[i].system].core));
+        bool doom=games[i].system==NATIVE_DOOM;
+        if(doom) {
+            int phase=games[i].phase;
+            assert(phase>=0 && phase<=3 && !nativeSeen[phase]);
+            nativeSeen[phase]=true;
+            assert(!strcmp(cmd,doomCommands[phase]));
+        }
+        else assert(strstr(cmd,platforms[games[i].system].core));
         assert(selected==i);
+        assert(move(&p,decode(SDL_CONTROLLER_BUTTON_A))==PLAY_LIBRARY);
+        assert(!strcmp(request,cmd));
+        if(!doom) assert(strstr(request," --appendconfig /home/player/lumenwild-v2/library.cfg -L "));
+        assert(p==LIBRARY && !issue);
+        if(getenv("TEKKO_PRINT_REQUESTS")) puts(request);
         libraryDraw();
         if (i==0 || i==count-1) {
             SDL_Surface *s=SDL_CreateRGBSurfaceWithFormatFrom(pixels,WIDTH,HEIGHT,
@@ -42,6 +56,6 @@ int main(int argc,char **argv) {
     assert(!filter);
     move(&p,BACK);
     assert(p==SHELF && !supported(1,"library-2.gba") && !supported(1,"a\nb.gba"));
-    printf("PASS %d ROMs, commands, paging, filters, wrap, return\n",total);
+    printf("PASS %d games, commands, paging, filters, wrap, return\n",total);
     free(games);
 }

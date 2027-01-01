@@ -1,0 +1,350 @@
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.cpp b/Common/GPU/OpenGL/GLQueueRunner.cpp
+index bf7fa44..ccca4b4 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.cpp
++++ b/Common/GPU/OpenGL/GLQueueRunner.cpp
+@@ -111,4 +111,17 @@ static std::string GetInfoLog(GLuint name, Getiv getiv, GetLog getLog) {
+ }
+
++// Render-thread counters, sampled at successful DRM submissions.
++namespace {
++uint32_t pixels[20]{};
++struct PixelShader {
++	bool samples, tests, fog, kills, clamps;
++};
++PixelShader programs[4096]{};
++}
++
++extern "C" void tekko_pixels(uint32_t *out) {
++	memcpy(out, pixels, sizeof(pixels));
++}
++
+ void GLQueueRunner::RunInitSteps(const FastVec<GLRInitStep> &steps, bool skipGLCalls) {
+ 	if (skipGLCalls) {
+@@ -230,4 +243,10 @@ void GLQueueRunner::RunInitSteps(const FastVec<GLRInitStep> &steps, bool skipGLC
+ 			GLRProgram *program = step.create_program.program;
+ 			program->program = glCreateProgram();
++			pixels[16]++;
++			if (program->program < 4096 && step.create_program.num_shaders == 2) {
++				const auto &src = step.create_program.shaders[1]->code;
++				auto has = [&](const char *key) { return src.find(key) != std::string::npos; };
++				programs[program->program] = {has("texture2D(") || has("texture2DProj("), has("testtex"), has("fogCoef"), has("DISCARD;") || has("discard;"), has("u_texclamp")};
++			}
+ 			_assert_msg_(step.create_program.num_shaders > 0, "Can't create a program with zero shaders");
+ 			bool anyFailed = false;
+@@ -737,4 +756,5 @@ void GLQueueRunner::RunSteps(const std::vector<GLRStep *> &steps, GLFrameData &f
+ 		case GLRStepType::COPY:
+ 			profiler_.Begin("Copy");
++			pixels[17]++;
+ 			PerformCopy(step);
+ 			profiler_.End();
+@@ -742,4 +762,5 @@ void GLQueueRunner::RunSteps(const std::vector<GLRStep *> &steps, GLFrameData &f
+ 		case GLRStepType::BLIT:
+ 			profiler_.Begin("Blit");
++			pixels[17]++;
+ 			PerformBlit(step);
+ 			profiler_.End();
+@@ -822,4 +843,5 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 	CHECK_GL_ERROR_IF_DEBUG();
+
++	pixels[0]++;
+ 	PerformBindFramebufferAsRenderTarget(step);
+
+@@ -996,10 +1018,13 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 			CHECK_GL_ERROR_IF_DEBUG();
+ 			break;
+-		case GLRRenderCommand::CLEAR:
++		case GLRRenderCommand::CLEAR: {
++			const bool changeRect = c.clear.scissorW != 0 &&
++				(scissorRc.x != c.clear.scissorX || scissorRc.y != c.clear.scissorY ||
++				 scissorRc.w != c.clear.scissorW || scissorRc.h != c.clear.scissorH);
+ 			// Scissor test is on, and should be on after leaving this case. If we disable it,
+ 			// we re-enable it at the end.
+ 			if (c.clear.scissorW == 0) {
+ 				glDisable(GL_SCISSOR_TEST);
+-			} else {
++			} else if (changeRect) {
+ 				glScissor(c.clear.scissorX, c.clear.scissorY, c.clear.scissorW, c.clear.scissorH);
+ 			}
+@@ -1026,4 +1051,6 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 				glClearStencil(c.clear.clearStencil);
+ 			}
++			pixels[1]++;
++			pixels[2] += c.clear.scissorW != 0;
+ 			glClear(c.clear.clearMask);
+ 			// Restore the color mask if it was different.
+@@ -1033,7 +1060,10 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 			if (c.clear.scissorW == 0) {
+ 				glEnable(GL_SCISSOR_TEST);
++			} else if (changeRect && scissorRc.w >= 0) {
++				glScissor(scissorRc.x, scissorRc.y, scissorRc.w, scissorRc.h);
+ 			}
+ 			CHECK_GL_ERROR_IF_DEBUG();
+ 			break;
++		}
+ 		case GLRRenderCommand::BLENDCOLOR:
+ 			glBlendColor(c.blendColor.color[0], c.blendColor.color[1], c.blendColor.color[2], c.blendColor.color[3]);
+@@ -1198,4 +1228,5 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 		case GLRRenderCommand::BIND_FB_TEXTURE:
+ 		{
++			pixels[3]++;
+ 			GLint slot = c.bind_fb_texture.slot;
+ 			if (slot != activeSlot) {
+@@ -1231,4 +1262,5 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 		{
+ 			if (curProgram != c.program.program) {
++				pixels[4]++;
+ 				glUseProgram(c.program.program->program);
+ 				curProgram = c.program.program;
+@@ -1250,4 +1282,30 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 		case GLRRenderCommand::DRAW:
+ 		{
++			pixels[5]++;
++			pixels[6] += blendEnabled;
++			pixels[7] += depthEnabled && depthMask;
++			pixels[8] += colorMask == 0;
++			pixels[9] += scissorRc.w == 0 || scissorRc.h == 0;
++			if (curProgram && curProgram->program < 4096) {
++				const auto &fs = programs[curProgram->program];
++				pixels[10] += fs.samples;
++				pixels[11] += fs.tests;
++				pixels[12] += fs.fog;
++				pixels[13] += fs.kills;
++				pixels[14] += fs.clamps;
++			} else {
++				pixels[15]++;
++			}
++			// ES2 draws have no storage side effects. Keep all stencil writes,
++			// including depth-fail operations, even when color is masked.
++			const bool writesStencil = stencilEnabled && stencilWriteMask &&
++				(stencilSFail != GL_KEEP || stencilZFail != GL_KEEP || stencilPass != GL_KEEP);
++			if (gl_extensions.IsGLES && !gl_extensions.GLES3 &&
++				(scissorRc.w == 0 || scissorRc.h == 0 ||
++				(!writesStencil && ((depthEnabled && depthFunc == GL_NEVER) ||
++					(colorMask == 0 && !(depthEnabled && depthMask)))))) {
++				pixels[18]++;
++				break;
++			}
+ 			Tekko::Scope drawTimer(10);
+ 			GLRInputLayout *layout = c.draw.inputLayout;
+@@ -1381,4 +1439,5 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 		case GLRRenderCommand::TEXTURE_SUBIMAGE:
+ 		{
++			pixels[19]++;
+ 			GLint slot = c.texture_subimage.slot;
+ 			if (slot != activeSlot) {
+@@ -1533,4 +1592,16 @@ void GLQueueRunner::PerformCopy(const GLRStep &step) {
+ 	_dbg_assert_(dstTex);
+
++	if (!caps_.framebufferCopySupported && gl_extensions.IsGLES && !gl_extensions.GLES3 &&
++		step.copy.aspectMask == GL_COLOR_BUFFER_BIT && src != dst) {
++		GLint previous;
++		glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
++		fbo_bind_fb_target(true, src->handle);
++		glBindTexture(GL_TEXTURE_2D, dstTex);
++		glCopyTexSubImage2D(GL_TEXTURE_2D, 0, dstPos.x, dstPos.y,
++			srcRect.x, srcRect.y, srcRect.w, srcRect.h);
++		glBindTexture(GL_TEXTURE_2D, previous);
++		CHECK_GL_ERROR_IF_DEBUG();
++		return;
++	}
+ 	_assert_msg_(caps_.framebufferCopySupported, "Image copy extension expected");
+
+diff --git a/Common/GPU/OpenGL/GLRenderManager.h b/Common/GPU/OpenGL/GLRenderManager.h
+index 6c97169..346861d 100644
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -377,4 +377,8 @@ class GLRenderManager {
+ 	}
+
++	bool CanUploadOffscreen(GLRFramebuffer *fb) const {
++		return IsInRenderPass() && curRenderStep_ == steps_.back() && curRenderStep_->render.framebuffer != fb;
++	}
++
+ 	bool IsInRenderPass() const {
+ 		return curRenderStep_ && curRenderStep_->stepType == GLRStepType::RENDER;
+diff --git a/Common/GPU/OpenGL/thin3d_gl.cpp b/Common/GPU/OpenGL/thin3d_gl.cpp
+index 046ab99..8a9a889 100644
+--- a/Common/GPU/OpenGL/thin3d_gl.cpp
++++ b/Common/GPU/OpenGL/thin3d_gl.cpp
+@@ -978,4 +978,14 @@ class OpenGLFramebuffer : public Framebuffer {
+ };
+
++bool QueueColorUpload(Framebuffer *target, int x, int y, int w, int h, uint8_t *data) {
++	auto *fb = static_cast<OpenGLFramebuffer *>(target);
++	if (!fb->render_->CanUploadOffscreen(fb->framebuffer_))
++		return false;
++	auto *tex = &fb->framebuffer_->color_texture;
++	fb->render_->BindTexture(0, tex);
++	fb->render_->TextureSubImage(0, tex, 0, x, y, w, h, DataFormat::R8G8B8A8_UNORM, data);
++	return true;
++}
++
+ void OpenGLTexture::SetImageData(int x, int y, int z, int width, int height, int depth, int level, int stride, const uint8_t *data, TextureCallback initDataCallback) {
+ 	if ((width != width_ || height != height_ || depth != depth_) && level == 0) {
+diff --git a/GPU/Common/FragmentShaderGenerator.cpp b/GPU/Common/FragmentShaderGenerator.cpp
+index e4aeab8..1f61df2 100644
+--- a/GPU/Common/FragmentShaderGenerator.cpp
++++ b/GPU/Common/FragmentShaderGenerator.cpp
+@@ -102,4 +102,5 @@ bool GenerateFragmentShader(const FShaderID &id, char *buffer, const ShaderLangu
+ 	bool enableAlphaTest = id.Bit(FS_BIT_ALPHA_TEST);
+
++	const bool directAlpha = id.Bit(FS_BIT_DIRECT_ALPHA);
+ 	bool alphaTestAgainstZero = id.Bit(FS_BIT_ALPHA_AGAINST_ZERO);
+ 	bool testForceToZero = id.Bit(FS_BIT_TEST_DISCARD_TO_ZERO);
+@@ -319,6 +320,6 @@ bool GenerateFragmentShader(const FShaderID &id, char *buffer, const ShaderLangu
+ 				WRITE(p, "uniform sampler2D tex;\n");
+ 			}
+-			*uniformMask |= DIRTY_TEX_ALPHA_MUL;
+ 			if (ubershader) {
++				*uniformMask |= DIRTY_TEX_ALPHA_MUL;
+ 				WRITE(p, "uniform vec2 u_texNoAlphaMul;\n");
+ 			}
+@@ -350,5 +351,5 @@ bool GenerateFragmentShader(const FShaderID &id, char *buffer, const ShaderLangu
+ 		// TODO: Can get rid of some of this in the != 0 cases.
+ 		if (enableAlphaTest || enableColorTest) {
+-			if (enableFragmentTestCache) {
++			if (enableFragmentTestCache && !directAlpha) {
+ 				WRITE(p, "uniform sampler2D testtex;\n");
+ 			} else {
+@@ -813,5 +814,6 @@ bool GenerateFragmentShader(const FShaderID &id, char *buffer, const ShaderLangu
+
+ 			// This happens before fog is applied.
+-			*uniformMask |= DIRTY_TEX_ALPHA_MUL;
++			if (ubershader)
++				*uniformMask |= DIRTY_TEX_ALPHA_MUL;
+
+ 			// We only need a clamp if the color will be further processed. Otherwise the hardware color conversion will clamp for us.
+@@ -832,5 +834,8 @@ bool GenerateFragmentShader(const FShaderID &id, char *buffer, const ShaderLangu
+ 		if (enableFog) {
+ 			WRITE(p, "  float fogCoef = clamp(v_fogdepth, 0.0, 1.0);\n");
+-			WRITE(p, "  v = mix(vec4(u_fogcolor, v.a), v, fogCoef);\n");
++			if (compat.gles && compat.shaderLanguage == GLSL_1xx)
++				WRITE(p, "  v.rgb = mix(u_fogcolor, v.rgb, fogCoef);\n");
++			else
++				WRITE(p, "  v = mix(vec4(u_fogcolor, v.a), v, fogCoef);\n");
+ 		}
+
+@@ -864,4 +869,14 @@ bool GenerateFragmentShader(const FShaderID &id, char *buffer, const ShaderLangu
+ 					WRITE(p, "  %s\n", discardStatement);
+ 				}
++			} else if (directAlpha) {
++				// Same texel as the nearest, clamped 256-entry test texture.
++				// Avoid a dependent read. Masks and color tests keep the LUT.
++				const char *fail[] = {"", "", "!=", "==", ">=", ">", "<=", "<"};
++				if (alphaTestFunc == GE_COMP_NEVER) {
++					WRITE(p, "  %s\n", discardStatement);
++				} else if (alphaTestFunc != GE_COMP_ALWAYS) {
++					WRITE(p, "  float alphaByte = clamp(floor((%s) * 256.0), 0.0, 255.0);\n", alphaTestXCoord);
++					WRITE(p, "  if (alphaByte %s u_alphacolorref.a) %s\n", fail[alphaTestFunc], discardStatement);
++				}
+ 			} else if (enableFragmentTestCache) {
+ 				WRITE(p, "  float aResult = %s(testtex, vec2(%s, 0)).a;\n", compat.texture, alphaTestXCoord);
+diff --git a/GPU/Common/FramebufferManagerCommon.cpp b/GPU/Common/FramebufferManagerCommon.cpp
+index 18bc85c..2d7eee0 100644
+--- a/GPU/Common/FramebufferManagerCommon.cpp
++++ b/GPU/Common/FramebufferManagerCommon.cpp
+@@ -1357,4 +1357,20 @@ void FramebufferManagerCommon::CopyFramebufferForColorTexture(VirtualFramebuffer
+ 			*partial = true;
+ 		}
++		// GLES2 self-texturing needs a snapshot, not a filtered raster pass.
++		// Both attachments are RGBA textures and use the same coordinates.
++		const auto &lang = draw_->GetShaderLanguageDesc();
++		const int scale = src->renderScaleFactor;
++		if (lang.gles && lang.shaderLanguage == GLSL_1xx &&
++			!draw_->GetDeviceCaps().framebufferCopySupported &&
++			src->fbo && dst->fbo && src->fbo != dst->fbo &&
++			!src->fbo->MultiSampleLevel() && !dst->fbo->MultiSampleLevel() &&
++			scale > 0 && scale == dst->renderScaleFactor && x >= 0 && y >= 0 &&
++			x + w <= std::min(src->fbo->Width(), dst->fbo->Width()) / scale &&
++			y + h <= std::min(src->fbo->Height(), dst->fbo->Height()) / scale) {
++			draw_->CopyFramebufferImage(src->fbo, 0, x * scale, y * scale, 0,
++				dst->fbo, 0, x * scale, y * scale, 0, w * scale, h * scale, 1,
++				Draw::Aspect::COLOR_BIT, "CopyFBForColorTexture");
++			return;
++		}
+ 		BlitFramebuffer(dst, x, y, src, x, y, w, h, 0, RASTER_COLOR, "CopyFBForColorTexture");
+ 	}
+@@ -2833,4 +2849,8 @@ SkipGPUReadbackMode FramebufferManagerCommon::GetSkipGPUReadbackMode() {
+ }
+
++namespace Draw {
++bool QueueColorUpload(Framebuffer *target, int x, int y, int w, int h, uint8_t *data);
++}
++
+ void FramebufferManagerCommon::NotifyBlockTransferAfter(u32 dstBasePtr, int dstStride, int dstX, int dstY, u32 srcBasePtr, int srcStride, int srcX, int srcY, int width, int height, int bpp, u32 skipDrawReason) {
+ 	// If it's a block transfer direct to the screen, and we're not using buffers, draw immediately.
+@@ -2884,5 +2904,37 @@ void FramebufferManagerCommon::NotifyBlockTransferAfter(u32 dstBasePtr, int dstS
+ 				gstate_c.Dirty(DIRTY_VIEWPORTSCISSOR_STATE | DIRTY_CULLRANGE);
+ 			}
+-			DrawPixels(dstRect.vfb, static_cast<int>(dstX * dstXFactor), dstY, srcBase, dstRect.vfb->fb_format, static_cast<int>(srcStride * dstXFactor), static_cast<int>(dstRect.w_bytes / bpp * dstXFactor), dstRect.h, RASTER_COLOR, "BlockTransferCopy_DrawPixels");
++			const auto &lang = draw_->GetShaderLanguageDesc();
++			auto *fb = dstRect.vfb->fbo;
++			// A 32-bit block transfer can carry two RGB565 pixels.
++			// Use the same destination coordinates and row pitch as DrawPixels.
++			const int x = static_cast<int>(dstX * dstXFactor);
++			const int stride = static_cast<int>(srcStride * dstXFactor);
++			const int w = static_cast<int>(dstRect.w_bytes / bpp * dstXFactor);
++			const int h = dstRect.h;
++			bool uploaded = false;
++			// A flattened transfer can exceed the target width. At native
++			// resolution the old raster draw clipped the right edge. Preserve
++			// that exact range. A single row does not step by the source pitch.
++			if (lang.gles && lang.shaderLanguage == GLSL_1xx && useBufferedRendering_ &&
++				fb && !fb->MultiSampleLevel() && dstRect.vfb->renderScaleFactor == 1 &&
++				dstRect.vfb->fb_format == GE_FORMAT_565 && (bpp == 2 || bpp == 4) &&
++				fb->Width() == dstRect.vfb->bufferWidth && fb->Height() == dstRect.vfb->bufferHeight &&
++				x >= 0 && x < fb->Width() && dstY >= 0 && dstY < fb->Height() &&
++				w > 0 && h == 1 && !((uintptr_t)srcBase & 1)) {
++				const int visible = std::min(w, fb->Width() - x);
++				auto *rgba = new (std::nothrow) uint8_t[visible * 4];
++				if (rgba) {
++					ConvertRGB565ToRGBA8888((u32 *)rgba, (const u16 *)srcBase, visible);
++					uploaded = Draw::QueueColorUpload(fb, x, dstY, visible, 1, rgba);
++					if (uploaded) {
++						textureCache_->ForgetLastTexture();
++						gstate_c.Dirty(DIRTY_ALL_RENDER_STATE);
++					} else {
++						delete[] rgba;
++					}
++				}
++			}
++			if (!uploaded)
++				DrawPixels(dstRect.vfb, x, dstY, srcBase, dstRect.vfb->fb_format, stride, w, h, RASTER_COLOR, "BlockTransferCopy_DrawPixels");
+ 			SetColorUpdated(dstRect.vfb, skipDrawReason);
+ 			RebindFramebuffer("RebindFramebuffer - NotifyBlockTransferAfter");
+diff --git a/GPU/Common/ShaderId.h b/GPU/Common/ShaderId.h
+index 9c3b295..e0b9aee 100644
+--- a/GPU/Common/ShaderId.h
++++ b/GPU/Common/ShaderId.h
+@@ -84,5 +84,5 @@ enum FShaderBit : uint8_t {
+ 	FS_BIT_ENABLE_FOG = 21,  // Not used with FS_BIT_UBERSHADER
+ 	FS_BIT_DO_TEXTURE_PROJ = 22,
+-	// 1 free bit
++	FS_BIT_DIRECT_ALPHA = 23,  // Unmasked GLES2 alpha test without a dependent texture read.
+ 	FS_BIT_STENCIL_TO_ALPHA = 24,  // 2 bits
+ 	FS_BIT_REPLACE_ALPHA_WITH_STENCIL_TYPE = 26,  // 4 bits    (ReplaceAlphaType)
+diff --git a/GPU/GLES/ShaderManagerGLES.cpp b/GPU/GLES/ShaderManagerGLES.cpp
+index e02aece..0aa79c3 100644
+--- a/GPU/GLES/ShaderManagerGLES.cpp
++++ b/GPU/GLES/ShaderManagerGLES.cpp
+@@ -839,4 +839,10 @@ LinkedShader *ShaderManagerGLES::ApplyFragmentShader(VShaderID VSID, Shader *vs,
+ 		gstate_c.Clean(DIRTY_FRAGMENTSHADER_STATE);
+ 		ComputeFragmentShaderID(&FSID, pipelineState, draw_->GetBugs());
++		if (FSID.Bit(FS_BIT_ALPHA_TEST) && !FSID.Bit(FS_BIT_ALPHA_AGAINST_ZERO) &&
++			!FSID.Bit(FS_BIT_COLOR_TEST) && gstate.getAlphaTestMask() == 255 &&
++			gstate_c.Use(GPU_USE_FRAGMENT_TEST_CACHE) && gl_extensions.IsGLES && !gl_extensions.GLES3 &&
++			gl_extensions.gpuVendor != GPU_VENDOR_IMGTEC) {
++			FSID.SetBit(FS_BIT_DIRECT_ALPHA);
++		}
+ 	} else {
+ 		FSID = lastFSID_;
+diff --git a/libretro/link.T b/libretro/link.T
+index b40465f..806051d 100644
+--- a/libretro/link.T
++++ b/libretro/link.T
+@@ -1,4 +1,4 @@
+ {
+-   global: tekko_traffic; tekko_trace; retro_*; _Z22__DisplayGetNumVblanksv; _Z18__DisplayGetVCountv; _Z21__DisplayGetFlipCountv; _ZN10CoreTiming19GetClockFrequencyHzEv;
++   global: tekko_pixels; tekko_traffic; tekko_trace; retro_*; _Z22__DisplayGetNumVblanksv; _Z18__DisplayGetVCountv; _Z21__DisplayGetFlipCountv; _ZN10CoreTiming19GetClockFrequencyHzEv;
+    local: *;
+ };

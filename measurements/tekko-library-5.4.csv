@@ -1,0 +1,27 @@
+game,platform,exit_code,allocation_errors,capture_bytes,elapsed_seconds_including_launch_and_exit,gamepad_detected,audio_opened,core_error_lines
+Castlevania - Aria of Sorrow,GBA,0,0,5515,5.52,True,True,0
+Classic NES Series - Metroid,GBA,0,0,4210,4.42,True,True,0
+F-Zero - GP Legend,GBA,0,0,3777,4.23,True,True,0
+F-Zero - Maximum Velocity,GBA,0,0,3777,3.95,True,True,0
+Mario Kart - Super Circuit,GBA,0,0,18541,4.31,True,True,0
+Mega Man Zero 2,GBA,0,0,7252,4.16,True,True,0
+Mega Man Zero 3,GBA,0,0,7252,4.13,True,True,0
+Mega Man Zero 4,GBA,0,0,10731,9.62,True,True,0
+Mega Man Zero,GBA,0,0,7252,4.12,True,True,0
+Metal Slug Advance,GBA,0,0,6271,4.11,True,True,0
+Metroid - Zero Mission,GBA,0,0,31414,4.72,True,True,0
+Metroid Fusion,GBA,0,0,25379,4.69,True,True,0
+Need for Speed - Underground 2,GBA,0,0,12917,4.20,True,True,0
+Pokemon - Emerald Version,GBA,0,0,15554,9.87,True,True,0
+Pokemon - FireRed Version,GBA,0,0,2162,9.56,True,True,0
+The Legend of Zelda - A Link to the Past and Four Swords,GBA,0,0,24781,4.48,True,True,0
+The Legend of Zelda - The Minish Cap,GBA,0,0,6899,4.19,True,True,0
+Wario Land 4,GBA,0,0,6671,9.40,True,True,0
+Metroid II - Return of Samus,GB,0,0,5804,9.24,True,True,0
+Pokemon - Yellow Version - Special Pikachu Edition,GB,0,0,2910,3.91,True,True,0
+Metal Gear Solid,GBC,0,0,2682,9.24,True,True,0
+Pokemon - Crystal Version,GBC,0,0,2034,9.20,True,True,0
+Super Mario Kart,SNES,0,0,12827,11.13,True,True,0
+Super Metroid,SNES,0,0,4504,11.02,True,True,0
+God of War - Chains of Olympus,PSP,0,0,20794,13.21,True,True,10
+Grand Theft Auto - Vice City Stories,PSP,0,0,13782,12.59,True,True,2

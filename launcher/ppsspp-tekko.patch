@@ -1,0 +1,114 @@
+diff --git a/GPU/Common/VertexDecoderHandwritten.cpp b/GPU/Common/VertexDecoderHandwritten.cpp
+index 7c9ff68..9173df7 100644
+--- a/GPU/Common/VertexDecoderHandwritten.cpp
++++ b/GPU/Common/VertexDecoderHandwritten.cpp
+@@ -102,7 +102,30 @@ void VtxDec_Tu16_C8888_Pfloat(const u8 *srcp, u8 *dstp, int count, const UVScale
+ 	float32x2_t uvOff = vld1_f32(&uvScaleOffset->uOff);
+ 	const uint32x4_t posExpMask = vld1q_u32(expMask);
+ 	const uint32x4_t expAllOnes = vdupq_n_u32(0x7F800000);
+-	for (int i = 0; i < count; i++) {
++	int i = 0;
++#if !PPSSPP_ARCH(ARM64_NEON)
++	// Process two UV pairs with one widening conversion on ARMv7.
++	const float32x4_t scale2 = vcombine_f32(uvScale, uvScale);
++	const float32x4_t offset2 = vcombine_f32(uvOff, uvOff);
++	for (; i + 1 < count; i += 2) {
++		uint32x2_t packed = vld1_dup_u32(&src[i].packed_uv);
++		packed = vld1_lane_u32(&src[i + 1].packed_uv, packed, 1);
++		const uint32x4_t uv = vmovl_u16(vreinterpret_u16_u32(packed));
++		const float32x4_t result = vaddq_f32(vmulq_f32(vcvtq_f32_u32(uv), scale2), offset2);
++		uint32x4_t a = vld1q_u32(&src[i].nrm);
++		uint32x4_t b = vld1q_u32(&src[i + 1].nrm);
++		a = vbicq_u32(a, vceqq_u32(vandq_u32(a, posExpMask), expAllOnes));
++		b = vbicq_u32(b, vceqq_u32(vandq_u32(b, posExpMask), expAllOnes));
++		alpha &= src[i].col & src[i + 1].col;
++		vst1_f32(&dst[i].u, vget_low_f32(result));
++		dst[i].col = src[i].col;
++		vst1q_u32(&dst[i].nrm, a);
++		vst1_f32(&dst[i + 1].u, vget_high_f32(result));
++		dst[i + 1].col = src[i + 1].col;
++		vst1q_u32(&dst[i + 1].nrm, b);
++	}
++#endif
++	for (; i < count; i++) {
+ 		uint16x4_t uv = vld1_u16(&src[i].u);  // TODO: We only need the first two lanes, maybe there's a better way?
+ 		uint32x2_t fuv = vget_low_u32(vmovl_u16(uv));  // Only using the first two lanes
+ #if PPSSPP_ARCH(ARM64_NEON)
+@@ -252,8 +275,9 @@ void VtxDec_Tu8_C5551_Ps16(const u8 *srcp, u8 *dstp, int numVerts, const UVScale
+ 	// Two vertices at a time, we can share some calculations.
+ 	// Doing four vertices at a time might be even better, can share more of the pesky color format conversion.
+ 	while (count >= 2) {
+-		int16x4_t pos0 = vld1_s16(&src[0].x);
+-		int16x4_t pos1 = vld1_s16(&src[1].x);
++		// Load color and XYZ together. Starting at X would read past the last vertex.
++		int16x4_t pos0 = vreinterpret_s16_u16(vld1_u16(&src[0].col));
++		int16x4_t pos1 = vreinterpret_s16_u16(vld1_u16(&src[1].col));
+ 		// Translate UV, combined. TODO: Can possibly shuffle UV and col together here
+ 		uint32_t uv0 = (uint32_t)src[0].uv | ((uint32_t)src[1].uv << 16);
+ 		uint64_t col0 = (uint64_t)src[0].col | ((uint64_t)src[1].col << 32);
+@@ -285,13 +309,14 @@ void VtxDec_Tu8_C5551_Ps16(const u8 *srcp, u8 *dstp, int numVerts, const UVScale
+ 		col = vorr_u32(col, vand_u32(vshr_n_u32(col, 5), lowbits));
+ 		col = vorr_u32(col, a);
+
+-		// TODO: Mix into fewer stores.
+-		vst1q_f32(&dst[0].x, pos0_ext);
+-		vst1q_f32(&dst[1].x, pos1_ext);
++		// Replace the unused first lane with the converted color. Each
++		// store now ends exactly at Z, even for the final even pair.
++		const uint32x4_t rgba = vcombine_u32(col, col);
++		const uint32x4_t mask = vsetq_lane_u32(~0u, vdupq_n_u32(0), 0);
+ 		vst1_f32(&dst[0].u, vget_low_f32(uvf));
++		vst1q_u32(&dst[0].col, vbslq_u32(mask, rgba, vreinterpretq_u32_f32(pos0_ext)));
+ 		vst1_f32(&dst[1].u, vget_high_f32(uvf));
+-		dst[0].col = vget_lane_u32(col, 0);
+-		dst[1].col = vget_lane_u32(col, 1);
++		vst1q_u32(&dst[1].col, vbslq_u32(mask, vextq_u32(rgba, rgba, 1), vreinterpretq_u32_f32(pos1_ext)));
+
+ 		dst += 2;
+ 		src += 2;
+diff --git a/libretro/LibretroVR.cpp b/libretro/LibretroVR.cpp
+index 9e6ecd3..02085a2 100644
+--- a/libretro/LibretroVR.cpp
++++ b/libretro/LibretroVR.cpp
+@@ -149,7 +149,8 @@ void UpdateVR() {
+ 		StartVRRender();
+ 		vrCylinder = vrImmersive && !IsFlatVRScene();
+ 	}
+-	if (!PublishVRViews(vrCylinder)) {
++	// GLES cannot supply stereo views. Only publish when active or leaving VR.
++	if ((wasActive || vrActive) && !PublishVRViews(vrCylinder)) {
+ 		vrActive = vrImmersive = false;
+ 		PublishVRViews(false);
+ 	}
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index 3cab2da..5b9e83d 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -646,6 +646,7 @@ static void check_variables(CoreParameter &coreParam)
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+       g_Config.iLockedCPUSpeed = atoi(var.value);
+
++#ifdef LIBRETRO_CAN_CACHE_ISO_IN_RAM
+    var.key = "ppsspp_cache_iso";
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+    {
+@@ -655,6 +656,10 @@ static void check_variables(CoreParameter &coreParam)
+          g_Config.bCacheFullIsoInRam = true;
+    }
+
++#else
++   g_Config.bCacheFullIsoInRam = false;
++#endif
++
+    var.key = "ppsspp_cheats";
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+    {
+diff --git a/libretro/link.T b/libretro/link.T
+index b0c262d..22244c5 100644
+--- a/libretro/link.T
++++ b/libretro/link.T
+@@ -1,3 +1,3 @@
+ {
+-   global: retro_*;
++   global: retro_*; _Z22__DisplayGetNumVblanksv; _Z18__DisplayGetVCountv; _Z21__DisplayGetFlipCountv; _ZN10CoreTiming19GetClockFrequencyHzEv;
+    local: *;

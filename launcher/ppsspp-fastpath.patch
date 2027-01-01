@@ -1,0 +1,128 @@
+diff --git c/Core/MIPS/ARM/ArmCompALU.cpp w/Core/MIPS/ARM/ArmCompALU.cpp
+index 01bf942..18e3927 100644
+--- c/Core/MIPS/ARM/ArmCompALU.cpp
++++ w/Core/MIPS/ARM/ArmCompALU.cpp
+@@ -89,2 +89,15 @@ namespace MIPSComp
+ 			return;
++		// Preserve any cached pointer mapping on identity instructions.
++		// Cycle accounting has already happened in DoJit.
++		if (uimm == 0) {
++			switch (op >> 26) {
++			case 8: case 9: case 13: case 14:  // ADD(IU), ORI, XORI
++				if (rs == rt)
++					return;
++				break;
++			case 11: case 12:  // SLTIU against zero, ANDI with zero
++				gpr.SetImm(rt, 0);
++				return;
++			}
++		}
+
+@@ -248,2 +261,13 @@ namespace MIPSComp
+ 			return;
++		if (rs == rt) {
++			switch (op & 63) {
++			case 35: case 38: case 42: case 43:  // SUBU, XOR, SLT, SLTU
++				gpr.SetImm(rd, 0);
++				return;
++			case 36: case 37:  // AND, OR
++				if (rd == rs)
++					return;
++				break;
++			}
++		}
+
+diff --git c/Core/MIPS/ARM/ArmJit.cpp w/Core/MIPS/ARM/ArmJit.cpp
+index 2940957..87cbc7a 100644
+--- c/Core/MIPS/ARM/ArmJit.cpp
++++ w/Core/MIPS/ARM/ArmJit.cpp
+@@ -105,6 +105,9 @@ using namespace ArmGen;
+ using namespace ArmJitConstants;
+
+ ArmJit::ArmJit(MIPSState *mipsState) : blocks(mipsState, this), gpr(mipsState, &js, &jo), fpr(mipsState, &js, &jo), mips_(mipsState) {
++	// Cortex-A7: put the expired-timeslice address materialization out
++	// of line. The linked entry still tests the preceding SUBS flags.
++	jo.useForwardJump = jo.enableBlocklink && !jo.useBackJump;
+ 	logBlocks = 0;
+ 	dontLogBlocks = 0;
+ 	blocks.Init();
+diff --git c/GPU/GPUCommonHW.cpp w/GPU/GPUCommonHW.cpp
+index 14694e3..6907482 100644
+--- c/GPU/GPUCommonHW.cpp
++++ w/GPU/GPUCommonHW.cpp
+@@ -844,37 +844,47 @@ void GPUCommonHW::FastRunLoop(DisplayList &list) {
+ 	}
+
+ 	const CommandInfo *cmdInfo = cmdInfo_;
++	// Keep the cursor local through consecutive state writes. Publish it
++	// before every flush and callback, and honor redirected list execution.
++	u32 pc = list.pc;
+ 	int dc = downcount;
+-	for (; dc > 0; --dc) {
+-		// We know that display list PCs have the upper nibble == 0 - no need to mask the pointer
+-		const u32 op = *(const u32_le *)(Memory::base + list.pc);
++	for (; dc > 0; --dc, pc += 4) {
++		const u32 op = *(const u32_le *)(Memory::base + pc);
+ 		const u32 cmd = op >> 24;
+ 		const CommandInfo &info = cmdInfo[cmd];
+ 		const u32 diff = op ^ gstate.cmdmem[cmd];
+-		if (diff == 0) {
+-			if (info.flags & FLAG_EXECUTE) {
+-				downcount = dc;
+-				(this->*info.func)(op, diff);
+-				dc = downcount;
+-			}
+-		} else {
+-			uint64_t flags = info.flags;
++		const uint64_t flags = info.flags;
++		if (diff) {
+ 			if (flags & FLAG_FLUSHBEFOREONCHANGE) {
++				list.pc = pc;
+ 				drawEngineCommon_->Flush();
++				pc = list.pc;
+ 			}
+ 			gstate.cmdmem[cmd] = op;
+-			if (flags & (FLAG_EXECUTE | FLAG_EXECUTEONCHANGE)) {
+-				downcount = dc;
+-				(this->*info.func)(op, diff);
+-				dc = downcount;
+-			} else {
+-				uint64_t dirty = flags >> 8;
++			if (!(flags & (FLAG_EXECUTE | FLAG_EXECUTEONCHANGE))) {
++				const uint64_t dirty = flags >> 8;
+ 				if (dirty)
+ 					gstate_c.Dirty(dirty);
++				continue;
+ 			}
++		} else if (!(flags & FLAG_EXECUTE)) {
++			continue;
++		}
++
++		// Repeated addresses must still execute after a draw advanced them.
++		if (cmd == GE_CMD_VADDR) {
++			gstate_c.vertexAddr = gstate_c.getRelativeAddress(op & 0x00FFFFFF);
++		} else if (cmd == GE_CMD_IADDR) {
++			gstate_c.indexAddr = gstate_c.getRelativeAddress(op & 0x00FFFFFF);
++		} else {
++			list.pc = pc;
++			downcount = dc;
++			(this->*info.func)(op, diff);
++			dc = downcount;
++			pc = list.pc;
+ 		}
+-		list.pc += 4;
+ 	}
++	list.pc = pc;
+ 	downcount = 0;
+ }
+
+@@ -915,7 +925,8 @@ void GPUCommonHW::Execute_Prim(u32 op, u32 diff) {
+
+ 	PROFILE_THIS_SCOPE("execprim");
+
+-	FlushImm();
++	if (immCount_ != 0)
++		FlushImm();
+
+ 	// Upper bits are ignored.
+ 	const GEPrimitiveType prim = static_cast<GEPrimitiveType>((op >> 16) & 7);

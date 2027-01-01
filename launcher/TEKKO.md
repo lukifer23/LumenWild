@@ -44,7 +44,7 @@ The 5.4 controls still need a physical button check on the handheld.
 
 ## Game Library
 
-Press **X** from home or move down three times and press **A** on
+Press **X** from home or press **A** on
 **Game Library**. The three featured games keep their own rows.
 Use **Up/Down** to browse, **Left/Right** to filter by system, **A** to
 play, **X** to rescan the current filter and **B** to return home.
@@ -55,12 +55,62 @@ RetroArch cores and the player's settings. For PSP, check that
 the configured system directory contains the matching PPSSPP
 support files. The update archive excludes ROMs and emulator assets.
 
+Keep `library.cfg` beside `home`. Library launches synchronize video
+to the display and use three buffers on the GA36-MB. This keeps the
+emulator from requesting a fourth full-screen buffer. RetroArch
+reads the settings for that session only. Existing
+game saves retain their normal paths. The three featured games keep
+their existing launch commands.
+
 For a host regression check, set `TEKKO_TEST_ROMS` to an absolute
 path to the ROM tree and `TEKKO_EXPECT_GAMES` to the expected
 visible count before running `bash launcher/build.sh`. This checks
 navigation, drawing, filtering and command construction without
 running emulators. On the handheld, run `home --verify` through the
 supervisor while idle and check the detected count in the application log.
+
+### Native Doom
+
+From Barrelwing, press **Down** three times and **A** on **DOOM**.
+Use **Up/Down** to choose Doom, Freedoom Phase 1, Freedoom Phase 2 or
+FreeDM. **A** launches the selection and **B** returns to the DOOM tile.
+The menu skips unavailable games. The same games and save profiles
+remain accessible from **Game Library → Native**.
+
+The home menu runs
+the console's own `/usr/bin/chocolate-doom` directly. The 5.4 update
+contains only launcher support. It requires the existing engine and
+an IWAD, the PC game data file.
+
+The bundled `/usr/share/games/doom/doom1.wad` provides the nine maps
+of the shareware episode. For the full campaign, copy your own PC
+`DOOM.WAD` into `HOME/roms/doom/` and press **X** in the library.
+The scanner recognizes `doom.wad`, `doomu.wad` and `doom1.wad` in
+any letter case. It prefers the four-episode Ultimate edition over
+the three-episode registered edition, then shareware. Only one row
+appears. The native filter disappears when no native game is available.
+
+For two independent campaigns without commercial data, extract
+`freedoom1.wad`, `freedoom2.wad` and `COPYING.txt` from the
+[Freedoom 0.13.0 release](https://github.com/freedoom/freedoom/releases/tag/v0.13.0)
+into `HOME/roms/doom/`. Phase 1 has 36 maps and Phase 2 has 32.
+Each gets one Native entry and its own save directory. Both are
+optional and work independently of the original Doom entry.
+The launcher checks the archive directory, Freedoom marker and map
+names. These checks cannot detect every form of damage.
+
+**FreeDM** uses the separate `freedm.wad` from the same upstream release.
+Place it in `HOME/roms/doom/` with its license and credits. It contains
+32 deathmatch arenas. Launching it alone lets you explore the maps.
+A competitive match needs another player and a network session.
+
+The controller profile uses the left stick to move and strafe, the
+right stick to turn, **R2** to fire or confirm, **A** to use or go back,
+**X** to run, **L1/R1** to cycle weapons, **Start** for the menu and
+**Select** for the map. Use the left stick to navigate menus.
+Press **R2** twice on an empty save slot to accept its map name. Back up
+`HOME/.local/tekko-doom/` to keep the separate profiles for shareware,
+registered, Ultimate, both Freedoom phases and FreeDM. The original Chocolate Doom profile stays intact.
 
 ## Before updating
 
@@ -83,7 +133,7 @@ cd /home/player/lumenwild-v2
 sha256sum -c SHA256SUMS && chmod 755 lumenwild tether home playtest
 ```
 
-All seven entries must pass. If one fails, repeat the transfer or restore
+All eight entries must pass. If one fails, repeat the transfer or restore
 the backed-up game files before launching. Run `sh launch.sh verify` at
 the idle launcher to check rendering without opening saves. Wait for the
 launcher to return. The resulting temporary folder contains captures
